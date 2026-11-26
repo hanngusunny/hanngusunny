@@ -18,11 +18,22 @@ class VoucherService
      */
     public function create(array $validated, ?int $createdBy = null): Voucher
     {
+        $rawDob = trim((string) ($validated['dob'] ?? ''));
+        $parsedDob = null;
+        if ($rawDob !== '') {
+            $normalized = str_replace('/', '-', $rawDob);
+            try {
+                $parsedDob = Carbon::parse($normalized);
+            } catch (\Throwable) {
+                $parsedDob = null;
+            }
+        }
+
         $voucher = new Voucher();
         $voucher->code = Voucher::generateUniqueCode('SN-');
         $voucher->student_name = trim((string) $validated['student_name']);
         $voucher->phone = trim((string) $validated['phone']);
-        $voucher->dob = ! empty($validated['dob']) ? Carbon::parse((string) $validated['dob']) : null;
+        $voucher->dob = $parsedDob;
         $voucher->note = $validated['note'] ?? null;
         $voucher->status = Voucher::STATUS_UNUSED;
         $voucher->created_by = $createdBy;

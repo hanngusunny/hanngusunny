@@ -106,12 +106,14 @@
                                 Ngày tháng năm sinh <span class="text-rose-500">*</span>
                             </label>
                             <div class="relative">
-                                <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 pointer-events-none">
+                                <button type="button" onclick="openPublicDobPicker()" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 hover:text-orange-500 transition cursor-pointer z-10" title="Chọn từ lịch">
                                     <i class="fa-solid fa-calendar"></i>
-                                </span>
-                                <input type="date" name="dob" id="dob" value="{{ old('dob') }}" required
+                                </button>
+                                <input type="text" name="dob" id="dob" value="{{ old('dob') }}" required maxlength="50"
+                                    placeholder="dd/mm/yyyy (Ví dụ: 25/11/2000)"
                                     style="padding-left: 44px;"
                                     class="w-full pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
+                                <input type="date" id="dob_hidden_picker" tabindex="-1" class="sr-only" aria-hidden="true" onchange="onPublicDobPicked(this.value)">
                             </div>
                         </div>
 
@@ -232,6 +234,30 @@
 
     <script>
         let currentVoucher = null;
+
+        function openPublicDobPicker() {
+            const p = document.getElementById('dob_hidden_picker');
+            if (!p) return;
+            try {
+                if (typeof p.showPicker === 'function') {
+                    p.showPicker();
+                } else {
+                    p.click();
+                }
+            } catch (e) {
+                p.click();
+            }
+        }
+
+        function onPublicDobPicked(val) {
+            if (!val) return;
+            const parts = val.split('-');
+            if (parts.length === 3) {
+                document.getElementById('dob').value = `${parts[2]}/${parts[1]}/${parts[0]}`;
+            } else {
+                document.getElementById('dob').value = val;
+            }
+        }
 
         function showPublicToast(type, msg) {
             const el = document.getElementById('publicToast');

@@ -129,16 +129,18 @@
                     </div>
 
                     <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1">
+                        <label for="dob" class="block text-sm font-semibold text-slate-700 mb-1">
                             Ngày tháng năm sinh <span class="text-rose-500">*</span>
                         </label>
                         <div class="relative">
-                            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 pointer-events-none z-10">
+                            <button type="button" onclick="openAdminDobPicker()" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 hover:text-orange-500 transition cursor-pointer z-10" title="Chọn từ lịch">
                                 <i class="fa-solid fa-calendar"></i>
-                            </span>
-                            <input type="date" name="dob" id="dob" required
+                            </button>
+                            <input type="text" name="dob" id="dob" required maxlength="50"
+                                placeholder="dd/mm/yyyy (Ví dụ: 25/11/2000)"
                                 style="padding-left: 44px !important;"
                                 class="voucher-input-icon w-full pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
+                            <input type="date" id="dob_admin_hidden_picker" tabindex="-1" class="sr-only" aria-hidden="true" onchange="onAdminDobPicked(this.value)">
                         </div>
                     </div>
 
@@ -438,6 +440,30 @@
 @push('scripts')
 <script>
     let currentModalVoucher = null;
+
+    function openAdminDobPicker() {
+        const p = document.getElementById('dob_admin_hidden_picker');
+        if (!p) return;
+        try {
+            if (typeof p.showPicker === 'function') {
+                p.showPicker();
+            } else {
+                p.click();
+            }
+        } catch (e) {
+            p.click();
+        }
+    }
+
+    function onAdminDobPicked(val) {
+        if (!val) return;
+        const parts = val.split('-');
+        if (parts.length === 3) {
+            document.getElementById('dob').value = `${parts[2]}/${parts[1]}/${parts[0]}`;
+        } else {
+            document.getElementById('dob').value = val;
+        }
+    }
 
     // Toast helper
     function showAppToast(type, msg) {
