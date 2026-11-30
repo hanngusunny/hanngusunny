@@ -652,6 +652,10 @@ class StudentResultsService
             $earned = ($answerRow !== null && isset($answerRow['points_earned']) && $answerRow['points_earned'] !== null)
                 ? (float) $answerRow['points_earned']
                 : ($isCorrect ? $maxPoints : 0.0);
+        } elseif ($hasAnswer && $qType === 'fill_blanks') {
+            $earned = (float) ($this->parser->scoreFillBlanksSubmission($question, $rawSelected, $maxPoints)['earned'] ?? 0.0);
+        } elseif ($hasAnswer && $qType === 'word_translate') {
+            $earned = (float) ($this->parser->scoreWordTranslateSubmission($question, $rawSelected, $maxPoints)['earned'] ?? 0.0);
         } else {
             $earned = $isCorrect ? $maxPoints : 0.0;
         }
@@ -757,6 +761,16 @@ class StudentResultsService
             $trans = is_array($decoded) && is_array($decoded['translations'] ?? null) ? $decoded['translations'] : [];
             if ($trans !== []) {
                 $studentText = implode(' · ', array_filter(array_map(static fn ($v): string => trim((string) $v), $trans)));
+            }
+            $wtItems = $this->parser->decodeWordTranslateData($question)['items'] ?? [];
+            if ($wtItems !== [] && $status !== 'correct') {
+                $expectedVals = array_filter(array_map(
+                    static fn ($it): string => trim((string) (is_array($it) ? ($it['answer'] ?? '') : '')),
+                    $wtItems
+                ));
+                if ($expectedVals !== []) {
+                    $correctText = implode(' · ', $expectedVals);
+                }
             }
         } elseif ($qType === 'word_link') {
             $pairs = $this->parser->decodePlayableWordLinkPairs($question);

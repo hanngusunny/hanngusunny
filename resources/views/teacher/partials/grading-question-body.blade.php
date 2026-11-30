@@ -27,7 +27,7 @@
     $courseId = (int) ($detail['course_id'] ?? 0);
     $assessmentId = (int) ($detail['assessment_id'] ?? 0);
     $studentId = (int) ($detail['student']['id'] ?? 0);
-    $answerLabels = ['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'D', 'e' => 'E', 'f' => 'F'];
+    $answerLabels = ['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'D', 'e' => 'E', 'f' => 'F', 'g' => 'G', 'h' => 'H'];
 
     $questionHtml = (string) ($question['question_text'] ?? '');
     $plainPrompt = \App\Support\HtmlContent::plain($questionHtml);
@@ -124,42 +124,13 @@
             : $parser->decodeFillBlanksData($question);
         $lineGroups = $parser->parseFillBlanksLineGroups((string) ($blankData['template'] ?? ''));
         $expectedBlanks = is_array($blankData['answers'] ?? null) ? $blankData['answers'] : [];
-        $blankCount = count($expectedBlanks);
+        $blankAlternatives = is_array($blankData['alternatives'] ?? null) ? $blankData['alternatives'] : [];
         $studentBlanks = is_array($decodedJson) && is_array($decodedJson['blanks'] ?? null) ? $decodedJson['blanks'] : [];
-        $autoBlankMap = $parser->fillBlanksCorrectMap($expectedBlanks, $studentBlanks);
-        $savedBlankReviews = $parser->decodeFillBlanksBlankReview($rawComment);
-        $canToggleBlanks = $interactive && $qType === 'fill_blanks' && $blankCount > 0 && ($isAssessment || ! empty($entry['has_answer']));
+        $autoBlankMap = $parser->fillBlanksCorrectMap($expectedBlanks, $studentBlanks, $blankAlternatives);
     @endphp
     <div class="sn-tg-answer-box">
         @if ($hasPrompt && mb_strtolower($plainPrompt) !== mb_strtolower($entry['question_type_label'] ?? ''))
             <div class="sn-tg-prompt course-rich-content">{!! \App\Support\HtmlContent::render($questionHtml) !!}</div>
-        @endif
-
-        @if ($canToggleBlanks)
-            <form
-                method="post"
-                action="{{ $saveUrl }}"
-                class="sn-tg-grade-form sn-tg-fill-blanks-form"
-                data-unified-grade-form
-                data-question-id="{{ $qId }}"
-                data-max-points="{{ $scoring->formatPoints($maxPoints) }}"
-                data-blank-count="{{ $blankCount }}"
-                data-grade-kind="fill_blanks"
-            >
-                @csrf
-                <input type="hidden" name="grade_mode" value="fill_blanks">
-                <input type="hidden" name="course_id" value="{{ $courseId }}">
-                @if ($isAssessment)
-                    <input type="hidden" name="assessment_id" value="{{ $assessmentId }}">
-                    <input type="hidden" name="user_id" value="{{ $studentId }}">
-                    <input type="hidden" name="question_id" value="{{ $qId }}">
-                @else
-                    <input type="hidden" name="muc" value="{{ $activeTab }}">
-                    <input type="hidden" name="submission_key" value="{{ $submissionKey }}">
-                    <input type="hidden" name="answer_key" value="{{ $answerKey }}">
-                    <input type="hidden" name="bai" value="{{ $answerKey }}">
-                @endif
-                <p class="sn-tg-blanks-tip">Bấm trực tiếp vào từ học sinh điền để đổi Đúng (xanh) / Sai (đỏ) — điểm tự động cập nhật.</p>
         @endif
 
         <div class="sn-tg-blanks-layout{{ $expectedBlanks !== [] ? ' has-key' : '' }}">
@@ -172,31 +143,13 @@
                                     $bIdx = (int) ($seg['index'] ?? 0);
                                     $expVal = trim((string) ($expectedBlanks[$bIdx] ?? ''));
                                     $stuVal = trim((string) ($studentBlanks[$bIdx] ?? ''));
-                                    $bOk = isset($savedBlankReviews[$bIdx]['is_correct'])
-                                        ? ! empty($savedBlankReviews[$bIdx]['is_correct'])
-                                        : ! empty($autoBlankMap[$bIdx]);
+                                    $bOk = ! empty($autoBlankMap[$bIdx]);
                                 @endphp
                                 <span class="sn-tg-blank-pair">
                                     @if ($expVal !== '')
                                         <span class="sn-tg-blank-model" title="Đáp án đúng #{{ $bIdx + 1 }}">{{ $expVal }}</span>
                                     @endif
-                                    @if ($canToggleBlanks)
-                                        <input
-                                            type="hidden"
-                                            name="item_grades[{{ $bIdx }}][is_correct]"
-                                            value="{{ $bOk ? '1' : '0' }}"
-                                            data-blank-input="{{ $bIdx }}"
-                                        >
-                                        <button
-                                            type="button"
-                                            class="sn-tg-blank-student sn-tg-blank-toggle {{ $bOk ? 'is-correct' : 'is-wrong' }}"
-                                            data-blank-toggle="{{ $bIdx }}"
-                                            aria-pressed="{{ $bOk ? 'true' : 'false' }}"
-                                            title="Bấm để chuyển Đúng / Sai"
-                                        >{{ $stuVal !== '' ? $stuVal : '—' }}</button>
-                                    @else
-                                        <span class="sn-tg-blank-student {{ $bOk ? 'is-correct' : 'is-wrong' }}">{{ $stuVal !== '' ? $stuVal : '—' }}</span>
-                                    @endif
+                                    <span class="sn-tg-blank-student {{ $bOk ? 'is-correct' : 'is-wrong' }}">{{ $stuVal !== '' ? $stuVal : '—' }}</span>
                                 </span>
                             @else
                                 <span class="sn-tg-blank-text">{{ (string) ($seg['text'] ?? '') }}</span>
@@ -220,14 +173,6 @@
                 </aside>
             @endif
         </div>
-
-        @if ($canToggleBlanks)
-                <div class="sn-tg-inline-form-foot">
-                    <span class="sn-tg-autosave-hint" data-form-status></span>
-                    <button type="submit" class="sn-tg-mini-save-btn">Lưu câu này</button>
-                </div>
-            </form>
-        @endif
     </div>
 
 @elseif ($qType === 'word_translate')
@@ -237,39 +182,13 @@
         $wtTranslations = is_array($decodedJson) && is_array($decodedJson['translations'] ?? null)
             ? $decodedJson['translations']
             : [];
-        $wtReviews = $parser->decodeWordTranslateItemReview($rawComment);
+        $wtScore = $parser->scoreWordTranslateSubmission($question, $selected, $maxPoints);
+        $wtCorrectMap = is_array($wtScore['correct_map'] ?? null) ? $wtScore['correct_map'] : [];
         $itemWeight = $wtTotal > 0 ? round($maxPoints / $wtTotal, 2) : 0.0;
-        $canGradeWt = $interactive && ($isAssessment || ! empty($entry['has_answer']));
     @endphp
     @if ($hasPrompt)
         <div class="sn-tg-section-label">Đề bài</div>
         <div class="sn-tg-prompt course-rich-content">{!! \App\Support\HtmlContent::render($questionHtml) !!}</div>
-    @endif
-
-    @if ($canGradeWt)
-        <form
-            method="post"
-            action="{{ $saveUrl }}"
-            class="sn-tg-grade-form"
-            data-unified-grade-form
-            data-question-id="{{ $qId }}"
-            data-max-points="{{ $scoring->formatPoints($maxPoints) }}"
-            data-item-count="{{ $wtTotal }}"
-            data-grade-kind="word_translate"
-        >
-            @csrf
-            <input type="hidden" name="grade_mode" value="word_translate">
-            <input type="hidden" name="course_id" value="{{ $courseId }}">
-            @if ($isAssessment)
-                <input type="hidden" name="assessment_id" value="{{ $assessmentId }}">
-                <input type="hidden" name="user_id" value="{{ $studentId }}">
-                <input type="hidden" name="question_id" value="{{ $qId }}">
-            @else
-                <input type="hidden" name="muc" value="{{ $activeTab }}">
-                <input type="hidden" name="submission_key" value="{{ $submissionKey }}">
-                <input type="hidden" name="answer_key" value="{{ $answerKey }}">
-                <input type="hidden" name="bai" value="{{ $answerKey }}">
-            @endif
     @endif
 
     <div class="sn-tg-wt-table-wrap">
@@ -278,7 +197,7 @@
                 <tr>
                     <th>Từ cho sẵn</th>
                     <th>Học sinh điền</th>
-                    <th>Đúng / Sai</th>
+                    <th>Kết quả tự động</th>
                     <th class="is-right">Điểm</th>
                 </tr>
             </thead>
@@ -291,10 +210,8 @@
                         $srcImg = ($srcType === 'image' && $srcVal !== '') ? $parser->resolveWordLinkMediaUrl($srcVal) : '';
                         $modelVal = trim((string) ($norm['answer'] ?? ''));
                         $stuVal = trim((string) ($wtTranslations[(int) $idx] ?? ''));
-                        $savedRev = $wtReviews[(int) $idx] ?? null;
-                        $hasVerdict = is_array($savedRev) && array_key_exists('is_correct', $savedRev);
-                        $isOk = $hasVerdict && ! empty($savedRev['is_correct']);
-                        $rowPts = $hasVerdict ? ($isOk ? $itemWeight : 0.0) : null;
+                        $isOk = ! empty($wtCorrectMap[(int) $idx]);
+                        $rowPts = $isOk ? $itemWeight : 0.0;
                     @endphp
                     <tr data-wt-row @if ((int) $idx >= 10) data-wt-extra hidden @endif>
                         <td>
@@ -305,41 +222,24 @@
                                     <strong>{{ $srcVal !== '' ? $srcVal : '—' }}</strong>
                                 @endif
                                 @if ($modelVal !== '')
-                                    <small>Mẫu: {{ $modelVal }}</small>
+                                    <small>Đáp án: {{ $modelVal }}</small>
                                 @endif
                             </div>
                         </td>
                         <td>
-                            <span class="sn-tg-wt-student{{ $hasVerdict ? ($isOk ? ' is-correct' : ' is-wrong') : '' }}">
+                            <span class="sn-tg-wt-student {{ $isOk ? 'is-correct' : 'is-wrong' }}">
                                 {{ $stuVal !== '' ? $stuVal : '—' }}
                             </span>
                         </td>
                         <td>
-                            @if ($canGradeWt)
-                                <div class="sn-tg-verdict-group" role="radiogroup">
-                                    <label class="sn-tg-verdict-opt is-ok">
-                                        <input type="radio" name="item_grades[{{ $idx }}][is_correct]" value="1" @checked($hasVerdict && $isOk) required>
-                                        <span>Đúng</span>
-                                    </label>
-                                    <label class="sn-tg-verdict-opt is-no">
-                                        <input type="radio" name="item_grades[{{ $idx }}][is_correct]" value="0" @checked($hasVerdict && ! $isOk) required>
-                                        <span>Sai</span>
-                                    </label>
-                                </div>
-                            @else
-                                <div class="sn-tg-verdict-static">
-                                    <span class="sn-tg-verdict-chip{{ $hasVerdict && $isOk ? ' is-ok' : '' }}">Đúng</span>
-                                    <span class="sn-tg-verdict-chip{{ $hasVerdict && ! $isOk ? ' is-no' : '' }}">Sai</span>
-                                </div>
-                            @endif
+                            <div class="sn-tg-verdict-static">
+                                <span class="sn-tg-verdict-chip{{ $isOk ? ' is-ok' : '' }}">Đúng</span>
+                                <span class="sn-tg-verdict-chip{{ ! $isOk ? ' is-no' : '' }}">Sai</span>
+                            </div>
                         </td>
                         <td class="is-right">
-                            <span class="sn-tg-wt-pts{{ $hasVerdict && ! $isOk ? ' is-zero' : '' }}" data-wt-item-pts>
-                                @if ($rowPts !== null)
-                                    {{ $gradingService->formatScoreVi($rowPts) }} / {{ $gradingService->formatScoreVi($itemWeight) }}
-                                @else
-                                    — / {{ $gradingService->formatScoreVi($itemWeight) }}
-                                @endif
+                            <span class="sn-tg-wt-pts{{ ! $isOk ? ' is-zero' : '' }}">
+                                {{ $gradingService->formatScoreVi($rowPts) }} / {{ $gradingService->formatScoreVi($itemWeight) }}
                             </span>
                         </td>
                     </tr>
@@ -353,14 +253,6 @@
             </div>
         @endif
     </div>
-
-    @if ($canGradeWt)
-            <div class="sn-tg-inline-form-foot">
-                <span class="sn-tg-autosave-hint" data-form-status></span>
-                <button type="submit" class="sn-tg-mini-save-btn">Lưu câu này</button>
-            </div>
-        </form>
-    @endif
 
 @elseif ($qType === 'word_link' || $qType === 'memory_match')
     @php

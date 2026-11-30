@@ -3,37 +3,49 @@
     $reorderUrl = $reorderUrl ?? ($session ? route('admin.programs.sessions.questions.reorder', [$program->id, $session->id]) : '#');
     $editRoute = $editRoute ?? null;
     $groupLabel = $groups[$group] ?? 'Câu hỏi';
+    $studioScope = ! empty($session) ? 'session' : 'review';
+    $studioTargetId = ! empty($session) ? (int) $session->id : (int) ($review->id ?? 0);
+    $studioTargetTitle = ! empty($session) ? (string) $session->title : (string) ($review->title ?? '');
+    $studioAllowAll = ($group ?? '') !== 'quiz';
+    $questionParser = app(\App\Support\Questions\QuestionParser::class);
 @endphp
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/program-workspace.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=1">
 @endpush
 
 <section class="pw-panel">
     <div class="pw-panel-head">
         <div>
             <h2>{{ $groupLabel }}</h2>
-            <p>{{ count($questions) }} câu · kéo để đổi thứ tự, bấm tên câu để soạn nội dung.</p>
+            <p>{{ count($questions) }} câu · kéo để đổi thứ tự, bấm vào câu để soạn bằng 13 dạng chuẩn Figma.</p>
         </div>
         @unless ($program->isArchived())
-            <div class="pw-panel-tools">
-                @if (($group ?? '') === 'quiz')
+            <div class="pw-panel-tools" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                @if ($studioTargetId > 0)
+                    <button
+                        type="button"
+                        class="op-btn"
+                        data-ex-open-picker
+                        data-scope="{{ $studioScope }}"
+                        data-target-id="{{ $studioTargetId }}"
+                        data-group="{{ $group }}"
+                        data-group-label="{{ $groupLabel }}"
+                        data-target-title="{{ $studioTargetTitle }}"
+                        data-allow-all="{{ $studioAllowAll ? '1' : '0' }}"
+                    >
+                        <i class="fa-solid fa-plus"></i> Thêm câu hỏi
+                    </button>
+                    <a
+                        class="op-btn-ghost"
+                        href="{{ route('admin.exercises.index', ['program' => $program->id, 'mode' => $studioScope, 'target' => $studioTargetId, 'group' => $group]) }}"
+                        title="Mở không gian Nhập bài tập đầy đủ"
+                    >
+                        <i class="fa-solid fa-table-columns"></i> Mở Nhập bài tập
+                    </a>
+                @elseif (($group ?? '') === 'quiz')
                     <a class="op-btn" href="{{ $createBase }}"><i class="fa-solid fa-plus"></i> Thêm câu</a>
-                @else
-                    <details class="pw-type-pop">
-                        <summary class="op-btn"><i class="fa-solid fa-plus"></i> Thêm câu</summary>
-                        <div class="pw-type-menu">
-                            @foreach ($questionTypes as $type)
-                                <a href="{{ $createBase }}/{{ $type['slug'] }}">
-                                    <i class="fa-solid {{ $type['icon'] }}"></i>
-                                    <span>
-                                        <strong>{{ $type['label'] }}</strong>
-                                        <small>{{ $type['desc'] }}</small>
-                                    </span>
-                                </a>
-                            @endforeach
-                        </div>
-                    </details>
                 @endif
             </div>
         @endunless
@@ -45,6 +57,8 @@
                 $editUrl = $editRoute
                     ? $editRoute($question)
                     : route('admin.programs.sessions.questions.edit', [$program->id, $session->id, $question->id]);
+                $isLegacyType = in_array((string) $question->question_type, ['word_select', 'image_hotspot', 'image_label_drop'], true);
+                $figmaLabel = $questionParser->resolveFigmaTypeLabel($question->toArray());
             @endphp
             <article class="pw-item" data-id="{{ $question->id }}" draggable="{{ $program->isActive() ? 'true' : 'false' }}">
                 <span class="js-drag pw-grip" title="Kéo để sắp xếp">
@@ -56,14 +70,43 @@
                     <span>Câu</span>
                     <strong>{{ $index + 1 }}</strong>
                 </div>
-                <a href="{{ $editUrl }}" class="pw-item-body">
+                <a
+                    href="{{ $editUrl }}"
+                    class="pw-item-body"
+                    @if ($studioTargetId > 0 && ! $isLegacyType && ! $program->isArchived())
+                        data-ex-open-edit="{{ $question->id }}"
+                        data-scope="{{ $studioScope }}"
+                        data-target-id="{{ $studioTargetId }}"
+                        data-group="{{ $group }}"
+                        data-group-label="{{ $groupLabel }}"
+                        data-target-title="{{ $studioTargetTitle }}"
+                        data-allow-all="{{ $studioAllowAll ? '1' : '0' }}"
+                    @endif
+                >
                     <strong>{{ $preview !== '' ? $preview : 'Chưa nhập nội dung câu hỏi' }}</strong>
                     <div class="pw-pills">
-                        <span class="pw-chip is-ready">{{ $typeLabels[$question->question_type] ?? $question->question_type }}</span>
+                        <span class="pw-chip is-ready">{{ $figmaLabel }}</span>
                     </div>
                 </a>
                 <div class="pw-actions">
-                    <a href="{{ $editUrl }}" class="pw-link-btn">Sửa</a>
+                    @if ($studioTargetId > 0 && ! $isLegacyType && ! $program->isArchived())
+                        <button
+                            type="button"
+                            class="pw-link-btn"
+                            data-ex-open-edit="{{ $question->id }}"
+                            data-scope="{{ $studioScope }}"
+                            data-target-id="{{ $studioTargetId }}"
+                            data-group="{{ $group }}"
+                            data-group-label="{{ $groupLabel }}"
+                            data-target-title="{{ $studioTargetTitle }}"
+                            data-allow-all="{{ $studioAllowAll ? '1' : '0' }}"
+                        >Sửa</button>
+                        <a href="{{ $editUrl }}" class="pw-icon-btn" title="Mở trình soạn nâng cao (RichText)">
+                            <i class="fa-solid fa-up-right-from-square"></i>
+                        </a>
+                    @else
+                        <a href="{{ $editUrl }}" class="pw-link-btn">Sửa</a>
+                    @endif
                 </div>
             </article>
         @empty
@@ -71,7 +114,21 @@
                 <span><i class="fa-solid fa-circle-question"></i></span>
                 <p>Chưa có câu hỏi trong nhóm này.</p>
                 @unless ($program->isArchived())
-                    @if (($group ?? '') === 'quiz')
+                    @if ($studioTargetId > 0)
+                        <button
+                            type="button"
+                            class="op-btn"
+                            data-ex-open-picker
+                            data-scope="{{ $studioScope }}"
+                            data-target-id="{{ $studioTargetId }}"
+                            data-group="{{ $group }}"
+                            data-group-label="{{ $groupLabel }}"
+                            data-target-title="{{ $studioTargetTitle }}"
+                            data-allow-all="{{ $studioAllowAll ? '1' : '0' }}"
+                        >
+                            <i class="fa-solid fa-plus"></i> Thêm câu đầu tiên
+                        </button>
+                    @elseif (($group ?? '') === 'quiz')
                         <a class="op-btn" href="{{ $createBase }}"><i class="fa-solid fa-plus"></i> Thêm câu đầu tiên</a>
                     @endif
                 @endunless
@@ -80,7 +137,21 @@
     </div>
 </section>
 
+@if ($studioTargetId > 0)
+    @include('admin.exercises.partials.studio-drawer')
+@endif
+
 @push('scripts')
+@if ($studioTargetId > 0)
+    <script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=1"></script>
+    <script>
+        window.addEventListener('sn-exercise-studio:closed', function (e) {
+            if (e.detail && e.detail.mutated) {
+                window.location.reload();
+            }
+        });
+    </script>
+@endif
 <script>
     (function () {
         const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');

@@ -3,7 +3,7 @@
     $scoring = app(\App\Services\AssessmentSubmissionService::class);
     $quizQuestions = $questions ?? [];
     $quizAnswerMap = $answerMap ?? [];
-    $answerLabels = ['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'D'];
+    $answerLabels = ['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'D', 'e' => 'E', 'f' => 'F', 'g' => 'G', 'h' => 'H'];
     $teacherReviewMode = ! empty($teacherReviewMode);
     $useAssessmentGradeForm = ! empty($useAssessmentGradeForm);
     $assessmentGradeUrl = (string) ($assessmentGradeUrl ?? '');
@@ -159,21 +159,22 @@
         $isEssayType = $questionType === 'fill'
             || ($questionType === 'listening' && $listeningHasFillItem)
             || ($questionType === 'phat_am' && $phatAmHasFillItem);
-        $isTeacherGradedType = $isEssayType || $questionType === 'word_translate' || ($questionType === 'phat_am' && $hasPhatAmRecording);
+        $isTeacherGradedType = $scoring->questionNeedsTeacherReview($question, $selected);
         $teacherGraded = trim((string) ($answerRow['teacher_graded_at'] ?? '')) !== '';
+        $maxPoints = $scoring->questionPoints($question);
+        $wtAutoScore = $questionType === 'word_translate'
+            ? $parser->scoreWordTranslateSubmission($question, $selected, $maxPoints)
+            : null;
 
         if ($questionType === 'word_translate') {
-            if (! $gameCompleted) {
+            $wtTotalItems = (int) ($wtAutoScore['item_count'] ?? 0);
+            $wtCorrectItems = (int) ($wtAutoScore['correct_count'] ?? 0);
+            if (! $gameCompleted && $wtCorrectItems === 0) {
                 $resultPill = 'Chưa xong';
-            } elseif (! $teacherGraded) {
-                $resultPill = $teacherReviewMode ? 'Chưa chấm' : 'Chờ chấm';
             } else {
-                $wtItemReviews = $parser->decodeWordTranslateItemReview((string) ($answerRow['teacher_comment'] ?? ''));
-                $wtTotalItems = count($parser->decodeWordTranslateData($question)['items'] ?? []);
-                $wtCorrectItems = $parser->countWordTranslateCorrectItems($wtItemReviews);
                 $resultPill = $wtCorrectItems.'/'.max(1, $wtTotalItems).' đúng';
             }
-        } elseif ($questionType === 'phat_am' && $hasPhatAmRecording) {
+        } elseif ($questionType === 'phat_am' && ($phatAmRequireRecording || $hasPhatAmRecording)) {
             if (! $gameCompleted) {
                 $resultPill = 'Chưa ghi âm';
             } elseif (! $teacherGraded) {
@@ -190,13 +191,12 @@
         }
 
         $resultItemState = 'wrong';
-        if ($isTeacherGradedType && ! $teacherGraded && ($questionType !== 'word_translate' || $gameCompleted)) {
+        if ($isTeacherGradedType && ! $teacherGraded) {
             $resultItemState = 'pending';
-        } elseif ($isCorrect) {
+        } elseif ($isCorrect || ($questionType === 'word_translate' && ! empty($wtAutoScore['all_correct']))) {
             $resultItemState = 'correct';
         }
 
-        $maxPoints = $scoring->questionPoints($question);
         $earnedPoints = $scoring->resolveEarnedPoints($question, $answerRow);
         $pointsPill = $earnedPoints !== null
             ? $scoring->formatPoints($earnedPoints).'/'.$scoring->formatPoints($maxPoints).' đ'
@@ -225,7 +225,7 @@
 
         @if ($questionType === 'listening' && is_array($listeningConfig))
             @php
-                $useCompositeGrade = $teacherReviewMode && $useAssessmentGradeForm && $assessmentGradeUrl !== '' && $answerRow !== [] && $listeningQuestions !== [];
+                $useCompositeGrade = $isTeacherGradedType && $teacherReviewMode && $useAssessmentGradeForm && $assessmentGradeUrl !== '' && $answerRow !== [] && $listeningQuestions !== [];
                 $compositeState = ['weights' => [], 'earned' => []];
                 if ($useCompositeGrade || $listeningQuestions !== []) {
                     $compositeState = $parser->resolveCompositeItemGradeState(
@@ -402,45 +402,16 @@
                 $fillBlanksLineGroups = $parser->parseFillBlanksLineGroups((string) ($fillBlanksData['template'] ?? ''));
                 $studentBlanks = is_array($memoryStats) ? ($memoryStats['blanks'] ?? []) : [];
                 $expectedBlanks = $fillBlanksData['answers'] ?? [];
-                $useFillBlanksGrade = $teacherReviewMode && $useAssessmentGradeForm && $assessmentGradeUrl !== '' && $answerRow !== [];
-                $autoBlankMap = $parser->fillBlanksCorrectMap($expectedBlanks, is_array($studentBlanks) ? $studentBlanks : []);
-                $savedBlankReviews = $useFillBlanksGrade
-                    ? $parser->decodeFillBlanksBlankReview((string) ($answerRow['teacher_comment'] ?? ''))
-                    : [];
-                $blankCorrectMap = [];
-                foreach ($expectedBlanks as $blankIndex => $_answer) {
-                    $blankIndex = (int) $blankIndex;
-                    if (isset($savedBlankReviews[$blankIndex]) && array_key_exists('is_correct', $savedBlankReviews[$blankIndex])) {
-                        $blankCorrectMap[$blankIndex] = ! empty($savedBlankReviews[$blankIndex]['is_correct']);
-                    } else {
-                        $blankCorrectMap[$blankIndex] = ! empty($autoBlankMap[$blankIndex]);
-                    }
-                }
-                $fillBlanksFormId = 'assessment_fill_blanks_grade_'.$questionId;
+                $blankAlternatives = is_array($fillBlanksData['alternatives'] ?? null) ? $fillBlanksData['alternatives'] : [];
+                $blankCorrectMap = $parser->fillBlanksCorrectMap(
+                    $expectedBlanks,
+                    is_array($studentBlanks) ? $studentBlanks : [],
+                    $blankAlternatives
+                );
             @endphp
-            @if ($useFillBlanksGrade)
-                <form
-                    method="post"
-                    action="{{ $assessmentGradeUrl }}"
-                    class="assessment-question-grade-form session-fill-blanks-grade-form"
-                    id="{{ $fillBlanksFormId }}"
-                    data-assessment-autosave
-                    data-fill-blanks-live-score
-                    data-max-points="{{ $scoring->formatPoints($maxPoints) }}"
-                    data-blank-count="{{ count($expectedBlanks) }}"
-                    data-saved-earned="{{ $scoring->formatPoints((float) ($scoring->resolveEarnedPoints($question, $answerRow) ?? 0)) }}"
-                    @if ($savedBlankReviews === [] && trim((string) ($answerRow['teacher_graded_at'] ?? '')) === '') data-sync-from-blanks="1" @endif
-                >
-                    @csrf
-                    <input type="hidden" name="grade_mode" value="fill_blanks">
-                    <input type="hidden" name="question_id" value="{{ $questionId }}">
-                    <input type="hidden" name="course_id" value="{{ $assessmentHubCourseId }}">
-                    <input type="hidden" name="assessment_id" value="{{ $assessmentHubAssessmentId }}">
-                    <input type="hidden" name="user_id" value="{{ $assessmentHubUserId }}">
-            @endif
             <div>
                 @if ($gameCompleted)
-                    <p class="teacher-grading-result-summary is-done"><i class="fa-solid fa-circle-check"></i> Đã điền đủ ô{{ $isCorrect ? ' — tất cả đều đúng' : ' — còn ô sai' }}</p>
+                    <p class="teacher-grading-result-summary is-done"><i class="fa-solid fa-circle-check"></i> Đã điền đủ ô{{ $isCorrect ? ' — tất cả đều đúng (tự động chấm)' : ' — còn ô sai (tự động chấm)' }}</p>
                 @else
                     <p class="teacher-grading-result-summary is-pending">Chưa điền đủ các ô trống.</p>
                 @endif
@@ -452,24 +423,10 @@
                         'expectedBlanks' => $expectedBlanks,
                         'displayMode' => 'student',
                         'variant' => 'fill_blanks',
-                        'showBlankGradeMarks' => $useFillBlanksGrade,
+                        'showBlankGradeMarks' => false,
                         'blankCorrectMap' => $blankCorrectMap,
                     ])
                 </div>
-                @if ($useFillBlanksGrade)
-                    @include('teacher.partials.assessment-grade-form', [
-                        'questionId' => $questionId,
-                        'question' => $question,
-                        'answerRow' => $answerRow,
-                        'gradeUrl' => $assessmentGradeUrl,
-                        'hubCourseId' => $assessmentHubCourseId,
-                        'hubAssessmentId' => $assessmentHubAssessmentId,
-                        'hubUserId' => $assessmentHubUserId,
-                        'embedFieldsOnly' => true,
-                        'gradeMode' => 'fill_blanks',
-                        'blankCorrectMap' => $blankCorrectMap,
-                    ])
-                @endif
                 @if ($expectedBlanks !== [])
                     <div class="teacher-grading-essay-block">
                         <div class="teacher-grading-result-label"><i class="fa-solid fa-circle-check"></i> Đáp án đúng</div>
@@ -483,9 +440,6 @@
                     </div>
                 @endif
             </div>
-            @if ($useFillBlanksGrade)
-                </form>
-            @endif
         @elseif ($questionType === 'word_select')
             @php
                 $wordSelectData = $parser->decodeWordSelectData($question);
@@ -523,21 +477,54 @@
                 @endif
             </div>
         @elseif ($questionType === 'word_translate')
-            @if ($teacherReviewMode && $useAssessmentGradeForm && $assessmentGradeUrl !== '')
-                @include('teacher.partials.assessment-word-translate-form', [
-                    'questionId' => $questionId,
-                    'question' => $question,
-                    'answerRow' => $answerRow,
-                    'selectedJson' => $selected,
-                    'gradeUrl' => $assessmentGradeUrl,
-                    'courseId' => $assessmentHubCourseId,
-                    'assessmentId' => $assessmentHubAssessmentId,
-                    'userId' => $assessmentHubUserId,
-                ])
-            @endif
+            @php
+                $wtItems = $parser->decodeWordTranslateData($question)['items'] ?? [];
+                $wtSubmitted = is_array($memoryStats) && is_array($memoryStats['translations'] ?? null)
+                    ? $memoryStats['translations']
+                    : [];
+                $wtCorrectMap = is_array($wtAutoScore['correct_map'] ?? null) ? $wtAutoScore['correct_map'] : [];
+                $wtOkCount = (int) ($wtAutoScore['correct_count'] ?? 0);
+                $wtItemTotal = count($wtItems);
+            @endphp
+            <div>
+                <p class="teacher-grading-result-summary {{ $wtItemTotal > 0 && $wtOkCount === $wtItemTotal ? 'is-done' : 'is-pending' }}">
+                    <i class="fa-solid fa-circle-check"></i>
+                    Hệ thống tự động chấm: <strong>{{ $wtOkCount }}/{{ max(1, $wtItemTotal) }}</strong> từ đúng
+                </p>
+                @if ($wtItems !== [])
+                    <ul class="teacher-assessment-label-list">
+                        @foreach ($wtItems as $wtIdx => $wtRow)
+                            @php
+                                $wtNorm = $parser->normalizeWordTranslateItem(is_array($wtRow) ? $wtRow : []);
+                                $wtSrcType = (string) ($wtNorm['source_type'] ?? 'text');
+                                $wtSrc = trim((string) ($wtNorm['source'] ?? ''));
+                                $wtSrcImg = ($wtSrcType === 'image' && $wtSrc !== '') ? $parser->resolveWordLinkMediaUrl($wtSrc) : '';
+                                $wtExp = trim((string) ($wtNorm['answer'] ?? ''));
+                                $wtStu = trim((string) ($wtSubmitted[(int) $wtIdx] ?? ''));
+                                $wtIsOk = ! empty($wtCorrectMap[(int) $wtIdx]);
+                            @endphp
+                            <li class="is-{{ $wtIsOk ? 'ok' : 'bad' }}">
+                                <strong>
+                                    @if ($wtSrcImg !== '')
+                                        <img src="{{ $wtSrcImg }}" alt="Từ {{ (int) $wtIdx + 1 }}" style="max-height:36px;vertical-align:middle;border-radius:4px">
+                                    @else
+                                        {{ $wtSrc !== '' ? $wtSrc : ('Từ '.((int) $wtIdx + 1)) }}
+                                    @endif
+                                </strong>
+                                <span>
+                                    {{ $wtStu !== '' ? $wtStu : 'Chưa điền' }}
+                                    @if ($wtExp !== '')
+                                        → đáp án: {{ $wtExp }}
+                                    @endif
+                                </span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
         @elseif ($questionType === 'phat_am')
             @php
-                $useCompositeGrade = $teacherReviewMode && $useAssessmentGradeForm && $assessmentGradeUrl !== '' && $answerRow !== [] && $phatAmQuestions !== [];
+                $useCompositeGrade = $isTeacherGradedType && $teacherReviewMode && $useAssessmentGradeForm && $assessmentGradeUrl !== '' && $answerRow !== [] && $phatAmQuestions !== [];
                 $compositeState = ['weights' => [], 'earned' => []];
                 if ($useCompositeGrade || $phatAmQuestions !== []) {
                     $compositeState = $parser->resolveCompositeItemGradeState(
@@ -719,7 +706,7 @@
             </div>
         @else
             <div class="teacher-grading-options">
-                @for ($i = 0; $i < 4; $i++)
+                @for ($i = 0, $choiceCount = max(4, count($options)); $i < $choiceCount && $i < 8; $i++)
                     @php
                         $key = chr(97 + $i);
                         $optText = trim((string) ($options[$i] ?? ''));
@@ -751,11 +738,10 @@
         @endif
 
         @if (
-            $useAssessmentGradeForm
+            $isTeacherGradedType
+            && $useAssessmentGradeForm
             && $assessmentGradeUrl !== ''
             && $answerRow !== []
-            && $questionType !== 'word_translate'
-            && $questionType !== 'fill_blanks'
             && ! ($questionType === 'listening' && $listeningQuestions !== [])
             && ! ($questionType === 'phat_am' && $phatAmQuestions !== [])
         )

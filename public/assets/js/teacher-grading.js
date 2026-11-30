@@ -393,7 +393,7 @@
 
   const isFormReadyForAutoSave = (form) => {
     const kind = form.dataset.gradeKind || "";
-    if (kind === "word_translate" || kind === "composite_fill") {
+    if (kind === "composite_fill") {
       const radioNames = new Set();
       form.querySelectorAll('input[type="radio"]').forEach((r) => {
         if (r.name) radioNames.add(r.name);
@@ -421,10 +421,6 @@
       return subInputs.length > 0 && subInputs.some((inp) => Number.isFinite(parseDecimal(inp.value)));
     }
 
-    if (kind === "fill_blanks") {
-      return form.querySelectorAll("[data-blank-input]").length > 0;
-    }
-
     return true;
   };
 
@@ -441,27 +437,6 @@
     const hiddenTotal = form.querySelector('input[name="points_earned"][data-question-points-input]');
     if (hiddenTotal) {
       hiddenTotal.value = String(Math.round(sum * 100) / 100);
-    }
-  };
-
-  const updateWordTranslateRowPreview = (form, radio) => {
-    const row = radio.closest("tr[data-wt-row]");
-    if (!row) return;
-    const isOk = radio.value === "1";
-    const maxPts = parseDecimal(form.dataset.maxPoints);
-    const totalItems = Number(form.dataset.itemCount || 0);
-    const itemWeight = totalItems > 0 && Number.isFinite(maxPts) ? Math.round((maxPts / totalItems) * 100) / 100 : 0;
-
-    const studentEl = row.querySelector(".sn-tg-wt-student");
-    if (studentEl) {
-      studentEl.classList.toggle("is-correct", isOk);
-      studentEl.classList.toggle("is-wrong", !isOk);
-    }
-
-    const ptsEl = row.querySelector("[data-wt-item-pts]");
-    if (ptsEl) {
-      ptsEl.textContent = `${formatScoreVi(isOk ? itemWeight : 0)} / ${formatScoreVi(itemWeight)}`;
-      ptsEl.classList.toggle("is-zero", !isOk);
     }
   };
 
@@ -645,44 +620,11 @@
       saveForm(form, { applyGeneralComment: true });
     });
 
-    form.addEventListener("click", (event) => {
-      const blankBtn = event.target instanceof Element ? event.target.closest("[data-blank-toggle]") : null;
-      if (!blankBtn || form.dataset.gradeKind !== "fill_blanks") return;
-      event.preventDefault();
-      const idx = blankBtn.getAttribute("data-blank-toggle");
-      const hiddenInput = form.querySelector(`[data-blank-input="${CSS.escape(idx || "")}"]`);
-      if (!hiddenInput) return;
-
-      const nextOk = hiddenInput.value !== "1";
-      hiddenInput.value = nextOk ? "1" : "0";
-      blankBtn.classList.toggle("is-correct", nextOk);
-      blankBtn.classList.toggle("is-wrong", !nextOk);
-      blankBtn.setAttribute("aria-pressed", nextOk ? "true" : "false");
-      form.dataset.dirty = "1";
-
-      // Cập nhật preview điểm tức thì cho câu Điền chỗ trống
-      const totalBlanks = Number(form.dataset.blankCount || 0);
-      const maxPts = parseDecimal(form.dataset.maxPoints);
-      if (totalBlanks > 0 && Number.isFinite(maxPts)) {
-        let okCount = 0;
-        form.querySelectorAll("[data-blank-input]").forEach((inp) => {
-          if (inp.value === "1") okCount += 1;
-        });
-        const earned = Math.round((maxPts * (okCount / totalBlanks)) * 100) / 100;
-        updateScoreBadge(form.dataset.questionId || "", formatScoreVi(earned), computeScoreState(earned, maxPts));
-      }
-
-      scheduleAutoSave(180);
-    });
-
     form.addEventListener("change", (event) => {
       const target = event.target;
       form.dataset.dirty = "1";
 
       if (target instanceof HTMLInputElement && target.type === "radio") {
-        if (form.dataset.gradeKind === "word_translate") {
-          updateWordTranslateRowPreview(form, target);
-        }
         scheduleAutoSave(160);
         return;
       }

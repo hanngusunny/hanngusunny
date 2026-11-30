@@ -31,8 +31,10 @@
             $question = $parser->normalizeQuestionRowForEdit($question);
             $qid = (int) ($question['id'] ?? 0);
             $type = (string) ($question['question_type'] ?? '');
-            $needsGrade = $parser->requiresTeacherGrading($question) || in_array($type, ['word_translate', 'phat_am'], true);
             $row = $answerMap[$qid] ?? null;
+            $selectedStr = is_array($row) ? (string) ($row['selected_answer'] ?? '') : '';
+            $needsGrade = $parser->requiresTeacherGrading($question)
+                || ($type === 'phat_am' && $parser->hasPhatAmRecordingInSubmission($selectedStr));
         @endphp
         @if ($needsGrade && $row)
             <article class="op-panel tc-grade">
@@ -47,19 +49,7 @@
                         @csrf
                         <input type="hidden" name="muc" value="{{ $tab }}">
                         <input type="hidden" name="question_id" value="{{ $qid }}">
-                        @if ($type === 'word_translate')
-                            @php $items = $parser->decodeWordTranslateData($question)['items'] ?? []; @endphp
-                            <input type="hidden" name="grade_mode" value="word_translate">
-                            @foreach ($items as $index => $item)
-                                <label>Từ {{ $index + 1 }}
-                                    <select name="item_grades[{{ $index }}][is_correct]" required>
-                                        <option value="">—</option>
-                                        <option value="1">Đúng</option>
-                                        <option value="0">Sai</option>
-                                    </select>
-                                </label>
-                            @endforeach
-                        @elseif ($parser->hasCompositeFillItems($question))
+                        @if ($parser->hasCompositeFillItems($question))
                             @php
                                 $fillItems = $parser->compositeFillItemsForReview($question);
                                 $fillReviews = $parser->decodeCompositeFillItemReviews((string) ($row['teacher_comment'] ?? ''));

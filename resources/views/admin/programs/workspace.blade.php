@@ -245,6 +245,7 @@
                                     </div>
                                 </a>
                                 <div class="pw-actions">
+                                    <a href="{{ route('admin.exercises.index', ['program' => $program->id, 'mode' => 'session', 'target' => $session->id]) }}" class="pw-link-btn" title="Nhập bài tập 13 dạng chuẩn Figma">Bài tập</a>
                                     <a href="{{ route('admin.programs.sessions.show', [$program->id, $session->id]) }}" class="pw-link-btn">Soạn</a>
                                     @unless ($program->isArchived())
                                         <button type="button" class="pw-icon-btn js-session-edit" title="Sửa buổi"

@@ -5,11 +5,12 @@
     $contextPills = is_array($detail['context_pills'] ?? null) ? $detail['context_pills'] : [];
     $manualQuestions = is_array($detail['manual_questions'] ?? null) ? $detail['manual_questions'] : [];
     $autoQuestions = is_array($detail['auto_questions'] ?? null) ? $detail['auto_questions'] : [];
-    $defaultMode = (string) ($detail['default_mode'] ?? (count($manualQuestions) > 0 ? 'manual' : 'auto'));
     $focusQid = (int) ($detail['focus_question_id'] ?? 0);
 
     $manualCount = count($manualQuestions);
     $autoCount = count($autoQuestions);
+    $autoEarnedDisplay = (string) ($detail['auto_earned_display'] ?? '0');
+    $autoPossibleDisplay = (string) ($detail['auto_possible_display'] ?? '0');
     $pendingManual = (int) ($detail['pending_manual_count'] ?? 0);
     $pendingLabels = is_array($detail['pending_manual_labels'] ?? null) ? $detail['pending_manual_labels'] : [];
     $source = (string) ($detail['source'] ?? 'session');
@@ -17,9 +18,8 @@
     $isDraft = ! empty($detail['is_draft']);
     $allowRetake = ! empty($detail['allow_retake']);
 
-    // Xác định câu đang mở mặc định trong từng tab
+    // Xác định câu chấm tay đang mở mặc định
     $defaultManualIdx = 0;
-    $defaultAutoIdx = 0;
     foreach ($manualQuestions as $i => $mq) {
         if ($focusQid > 0 && (int) ($mq['question_id'] ?? 0) === $focusQid) {
             $defaultManualIdx = $i;
@@ -30,18 +30,12 @@
             break;
         }
     }
-    foreach ($autoQuestions as $i => $aq) {
-        if ($focusQid > 0 && (int) ($aq['question_id'] ?? 0) === $focusQid) {
-            $defaultAutoIdx = $i;
-            break;
-        }
-    }
 @endphp
 
 <div
     class="sn-tg-edit-shell"
     id="snTgGradingWorkspace"
-    data-default-mode="{{ $defaultMode }}"
+    data-default-mode="manual"
     data-source="{{ $source }}"
     data-view-url="{{ (string) ($detail['view_url'] ?? '') }}"
     data-pending-manual="{{ $pendingManual }}"
@@ -101,32 +95,24 @@
         </div>
     </div>
 
-    {{-- Cụm 2 tab: Chấm tay & Tự động (#909:122578) --}}
+    {{-- Chỉ hiển thị phần câu hỏi giáo viên chấm tay; các dạng 01–09 do hệ thống tự động chấm --}}
     <div class="sn-tg-mode-row">
-        <div class="sn-tg-tabs" role="tablist" aria-label="Chế độ chấm câu hỏi">
-            <button
-                type="button"
-                class="sn-tg-tab{{ $defaultMode === 'manual' ? ' is-active' : '' }}"
-                data-grade-tab="manual"
-                role="tab"
-                aria-selected="{{ $defaultMode === 'manual' ? 'true' : 'false' }}"
-            >Chấm tay ({{ $manualCount }})</button>
-            <button
-                type="button"
-                class="sn-tg-tab{{ $defaultMode === 'auto' ? ' is-active' : '' }}"
-                data-grade-tab="auto"
-                role="tab"
-                aria-selected="{{ $defaultMode === 'auto' ? 'true' : 'false' }}"
-            >Tự động ({{ $autoCount }})</button>
+        <div class="sn-tg-tabs" role="tablist" aria-label="Câu hỏi giáo viên chấm">
+            <span class="sn-tg-tab is-active" role="tab" aria-selected="true">Giáo viên chấm ({{ $manualCount }})</span>
         </div>
+        @if ($autoCount > 0)
+            <span class="sn-tg-auto-summary-note">
+                Hệ thống đã tự động chấm {{ $autoCount }} câu · <strong>{{ $autoEarnedDisplay }} / {{ $autoPossibleDisplay }} điểm</strong>
+            </span>
+        @endif
     </div>
 
-    {{-- Khối Tab: Chấm tay (#909:123422) --}}
-    <div class="sn-tg-mode-pane" data-grade-pane="manual" @if ($defaultMode !== 'manual') hidden @endif>
+    {{-- Khối câu hỏi giáo viên chấm tay (#909:123422) --}}
+    <div class="sn-tg-mode-pane" data-grade-pane="manual">
         @if ($manualCount === 0)
             <div class="sn-tg-empty">
-                <strong class="sn-tg-empty-title">Bài này không có câu chấm tay</strong>
-                <p class="sn-tg-empty-desc">Tất cả câu hỏi đều thuộc nhóm chấm tự động. Chuyển sang tab Tự động để xem chi tiết.</p>
+                <strong class="sn-tg-empty-title">Bài này không có câu giáo viên cần chấm</strong>
+                <p class="sn-tg-empty-desc">Toàn bộ câu hỏi thuộc nhóm hệ thống tự động chấm và đã được chấm điểm ngay khi học sinh nộp bài.</p>
             </div>
         @else
             <div class="sn-tg-qnav-card">
@@ -171,63 +157,6 @@
                         'entry' => $mq,
                         'detail' => $detail,
                         'interactive' => true,
-                        'activeTab' => $activeTab,
-                    ])
-                </article>
-            @endforeach
-        @endif
-    </div>
-
-    {{-- Khối Tab: Tự động (#909:122552) --}}
-    <div class="sn-tg-mode-pane" data-grade-pane="auto" @if ($defaultMode !== 'auto') hidden @endif>
-        @if ($autoCount === 0)
-            <div class="sn-tg-empty">
-                <strong class="sn-tg-empty-title">Bài này không có câu chấm tự động</strong>
-                <p class="sn-tg-empty-desc">Tất cả câu hỏi đều cần giáo viên chấm tay.</p>
-            </div>
-        @else
-            <div class="sn-tg-qnav-card">
-                <span class="sn-tg-qnav-label">Câu hỏi</span>
-                <div class="sn-tg-qnav-list" role="tablist">
-                    @foreach ($autoQuestions as $aIdx => $aq)
-                        <button
-                            type="button"
-                            class="sn-tg-qnum{{ $aIdx === $defaultAutoIdx ? ' is-active' : ' is-graded' }}"
-                            data-qnav-btn="auto"
-                            data-qnav-index="{{ $aIdx }}"
-                            data-qnav-qid="{{ (int) ($aq['question_id'] ?? 0) }}"
-                            role="tab"
-                            aria-selected="{{ $aIdx === $defaultAutoIdx ? 'true' : 'false' }}"
-                        >{{ $aq['label'] ?? ($aIdx + 1) }}</button>
-                    @endforeach
-                </div>
-            </div>
-
-            @foreach ($autoQuestions as $aIdx => $aq)
-                <article
-                    class="sn-tg-qcard"
-                    data-qcard="auto"
-                    data-qcard-index="{{ $aIdx }}"
-                    data-qcard-qid="{{ (int) ($aq['question_id'] ?? 0) }}"
-                    @if ($aIdx !== $defaultAutoIdx) hidden @endif
-                >
-                    <header class="sn-tg-qcard-head">
-                        <span class="sn-tg-qbadge">Câu {{ $aq['label'] ?? ($aIdx + 1) }}</span>
-                        <strong class="sn-tg-qtype">{{ $aq['question_type_label'] ?? 'Trắc nghiệm' }}</strong>
-                        <span class="sn-tg-qhead-spacer"></span>
-                        <div class="sn-tg-qscore-wrap">
-                            <span
-                                class="sn-tg-qscore-box is-{{ (string) ($aq['score_state'] ?? 'full') }}"
-                                data-qscore-box="{{ (int) ($aq['question_id'] ?? 0) }}"
-                            >{{ $aq['earned_points_display'] ?? '0' }}</span>
-                            <span class="sn-tg-qscore-max">/ {{ $aq['max_points_display'] ?? '0' }} điểm</span>
-                        </div>
-                    </header>
-
-                    @include('teacher.partials.grading-question-body', [
-                        'entry' => $aq,
-                        'detail' => $detail,
-                        'interactive' => ($aq['question_type'] ?? '') === 'fill_blanks',
                         'activeTab' => $activeTab,
                     ])
                 </article>

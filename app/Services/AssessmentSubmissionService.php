@@ -57,10 +57,6 @@ class AssessmentSubmissionService
     {
         $questionType = $this->normalizeType($questionType);
 
-        if ($questionType === 'word_translate') {
-            return true;
-        }
-
         if ($questionType !== 'phat_am' || trim($rawSelected) === '') {
             return false;
         }
@@ -75,12 +71,14 @@ class AssessmentSubmissionService
     {
         $questionType = $this->normalizeType((string) ($question['question_type'] ?? ''));
 
-        if ($this->needsManualGrading($questionType) || $questionType === 'word_translate') {
+        if ($this->needsManualGrading($questionType)) {
             return true;
         }
 
-        if ($this->isPendingTeacherGrade($questionType, $rawSelected)) {
-            return true;
+        if ($questionType === 'phat_am') {
+            if ($this->parser->phatAmRequiresRecording($question) || $this->isPendingTeacherGrade($questionType, $rawSelected)) {
+                return true;
+            }
         }
 
         return $this->parser->hasCompositeFillItems($question);
@@ -90,7 +88,7 @@ class AssessmentSubmissionService
     {
         $questionType = $this->normalizeType($questionType);
 
-        if ($this->needsManualGrading($questionType) || $questionType === 'word_translate') {
+        if ($this->needsManualGrading($questionType)) {
             return false;
         }
 
@@ -331,19 +329,24 @@ class AssessmentSubmissionService
             return (float) ($this->parser->scoreFillBlanksSubmission($question, $raw, $maxPoints)['earned'] ?? 0);
         }
 
+        if ($questionType === 'word_translate') {
+            return (float) ($this->parser->scoreWordTranslateSubmission($question, $raw, $maxPoints)['earned'] ?? 0);
+        }
+
         return ! empty($answerRow['is_correct']) ? $maxPoints : 0.0;
     }
 
     /**
      * @param  list<array<string, mixed>>  $questions
      * @param  array<int, array<string, mixed>>  $answerMap
-     * @return array{correct: int, total: int, essay_count: int, score: int, points_earned: float, points_possible: float, pending_manual: int}
+     * @return array{correct: int, total: int, essay_count: int, manual_total: int, score: int, points_earned: float, points_possible: float, pending_manual: int}
      */
     public function buildResult(array $questions, array $answerMap): array
     {
         $correct = 0;
         $choiceTotal = 0;
         $essayCount = 0;
+        $manualTotal = 0;
         $pointsEarned = 0.0;
         $pointsPossible = 0.0;
         $pendingManual = 0;
@@ -358,6 +361,7 @@ class AssessmentSubmissionService
             $rawSelected = (string) ($answerRow['selected_answer'] ?? $answerRow['answer_text'] ?? '');
 
             if ($this->questionNeedsTeacherReview($question, $rawSelected)) {
+                ++$manualTotal;
                 if (trim((string) ($answerRow['answer_text'] ?? '')) !== '' || trim((string) ($answerRow['selected_answer'] ?? '')) !== '') {
                     ++$essayCount;
                 }
@@ -391,6 +395,7 @@ class AssessmentSubmissionService
             'correct' => $correct,
             'total' => $choiceTotal,
             'essay_count' => $essayCount,
+            'manual_total' => $manualTotal,
             'score' => $pointsPossible > 0 ? (int) round(($pointsEarned / $pointsPossible) * 100) : 100,
             'points_earned' => $pointsEarned,
             'points_possible' => $pointsPossible,
@@ -414,8 +419,8 @@ class AssessmentSubmissionService
                 'question_id' => $questionId,
                 'selected_answer' => null,
                 'answer_text' => $rawSelected,
-                'is_correct' => ! empty($graded['is_correct']) ? 1 : 0,
-                'points_earned' => ! empty($graded['is_correct']) ? $maxPoints : null,
+                'is_correct' => 0,
+                'points_earned' => null,
             ];
         }
 
@@ -443,6 +448,18 @@ class AssessmentSubmissionService
 
         if ($questionType === 'fill_blanks') {
             $score = $this->parser->scoreFillBlanksSubmission($question, $rawSelected, $maxPoints);
+
+            return [
+                'question_id' => $questionId,
+                'selected_answer' => $graded['selected_answer'],
+                'answer_text' => null,
+                'is_correct' => ! empty($score['all_correct']) ? 1 : 0,
+                'points_earned' => $score['earned'],
+            ];
+        }
+
+        if ($questionType === 'word_translate') {
+            $score = $this->parser->scoreWordTranslateSubmission($question, $rawSelected, $maxPoints);
 
             return [
                 'question_id' => $questionId,
@@ -552,10 +569,19 @@ class AssessmentSubmissionService
             }
 
             CourseAssessmentRetake::revoke($assessmentId, $userId);
-            CourseAssessmentSubmission::markSubmitted($assessmentId, $userId);
             app(AssessmentDraftService::class)->clear($assessmentId, $userId);
 
-            return $this->buildResult($questions, CourseAssessmentAnswer::mapForUser($assessmentId, $userId));
+            $result = $this->buildResult($questions, CourseAssessmentAnswer::mapForUser($assessmentId, $userId));
+
+            // Nếu toàn bộ bài thi thuộc nhóm hệ thống tự động chấm (0 câu giáo viên chấm),
+            // đánh dấu đã chấm ngay khi học viên nộp bài để học viên thấy điểm và không treo chờ giáo viên.
+            if ((int) ($result['pending_manual'] ?? 0) === 0 && (int) ($result['manual_total'] ?? 0) === 0) {
+                CourseAssessmentSubmission::markGraded($assessmentId, $userId, 0);
+            } else {
+                CourseAssessmentSubmission::markSubmitted($assessmentId, $userId);
+            }
+
+            return $result;
         });
     }
 

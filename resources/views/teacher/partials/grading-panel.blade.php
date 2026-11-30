@@ -207,18 +207,13 @@
             @endif
 
             @if ($isWordTranslate)
-                @include('teacher.partials.grading-word-translate', [
-                    'questionId' => $questionId,
-                    'question' => [
-                        'question_type' => $questionType,
-                        'options_json' => (string) ($item['options_json'] ?? ''),
-                    ],
-                    'answerRow' => $answerRow,
-                    'selectedJson' => $selected,
-                    'courseId' => $courseId,
-                    'activeTab' => $activeTab,
-                    'selectedKey' => $selectedKey,
-                ])
+                @php
+                    $wtScore = $parser->scoreWordTranslateSubmission($questionRow, $selected, 100.0);
+                @endphp
+                <div class="teacher-grading-result-summary is-done">
+                    <i class="fa-solid fa-circle-check"></i>
+                    Câu dịch từ thuộc nhóm hệ thống tự động chấm: <strong>{{ (int) ($wtScore['correct_count'] ?? 0) }}/{{ max(1, (int) ($wtScore['item_count'] ?? 0)) }}</strong> từ đúng.
+                </div>
             @elseif ($hasCompositeFill)
                 @include('teacher.partials.grading-composite-fill', [
                     'questionId' => $questionId,

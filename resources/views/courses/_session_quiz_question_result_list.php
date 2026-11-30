@@ -186,22 +186,21 @@
                     || ($questionType === 'listening' && $listeningHasFillItem)
                     || ($questionType === 'phat_am' && $phatAmHasFillItem);
                 $isTeacherGradedType = $isEssayType
-                    || $questionType === 'word_translate'
-                    || ($questionType === 'phat_am' && $hasPhatAmRecording);
+                    || ($questionType === 'phat_am' && ($phatAmRequireRecording || $hasPhatAmRecording));
                 $teacherGraded = trim((string) ($answerRow['teacher_graded_at'] ?? '')) !== '';
+                $wtAutoScore = $questionType === 'word_translate'
+                    ? $questionPairModel->scoreWordTranslateSubmission($question, $selected, 1.0)
+                    : null;
 
                 if ($questionType === 'word_translate') {
-                    if (! $gameCompleted) {
+                    $wtTotalItems   = (int) ($wtAutoScore['item_count'] ?? 0);
+                    $wtCorrectItems = (int) ($wtAutoScore['correct_count'] ?? 0);
+                    if (! $gameCompleted && $wtCorrectItems === 0) {
                         $resultPill = 'Chưa xong';
-                    } elseif (! $teacherGraded) {
-                        $resultPill = $teacherReviewMode ? 'Chưa chấm' : 'Chờ chấm';
                     } else {
-                        $wtItemReviews = $questionPairModel->decodeWordTranslateItemReview((string) ($answerRow['teacher_comment'] ?? ''));
-                        $wtTotalItems  = count($questionPairModel->decodeWordTranslateData($question)['items'] ?? []);
-                        $wtCorrectItems = $questionPairModel->countWordTranslateCorrectItems($wtItemReviews);
                         $resultPill = $wtCorrectItems . '/' . max(1, $wtTotalItems) . ' đúng';
                     }
-                } elseif ($questionType === 'phat_am' && $hasPhatAmRecording) {
+                } elseif ($questionType === 'phat_am' && ($phatAmRequireRecording || $hasPhatAmRecording)) {
                     if (! $gameCompleted) {
                         $resultPill = 'Chưa ghi âm';
                     } elseif (! $teacherGraded) {
@@ -220,9 +219,9 @@
                 }
 
                 $resultItemState = 'wrong';
-                if ($isTeacherGradedType && ! $teacherGraded && ($questionType !== 'word_translate' || $gameCompleted)) {
+                if ($isTeacherGradedType && ! $teacherGraded) {
                     $resultItemState = 'pending';
-                } elseif ($isCorrect) {
+                } elseif ($isCorrect || ($questionType === 'word_translate' && ! empty($wtAutoScore['all_correct']))) {
                     $resultItemState = 'correct';
                 }
               ?>
@@ -554,50 +553,13 @@
                     $fillBlanksLineGroups = $questionPairModel->parseFillBlanksLineGroups((string) ($fillBlanksData['template'] ?? ''));
                     $studentBlanks = is_array($memoryStats) ? ($memoryStats['blanks'] ?? []) : [];
                     $expectedBlanks = $fillBlanksData['answers'] ?? [];
-                    $useFillBlanksGrade = $teacherReviewMode
-                        && $useAssessmentGradeForm
-                        && $assessmentGradeUrl !== ''
-                        && $answerRow !== [];
-                    $autoBlankMap = $questionPairModel->fillBlanksCorrectMap($expectedBlanks, is_array($studentBlanks) ? $studentBlanks : []);
-                    $savedBlankReviews = $useFillBlanksGrade
-                        ? $questionPairModel->decodeFillBlanksBlankReview((string) ($answerRow['teacher_comment'] ?? ''))
-                        : [];
-                    $blankCorrectMap = [];
-                    foreach ($expectedBlanks as $blankIndex => $_answer) {
-                        $blankIndex = (int) $blankIndex;
-                        if (isset($savedBlankReviews[$blankIndex]) && array_key_exists('is_correct', $savedBlankReviews[$blankIndex])) {
-                            $blankCorrectMap[$blankIndex] = ! empty($savedBlankReviews[$blankIndex]['is_correct']);
-                        } else {
-                            $blankCorrectMap[$blankIndex] = ! empty($autoBlankMap[$blankIndex]);
-                        }
-                    }
-                    $fillBlanksFormId = 'assessment_fill_blanks_grade_' . $questionId;
-                    if ($useFillBlanksGrade && $answerModel === null) {
-                        $answerModel = model(\App\Models\CourseAssessmentAnswerModel::class);
-                    }
+                    $blankAlternatives = is_array($fillBlanksData['alternatives'] ?? null) ? $fillBlanksData['alternatives'] : [];
+                    $blankCorrectMap = $questionPairModel->fillBlanksCorrectMap(
+                        $expectedBlanks,
+                        is_array($studentBlanks) ? $studentBlanks : [],
+                        $blankAlternatives
+                    );
                   ?>
-                  <?php if ($useFillBlanksGrade): ?>
-                  <form
-                    method="post"
-                    action="<?= esc($assessmentGradeUrl) ?>"
-                    class="assessment-question-grade-form session-fill-blanks-grade-form"
-                    id="<?= esc($fillBlanksFormId) ?>"
-                    data-assessment-autosave
-                    data-fill-blanks-live-score
-                    data-max-points="<?= esc($answerModel->formatPoints($answerModel->questionPoints($question))) ?>"
-                    data-blank-count="<?= esc((string) count($expectedBlanks)) ?>"
-                    data-saved-earned="<?= esc($answerModel->formatPoints((float) ($answerModel->resolveEarnedPoints($question, $answerRow) ?? 0))) ?>"
-                    <?= $savedBlankReviews === [] && trim((string) ($answerRow['teacher_graded_at'] ?? '')) === '' ? 'data-sync-from-blanks="1"' : '' ?>
-                  >
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="grade_mode" value="fill_blanks">
-                    <input type="hidden" name="question_id" value="<?= esc((string) $questionId) ?>">
-                    <?php if ($assessmentHubCourseId > 0): ?>
-                      <input type="hidden" name="course_id" value="<?= esc((string) $assessmentHubCourseId) ?>">
-                      <input type="hidden" name="assessment_id" value="<?= esc((string) $assessmentHubAssessmentId) ?>">
-                      <input type="hidden" name="user_id" value="<?= esc((string) $assessmentHubUserId) ?>">
-                    <?php endif ?>
-                  <?php endif ?>
                   <div class="session-fill-blanks-result">
                     <?php if ($gameCompleted): ?>
                       <p class="session-memory-result-summary">
@@ -620,24 +582,10 @@
                           'expectedBlanks'      => $expectedBlanks,
                           'displayMode'         => 'student',
                           'variant'             => 'fill_blanks',
-                          'showBlankGradeMarks' => $useFillBlanksGrade,
+                          'showBlankGradeMarks' => false,
                           'blankCorrectMap'     => $blankCorrectMap,
                       ]) ?>
                     </div>
-                    <?php if ($useFillBlanksGrade): ?>
-                      <?= view('courses/_assessment_question_grade_form', [
-                          'questionId'         => $questionId,
-                          'question'           => $question,
-                          'answerRow'          => $answerRow,
-                          'gradeUrl'           => $assessmentGradeUrl,
-                          'hubCourseId'        => $assessmentHubCourseId,
-                          'hubAssessmentId'    => $assessmentHubAssessmentId,
-                          'hubUserId'          => $assessmentHubUserId,
-                          'embedFieldsOnly'    => true,
-                          'gradeMode'          => 'fill_blanks',
-                          'blankCorrectMap'    => $blankCorrectMap,
-                      ]) ?>
-                    <?php endif ?>
                     <?php if ($expectedBlanks !== []): ?>
                       <div class="session-fill-blanks-result-block session-fill-blanks-result-block--model">
                         <span class="session-fill-blanks-result-label"><i class="bi bi-check2-circle"></i> Đáp án đúng</span>
@@ -651,9 +599,6 @@
                       </div>
                     <?php endif ?>
                   </div>
-                  <?php if ($useFillBlanksGrade): ?>
-                  </form>
-                  <?php endif ?>
                 <?php elseif ($questionType === 'word_select'): ?>
                   <?php
                     $wordSelectData = $questionPairModel->decodeWordSelectData($question);
@@ -702,46 +647,22 @@
                   <?php
                     $wordTranslateData = $questionPairModel->decodeWordTranslateData($question);
                     $wordTranslateItems = $wordTranslateData['items'] ?? [];
-                    $wordTranslateColumns = (int) ($wordTranslateData['columns'] ?? 1);
-                    $wordTranslateLayout = (string) ($wordTranslateData['layout'] ?? 'vertical');
                     $studentTranslations = is_array($memoryStats) ? ($memoryStats['translations'] ?? []) : [];
-                    $wordTranslateItemReviews = $questionPairModel->decodeWordTranslateItemReview((string) ($answerRow['teacher_comment'] ?? ''));
-                    $wordTranslateCorrectCount = $questionPairModel->countWordTranslateCorrectItems($wordTranslateItemReviews);
-                    $wordTranslateResultGridClass = 'session-word-translate-result-grid';
-                    $wordTranslateResultGridClass .= $wordTranslateColumns === 2 ? ' session-word-translate-result-grid--cols-2' : '';
-                    $wordTranslateResultGridClass .= $wordTranslateLayout === 'horizontal'
-                        ? ' session-word-translate-result-grid--horizontal'
-                        : ' session-word-translate-result-grid--vertical';
-                    $useAssessmentWordTranslateGrade = $teacherReviewMode
-                        && $useAssessmentGradeForm
-                        && $assessmentGradeUrl !== '';
+                    $wtCorrectMap = is_array($wtAutoScore['correct_map'] ?? null) ? $wtAutoScore['correct_map'] : [];
+                    $wordTranslateCorrectCount = (int) ($wtAutoScore['correct_count'] ?? 0);
+                    $wordTranslateItemTotal = count($wordTranslateItems);
                   ?>
-                  <?php if ($useAssessmentWordTranslateGrade): ?>
-                    <?= view('courses/_teacher_word_translate_grade_form', [
-                      'questionId'    => $questionId,
-                      'question'      => $question,
-                      'answerRow'     => $answerRow,
-                      'selectedJson'  => $selected,
-                      'gradeUrl'      => $assessmentGradeUrl,
-                      'formMode'      => 'assessment_hub',
-                      'courseId'      => $assessmentHubCourseId,
-                      'assessmentId'  => $assessmentHubAssessmentId,
-                      'userId'        => $assessmentHubUserId,
-                    ]) ?>
-                  <?php else: ?>
                   <div class="session-word-translate-result">
                     <?php if ($gameCompleted): ?>
                       <p class="session-memory-result-summary">
                         <i class="bi bi-check-circle-fill"></i>
                         <?= $teacherReviewMode ? 'Học viên đã dịch đủ' : 'Bạn đã dịch đủ' ?> <strong><?= esc((string) count($studentTranslations)) ?></strong> từ
-                        <?php if ($teacherGraded): ?>
-                          — giáo viên chấm: <strong><?= esc((string) $wordTranslateCorrectCount) ?>/<?= esc((string) count($wordTranslateItems)) ?> đúng</strong>
-                        <?php else: ?>
-                          — <strong>đang chờ giáo viên chấm</strong>
-                        <?php endif ?>
+                        — hệ thống tự động chấm: <strong><?= esc((string) $wordTranslateCorrectCount) ?>/<?= esc((string) max(1, $wordTranslateItemTotal)) ?> đúng</strong>
                       </p>
                     <?php else: ?>
-                      <p class="session-memory-result-summary session-memory-result-summary--pending">Chưa dịch đủ các từ.</p>
+                      <p class="session-memory-result-summary session-memory-result-summary--pending">
+                        Chưa dịch đủ các từ — hệ thống tự động chấm: <strong><?= esc((string) $wordTranslateCorrectCount) ?>/<?= esc((string) max(1, $wordTranslateItemTotal)) ?> đúng</strong>
+                      </p>
                     <?php endif ?>
 
                     <div class="session-word-translate-result-list session-word-translate-result-list--review">
@@ -755,20 +676,11 @@
                               : '';
                           $expectedAnswer = trim((string) ($normalizedItem['answer'] ?? ''));
                           $studentValue = trim((string) ($studentTranslations[(int) $itemIndex] ?? ''));
-                          $itemReview = $wordTranslateItemReviews[(int) $itemIndex] ?? null;
-                          $itemMarkedCorrect = is_array($itemReview) && ! empty($itemReview['is_correct']);
-                          $itemTeacherComment = is_array($itemReview) ? trim((string) ($itemReview['comment'] ?? '')) : '';
+                          $itemMarkedCorrect = ! empty($wtCorrectMap[(int) $itemIndex]);
                           $valueClass = $studentValue === ''
                               ? 'session-word-translate-result-value session-word-translate-result-value--empty'
-                              : ($teacherGraded
-                                  ? 'session-word-translate-result-value session-word-translate-result-value--' . ($itemMarkedCorrect ? 'correct' : 'wrong')
-                                  : 'session-word-translate-result-value session-word-translate-result-value--submitted');
-                          $itemCardClass = 'session-word-translate-review-item';
-                          if ($teacherGraded && $studentValue !== '') {
-                              $itemCardClass .= $itemMarkedCorrect
-                                  ? ' session-word-translate-review-item--correct'
-                                  : ' session-word-translate-review-item--wrong';
-                          }
+                              : 'session-word-translate-result-value session-word-translate-result-value--' . ($itemMarkedCorrect ? 'correct' : 'wrong');
+                          $itemCardClass = 'session-word-translate-review-item session-word-translate-review-item--' . ($itemMarkedCorrect ? 'correct' : 'wrong');
                         ?>
                         <article class="<?= esc($itemCardClass) ?>">
                           <div class="session-word-translate-review-item-head">
@@ -780,27 +692,19 @@
                                 <strong><?= esc($sourceText !== '' ? $sourceText : '…') ?></strong>
                               <?php endif ?>
                             </div>
-                            <?php if ($teacherGraded && $studentValue !== ''): ?>
-                              <span class="session-word-translate-review-item-pill session-word-translate-review-item-pill--<?= $itemMarkedCorrect ? 'correct' : 'wrong' ?>">
-                                <?= $itemMarkedCorrect ? 'Đúng' : 'Sai' ?>
-                              </span>
-                            <?php endif ?>
+                            <span class="session-word-translate-review-item-pill session-word-translate-review-item-pill--<?= $itemMarkedCorrect ? 'correct' : 'wrong' ?>">
+                              <?= $itemMarkedCorrect ? 'Đúng' : 'Sai' ?>
+                            </span>
                           </div>
                           <div class="session-word-translate-review-item-body">
                             <div class="session-word-translate-review-field">
                               <span class="session-word-translate-result-label"><i class="bi bi-pencil-square"></i> <?= $teacherReviewMode ? 'Học viên dịch' : 'Bạn dịch' ?></span>
                               <span class="<?= esc($valueClass) ?>"><?= $studentValue !== '' ? esc($studentValue) : '…' ?></span>
                             </div>
-                            <?php if ($teacherGraded && $expectedAnswer !== ''): ?>
+                            <?php if ($expectedAnswer !== ''): ?>
                               <div class="session-word-translate-review-field session-word-translate-review-field--model">
-                                <span class="session-word-translate-result-label"><i class="bi bi-check2-circle"></i> Đáp án mẫu</span>
+                                <span class="session-word-translate-result-label"><i class="bi bi-check2-circle"></i> Đáp án đúng</span>
                                 <span class="session-word-translate-result-value session-word-translate-result-value--model"><?= esc($expectedAnswer) ?></span>
-                              </div>
-                            <?php endif ?>
-                            <?php if ($teacherGraded && \App\Support\HtmlContent::has($itemTeacherComment)): ?>
-                              <div class="session-word-translate-review-field session-word-translate-review-field--note">
-                                <span class="session-word-translate-result-label"><i class="bi bi-chat-left-text"></i> Nhận xét giáo viên</span>
-                                <div class="session-word-translate-review-comment course-rich-content"><?= sessionQuizRenderRichHtml($itemTeacherComment, $richTextModel) ?></div>
                               </div>
                             <?php endif ?>
                           </div>
@@ -808,18 +712,6 @@
                       <?php endforeach ?>
                     </div>
                   </div>
-                  <?php if ($teacherReviewMode && $teacherEssayGradeUrl !== '' && ! $useAssessmentGradeForm): ?>
-                    <?= view('courses/_teacher_word_translate_grade_form', [
-                      'questionId'   => $questionId,
-                      'question'     => $question,
-                      'answerRow'    => $answerRow,
-                      'selectedJson' => $selected,
-                      'gradeUrl'     => $teacherEssayGradeUrl,
-                      'returnMuc'    => $teacherEssayGradeMuc,
-                      'formMode'     => 'student_panel',
-                    ]) ?>
-                  <?php endif ?>
-                  <?php endif ?>
                 <?php elseif ($questionType === 'phat_am'): ?>
                   <?php
                     if ($useAssessmentGradeForm && $answerModel === null) {
@@ -1132,7 +1024,7 @@
                 </div>
                 <?php else: ?>
                 <div class="session-quiz-options session-quiz-options--result">
-                  <?php for ($i = 0; $i < 4; $i++): ?>
+                  <?php for ($i = 0, $choiceCount = max(4, count($options)); $i < $choiceCount && $i < 8; $i++): ?>
                     <?php
                       $key = chr(97 + $i);
                       $label = $answerLabels[$key] ?? strtoupper($key);
@@ -1178,7 +1070,7 @@
                   </div>
                 <?php endif ?>
 
-                <?php if ($useAssessmentGradeForm && $assessmentGradeUrl !== '' && $answerRow !== [] && $questionType !== 'word_translate' && $questionType !== 'fill_blanks' && ! ($questionType === 'listening' && count($listeningQuestions) > 1) && ! ($questionType === 'phat_am' && count($phatAmQuestions) > 1)): ?>
+                <?php if ($isTeacherGradedType && $useAssessmentGradeForm && $assessmentGradeUrl !== '' && $answerRow !== [] && ! ($questionType === 'listening' && count($listeningQuestions) > 1) && ! ($questionType === 'phat_am' && count($phatAmQuestions) > 1)): ?>
                   <?= view('courses/_assessment_question_grade_form', [
                       'questionId'      => $questionId,
                       'question'        => $question,

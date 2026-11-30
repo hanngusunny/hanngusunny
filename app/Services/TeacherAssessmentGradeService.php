@@ -91,6 +91,17 @@ class TeacherAssessmentGradeService
             $submission['is_graded'] = false;
         }
 
+        $isPureAutoGraded = $hasSubmitted
+            && ! $allowRetake
+            && is_array($result)
+            && (int) ($result['manual_total'] ?? 1) === 0
+            && (int) ($result['pending_manual'] ?? 0) === 0;
+
+        if ($submission !== null && $isPureAutoGraded) {
+            $submission['grading_status'] = 'graded';
+            $submission['is_graded'] = true;
+        }
+
         $user = $member->user;
 
         return [
@@ -111,7 +122,7 @@ class TeacherAssessmentGradeService
             'allowRetake' => $allowRetake,
             'result' => $result,
             'submission' => $submission,
-            'isGraded' => ! empty($submission['is_graded']) && ! $allowRetake,
+            'isGraded' => (! empty($submission['is_graded']) || $isPureAutoGraded) && ! $allowRetake,
         ];
     }
 
@@ -130,43 +141,10 @@ class TeacherAssessmentGradeService
     ): array {
         $questionId = max(0, $questionId);
 
-        if ($gradeMode === 'word_translate') {
-            $error = $this->gradeStudentWordTranslate($courseId, $assessmentId, $userId, $questionId, $itemGrades);
+        if (in_array($gradeMode, ['word_translate', 'fill_blanks'], true)) {
+            $autoMsg = 'Câu hỏi này thuộc nhóm hệ thống tự động chấm, giáo viên không cần chấm.';
 
-            if ($error !== null) {
-                return $this->gradeOutcome(false, $error, $error, $questionId);
-            }
-
-            return $this->gradeOutcome(
-                true,
-                null,
-                'Đã lưu chấm bài dịch từ.',
-                $questionId,
-                $this->gradeSnapshot($courseId, $assessmentId, $userId, $questionId)
-            );
-        }
-
-        if ($gradeMode === 'fill_blanks') {
-            $error = $this->gradeStudentFillBlanks(
-                $courseId,
-                $assessmentId,
-                $userId,
-                $questionId,
-                $itemGrades,
-                $pointsRaw
-            );
-
-            if ($error !== null) {
-                return $this->gradeOutcome(false, $error, $error, $questionId);
-            }
-
-            return $this->gradeOutcome(
-                true,
-                null,
-                'Đã lưu chấm chỗ trống.',
-                $questionId,
-                $this->gradeSnapshot($courseId, $assessmentId, $userId, $questionId)
-            );
+            return $this->gradeOutcome(false, $autoMsg, $autoMsg, $questionId);
         }
 
         if ($gradeMode === 'composite_items') {
@@ -451,6 +429,11 @@ class TeacherAssessmentGradeService
 
         if ($answer === null) {
             return 'Không thể lưu điểm. Học viên có thể chưa trả lời câu này.';
+        }
+
+        $rawSelected = (string) ($answer->selected_answer ?? $answer->answer_text ?? '');
+        if (! $this->scoring->questionNeedsTeacherReview($question, $rawSelected)) {
+            return 'Câu hỏi này thuộc nhóm hệ thống tự động chấm, giáo viên không cần chấm.';
         }
 
         return [$question, $answer];

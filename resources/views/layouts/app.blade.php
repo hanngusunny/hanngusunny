@@ -135,6 +135,7 @@
         }
         if ($authUser?->isAdmin()) {
             $nav[] = ['id' => 'programs', 'href' => route('admin.programs.index'), 'icon' => 'fa-graduation-cap', 'svg' => 'programs', 'label' => 'Chương trình'];
+            $nav[] = ['id' => 'exercises', 'href' => route('admin.exercises.index'), 'icon' => 'fa-file-lines', 'svg' => 'exercises', 'label' => 'Nhập bài tập', 'label_html' => 'Nhập<br>bài tập'];
             $nav[] = ['id' => 'courses', 'href' => route('admin.courses.index'), 'icon' => 'fa-chalkboard', 'svg' => 'admin_courses', 'label' => 'Khóa học'];
             $nav[] = ['id' => 'members', 'href' => route('admin.users.index'), 'icon' => 'fa-users', 'svg' => 'members', 'label' => 'Thành viên'];
             $nav[] = ['id' => 'vouchers', 'href' => route('admin.vouchers.index'), 'icon' => 'fa-ticket', 'label' => 'Voucher'];

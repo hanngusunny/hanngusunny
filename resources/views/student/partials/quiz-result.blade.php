@@ -1,7 +1,7 @@
 @php
     $parser = app(\App\Support\Questions\QuestionParser::class);
     $submissionService = app(\App\Services\AssessmentSubmissionService::class);
-    $answerLabels = ['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'D'];
+    $answerLabels = ['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'D', 'e' => 'E', 'f' => 'F', 'g' => 'G', 'h' => 'H'];
     $score = (int) ($result['score'] ?? 0);
     $correct = (int) ($result['correct'] ?? 0);
     $total = (int) ($result['total'] ?? count($questions ?? []));

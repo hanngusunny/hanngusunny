@@ -232,36 +232,16 @@ class TeacherCourseStudentService
         }
 
         $questionType = (string) ($target['question_type'] ?? '');
-        $isWordTranslate = $questionType === 'word_translate' || $gradeMode === 'word_translate';
         $isCompositeFill = $gradeMode === 'composite_fill' || $this->parser->hasCompositeFillItems($target);
         $isPhatAm = $questionType === 'phat_am';
-        $allowPhatAm = $isPhatAm && $gradeMode === 'phat_am' && ! $isCompositeFill;
+        $allowPhatAm = $isPhatAm && ! $isCompositeFill && ($gradeMode === 'phat_am' || $this->parser->phatAmRequiresRecording($target));
 
-        if (! $isWordTranslate && ! $isCompositeFill && ! $allowPhatAm && ! $this->parser->requiresTeacherGrading($target)) {
-            return ['ok' => false, 'message' => 'Không tìm thấy câu cần chấm.'];
+        if ($questionType === 'word_translate' || $gradeMode === 'word_translate' || (! $isCompositeFill && ! $allowPhatAm && ! $this->parser->requiresTeacherGrading($target))) {
+            return ['ok' => false, 'message' => 'Câu hỏi này thuộc nhóm hệ thống tự động chấm, giáo viên không cần chấm.'];
         }
 
         $isReview = $tab === self::TAB_REVIEW;
         $courseKrId = (int) ($payload['courseKnowledgeReviewId'] ?? 0);
-
-        if ($isWordTranslate) {
-            $itemCount = count($this->parser->decodeWordTranslateData($target)['items'] ?? []);
-            $itemGrades = $this->grading->parseWordTranslateItemGrades($input['item_grades'] ?? null, $itemCount);
-
-            if ($itemGrades === null) {
-                return ['ok' => false, 'message' => 'Vui lòng chấm Đúng/Sai cho tất cả các từ dịch.'];
-            }
-
-            $row = $isReview
-                ? CourseKnowledgeReviewAnswer::findForTeacherReview($courseKrId, $userId, $questionId)
-                : CourseSessionQuizAnswer::findForTeacherReview($sessionId, $userId, $questionId);
-
-            if ($row === null || ! $row->saveTeacherWordTranslateReview($itemGrades, $itemCount)) {
-                return ['ok' => false, 'message' => 'Không thể lưu chấm bài. Học viên có thể chưa nộp câu này.'];
-            }
-
-            return ['ok' => true, 'message' => 'Đã lưu chấm bài dịch từ.'];
-        }
 
         if ($isCompositeFill) {
             $fillIndexes = $this->parser->compositeFillItemIndexes($target);

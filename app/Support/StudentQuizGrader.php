@@ -181,7 +181,7 @@ class StudentQuizGrader
             $isCorrect = $this->parser->gradePhatAmSubmission($question, $rawSelected);
         } elseif ($type === 'word_translate') {
             $storedAnswer = $rawSelected;
-            $isCorrect = false;
+            $isCorrect = $this->parser->gradeWordTranslateSubmission($question, $rawSelected);
         } elseif ($type === 'image_hotspot') {
             $storedAnswer = $rawSelected;
             $isCorrect = $this->parser->gradeImageHotspotSubmission($question, $rawSelected);
@@ -193,15 +193,14 @@ class StudentQuizGrader
             $storedAnswer = $normalized !== '' ? $normalized : null;
             $isCorrect = $this->parser->gradeMultiSelectAnswer($normalized, $expectedRaw);
         } elseif ($type === 'fill') {
+            // Dạng 10–11 (Tự luận): luôn chờ giáo viên chấm tay, đáp án mẫu chỉ để tham khảo.
             $storedAnswer = $rawSelected;
-            $isCorrect = $rawSelected !== ''
-                && $expectedRaw !== ''
-                && $this->normalizeEssayAnswer($rawSelected) === $this->normalizeEssayAnswer($expectedRaw);
+            $isCorrect = false;
         } else {
             $selected = strtolower($rawSelected);
             $expected = strtolower($expectedRaw);
-            $storedAnswer = in_array($selected, ['a', 'b', 'c', 'd'], true) ? $selected : null;
-            $isCorrect = $selected !== '' && $expected !== '' && $selected === $expected;
+            $storedAnswer = in_array($selected, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], true) ? $selected : null;
+            $isCorrect = $storedAnswer !== null && $expected !== '' && $selected === $expected;
         }
 
         return [

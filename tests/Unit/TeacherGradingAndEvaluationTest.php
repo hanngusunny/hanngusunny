@@ -7,6 +7,7 @@ use App\Models\CourseMonthlyEvaluation;
 use App\Services\AssessmentSubmissionService;
 use App\Services\TeacherGradingService;
 use App\Support\Questions\QuestionParser;
+use App\Support\StudentQuizGrader;
 use ReflectionMethod;
 use Tests\TestCase;
 
@@ -118,60 +119,242 @@ class TeacherGradingAndEvaluationTest extends TestCase
         $this->assertSame(['pre-1-2', 'pre-1-3', 'pre-1-1'], array_column($byNameDesc, 'key'));
     }
 
-    public function test_fill_blanks_partial_scoring_respects_teacher_toggle_overrides(): void
+    public function test_fill_blanks_and_word_translate_strictly_auto_score_without_teacher_overrides(): void
     {
         $service = $this->makeGradingService();
         $parser = new QuestionParser();
 
-        $question = [
+        $fillBlanksQuestion = [
             'question_type' => 'fill_blanks',
             'options_json' => json_encode([
                 'fill_blanks' => [
                     'template' => '1월 3일 ___ 유학을 갑니다. 목요일 ___ 금요일 ___ 수업 ___ 없습니다.',
                     'answers' => ['에', '과', '에는', '이'],
+                    'alternatives' => ['', '하고', '은', ''],
                 ],
             ], JSON_UNESCAPED_UNICODE),
         ];
 
-        $selected = json_encode(['blanks' => ['에', '과', '은', '이']], JSON_UNESCAPED_UNICODE);
+        $selected = json_encode(['blanks' => ['에', '하고', '은', '가']], JSON_UNESCAPED_UNICODE);
 
         $method = new ReflectionMethod($service, 'computeSessionQuestionEarned');
         $method->setAccessible(true);
 
-        // Tự động: đúng 3/4 chỗ trống -> 7.5 / 10
-        $autoEarned = $method->invoke($service, $question, [
+        // Tự động: đúng 3/4 chỗ trống (gồm 2 đáp án chấp nhận thay thế '하고' và '은') -> 7.5 / 10
+        $autoEarned = $method->invoke($service, $fillBlanksQuestion, [
             'selected_answer' => $selected,
             'teacher_comment' => '',
             'is_correct' => 0,
         ], 10.0);
         $this->assertSame(7.5, $autoEarned);
 
-        // Giáo viên bấm toggle đổi chỗ thứ 3 thành Đúng -> 4/4 = 10.0
-        $overrideComment = $parser->encodeFillBlanksBlankReview([
+        // Dù có teacher_comment cũ từ luồng trước đây, điểm vẫn giữ nguyên kết quả hệ thống tự chấm
+        $legacyOverride = $parser->encodeFillBlanksBlankReview([
             ['is_correct' => true],
             ['is_correct' => true],
             ['is_correct' => true],
             ['is_correct' => true],
         ]);
-        $overrideEarned = $method->invoke($service, $question, [
+        $strictAutoEarned = $method->invoke($service, $fillBlanksQuestion, [
             'selected_answer' => $selected,
-            'teacher_comment' => $overrideComment,
+            'teacher_comment' => $legacyOverride,
             'is_correct' => 1,
         ], 10.0);
-        $this->assertSame(10.0, $overrideEarned);
+        $this->assertSame(7.5, $strictAutoEarned);
 
-        // Giáo viên bấm toggle đánh sai thêm 2 ô -> 2/4 = 5.0
-        $overrideHalf = $parser->encodeFillBlanksBlankReview([
-            ['is_correct' => true],
-            ['is_correct' => false],
-            ['is_correct' => false],
-            ['is_correct' => true],
-        ]);
-        $halfEarned = $method->invoke($service, $question, [
-            'selected_answer' => $selected,
-            'teacher_comment' => $overrideHalf,
+        // Dịch từ (Dạng 04): chấm tự động theo tỷ lệ từ đúng, hỗ trợ nhiều đáp án cách nhau bởi /
+        $wordTranslateQuestion = [
+            'question_type' => 'word_translate',
+            'options_json' => json_encode([
+                'word_translate' => [
+                    'columns' => 1,
+                    'layout' => 'horizontal',
+                    'items' => [
+                        ['source_type' => 'text', 'source' => 'Xin chào', 'answer' => '안녕하세요 / 안녕하십니까'],
+                        ['source_type' => 'text', 'source' => 'Cảm ơn', 'answer' => '감사합니다'],
+                        ['source_type' => 'text', 'source' => 'Tạm biệt', 'answer' => '안녕히 가세요'],
+                        ['source_type' => 'text', 'source' => 'Học sinh', 'answer' => '학생'],
+                    ],
+                ],
+            ], JSON_UNESCAPED_UNICODE),
+        ];
+
+        $wtSelected = json_encode([
+            'translations' => ['안녕하십니까', '감사합니다', '', '선생님'],
+        ], JSON_UNESCAPED_UNICODE);
+
+        // Đúng 2/4 từ (từ 3 bỏ trống phải tính sai, từ 4 sai) -> 5.0 / 10
+        $wtEarned = $method->invoke($service, $wordTranslateQuestion, [
+            'selected_answer' => $wtSelected,
+            'teacher_comment' => '',
             'is_correct' => 0,
         ], 10.0);
-        $this->assertSame(5.0, $halfEarned);
+        $this->assertSame(5.0, $wtEarned);
+        $this->assertFalse($parser->gradeWordTranslateSubmission($wordTranslateQuestion, $wtSelected));
+
+        $wtAllRight = json_encode([
+            'translations' => ['안녕하세요', '감사합니다', '안녕히 가세요', '학생'],
+        ], JSON_UNESCAPED_UNICODE);
+        $this->assertTrue($parser->gradeWordTranslateSubmission($wordTranslateQuestion, $wtAllRight));
+    }
+
+    public function test_auto_types_01_to_09_auto_grade_and_only_manual_types_10_to_13_need_teacher(): void
+    {
+        $parser = new QuestionParser();
+        $grader = new StudentQuizGrader($parser);
+        $submission = new AssessmentSubmissionService($grader, $parser);
+
+        // 01: choice với 5 đáp án a–e (hỗ trợ đến h)
+        $q01 = [
+            'id' => 1,
+            'question_type' => 'choice',
+            'points' => 10,
+            'options_json' => json_encode(['A1', 'B2', 'C3', 'D4', 'E5'], JSON_UNESCAPED_UNICODE),
+            'correct_answer' => 'e',
+        ];
+        $this->assertFalse($parser->requiresTeacherGrading($q01));
+        $this->assertFalse($submission->questionNeedsTeacherReview($q01, 'e'));
+        $g01 = $grader->gradeAnswerRow($q01, 'e');
+        $this->assertTrue($g01['is_correct']);
+        $this->assertSame('e', $g01['selected_answer']);
+
+        // 02: multi_select
+        $q02 = [
+            'id' => 2,
+            'question_type' => 'multi_select',
+            'points' => 10,
+            'options_json' => json_encode(['A1', 'B2', 'C3', 'D4'], JSON_UNESCAPED_UNICODE),
+            'correct_answer' => 'a,c',
+        ];
+        $this->assertFalse($parser->requiresTeacherGrading($q02));
+        $this->assertFalse($submission->questionNeedsTeacherReview($q02, 'a,c'));
+
+        // 03: fill_blanks
+        $q03 = [
+            'id' => 3,
+            'question_type' => 'fill_blanks',
+            'points' => 10,
+            'options_json' => json_encode([
+                'fill_blanks' => [
+                    'template' => '저는 ___ 학생 ___',
+                    'answers' => ['한국어', '입니다'],
+                ],
+            ], JSON_UNESCAPED_UNICODE),
+        ];
+        $this->assertFalse($parser->requiresTeacherGrading($q03));
+        $this->assertFalse($submission->questionNeedsTeacherReview($q03, json_encode(['blanks' => ['한국어', '입니다']])));
+
+        // 04: word_translate
+        $q04 = [
+            'id' => 4,
+            'question_type' => 'word_translate',
+            'points' => 10,
+            'options_json' => json_encode([
+                'word_translate' => [
+                    'items' => [
+                        ['source_type' => 'text', 'source' => 'Nước', 'answer' => '물'],
+                        ['source_type' => 'text', 'source' => 'Cơm', 'answer' => '밥'],
+                    ],
+                ],
+            ], JSON_UNESCAPED_UNICODE),
+        ];
+        $wtPayload = json_encode(['translations' => ['물', '국']], JSON_UNESCAPED_UNICODE);
+        $this->assertFalse($parser->requiresTeacherGrading($q04));
+        $this->assertFalse($submission->questionNeedsTeacherReview($q04, $wtPayload));
+        $stored04 = $submission->storedAnswerFields($q04, $wtPayload);
+        $this->assertSame(5.0, $stored04['points_earned']);
+        $this->assertSame(0, $stored04['is_correct']);
+
+        // 05–09: word_order, word_link, category_sort, memory_match
+        foreach (['word_order', 'word_link', 'category_sort', 'memory_match'] as $autoType) {
+            $qAuto = ['id' => 5, 'question_type' => $autoType, 'points' => 10];
+            $this->assertFalse($parser->requiresTeacherGrading($qAuto), "{$autoType} must be auto-graded");
+            $this->assertFalse($submission->questionNeedsTeacherReview($qAuto, ''), "{$autoType} must not require teacher review");
+        }
+
+        // Pure auto assessment: manual_total = 0, pending_manual = 0
+        $autoResult = $submission->buildResult(
+            [$q01, $q04],
+            [
+                1 => $submission->storedAnswerFields($q01, 'e'),
+                4 => $stored04,
+            ]
+        );
+        $this->assertSame(0, $autoResult['manual_total']);
+        $this->assertSame(0, $autoResult['pending_manual']);
+        $this->assertSame(15.0, $autoResult['points_earned']);
+
+        // 10–11: fill (Tự luận) — luôn cần giáo viên chấm, không tự chấm theo đáp án mẫu tham khảo
+        $q10 = [
+            'id' => 10,
+            'question_type' => 'fill',
+            'points' => 20,
+            'correct_answer' => 'Đáp án mẫu tham khảo',
+        ];
+        $this->assertTrue($parser->requiresTeacherGrading($q10));
+        $this->assertTrue($submission->questionNeedsTeacherReview($q10, 'Đáp án mẫu tham khảo'));
+        $stored10 = $submission->storedAnswerFields($q10, 'Đáp án mẫu tham khảo');
+        $this->assertSame(0, $stored10['is_correct']);
+        $this->assertNull($stored10['points_earned']);
+
+        // 12: phat_am (Đọc và ghi âm) — cần giáo viên chấm kể cả khi học viên chưa nộp ghi âm
+        $q12 = [
+            'id' => 12,
+            'question_type' => 'phat_am',
+            'points' => 20,
+            'options_json' => json_encode([
+                'phat_am' => [
+                    'prompt' => '안녕하세요',
+                    'require_recording' => true,
+                    'questions' => [],
+                ],
+            ], JSON_UNESCAPED_UNICODE),
+        ];
+        $this->assertTrue($parser->requiresTeacherGrading($q12));
+        $this->assertTrue($submission->questionNeedsTeacherReview($q12, ''));
+
+        // 13: listening có câu nhỏ tự luận -> giáo viên chấm; chỉ có câu trắc nghiệm -> tự động chấm
+        $q13Manual = [
+            'id' => 13,
+            'question_type' => 'listening',
+            'points' => 20,
+            'options_json' => json_encode([
+                'listening' => [
+                    'audio' => 'uploads/audio/sample.mp3',
+                    'questions' => [
+                        ['answer_mode' => 'fill', 'choice_question' => 'Nghe và viết lại', 'correct_text' => ''],
+                    ],
+                ],
+            ], JSON_UNESCAPED_UNICODE),
+        ];
+        $this->assertTrue($parser->requiresTeacherGrading($q13Manual));
+        $this->assertTrue($submission->questionNeedsTeacherReview($q13Manual, ''));
+
+        $q13Auto = [
+            'id' => 14,
+            'question_type' => 'listening',
+            'points' => 20,
+            'options_json' => json_encode([
+                'listening' => [
+                    'audio' => 'uploads/audio/sample.mp3',
+                    'questions' => [
+                        ['answer_mode' => 'choice', 'choice_question' => 'Chọn đáp án', 'options' => ['A', 'B', 'C', 'D'], 'correct' => 'b'],
+                    ],
+                ],
+            ], JSON_UNESCAPED_UNICODE),
+        ];
+        $this->assertFalse($parser->requiresTeacherGrading($q13Auto));
+        $this->assertFalse($submission->questionNeedsTeacherReview($q13Auto, ''));
+
+        $mixedResult = $submission->buildResult(
+            [$q01, $q10, $q12],
+            [
+                1 => $submission->storedAnswerFields($q01, 'e'),
+                10 => $stored10,
+                12 => $submission->storedAnswerFields($q12, ''),
+            ]
+        );
+        $this->assertSame(2, $mixedResult['manual_total']);
+        $this->assertSame(2, $mixedResult['pending_manual']);
     }
 }

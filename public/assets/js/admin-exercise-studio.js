@@ -1,0 +1,2522 @@
+(() => {
+    const cfg = window.SN_EXERCISE_STUDIO_CONFIG;
+    if (!cfg) return;
+
+    const overlay = document.getElementById('snExDrawerOverlay');
+    const titleEl = document.getElementById('snExDrawerTitle');
+    const subtitleEl = document.getElementById('snExDrawerSubtitle');
+    const tabsEl = document.getElementById('snExDrawerTabs');
+    const bodyEl = document.getElementById('snExDrawerBody');
+    const footStatusEl = document.getElementById('snExFootStatus');
+    const footActionsEl = document.getElementById('snExFootActions');
+    const toastEl = document.getElementById('snExToast');
+    const delModalEl = document.getElementById('snExDeleteModal');
+
+    if (!overlay || !bodyEl) return;
+
+    const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+    const LOWER_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+    const state = {
+        open: false,
+        stage: 'list', // 'list' | 'picker' | 'editor'
+        editorTab: 'edit', // 'edit' | 'preview'
+        scope: 'session', // 'session' | 'assessment' | 'review'
+        targetId: 0,
+        group: 'post_practice',
+        groupLabel: 'Sau buổi học',
+        targetTitle: '',
+        archived: false,
+        allowAll: true,
+        showPoints: false,
+        questions: [],
+        // Editor state
+        questionId: null,
+        questionNumber: null,
+        figmaCode: '01',
+        points: 1,
+        data: {},
+        errors: {},
+        attemptedSubmit: false,
+        saving: false,
+        catAddingGroupIdx: null,
+        // Preview interactive scratchpad
+        previewState: {},
+        // Delete pending
+        pendingDeleteId: null,
+        // Inline workspace metadata
+        inlineMeta: window.SN_EXERCISE_INITIAL_META || null,
+        inlineQuestions: Array.isArray(window.SN_EXERCISE_INITIAL_QUESTIONS) ? window.SN_EXERCISE_INITIAL_QUESTIONS : [],
+        toastTimer: null,
+        onMutated: null,
+        mutatedDuringOpen: false,
+    };
+
+    /* ------------------------------------------------------------------
+     * Utilities
+     * ------------------------------------------------------------------ */
+    const esc = (val) =>
+        String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+
+    const normalizeSearch = (str) =>
+        String(str ?? '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/đ/gi, 'd')
+            .toLowerCase()
+            .trim();
+
+    const buildUrl = (template, params = {}) => {
+        let out = template;
+        Object.entries(params).forEach(([k, v]) => {
+            out = out.replace(`__${k.toUpperCase()}__`, encodeURIComponent(String(v)));
+        });
+        return out;
+    };
+
+    const getTypeMeta = (code) => cfg.types.find((t) => t.code === code) || cfg.types[0];
+
+    const showToast = (kind, msg) => {
+        if (!toastEl || !msg) return;
+        const ico = toastEl.querySelector('[data-toast-ico]');
+        const txt = toastEl.querySelector('[data-toast-msg]');
+        toastEl.classList.remove('is-error', 'is-success');
+        toastEl.classList.add(kind === 'error' ? 'is-error' : 'is-success');
+        if (ico) {
+            ico.innerHTML =
+                kind === 'error'
+                    ? '<i class="fa-solid fa-circle-exclamation"></i>'
+                    : '<i class="fa-solid fa-circle-check"></i>';
+        }
+        if (txt) txt.textContent = msg;
+        toastEl.hidden = false;
+        window.clearTimeout(state.toastTimer);
+        state.toastTimer = window.setTimeout(() => {
+            toastEl.hidden = true;
+        }, 4200);
+    };
+
+    const parseBlanksFromPrompt = (prompt) => {
+        const text = String(prompt ?? '');
+        const blanks = [];
+        const regex = /\[([^\[\]\r\n]*)\]|(_{3,})/g;
+        let match;
+        while ((match = regex.exec(text)) !== null) {
+            if (match[2]) {
+                blanks.push({ answer: '', raw: match[0] });
+            } else {
+                blanks.push({ answer: String(match[1] ?? '').trim(), raw: match[0] });
+            }
+        }
+        return blanks;
+    };
+
+    const splitSentence = (sentence, separator = 'space') => {
+        const clean = String(sentence ?? '').trim();
+        if (!clean) return [];
+        const parts =
+            separator === 'slash'
+                ? clean.split(/\s*\/\s*/)
+                : separator === 'comma'
+                    ? clean.split(/\s*,\s*/)
+                    : clean.split(/\s+/);
+        return parts.map((s) => s.trim()).filter(Boolean);
+    };
+
+    const defaultDataForType = (code) => {
+        switch (code) {
+            case '01':
+                return { prompt: '', options: ['', '', '', ''], correct_index: null, explanation: '' };
+            case '02':
+                return { prompt: '', options: ['', '', '', ''], correct_indices: [], explanation: '' };
+            case '03':
+                return { prompt: '', blanks: [], explanation: '' };
+            case '04':
+                return {
+                    prompt: '',
+                    words: [
+                        { source: '', answer: '' },
+                        { source: '', answer: '' },
+                        { source: '', answer: '' },
+                    ],
+                };
+            case '05':
+                return { prompt: '', sentence: '', separator: 'space', tokens: [] };
+            case '06':
+                return {
+                    prompt: '',
+                    pairs: [
+                        { left: '', right: '' },
+                        { left: '', right: '' },
+                        { left: '', right: '' },
+                    ],
+                };
+            case '07':
+                return {
+                    prompt: '',
+                    pairs: [
+                        { image: '', image_url: '', image_name: '', right: '' },
+                        { image: '', image_url: '', image_name: '', right: '' },
+                        { image: '', image_url: '', image_name: '', right: '' },
+                    ],
+                };
+            case '08':
+                return {
+                    prompt: '',
+                    groups: [
+                        { label: '', words: [] },
+                        { label: '', words: [] },
+                    ],
+                };
+            case '09':
+                return {
+                    prompt: '',
+                    pairs: [
+                        { word: '', image: '', image_url: '', image_name: '' },
+                        { word: '', image: '', image_url: '', image_name: '' },
+                        { word: '', image: '', image_url: '', image_name: '' },
+                    ],
+                };
+            case '10':
+                return { prompt: '', reference: '' };
+            case '11':
+                return {
+                    prompt: '',
+                    grammar_note: '',
+                    sentences: [
+                        { prompt: '', reference: '' },
+                        { prompt: '', reference: '' },
+                    ],
+                };
+            case '12':
+                return { reading_text: '', max_duration_seconds: 60, sub_questions: [] };
+            case '13':
+                return { prompt: '', audio: '', audio_url: '', audio_name: '', max_plays: 2, sub_questions: [] };
+            default:
+                return { prompt: '' };
+        }
+    };
+
+    const cloneObj = (obj) => JSON.parse(JSON.stringify(obj ?? {}));
+
+    /* ------------------------------------------------------------------
+     * Validation (4 Figma states: empty | partial | ready | error)
+     * ------------------------------------------------------------------ */
+    const hasAnyInput = (code, d) => {
+        if (!d) return false;
+        switch (code) {
+            case '01':
+            case '02':
+                return Boolean((d.prompt || '').trim() || (d.options || []).some((o) => String(o).trim()));
+            case '03':
+                return Boolean((d.prompt || '').trim());
+            case '04':
+                return Boolean((d.prompt || '').trim() || (d.words || []).some((w) => (w.source || '').trim() || (w.answer || '').trim()));
+            case '05':
+                return Boolean((d.prompt || '').trim() || (d.sentence || '').trim());
+            case '06':
+                return Boolean((d.prompt || '').trim() || (d.pairs || []).some((p) => (p.left || '').trim() || (p.right || '').trim()));
+            case '07':
+                return Boolean((d.prompt || '').trim() || (d.pairs || []).some((p) => (p.image || '').trim() || (p.right || '').trim()));
+            case '08':
+                return Boolean((d.prompt || '').trim() || (d.groups || []).some((g) => (g.label || '').trim() || (g.words || []).length > 0));
+            case '09':
+                return Boolean((d.prompt || '').trim() || (d.pairs || []).some((p) => (p.word || '').trim() || (p.image || '').trim()));
+            case '10':
+                return Boolean((d.prompt || '').trim() || (d.reference || '').trim());
+            case '11':
+                return Boolean((d.prompt || '').trim() || (d.grammar_note || '').trim() || (d.sentences || []).some((s) => (s.prompt || '').trim() || (s.reference || '').trim()));
+            case '12':
+                return Boolean((d.reading_text || '').trim() || (d.sub_questions || []).length > 0);
+            case '13':
+                return Boolean((d.prompt || '').trim() || (d.audio || '').trim() || (d.sub_questions || []).length > 0);
+            default:
+                return false;
+        }
+    };
+
+    const validateCurrent = () => {
+        const code = state.figmaCode;
+        const d = state.data || {};
+        const errors = {};
+        let toast = '';
+
+        const fail = (key, msg, toastMsg = '') => {
+            if (!errors[key]) errors[key] = msg;
+            if (!toast) toast = toastMsg || msg;
+        };
+
+        if (code === '01') {
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            const opts = (d.options || []).map((v) => String(v ?? '').trim());
+            if (opts.filter(Boolean).length < 2) fail('options', 'Nhập ít nhất 2 đáp án.', 'Chưa lưu được: cần ít nhất 2 đáp án.');
+            if (state.group !== 'quiz') {
+                const idx = d.correct_index;
+                if (idx === null || idx === undefined || idx === '' || !opts[Number(idx)]) {
+                    fail('correct', 'Chưa chọn đáp án đúng. Bấm nút tròn bên trái đáp án đúng.', 'Chưa lưu được: chưa chọn đáp án đúng.');
+                }
+            }
+        } else if (code === '02') {
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            const opts = (d.options || []).map((v) => String(v ?? '').trim());
+            if (opts.filter(Boolean).length < 2) fail('options', 'Nhập ít nhất 2 đáp án.', 'Chưa lưu được: cần ít nhất 2 đáp án.');
+            const picked = (d.correct_indices || []).filter((i) => opts[Number(i)]);
+            if (picked.length < 1) {
+                fail('correct', 'Chưa có đáp án đúng nào. Tick ít nhất 1 đáp án.', 'Chưa lưu được: chưa tick đáp án đúng.');
+            }
+        } else if (code === '03') {
+            const p = (d.prompt || '').trim();
+            if (!p) {
+                fail('prompt', 'Nhập đề bài có chứa ô trống [đáp án].', 'Chưa lưu được: thiếu đề bài.');
+            } else {
+                const detected = parseBlanksFromPrompt(p);
+                if (detected.length < 1) {
+                    fail('prompt', 'Chưa có ô trống. Đặt đáp án trong dấu [ ] để tạo ô trống.', 'Chưa lưu được: chưa có ô trống.');
+                } else {
+                    detected.forEach((b, idx) => {
+                        const override = String(d.blanks?.[idx]?.answer ?? '').trim();
+                        const effective = override || b.answer;
+                        if (!effective) {
+                            fail(`blank_${idx}`, `Nhập đáp án cho ô ${idx + 1}.`, `Chưa lưu được: ô ${idx + 1} chưa có đáp án.`);
+                        }
+                    });
+                }
+            }
+        } else if (code === '04') {
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            let validRows = 0;
+            let missAns = 0;
+            let missSrc = 0;
+            (d.words || []).forEach((w, idx) => {
+                const src = (w.source || '').trim();
+                const ans = (w.answer || '').trim();
+                if (!src && !ans) return;
+                if (src && !ans) {
+                    missAns++;
+                    fail(`word_answer_${idx}`, 'Nhập đáp án cho từ này');
+                } else if (!src && ans) {
+                    missSrc++;
+                    fail(`word_source_${idx}`, 'Nhập từ cần dịch');
+                } else {
+                    validRows++;
+                }
+            });
+            if (missAns > 0) toast = `Chưa lưu được: ${missAns} từ chưa có đáp án.`;
+            else if (missSrc > 0) toast = `Chưa lưu được: ${missSrc} dòng chưa nhập từ.`;
+            else if (validRows < 1) fail('words', 'Thêm ít nhất 1 cặp Từ và Nghĩa.', 'Chưa lưu được: chưa nhập từ cần dịch.');
+        } else if (code === '05') {
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            const s = (d.sentence || '').trim();
+            const tokens = splitSentence(s, d.separator || 'space');
+            if (!s) {
+                fail('sentence', 'Nhập câu đúng trước khi lưu.', 'Chưa lưu được: thiếu câu đúng.');
+            } else if (tokens.length < 2) {
+                const sepHint =
+                    d.separator === 'slash'
+                        ? 'Câu chỉ có 1 mảnh. Thêm dấu / giữa các cụm từ để tách mảnh.'
+                        : d.separator === 'comma'
+                            ? 'Câu chỉ có 1 mảnh. Thêm dấu phẩy giữa các cụm từ để tách mảnh.'
+                            : 'Câu chỉ có 1 mảnh. Thêm dấu cách giữa các từ để tách mảnh.';
+                fail('sentence', sepHint, 'Chưa lưu được: câu cần tách thành ít nhất 2 mảnh.');
+            }
+        } else if (code === '06') {
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            const seen = new Map();
+            let validCount = 0;
+            (d.pairs || []).forEach((p, idx) => {
+                const l = (p.left || '').trim();
+                const r = (p.right || '').trim();
+                if (!l && !r) return;
+                if (!l) {
+                    fail(`pair_left_${idx}`, 'Nhập vế trái cho cặp này.', 'Chưa lưu được: có cặp thiếu vế trái.');
+                    return;
+                }
+                if (!r) {
+                    fail(`pair_right_${idx}`, 'Nhập vế phải cho cặp này.', 'Chưa lưu được: có cặp thiếu vế phải.');
+                    return;
+                }
+                const norm = l.toLowerCase();
+                if (seen.has(norm)) {
+                    fail(`pair_left_${idx}`, `Vế trái bị trùng với cặp ${seen.get(norm) + 1}`, 'Chưa lưu được: vế trái bị trùng.');
+                } else {
+                    seen.set(norm, idx);
+                    validCount++;
+                }
+            });
+            if (validCount < 2 && Object.keys(errors).length === 0) {
+                fail('pairs', 'Nhập ít nhất 2 cặp đầy đủ.', 'Chưa lưu được: cần ít nhất 2 cặp nối từ.');
+            }
+        } else if (code === '07') {
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            let validCount = 0;
+            (d.pairs || []).forEach((p, idx) => {
+                const img = (p.image || '').trim();
+                const r = (p.right || '').trim();
+                if (!img && !r) return;
+                if (!img) {
+                    fail(`pair_image_${idx}`, 'Chưa có ảnh · Tải ảnh lên', `Chưa lưu được: cặp ${idx + 1} chưa có ảnh.`);
+                } else if (!r) {
+                    fail(`pair_right_${idx}`, 'Nhập từ tiếng Hàn tương ứng.', `Chưa lưu được: cặp ${idx + 1} chưa nhập từ.`);
+                } else {
+                    validCount++;
+                }
+            });
+            if (validCount < 2 && Object.keys(errors).length === 0) {
+                fail('pairs', 'Thêm ít nhất 2 cặp ảnh – từ.', 'Chưa lưu được: cần ít nhất 2 cặp ảnh – từ.');
+            }
+        } else if (code === '08') {
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            let validGroups = 0;
+            const seenWords = new Set();
+            (d.groups || []).forEach((g, idx) => {
+                const label = (g.label || '').trim();
+                const words = (g.words || []).map((w) => String(w).trim()).filter(Boolean);
+                if (!label && words.length === 0) return;
+                if (!label) fail(`group_label_${idx}`, `Nhập tên cho nhóm ${idx + 1}.`, `Chưa lưu được: nhóm ${idx + 1} chưa có tên.`);
+                if (words.length === 0) fail(`group_words_${idx}`, 'Nhóm chưa có từ nào. Thêm ít nhất 1 từ.', `Chưa lưu được: nhóm ${idx + 1} chưa có từ nào.`);
+                words.forEach((w) => {
+                    const norm = w.toLowerCase();
+                    if (seenWords.has(norm)) {
+                        fail(`group_words_${idx}`, `Từ "${w}" bị trùng giữa các nhóm.`, 'Chưa lưu được: mỗi từ chỉ thuộc một nhóm.');
+                    } else {
+                        seenWords.add(norm);
+                    }
+                });
+                if (label && words.length > 0) validGroups++;
+            });
+            if (validGroups < 2 && Object.keys(errors).length === 0) {
+                fail('groups', 'Cần ít nhất 2 nhóm, mỗi nhóm tối thiểu 1 từ.', 'Chưa lưu được: cần ít nhất 2 nhóm phân loại.');
+            }
+        } else if (code === '09') {
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            let validCount = 0;
+            (d.pairs || []).forEach((p, idx) => {
+                const w = (p.word || '').trim();
+                const img = (p.image || '').trim();
+                if (!w && !img) return;
+                if (!w) fail(`pair_word_${idx}`, `Nhập từ cho cặp ${idx + 1}.`, `Chưa lưu được: cặp ${idx + 1} chưa nhập từ.`);
+                else if (!img) fail(`pair_image_${idx}`, `Cặp ${idx + 1} chưa có ảnh.`, `Chưa lưu được: cặp ${idx + 1} chưa có ảnh.`);
+                else validCount++;
+            });
+            if (validCount < 2 && Object.keys(errors).length === 0) {
+                fail('pairs', 'Cần ít nhất 2 cặp từ – ảnh.', 'Chưa lưu được: cần ít nhất 2 cặp từ – ảnh.');
+            }
+        } else if (code === '10') {
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+        } else if (code === '11') {
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            let validSent = 0;
+            (d.sentences || []).forEach((s, idx) => {
+                const p = (s.prompt || '').trim();
+                const ref = (s.reference || '').trim();
+                if (!p && ref) {
+                    fail(`sentence_${idx}`, `Câu (${idx + 1}) chưa có nội dung. Nhập câu hoặc xóa dòng này.`, `Chưa lưu được: câu (${idx + 1}) chưa có nội dung.`);
+                } else if (p) {
+                    validSent++;
+                }
+            });
+            if (validSent < 1 && Object.keys(errors).length === 0) {
+                fail('sentence_0', 'Nhập nội dung câu cần dịch.', 'Chưa lưu được: chưa có câu cần dịch nào.');
+            }
+        } else if (code === '12') {
+            if (!(d.reading_text || '').trim()) fail('reading_text', 'Nhập đoạn cần đọc trước khi lưu.', 'Chưa lưu được: thiếu đoạn cần đọc.');
+            (d.sub_questions || []).forEach((sq, idx) => {
+                if (!(sq.prompt || '').trim()) {
+                    const tag = `1${LOWER_LETTERS[idx] || idx + 1}`;
+                    fail(`sub_prompt_${idx}`, `Nhập nội dung câu hỏi phụ ${tag}.`, `Chưa lưu được: câu hỏi phụ ${tag} chưa có nội dung.`);
+                }
+            });
+        } else if (code === '13') {
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            if (!(d.audio || '').trim()) fail('audio', 'Chưa có tệp nghe. Tải tệp lên trước khi lưu.', 'Chưa lưu được: chưa có tệp nghe.');
+            (d.sub_questions || []).forEach((sq, idx) => {
+                if (!(sq.prompt || '').trim()) {
+                    const tag = LOWER_LETTERS[idx] || String(idx + 1);
+                    fail(`sub_prompt_${idx}`, `Nhập nội dung câu hỏi ${tag}.`, `Chưa lưu được: câu hỏi ${tag} chưa có nội dung.`);
+                }
+            });
+        }
+
+        return {
+            valid: Object.keys(errors).length === 0,
+            errors,
+            toast,
+        };
+    };
+
+    const updateFooterStatusOnly = () => {
+        if (state.stage !== 'editor') return;
+        const result = validateCurrent();
+        const touched = hasAnyInput(state.figmaCode, state.data);
+        const saveBtn = footActionsEl.querySelector('[data-ex-save]');
+
+        footStatusEl.classList.remove('is-ready', 'is-error');
+        if (state.attemptedSubmit && !result.valid) {
+            footStatusEl.classList.add('is-error');
+            footStatusEl.textContent = 'Sửa lỗi được đánh dấu đỏ rồi lưu lại';
+            if (saveBtn) saveBtn.classList.remove('is-muted');
+        } else if (result.valid) {
+            footStatusEl.classList.add('is-ready');
+            footStatusEl.textContent = 'Đủ thông tin · có thể lưu';
+            if (saveBtn) saveBtn.classList.remove('is-muted');
+        } else if (touched) {
+            footStatusEl.textContent = 'Còn thiếu thông tin bắt buộc';
+            if (saveBtn) saveBtn.classList.add('is-muted');
+        } else {
+            footStatusEl.textContent = 'Điền các trường có dấu * để lưu';
+            if (saveBtn) saveBtn.classList.add('is-muted');
+        }
+    };
+
+    /* ------------------------------------------------------------------
+     * Drawer Lifecycle
+     * ------------------------------------------------------------------ */
+    const openDrawer = () => {
+        state.open = true;
+        state.mutatedDuringOpen = false;
+        overlay.hidden = false;
+        overlay.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+    };
+
+    const closeDrawer = () => {
+        const hadMutation = state.mutatedDuringOpen;
+        state.open = false;
+        state.mutatedDuringOpen = false;
+        overlay.hidden = true;
+        overlay.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+        window.dispatchEvent(new CustomEvent('sn-exercise-studio:closed', { detail: { mutated: hadMutation } }));
+    };
+
+    const renderDrawer = () => {
+        if (state.stage === 'list') {
+            renderListStage();
+        } else if (state.stage === 'picker') {
+            renderPickerStage();
+        } else {
+            renderEditorStage();
+        }
+    };
+
+    /* ------------------------------------------------------------------
+     * Stage 1: Question List Drawer (Figma 1278:80926)
+     * ------------------------------------------------------------------ */
+    const renderQuestionRowsHtml = (questions, opts = {}) => {
+        const archived = Boolean(opts.archived);
+        const showPoints = Boolean(opts.showPoints);
+
+        if (!questions || questions.length === 0) {
+            return `
+                <div class="sn-ex-qempty">
+                    <div class="sn-ex-empty-ico"><i class="fa-regular fa-circle-question"></i></div>
+                    <h4>Chưa có câu hỏi nào</h4>
+                    <p>Bấm “+ Thêm câu hỏi” để chọn 1 trong 13 dạng câu hỏi chuẩn Figma và bắt đầu soạn.</p>
+                </div>
+            `;
+        }
+
+        return questions
+            .map((q) => {
+                const editAttr = q.is_legacy && q.legacy_edit_url
+                    ? `data-ex-legacy-url="${esc(q.legacy_edit_url)}"`
+                    : `data-ex-edit-q="${q.id}"`;
+                const ptsBadge = showPoints && q.points != null
+                    ? `<span class="sn-ex-qpts">${esc(q.points)} đ</span>`
+                    : '';
+                return `
+                    <article class="sn-ex-qrow" data-q-id="${q.id}" draggable="${archived ? 'false' : 'true'}">
+                        ${archived ? '' : '<span class="sn-ex-grip" title="Kéo để đổi thứ tự"><i class="fa-solid fa-grip-vertical"></i></span>'}
+                        <span class="sn-ex-qnum">Câu ${q.number}</span>
+                        <span class="sn-ex-qtext" ${editAttr} title="${esc(q.preview)}">${esc(q.preview)}</span>
+                        <span class="sn-ex-qbadge">${esc(q.figma_label)}</span>
+                        ${ptsBadge}
+                        ${
+                            archived
+                                ? ''
+                                : `<button type="button" class="sn-ex-icon-btn" ${editAttr} title="Chỉnh sửa câu hỏi">
+                                       <i class="fa-regular fa-pen-to-square"></i>
+                                   </button>
+                                   <button type="button" class="sn-ex-icon-btn is-danger" data-ex-del-q="${q.id}" data-ex-del-num="${q.number}" title="Xóa câu hỏi">
+                                       <i class="fa-regular fa-trash-can"></i>
+                                   </button>`
+                        }
+                    </article>
+                `;
+            })
+            .join('');
+    };
+
+    const renderListStage = () => {
+        titleEl.textContent = state.scope === 'session' ? `Bài tập · ${state.groupLabel}` : state.groupLabel;
+        subtitleEl.innerHTML = `<span>${esc(state.targetTitle)}${state.targetTitle ? ' · ' : ''}${state.questions.length} câu</span>`;
+        tabsEl.hidden = true;
+
+        bodyEl.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                <strong style="font-size:14px;color:#0f172a;">${esc(state.groupLabel)} · ${state.questions.length} câu</strong>
+                ${state.questions.length > 1 && !state.archived ? '<span style="font-size:12.5px;color:#64748b;">Kéo để đổi thứ tự</span>' : ''}
+            </div>
+            <div class="sn-ex-qlist" id="snExDrawerQList">
+                ${renderQuestionRowsHtml(state.questions, { archived: state.archived, showPoints: state.showPoints })}
+            </div>
+            ${
+                state.archived
+                    ? ''
+                    : `<div style="margin-top:16px;">
+                           <button type="button" class="sn-ex-btn sn-ex-btn-blue-full" data-ex-goto-picker>
+                               <i class="fa-solid fa-plus"></i> Thêm câu hỏi
+                           </button>
+                       </div>`
+            }
+        `;
+
+        footStatusEl.textContent = '';
+        footStatusEl.className = 'sn-ex-foot-status';
+        footActionsEl.innerHTML = `<button type="button" class="sn-ex-btn sn-ex-btn-ghost" data-ex-close>Đóng</button>`;
+
+        bindQuestionListInteractions(bodyEl.querySelector('#snExDrawerQList'), {
+            scope: state.scope,
+            targetId: state.targetId,
+            group: state.group,
+        });
+    };
+
+    /* ------------------------------------------------------------------
+     * Stage 2: 13-Type Picker Drawer (Figma 1278:77861)
+     * ------------------------------------------------------------------ */
+    const renderPickerStage = () => {
+        titleEl.textContent = `Thêm câu hỏi · ${state.groupLabel}`;
+        subtitleEl.innerHTML = `<span>Chọn dạng câu hỏi để bắt đầu soạn</span>`;
+        tabsEl.hidden = true;
+
+        const autoTypes = cfg.types.filter((t) => t.group === 'auto');
+        const teacherTypes = cfg.types.filter((t) => t.group === 'teacher');
+
+        const renderGrid = (list) =>
+            list
+                .map(
+                    (t) => `
+                    <button type="button" class="sn-ex-type-card${state.questionId && state.figmaCode === t.code ? ' is-current' : ''}" data-ex-pick-type="${t.code}">
+                        <span class="sn-ex-type-num">${t.number}</span>
+                        <span class="sn-ex-type-info">
+                            <strong>${esc(t.label)}</strong>
+                            <small>${esc(t.desc)}</small>
+                        </span>
+                    </button>
+                `
+                )
+                .join('');
+
+        if (!state.allowAll) {
+            const onlySingle = autoTypes.filter((t) => t.code === '01');
+            bodyEl.innerHTML = `
+                <div class="sn-ex-picker-group">
+                    <div class="sn-ex-picker-head">
+                        <strong>Trắc nghiệm trong buổi</strong> · chỉ hỗ trợ câu hỏi 1 đáp án đúng để phát nhanh trên lớp
+                    </div>
+                    <div class="sn-ex-picker-grid">${renderGrid(onlySingle)}</div>
+                </div>
+            `;
+        } else {
+            bodyEl.innerHTML = `
+                <div class="sn-ex-picker-group">
+                    <div class="sn-ex-picker-head">
+                        <strong>Tự động chấm</strong> · hệ thống chấm ngay khi học viên nộp
+                    </div>
+                    <div class="sn-ex-picker-grid">${renderGrid(autoTypes)}</div>
+                </div>
+                <div class="sn-ex-picker-group">
+                    <div class="sn-ex-picker-head">
+                        <strong>Giáo viên chấm</strong> · giáo viên nhập điểm và nhận xét
+                    </div>
+                    <div class="sn-ex-picker-grid">${renderGrid(teacherTypes)}</div>
+                </div>
+            `;
+        }
+
+        footStatusEl.textContent = '';
+        footStatusEl.className = 'sn-ex-foot-status';
+        footActionsEl.innerHTML = `<button type="button" class="sn-ex-btn sn-ex-btn-ghost" data-ex-cancel-picker>Hủy</button>`;
+    };
+
+    /* ------------------------------------------------------------------
+     * Stage 3: 13-Type Question Editor & Student Preview (Figma 1111:173777)
+     * ------------------------------------------------------------------ */
+    const renderEditorStage = () => {
+        const meta = getTypeMeta(state.figmaCode);
+        titleEl.textContent = state.questionId
+            ? `Sửa Câu ${state.questionNumber || ''} · ${state.groupLabel}`
+            : `Thêm câu hỏi · ${state.groupLabel}`;
+
+        subtitleEl.innerHTML = `
+            <span class="sn-ex-type-pill">Dạng ${meta.number} · ${esc(meta.label)}</span>
+            ${state.allowAll ? '<button type="button" class="sn-ex-change-type-btn" data-ex-goto-picker>Đổi dạng</button>' : ''}
+        `;
+
+        tabsEl.hidden = false;
+        tabsEl.querySelectorAll('[data-ex-tab]').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.dataset.exTab === state.editorTab);
+        });
+
+        if (state.editorTab === 'preview') {
+            bodyEl.innerHTML = renderStudentPreviewHtml();
+            bindPreviewEvents();
+        } else {
+            bodyEl.innerHTML = renderEditorFormHtml();
+            bindEditorFormEvents();
+        }
+
+        footActionsEl.innerHTML = `
+            <button type="button" class="sn-ex-btn sn-ex-btn-ghost" data-ex-cancel-editor>Hủy</button>
+            <button type="button" class="sn-ex-btn sn-ex-btn-primary" data-ex-save ${state.saving ? 'disabled' : ''}>
+                ${state.saving ? 'Đang lưu...' : 'Lưu câu hỏi'}
+            </button>
+        `;
+        updateFooterStatusOnly();
+    };
+
+    const errHtml = (key) => {
+        const msg = state.errors?.[key];
+        return msg ? `<span class="sn-ex-err-msg">${esc(msg)}</span>` : '';
+    };
+
+    const errCls = (key) => (state.errors?.[key] ? ' sn-ex-is-error' : '');
+
+    const renderPointsBarHtml = () => {
+        if (!state.showPoints) return '';
+        return `
+            <div class="sn-ex-points-bar">
+                <label for="snExPointsInput"><i class="fa-solid fa-star"></i> Điểm cho câu hỏi này</label>
+                <input id="snExPointsInput" type="number" step="0.25" min="0.25" max="1000" value="${esc(state.points ?? 1)}" data-ex-points>
+            </div>
+        `;
+    };
+
+    const renderEditorFormHtml = () => {
+        const code = state.figmaCode;
+        const d = state.data;
+        let inner = renderPointsBarHtml();
+
+        if (code === '01' || code === '02') {
+            const isMulti = code === '02';
+            const options = Array.isArray(d.options) ? d.options : ['', '', '', ''];
+            const correctSet = new Set(
+                isMulti
+                    ? (d.correct_indices || []).map(Number)
+                    : d.correct_index !== null && d.correct_index !== undefined && d.correct_index !== ''
+                        ? [Number(d.correct_index)]
+                        : []
+            );
+
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="Nhập câu hỏi...">${esc(d.prompt || '')}</textarea>
+                    ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">
+                        <span>Đáp án <span class="req">*</span></span>
+                        <span class="sn-ex-label-hint">${isMulti ? 'Tick các đáp án đúng' : 'Chọn 1 đáp án đúng'}</span>
+                    </label>
+                    <div class="sn-ex-opt-list">
+                        ${options
+                            .map((opt, idx) => {
+                                const isCorrect = correctSet.has(idx);
+                                return `
+                                    <div class="sn-ex-opt-row${isCorrect ? ' is-correct' : ''}${state.errors?.correct || state.errors?.options ? ' is-error' : ''}">
+                                        ${
+                                            isMulti
+                                                ? `<button type="button" class="sn-ex-check-btn" data-opt-toggle="${idx}" aria-label="Chọn đáp án ${LETTERS[idx]}">${isCorrect ? '<i class="fa-solid fa-check"></i>' : ''}</button>`
+                                                : `<button type="button" class="sn-ex-radio-btn" data-opt-select="${idx}" aria-label="Chọn đáp án ${LETTERS[idx]}"></button>`
+                                        }
+                                        <span class="sn-ex-opt-letter">${LETTERS[idx] || idx + 1}</span>
+                                        <input type="text" class="sn-ex-opt-input" data-opt-input="${idx}" value="${esc(opt)}" placeholder="Nhập đáp án ${LETTERS[idx] || idx + 1}...">
+                                        ${isCorrect ? '<span class="sn-ex-correct-tag">Đúng</span>' : ''}
+                                        ${options.length > 2 ? `<button type="button" class="sn-ex-row-del" data-opt-del="${idx}" title="Xóa đáp án"><i class="fa-regular fa-trash-can"></i></button>` : ''}
+                                    </div>
+                                `;
+                            })
+                            .join('')}
+                    </div>
+                    ${errHtml('options')}
+                    ${errHtml('correct')}
+                    ${options.length < 8 ? '<button type="button" class="sn-ex-add-link" data-opt-add><i class="fa-solid fa-plus"></i> Thêm đáp án</button>' : ''}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Giải thích (không bắt buộc)</label>
+                    <textarea class="sn-ex-textarea" style="min-height:70px;" data-field="explanation" placeholder="Giải thích ngắn sau khi học viên nộp bài...">${esc(d.explanation || '')}</textarea>
+                </div>
+            `;
+        } else if (code === '03') {
+            const detected = parseBlanksFromPrompt(d.prompt || '');
+            const blanks = detected.map((b, i) => ({
+                answer: (d.blanks?.[i]?.answer ?? b.answer) || '',
+                alternative: d.blanks?.[i]?.alternative || '',
+            }));
+            d.blanks = blanks;
+
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" data-blanks-prompt placeholder="VD: 저는 가족[이] 네 명 있어요. 아버지[와] 어머니[가] 있어요.">${esc(d.prompt || '')}</textarea>
+                    <span class="sn-ex-helper">Đặt đáp án trong dấu <strong>[ ]</strong> để tạo ô trống, ví dụ <code>학교[에]</code>. Hệ thống cũng tự nhận dạng khi dán đoạn văn có dấu <code>___</code>.</span>
+                    ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Ô trống phát hiện được</label>
+                    <div id="snExBlanksDetected" class="sn-ex-blanks-list">
+                        ${renderDetectedBlanksHtml(blanks)}
+                    </div>
+                </div>
+            `;
+        } else if (code === '04') {
+            const words = Array.isArray(d.words) && d.words.length ? d.words : [{ source: '', answer: '' }];
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Dịch các từ sau sang tiếng Hàn.">${esc(d.prompt || '')}</textarea>
+                    ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-field">
+                    <div class="sn-ex-wt-head">
+                        <span>Từ <span class="req" style="color:#fa553c;">*</span></span>
+                        <span>Nghĩa <span class="req" style="color:#fa553c;">*</span></span>
+                        <span></span>
+                    </div>
+                    <div class="sn-ex-opt-list">
+                        ${words
+                            .map(
+                                (w, idx) => `
+                                <div class="sn-ex-wt-row">
+                                    <div>
+                                        <input type="text" class="sn-ex-input${errCls(`word_source_${idx}`)}" data-wt-source="${idx}" value="${esc(w.source)}" placeholder="VD: Gia đình">
+                                        ${errHtml(`word_source_${idx}`)}
+                                    </div>
+                                    <div>
+                                        <input type="text" class="sn-ex-input${errCls(`word_answer_${idx}`)}" data-wt-answer="${idx}" value="${esc(w.answer)}" placeholder="VD: 가족">
+                                        ${errHtml(`word_answer_${idx}`)}
+                                    </div>
+                                    ${words.length > 1 ? `<button type="button" class="sn-ex-row-del" style="margin-top:7px;" data-wt-del="${idx}" title="Xóa từ"><i class="fa-regular fa-trash-can"></i></button>` : '<span></span>'}
+                                </div>
+                            `
+                            )
+                            .join('')}
+                    </div>
+                    ${errHtml('words')}
+                    <button type="button" class="sn-ex-add-link" data-wt-add><i class="fa-solid fa-plus"></i> Thêm từ</button>
+                </div>
+            `;
+        } else if (code === '05') {
+            const sep = d.separator || 'space';
+            const tokens = splitSentence(d.sentence || '', sep);
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder='VD: Sắp xếp thành câu hoàn chỉnh: "Tôi có 4 người trong gia đình."'>${esc(d.prompt || '')}</textarea>
+                    ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Câu đúng <span class="req">*</span></label>
+                    <input type="text" class="sn-ex-input${errCls('sentence')}" data-field="sentence" data-wo-sentence value="${esc(d.sentence || '')}" placeholder="VD: 저는 가족이 네 명 있어요">
+                    ${errHtml('sentence')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Tách mảnh theo <span class="req">*</span></label>
+                    <select class="sn-ex-select" data-wo-sep>
+                        <option value="space"${sep === 'space' ? ' selected' : ''}>Dấu cách</option>
+                        <option value="slash"${sep === 'slash' ? ' selected' : ''}>Dấu gạch chéo (/)</option>
+                        <option value="comma"${sep === 'comma' ? ' selected' : ''}>Dấu phẩy (,)</option>
+                    </select>
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Các mảnh học viên sẽ thấy</label>
+                    <div id="snExWoTokens" class="sn-ex-chips-wrap">
+                        ${renderWordOrderTokensHtml(tokens)}
+                    </div>
+                </div>
+            `;
+        } else if (code === '06') {
+            const pairs = Array.isArray(d.pairs) && d.pairs.length ? d.pairs : [{ left: '', right: '' }, { left: '', right: '' }];
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Nối từ với nghĩa đúng.">${esc(d.prompt || '')}</textarea>
+                    ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Các cặp <span class="req">*</span></label>
+                    <div class="sn-ex-opt-list">
+                        ${pairs
+                            .map(
+                                (p, idx) => `
+                                <div>
+                                    <div class="sn-ex-pair-row">
+                                        <input type="text" class="sn-ex-input${errCls(`pair_left_${idx}`)}" data-wl-left="${idx}" value="${esc(p.left)}" placeholder="Vế trái (VD: 아버지)">
+                                        <span class="sn-ex-pair-arrow">⇆</span>
+                                        <input type="text" class="sn-ex-input${errCls(`pair_right_${idx}`)}" data-wl-right="${idx}" value="${esc(p.right)}" placeholder="Vế phải (VD: Bố)">
+                                        ${pairs.length > 2 ? `<button type="button" class="sn-ex-row-del" data-wl-del="${idx}" title="Xóa cặp"><i class="fa-regular fa-trash-can"></i></button>` : '<span></span>'}
+                                    </div>
+                                    ${errHtml(`pair_left_${idx}`)}
+                                    ${errHtml(`pair_right_${idx}`)}
+                                </div>
+                            `
+                            )
+                            .join('')}
+                    </div>
+                    ${errHtml('pairs')}
+                    <button type="button" class="sn-ex-add-link" data-wl-add><i class="fa-solid fa-plus"></i> Thêm cặp</button>
+                </div>
+            `;
+        } else if (code === '07') {
+            const pairs = Array.isArray(d.pairs) && d.pairs.length ? d.pairs : [{ image: '', image_url: '', image_name: '', right: '' }, { image: '', image_url: '', image_name: '', right: '' }];
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Nối mỗi ảnh với từ tiếng Hàn tương ứng.">${esc(d.prompt || '')}</textarea>
+                    ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Các cặp <span class="req">*</span></label>
+                    <div class="sn-ex-opt-list">
+                        ${pairs
+                            .map((p, idx) => {
+                                const hasImg = Boolean((p.image || '').trim());
+                                const imgErr = Boolean(state.errors?.[`pair_image_${idx}`]);
+                                return `
+                                    <div>
+                                        <div class="sn-ex-pair-row">
+                                            <div class="sn-ex-img-box${hasImg ? '' : ' is-empty'}${imgErr ? ' is-error' : ''}">
+                                                ${
+                                                    hasImg
+                                                        ? `<img class="sn-ex-img-thumb" src="${esc(p.image_url || p.image)}" alt="">
+                                                           <div class="sn-ex-img-meta">
+                                                               <span class="sn-ex-img-name">${esc(p.image_name || 'Ảnh đã tải')}</span>
+                                                               <button type="button" class="sn-ex-img-upload-btn" data-img-trigger="07:${idx}">Đổi ảnh</button>
+                                                           </div>`
+                                                        : `<button type="button" class="sn-ex-img-upload-btn" data-img-trigger="07:${idx}">
+                                                               <i class="fa-solid fa-plus"></i> ${imgErr ? 'Chưa có ảnh · Tải ảnh lên' : 'Tải ảnh lên'}
+                                                           </button>`
+                                                }
+                                                <input type="file" accept="image/*" hidden data-img-file="07:${idx}">
+                                            </div>
+                                            <span class="sn-ex-pair-arrow">⇆</span>
+                                            <input type="text" class="sn-ex-input${errCls(`pair_right_${idx}`)}" data-il-right="${idx}" value="${esc(p.right)}" placeholder="Từ tiếng Hàn (VD: 버스)">
+                                            ${pairs.length > 2 ? `<button type="button" class="sn-ex-row-del" data-il-del="${idx}" title="Xóa cặp"><i class="fa-regular fa-trash-can"></i></button>` : '<span></span>'}
+                                        </div>
+                                        ${errHtml(`pair_image_${idx}`)}
+                                        ${errHtml(`pair_right_${idx}`)}
+                                    </div>
+                                `;
+                            })
+                            .join('')}
+                    </div>
+                    ${errHtml('pairs')}
+                    <button type="button" class="sn-ex-add-link" data-il-add><i class="fa-solid fa-plus"></i> Thêm cặp</button>
+                </div>
+            `;
+        } else if (code === '08') {
+            const groups = Array.isArray(d.groups) && d.groups.length ? d.groups : [{ label: '', words: [] }, { label: '', words: [] }];
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Phân loại từ vào nhóm phù hợp.">${esc(d.prompt || '')}</textarea>
+                    ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-opt-list">
+                    ${groups
+                        .map((g, idx) => {
+                            const gErr = state.errors?.[`group_label_${idx}`] || state.errors?.[`group_words_${idx}`];
+                            const isAdding = state.catAddingGroupIdx === idx;
+                            return `
+                                <div class="sn-ex-cat-card${gErr ? ' is-error' : ''}">
+                                    <div class="sn-ex-cat-top">
+                                        <label class="sn-ex-label" style="margin:0;">Tên nhóm ${idx + 1} <span class="req">*</span></label>
+                                        ${groups.length > 2 ? `<button type="button" class="sn-ex-row-del" data-cat-del="${idx}" title="Xóa nhóm"><i class="fa-regular fa-trash-can"></i></button>` : ''}
+                                    </div>
+                                    <input type="text" class="sn-ex-input${errCls(`group_label_${idx}`)}" data-cat-label="${idx}" value="${esc(g.label)}" placeholder="VD: 가족 · Gia đình">
+                                    ${errHtml(`group_label_${idx}`)}
+                                    <div class="sn-ex-cat-words">
+                                        ${(g.words || [])
+                                            .map(
+                                                (w, wIdx) => `
+                                                <span class="sn-ex-chip">
+                                                    ${esc(w)}
+                                                    <button type="button" class="sn-ex-chip-del" data-cat-word-del="${idx}:${wIdx}" aria-label="Xóa từ">×</button>
+                                                </span>
+                                            `
+                                            )
+                                            .join('')}
+                                        ${
+                                            isAdding
+                                                ? `<div class="sn-ex-cat-inline-add">
+                                                       <div class="sn-ex-cat-inline-row">
+                                                           <input type="text" class="sn-ex-input" style="height:36px;" data-cat-word-input="${idx}" placeholder="Nhập từ mới...">
+                                                           <button type="button" class="sn-ex-btn sn-ex-btn-blue" style="height:36px;padding:0 12px;" data-cat-word-confirm="${idx}">Thêm</button>
+                                                       </div>
+                                                       <span class="sn-ex-helper">Enter để thêm · Esc để hủy · mỗi từ chỉ thuộc một nhóm</span>
+                                                   </div>`
+                                                : `<button type="button" class="sn-ex-add-link" style="padding:4px 8px;" data-cat-word-open="${idx}"><i class="fa-solid fa-plus"></i> Thêm từ</button>`
+                                        }
+                                    </div>
+                                    ${errHtml(`group_words_${idx}`)}
+                                </div>
+                            `;
+                        })
+                        .join('')}
+                </div>
+                ${errHtml('groups')}
+                <button type="button" class="sn-ex-add-link" data-cat-add><i class="fa-solid fa-plus"></i> Thêm nhóm</button>
+            `;
+        } else if (code === '09') {
+            const pairs = Array.isArray(d.pairs) && d.pairs.length ? d.pairs : defaultDataForType('09').pairs;
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Lật thẻ để ghép từ với ảnh tương ứng.">${esc(d.prompt || '')}</textarea>
+                    ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Các cặp từ – ảnh <span class="req">*</span></label>
+                    <div class="sn-ex-opt-list">
+                        ${pairs
+                            .map((p, idx) => {
+                                const hasImg = Boolean((p.image || '').trim());
+                                const imgErr = Boolean(state.errors?.[`pair_image_${idx}`]);
+                                return `
+                                    <div>
+                                        <div class="sn-ex-mem-row">
+                                            <span class="sn-ex-blank-badge">Cặp ${idx + 1}</span>
+                                            <input type="text" class="sn-ex-input${errCls(`pair_word_${idx}`)}" data-mem-word="${idx}" value="${esc(p.word)}" placeholder="VD: 아버지">
+                                            <button type="button" class="sn-ex-mem-tile${hasImg ? ' has-img' : ''}${imgErr ? ' is-error' : ''}" data-img-trigger="09:${idx}" title="${hasImg ? 'Đổi ảnh' : 'Tải ảnh lên'}">
+                                                ${hasImg ? `<img src="${esc(p.image_url || p.image)}" alt="">` : '+ Ảnh'}
+                                            </button>
+                                            <input type="file" accept="image/*" hidden data-img-file="09:${idx}">
+                                            ${pairs.length > 2 ? `<button type="button" class="sn-ex-row-del" data-mem-del="${idx}" title="Xóa cặp"><i class="fa-regular fa-trash-can"></i></button>` : '<span></span>'}
+                                        </div>
+                                        ${errHtml(`pair_word_${idx}`)}
+                                        ${errHtml(`pair_image_${idx}`)}
+                                    </div>
+                                `;
+                            })
+                            .join('')}
+                    </div>
+                    ${errHtml('pairs')}
+                    <button type="button" class="sn-ex-add-link" data-mem-add><i class="fa-solid fa-plus"></i> Thêm cặp</button>
+                </div>
+            `;
+        } else if (code === '10') {
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Giới thiệu gia đình bạn bằng 3–4 câu (dùng đuôi -아/어요).">${esc(d.prompt || '')}</textarea>
+                    ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">
+                        <span>Đáp án tham khảo cho giáo viên</span>
+                        <span class="sn-ex-label-hint">Học viên không thấy</span>
+                    </label>
+                    <textarea class="sn-ex-textarea" data-field="reference" placeholder="VD: 우리 가족은 네 명이에요. 아버지는 선생님이에요...">${esc(d.reference || '')}</textarea>
+                </div>
+            `;
+        } else if (code === '11') {
+            const sentences = Array.isArray(d.sentences) && d.sentences.length ? d.sentences : [{ prompt: '', reference: '' }];
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Dịch những câu sau sang tiếng Hàn.">${esc(d.prompt || '')}</textarea>
+                    ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Yêu cầu ngữ pháp <span class="sn-ex-label-hint">Tùy chọn</span></label>
+                    <input type="text" class="sn-ex-input" data-field="grammar_note" value="${esc(d.grammar_note || '')}" placeholder="VD: Sử dụng đuôi câu -아/어요">
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Các câu cần dịch <span class="req">*</span></label>
+                    <div class="sn-ex-opt-list">
+                        ${sentences
+                            .map(
+                                (s, idx) => `
+                                <div class="sn-ex-sent-block">
+                                    <div class="sn-ex-sent-top">
+                                        <span class="sn-ex-sent-num">(${idx + 1})</span>
+                                        <input type="text" class="sn-ex-input${errCls(`sentence_${idx}`)}" data-sent-prompt="${idx}" value="${esc(s.prompt)}" placeholder="Nhập câu tiếng Việt cần dịch...">
+                                        ${sentences.length > 1 ? `<button type="button" class="sn-ex-row-del" data-sent-del="${idx}" title="Xóa câu"><i class="fa-regular fa-trash-can"></i></button>` : ''}
+                                    </div>
+                                    ${errHtml(`sentence_${idx}`)}
+                                    <label class="sn-ex-label-hint" style="margin-top:2px;">Đáp án tham khảo · (${idx + 1})</label>
+                                    <input type="text" class="sn-ex-input" data-sent-ref="${idx}" value="${esc(s.reference)}" placeholder="Nhập bản dịch tiếng Hàn tham khảo cho giáo viên...">
+                                </div>
+                            `
+                            )
+                            .join('')}
+                    </div>
+                    <button type="button" class="sn-ex-add-link" data-sent-add><i class="fa-solid fa-plus"></i> Thêm câu</button>
+                </div>
+            `;
+        } else if (code === '12') {
+            const dur = Number(d.max_duration_seconds || 60);
+            const subs = Array.isArray(d.sub_questions) ? d.sub_questions : [];
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đoạn cần đọc <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('reading_text')}" data-field="reading_text" placeholder="VD: 우리 가족은 네 명이에요. 아버지, 어머니, 동생 그리고 저예요.">${esc(d.reading_text || '')}</textarea>
+                    ${errHtml('reading_text')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Thời lượng ghi âm tối đa <span class="req">*</span></label>
+                    <select class="sn-ex-select" data-field-num="max_duration_seconds">
+                        ${[30, 60, 90, 120, 180]
+                            .map((sec) => `<option value="${sec}"${dur === sec ? ' selected' : ''}>${sec} giây</option>`)
+                            .join('')}
+                    </select>
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Câu hỏi phụ <span class="sn-ex-label-hint">Tùy chọn</span></label>
+                    <div class="sn-ex-opt-list">
+                        ${renderSubQuestionsEditorHtml(subs, '1')}
+                    </div>
+                    <button type="button" class="sn-ex-add-link" data-sub-add><i class="fa-solid fa-plus"></i> Thêm câu hỏi phụ</button>
+                </div>
+            `;
+        } else if (code === '13') {
+            const hasAudio = Boolean((d.audio || '').trim());
+            const plays = Number(d.max_plays ?? 2);
+            const subs = Array.isArray(d.sub_questions) ? d.sub_questions : [];
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Nghe đoạn hội thoại và trả lời câu hỏi.">${esc(d.prompt || '')}</textarea>
+                    ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">
+                        <span>Tệp nghe <span class="req">*</span></span>
+                        <span class="sn-ex-label-hint">MP3, M4A · tối đa 20 MB</span>
+                    </label>
+                    <div class="sn-ex-audio-box${hasAudio ? '' : ' is-empty'}${state.errors?.audio ? ' is-error' : ''}">
+                        ${
+                            hasAudio
+                                ? `<div class="sn-ex-audio-info">
+                                       <span class="sn-ex-audio-ico"><i class="fa-solid fa-play"></i></span>
+                                       <div style="min-width:0;flex:1;">
+                                           <div class="sn-ex-audio-name">${esc(d.audio_name || d.audio)}</div>
+                                           ${d.audio_url ? `<audio controls src="${esc(d.audio_url)}" style="height:28px;width:100%;margin-top:4px;"></audio>` : ''}
+                                       </div>
+                                   </div>
+                                   <button type="button" class="sn-ex-img-upload-btn" data-audio-trigger>Thay tệp</button>`
+                                : `<button type="button" class="sn-ex-btn sn-ex-btn-outline" data-audio-trigger>
+                                       <i class="fa-solid fa-cloud-arrow-up"></i> Chọn tệp nghe từ máy (MP3, M4A)
+                                   </button>`
+                        }
+                        <input type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" hidden data-audio-file>
+                    </div>
+                    ${errHtml('audio')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Số lần nghe tối đa <span class="req">*</span></label>
+                    <select class="sn-ex-select" data-field-num="max_plays">
+                        <option value="1"${plays === 1 ? ' selected' : ''}>1 lần</option>
+                        <option value="2"${plays === 2 ? ' selected' : ''}>2 lần</option>
+                        <option value="3"${plays === 3 ? ' selected' : ''}>3 lần</option>
+                        <option value="0"${plays === 0 ? ' selected' : ''}>Không giới hạn</option>
+                    </select>
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Câu hỏi</label>
+                    <div class="sn-ex-opt-list">
+                        ${renderSubQuestionsEditorHtml(subs, '')}
+                    </div>
+                    <button type="button" class="sn-ex-add-link" data-sub-add><i class="fa-solid fa-plus"></i> Thêm câu hỏi</button>
+                </div>
+            `;
+        }
+
+        return `<div class="sn-ex-form">${inner}</div>`;
+    };
+
+    const renderDetectedBlanksHtml = (blanks) => {
+        if (!blanks || blanks.length === 0) {
+            return `<span class="sn-ex-helper">Chưa phát hiện ô trống nào. Gõ <code>[đáp án]</code> trong Đề bài ở trên.</span>`;
+        }
+        return blanks
+            .map(
+                (b, idx) => `
+                <div>
+                    <div class="sn-ex-blank-row">
+                        <span class="sn-ex-blank-badge">Ô ${idx + 1}</span>
+                        <input type="text" class="sn-ex-input${errCls(`blank_${idx}`)}" data-blank-ans="${idx}" value="${esc(b.answer)}" placeholder="Đáp án chính">
+                        <input type="text" class="sn-ex-input" data-blank-alt="${idx}" value="${esc(b.alternative)}" placeholder="Đáp án khác">
+                    </div>
+                    ${errHtml(`blank_${idx}`)}
+                </div>
+            `
+            )
+            .join('');
+    };
+
+    const renderWordOrderTokensHtml = (tokens) => {
+        if (!tokens || tokens.length === 0) {
+            return `<span class="sn-ex-helper">Nhập “Câu đúng” phía trên để xem trước các mảnh từ.</span>`;
+        }
+        return tokens.map((t) => `<span class="sn-ex-chip">${esc(t)}</span>`).join('');
+    };
+
+    const renderSubQuestionsEditorHtml = (subs, prefix) => {
+        if (!subs || subs.length === 0) {
+            return `<span class="sn-ex-helper">Chưa có câu hỏi con nào. Bấm nút bên dưới để thêm.</span>`;
+        }
+        return subs
+            .map((sq, idx) => {
+                const tag = `${prefix}${LOWER_LETTERS[idx] || idx + 1}`;
+                const mode = sq.mode === 'fill' ? 'fill' : 'choice';
+                const opts = Array.isArray(sq.options) && sq.options.length ? sq.options : ['', '', '', ''];
+                const cIdx = Number(sq.correct_index ?? 0);
+                return `
+                    <div class="sn-ex-subq-card">
+                        <div class="sn-ex-subq-top">
+                            <span class="sn-ex-blank-badge">${esc(tag)}</span>
+                            <input type="text" class="sn-ex-input${errCls(`sub_prompt_${idx}`)}" style="height:36px;" data-sub-prompt="${idx}" value="${esc(sq.prompt || '')}" placeholder="Nhập nội dung câu hỏi ${tag}...">
+                            <select class="sn-ex-subq-mode" data-sub-mode="${idx}">
+                                <option value="choice"${mode === 'choice' ? ' selected' : ''}>Trắc nghiệm (1 đáp án)</option>
+                                <option value="fill"${mode === 'fill' ? ' selected' : ''}>Tự luận</option>
+                            </select>
+                            <button type="button" class="sn-ex-row-del" data-sub-del="${idx}" title="Xóa câu hỏi con"><i class="fa-regular fa-trash-can"></i></button>
+                        </div>
+                        ${errHtml(`sub_prompt_${idx}`)}
+                        ${
+                            mode === 'choice'
+                                ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
+                                       ${opts
+                                           .slice(0, 4)
+                                           .map(
+                                               (o, oIdx) => `
+                                               <div class="sn-ex-opt-row${cIdx === oIdx ? ' is-correct' : ''}" style="padding:4px 8px;">
+                                                   <button type="button" class="sn-ex-radio-btn" style="width:18px;height:18px;" data-sub-opt-select="${idx}:${oIdx}"></button>
+                                                   <span class="sn-ex-opt-letter">${LETTERS[oIdx]}</span>
+                                                   <input type="text" class="sn-ex-opt-input" style="height:30px;font-size:13px;" data-sub-opt-input="${idx}:${oIdx}" value="${esc(o)}" placeholder="Đáp án ${LETTERS[oIdx]}">
+                                               </div>
+                                           `
+                                           )
+                                           .join('')}
+                                   </div>`
+                                : `<input type="text" class="sn-ex-input" style="height:36px;font-size:13px;" data-sub-ref="${idx}" value="${esc(sq.reference || '')}" placeholder="Đáp án tham khảo cho giáo viên (tùy chọn)...">`
+                        }
+                    </div>
+                `;
+            })
+            .join('');
+    };
+
+    /* ------------------------------------------------------------------
+     * Interactive Student Preview ("Xem trước") for all 13 types
+     * ------------------------------------------------------------------ */
+    const renderStudentPreviewHtml = () => {
+        const code = state.figmaCode;
+        const d = state.data || {};
+        const qNo = state.questionNumber || state.questions.length + 1;
+        let cardInner = '';
+
+        if (code === '01' || code === '02') {
+            const isMulti = code === '02';
+            const opts = (d.options || []).map((o) => String(o ?? '').trim()).filter(Boolean);
+            const picked = new Set(state.previewState.picked || []);
+            cardInner = `
+                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${isMulti ? 'Chọn các đáp án đúng.' : 'Chọn một đáp án đúng.'}</h4>
+                <p class="sn-ex-prev-prompt">${esc((d.prompt || '').trim() || '(Chưa nhập đề bài)')}</p>
+                <div class="sn-ex-prev-choices">
+                    ${opts
+                        .map(
+                            (o, idx) => `
+                            <button type="button" class="sn-ex-prev-opt${picked.has(idx) ? ' is-picked' : ''}" data-prev-choice="${idx}" data-prev-multi="${isMulti ? '1' : '0'}">
+                                <span class="sn-ex-prev-opt-badge">${LETTERS[idx] || idx + 1}</span>
+                                <span>${esc(o)}</span>
+                            </button>
+                        `
+                        )
+                        .join('') || '<span class="sn-ex-helper">Chưa có đáp án nào.</span>'}
+                </div>
+            `;
+        } else if (code === '03') {
+            const raw = (d.prompt || '').trim();
+            let bIdx = 0;
+            const rendered = esc(raw).replace(/\[[^\[\]\r\n]*\]|_{3,}/g, () => {
+                bIdx++;
+                return `<input type="text" class="sn-ex-prev-inline-input" placeholder="Ô ${bIdx}">`;
+            });
+            cardInner = `
+                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: Điền vào chỗ trống.</h4>
+                <div class="sn-ex-prev-prompt" style="line-height:2.2;">${rendered || '<span class="sn-ex-helper">Chưa nhập đề bài có ô trống [đáp án].</span>'}</div>
+            `;
+        } else if (code === '04') {
+            const rows = (d.words || []).filter((w) => (w.source || '').trim() || (w.answer || '').trim());
+            cardInner = `
+                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Dịch các từ sau sang tiếng Hàn.')}</h4>
+                <table class="sn-ex-prev-wt-table">
+                    <thead><tr><th>Từ cho sẵn</th><th>Từ tiếng Hàn</th></tr></thead>
+                    <tbody>
+                        ${rows
+                            .map(
+                                (w) => `
+                                <tr>
+                                    <td style="font-weight:600;color:#0f172a;">${esc(w.source || '—')}</td>
+                                    <td><input type="text" class="sn-ex-input" style="height:36px;" placeholder="Nhập nghĩa tiếng Hàn..."></td>
+                                </tr>
+                            `
+                            )
+                            .join('') || '<tr><td colspan="2" class="sn-ex-helper">Chưa có từ nào.</td></tr>'}
+                    </tbody>
+                </table>
+            `;
+        } else if (code === '05') {
+            const tokens = splitSentence(d.sentence || '', d.separator || 'space');
+            const chosen = state.previewState.wordOrder || [];
+            const shuffled = [...tokens].reverse();
+            cardInner = `
+                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: Sắp xếp thành câu hoàn chỉnh.</h4>
+                <p class="sn-ex-prev-prompt">${esc((d.prompt || '').trim() || '(Chưa nhập đề bài)')}</p>
+                <div class="sn-ex-prev-dropzone">
+                    ${
+                        chosen.length
+                            ? chosen.map((idx, pos) => `<button type="button" class="sn-ex-chip" style="border:none;cursor:pointer;" data-prev-wo-remove="${pos}">${esc(shuffled[idx] || '')} ×</button>`).join('')
+                            : '<span class="sn-ex-helper">Bấm các mảnh từ bên dưới để ghép câu...</span>'
+                    }
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    ${shuffled
+                        .map(
+                            (tk, idx) => `
+                            <button type="button" class="sn-ex-prev-word-btn${chosen.includes(idx) ? ' is-used' : ''}" data-prev-wo-pick="${idx}">${esc(tk)}</button>
+                        `
+                        )
+                        .join('')}
+                </div>
+            `;
+        } else if (code === '06' || code === '07') {
+            const isImg = code === '07';
+            const pairs = (d.pairs || []).filter((p) => (isImg ? p.image : p.left) || p.right);
+            const rightCol = [...pairs].reverse();
+            cardInner = `
+                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || (isImg ? 'Nối ảnh với từ tương ứng.' : 'Nối từ với nghĩa đúng.'))}</h4>
+                <div class="sn-ex-prev-match-grid">
+                    <div class="sn-ex-prev-match-col">
+                        ${pairs
+                            .map((p) =>
+                                isImg
+                                    ? `<div class="sn-ex-prev-match-item">
+                                           ${p.image ? `<img src="${esc(p.image_url || p.image)}" alt="" style="width:64px;height:46px;object-fit:cover;border-radius:8px;">` : '<span class="sn-ex-helper">Chưa có ảnh</span>'}
+                                           <span class="sn-ex-prev-dot"></span>
+                                       </div>`
+                                    : `<div class="sn-ex-prev-match-item"><span>${esc(p.left || '—')}</span><span class="sn-ex-prev-dot"></span></div>`
+                            )
+                            .join('')}
+                    </div>
+                    <div class="sn-ex-prev-match-col">
+                        ${rightCol
+                            .map((p) => `<div class="sn-ex-prev-match-item"><span class="sn-ex-prev-dot"></span><span>${esc(p.right || '—')}</span></div>`)
+                            .join('')}
+                    </div>
+                </div>
+            `;
+        } else if (code === '08') {
+            const groups = (d.groups || []).filter((g) => (g.label || '').trim() || (g.words || []).length);
+            const allWords = groups.flatMap((g) => g.words || []);
+            cardInner = `
+                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Phân loại từ vào nhóm phù hợp.')}</h4>
+                <div style="display:flex;flex-wrap:wrap;gap:7px;">
+                    ${allWords.map((w) => `<span class="sn-ex-prev-word-btn">${esc(w)}</span>`).join('') || '<span class="sn-ex-helper">Chưa có từ nào.</span>'}
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+                    ${groups
+                        .map(
+                            (g) => `
+                            <div class="sn-ex-prev-dropzone" style="flex-direction:column;align-items:flex-start;min-height:82px;">
+                                <strong style="font-size:13px;color:#0f172a;">${esc(g.label || 'Nhóm')}</strong>
+                                <span class="sn-ex-helper">Kéo thả từ vào nhóm này</span>
+                            </div>
+                        `
+                        )
+                        .join('')}
+                </div>
+            `;
+        } else if (code === '09') {
+            const pairs = (d.pairs || []).filter((p) => (p.word || '').trim() || (p.image || '').trim());
+            if (!state.previewState.memDeck || state.previewState.memDeck.length !== pairs.length * 2) {
+                const deck = [];
+                pairs.forEach((p, idx) => {
+                    deck.push({ pairId: idx, kind: 'word', value: p.word || `Từ ${idx + 1}` });
+                    deck.push({ pairId: idx, kind: 'image', value: p.image_url || p.image || '', label: p.word || '' });
+                });
+                state.previewState.memDeck = deck;
+                state.previewState.memOpen = [];
+                state.previewState.memMatched = [];
+            }
+            const open = state.previewState.memOpen || [];
+            const matched = state.previewState.memMatched || [];
+            cardInner = `
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                    <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Lật thẻ ghép từ – ảnh.')}</h4>
+                    <span class="sn-ex-type-pill">Đã ghép: ${matched.length}/${pairs.length} cặp</span>
+                </div>
+                <div class="sn-ex-prev-mem-grid">
+                    ${state.previewState.memDeck
+                        .map((card, idx) => {
+                            const isMatched = matched.includes(card.pairId);
+                            const isFlipped = isMatched || open.includes(idx);
+                            return `
+                                <button type="button" class="sn-ex-prev-mem-card${isFlipped ? ' is-flipped' : ''}${isMatched ? ' is-matched' : ''}" data-prev-mem="${idx}">
+                                    ${
+                                        isFlipped
+                                            ? card.kind === 'image' && card.value
+                                                ? `<img src="${esc(card.value)}" alt="">`
+                                                : `<span>${esc(card.value || 'Ảnh')}</span>`
+                                            : `<img src="${esc(cfg.logoUrl)}" alt="" style="width:24px;height:24px;object-fit:contain;"><span>SUNNY</span>`
+                                    }
+                                </button>
+                            `;
+                        })
+                        .join('')}
+                </div>
+            `;
+        } else if (code === '10') {
+            cardInner = `
+                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: Tự luận</h4>
+                <p class="sn-ex-prev-prompt">${esc((d.prompt || '').trim() || '(Chưa nhập đề bài)')}</p>
+                <textarea class="sn-ex-textarea" placeholder="Nhập câu trả lời của bạn..."></textarea>
+                <div class="sn-ex-prev-dropzone" style="justify-content:center;color:#64748b;font-size:13px;">
+                    <i class="fa-regular fa-image"></i> Hoặc tải ảnh bài viết tay (JPG, PNG · Tối đa 10 MB mỗi ảnh)
+                </div>
+            `;
+        } else if (code === '11') {
+            const sentences = (d.sentences || []).filter((s) => (s.prompt || '').trim());
+            cardInner = `
+                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Dịch những câu sau sang tiếng Hàn.')}</h4>
+                ${d.grammar_note ? `<span class="sn-ex-type-pill" style="align-self:flex-start;">Ngữ pháp: ${esc(d.grammar_note)}</span>` : ''}
+                <div class="sn-ex-opt-list">
+                    ${sentences
+                        .map(
+                            (s, idx) => `
+                            <div class="sn-ex-field" style="gap:5px;">
+                                <label style="font-size:13.5px;font-weight:600;color:#0f172a;">(${idx + 1}) ${esc(s.prompt)}</label>
+                                <input type="text" class="sn-ex-input" style="height:38px;" placeholder="Nhập câu dịch tiếng Hàn...">
+                            </div>
+                        `
+                        )
+                        .join('') || '<span class="sn-ex-helper">Chưa có câu cần dịch nào.</span>'}
+                </div>
+            `;
+        } else if (code === '12') {
+            const subs = (d.sub_questions || []).filter((s) => (s.prompt || '').trim());
+            cardInner = `
+                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: Đọc đoạn văn sau và ghi âm.</h4>
+                <div style="padding:14px;border-radius:12px;background:#f8fafd;border:1px solid #e2e8f0;font-size:15px;line-height:1.65;">
+                    ${esc((d.reading_text || '').trim() || '(Chưa nhập đoạn cần đọc)')}
+                </div>
+                <div class="sn-ex-prev-record-box">
+                    <div>
+                        <strong style="font-size:13.5px;">Bản ghi của bạn</strong>
+                        <div class="sn-ex-helper">Tối đa ${esc(d.max_duration_seconds || 60)} giây</div>
+                    </div>
+                    <button type="button" class="sn-ex-btn sn-ex-btn-primary" style="height:36px;"><i class="fa-solid fa-microphone"></i> Ghi âm</button>
+                </div>
+                ${renderSubQuestionsPreviewHtml(subs, '1')}
+            `;
+        } else if (code === '13') {
+            const subs = (d.sub_questions || []).filter((s) => (s.prompt || '').trim());
+            const playsLabel = Number(d.max_plays ?? 2) === 0 ? 'Không giới hạn lượt nghe' : `Tối đa ${d.max_plays ?? 2} lần nghe`;
+            cardInner = `
+                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Nghe và trả lời câu hỏi.')}</h4>
+                <div class="sn-ex-audio-box">
+                    <div class="sn-ex-audio-info">
+                        <span class="sn-ex-audio-ico"><i class="fa-solid fa-volume-high"></i></span>
+                        <div style="min-width:0;flex:1;">
+                            <div class="sn-ex-audio-name">${esc(d.audio_name || 'Chưa có tệp nghe')}</div>
+                            <div class="sn-ex-helper">${esc(playsLabel)}</div>
+                            ${d.audio_url ? `<audio controls src="${esc(d.audio_url)}" style="height:30px;width:100%;margin-top:6px;"></audio>` : ''}
+                        </div>
+                    </div>
+                </div>
+                ${renderSubQuestionsPreviewHtml(subs, '')}
+            `;
+        }
+
+        return `
+            <p class="sn-ex-prev-note">Học viên sẽ thấy câu hỏi như sau</p>
+            <div class="sn-ex-prev-card">${cardInner}</div>
+        `;
+    };
+
+    const renderSubQuestionsPreviewHtml = (subs, prefix) => {
+        if (!subs || subs.length === 0) return '';
+        return subs
+            .map((sq, idx) => {
+                const tag = `${prefix}${LOWER_LETTERS[idx] || idx + 1}`;
+                const opts = (sq.options || []).map((o) => String(o).trim()).filter(Boolean);
+                return `
+                    <div style="padding-top:10px;border-top:1px solid #eef2f7;display:flex;flex-direction:column;gap:8px;">
+                        <strong style="font-size:13.5px;color:#0f172a;">${esc(tag)}. ${esc(sq.prompt)}</strong>
+                        ${
+                            sq.mode === 'choice' && opts.length
+                                ? `<div class="sn-ex-prev-choices">
+                                       ${opts
+                                           .map(
+                                               (o, oIdx) => `
+                                               <div class="sn-ex-prev-opt" style="cursor:default;">
+                                                   <span class="sn-ex-prev-opt-badge">${LETTERS[oIdx]}</span>
+                                                   <span>${esc(o)}</span>
+                                               </div>
+                                           `
+                                           )
+                                           .join('')}
+                                   </div>`
+                                : `<input type="text" class="sn-ex-input" style="height:36px;" placeholder="Nhập câu trả lời...">`
+                        }
+                    </div>
+                `;
+            })
+            .join('');
+    };
+
+    /* ------------------------------------------------------------------
+     * Form & Preview Event Binding
+     * ------------------------------------------------------------------ */
+    const bindEditorFormEvents = () => {
+        // Points input
+        bodyEl.querySelector('[data-ex-points]')?.addEventListener('input', (e) => {
+            state.points = Number(e.target.value) || 1;
+        });
+
+        // Generic scalar fields
+        bodyEl.querySelectorAll('[data-field]').forEach((el) => {
+            el.addEventListener('input', () => {
+                const key = el.dataset.field;
+                state.data[key] = el.value;
+                if (state.errors[key]) delete state.errors[key];
+
+                if (el.hasAttribute('data-blanks-prompt')) {
+                    const detected = parseBlanksFromPrompt(el.value);
+                    const prev = Array.isArray(state.data.blanks) ? state.data.blanks : [];
+                    state.data.blanks = detected.map((b, i) => ({
+                        answer: b.answer || prev[i]?.answer || '',
+                        alternative: prev[i]?.alternative || '',
+                    }));
+                    const box = bodyEl.querySelector('#snExBlanksDetected');
+                    if (box) {
+                        box.innerHTML = renderDetectedBlanksHtml(state.data.blanks);
+                        bindBlankRowInputs();
+                    }
+                }
+
+                if (el.hasAttribute('data-wo-sentence')) {
+                    const tokens = splitSentence(el.value, state.data.separator || 'space');
+                    state.data.tokens = tokens;
+                    const box = bodyEl.querySelector('#snExWoTokens');
+                    if (box) box.innerHTML = renderWordOrderTokensHtml(tokens);
+                }
+
+                updateFooterStatusOnly();
+            });
+        });
+
+        bodyEl.querySelectorAll('[data-field-num]').forEach((el) => {
+            el.addEventListener('change', () => {
+                state.data[el.dataset.fieldNum] = Number(el.value);
+                updateFooterStatusOnly();
+            });
+        });
+
+        // Dạng 01/02 options
+        bodyEl.querySelectorAll('[data-opt-input]').forEach((el) => {
+            el.addEventListener('input', () => {
+                const idx = Number(el.dataset.optInput);
+                state.data.options[idx] = el.value;
+                updateFooterStatusOnly();
+            });
+        });
+        bodyEl.querySelectorAll('[data-opt-select]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.data.correct_index = Number(btn.dataset.optSelect);
+                delete state.errors.correct;
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelectorAll('[data-opt-toggle]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.optToggle);
+                const list = new Set((state.data.correct_indices || []).map(Number));
+                if (list.has(idx)) list.delete(idx);
+                else list.add(idx);
+                state.data.correct_indices = Array.from(list).sort((a, b) => a - b);
+                delete state.errors.correct;
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelectorAll('[data-opt-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.optDel);
+                state.data.options.splice(idx, 1);
+                if (state.figmaCode === '01') {
+                    if (state.data.correct_index === idx) state.data.correct_index = null;
+                    else if (state.data.correct_index > idx) state.data.correct_index--;
+                } else {
+                    state.data.correct_indices = (state.data.correct_indices || [])
+                        .filter((i) => i !== idx)
+                        .map((i) => (i > idx ? i - 1 : i));
+                }
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelector('[data-opt-add]')?.addEventListener('click', () => {
+            if ((state.data.options || []).length < 8) {
+                state.data.options.push('');
+                renderEditorStage();
+            }
+        });
+
+        // Dạng 03 blanks inputs
+        bindBlankRowInputs();
+
+        // Dạng 04 Dịch từ
+        bodyEl.querySelectorAll('[data-wt-source]').forEach((el) => {
+            el.addEventListener('input', () => {
+                state.data.words[Number(el.dataset.wtSource)].source = el.value;
+                updateFooterStatusOnly();
+            });
+        });
+        bodyEl.querySelectorAll('[data-wt-answer]').forEach((el) => {
+            el.addEventListener('input', () => {
+                state.data.words[Number(el.dataset.wtAnswer)].answer = el.value;
+                updateFooterStatusOnly();
+            });
+        });
+        bodyEl.querySelectorAll('[data-wt-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.data.words.splice(Number(btn.dataset.wtDel), 1);
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelector('[data-wt-add]')?.addEventListener('click', () => {
+            state.data.words.push({ source: '', answer: '' });
+            renderEditorStage();
+        });
+
+        // Dạng 05 Word Order separator
+        bodyEl.querySelector('[data-wo-sep]')?.addEventListener('change', (e) => {
+            state.data.separator = e.target.value;
+            const tokens = splitSentence(state.data.sentence || '', state.data.separator);
+            state.data.tokens = tokens;
+            const box = bodyEl.querySelector('#snExWoTokens');
+            if (box) box.innerHTML = renderWordOrderTokensHtml(tokens);
+            updateFooterStatusOnly();
+        });
+
+        // Dạng 06 Nối từ - từ
+        bodyEl.querySelectorAll('[data-wl-left]').forEach((el) => {
+            el.addEventListener('input', () => {
+                state.data.pairs[Number(el.dataset.wlLeft)].left = el.value;
+                updateFooterStatusOnly();
+            });
+        });
+        bodyEl.querySelectorAll('[data-wl-right]').forEach((el) => {
+            el.addEventListener('input', () => {
+                state.data.pairs[Number(el.dataset.wlRight)].right = el.value;
+                updateFooterStatusOnly();
+            });
+        });
+        bodyEl.querySelectorAll('[data-wl-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.data.pairs.splice(Number(btn.dataset.wlDel), 1);
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelector('[data-wl-add]')?.addEventListener('click', () => {
+            state.data.pairs.push({ left: '', right: '' });
+            renderEditorStage();
+        });
+
+        // Dạng 07 Nối ảnh - từ
+        bodyEl.querySelectorAll('[data-il-right]').forEach((el) => {
+            el.addEventListener('input', () => {
+                state.data.pairs[Number(el.dataset.ilRight)].right = el.value;
+                updateFooterStatusOnly();
+            });
+        });
+        bodyEl.querySelectorAll('[data-il-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.data.pairs.splice(Number(btn.dataset.ilDel), 1);
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelector('[data-il-add]')?.addEventListener('click', () => {
+            state.data.pairs.push({ image: '', image_url: '', image_name: '', right: '' });
+            renderEditorStage();
+        });
+
+        // Dạng 08 Phân loại từ
+        bodyEl.querySelectorAll('[data-cat-label]').forEach((el) => {
+            el.addEventListener('input', () => {
+                state.data.groups[Number(el.dataset.catLabel)].label = el.value;
+                updateFooterStatusOnly();
+            });
+        });
+        bodyEl.querySelectorAll('[data-cat-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.data.groups.splice(Number(btn.dataset.catDel), 1);
+                state.catAddingGroupIdx = null;
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelector('[data-cat-add]')?.addEventListener('click', () => {
+            state.data.groups.push({ label: '', words: [] });
+            renderEditorStage();
+        });
+        bodyEl.querySelectorAll('[data-cat-word-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const [gIdx, wIdx] = btn.dataset.catWordDel.split(':').map(Number);
+                state.data.groups[gIdx].words.splice(wIdx, 1);
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelectorAll('[data-cat-word-open]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.catAddingGroupIdx = Number(btn.dataset.catWordOpen);
+                renderEditorStage();
+                bodyEl.querySelector(`[data-cat-word-input="${state.catAddingGroupIdx}"]`)?.focus();
+            });
+        });
+
+        const commitCatWord = (gIdx) => {
+            const input = bodyEl.querySelector(`[data-cat-word-input="${gIdx}"]`);
+            const val = (input?.value || '').trim();
+            if (!val) {
+                state.catAddingGroupIdx = null;
+                renderEditorStage();
+                return;
+            }
+            const norm = val.toLowerCase();
+            const existsElsewhere = state.data.groups.some((g) =>
+                (g.words || []).some((w) => String(w).trim().toLowerCase() === norm)
+            );
+            if (existsElsewhere) {
+                showToast('error', `Từ "${val}" đã có trong danh sách. Mỗi từ chỉ thuộc một nhóm.`);
+                input?.select();
+                return;
+            }
+            state.data.groups[gIdx].words.push(val);
+            delete state.errors[`group_words_${gIdx}`];
+            state.catAddingGroupIdx = gIdx;
+            renderEditorStage();
+            bodyEl.querySelector(`[data-cat-word-input="${gIdx}"]`)?.focus();
+        };
+
+        bodyEl.querySelectorAll('[data-cat-word-confirm]').forEach((btn) => {
+            btn.addEventListener('click', () => commitCatWord(Number(btn.dataset.catWordConfirm)));
+        });
+        bodyEl.querySelectorAll('[data-cat-word-input]').forEach((inp) => {
+            inp.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commitCatWord(Number(inp.dataset.catWordInput));
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    state.catAddingGroupIdx = null;
+                    renderEditorStage();
+                }
+            });
+        });
+
+        // Dạng 09 Lật thẻ ghép từ - ảnh
+        bodyEl.querySelectorAll('[data-mem-word]').forEach((el) => {
+            el.addEventListener('input', () => {
+                state.data.pairs[Number(el.dataset.memWord)].word = el.value;
+                updateFooterStatusOnly();
+            });
+        });
+        bodyEl.querySelectorAll('[data-mem-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.data.pairs.splice(Number(btn.dataset.memDel), 1);
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelector('[data-mem-add]')?.addEventListener('click', () => {
+            state.data.pairs.push({ word: '', image: '', image_url: '', image_name: '' });
+            renderEditorStage();
+        });
+
+        // Shared AJAX Image Upload for Dạng 07 & Dạng 09
+        bodyEl.querySelectorAll('[data-img-trigger]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                bodyEl.querySelector(`[data-img-file="${btn.dataset.imgTrigger}"]`)?.click();
+            });
+        });
+        bodyEl.querySelectorAll('[data-img-file]').forEach((input) => {
+            input.addEventListener('change', async () => {
+                const file = input.files?.[0];
+                if (!file) return;
+                const [, idxStr] = input.dataset.imgFile.split(':');
+                const idx = Number(idxStr);
+                const fd = new FormData();
+                fd.append('image', file);
+                try {
+                    const url = buildUrl(cfg.endpoints.uploadImage, { scope: state.scope, target: state.targetId });
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'X-CSRF-TOKEN': cfg.csrf, Accept: 'application/json' },
+                        body: fd,
+                    });
+                    const json = await res.json();
+                    if (!res.ok || !json.ok) {
+                        showToast('error', json.message || 'Không tải được ảnh lên.');
+                        return;
+                    }
+                    state.data.pairs[idx].image = json.path;
+                    state.data.pairs[idx].image_url = json.url;
+                    state.data.pairs[idx].image_name = json.name;
+                    delete state.errors[`pair_image_${idx}`];
+                    renderEditorStage();
+                } catch {
+                    showToast('error', 'Lỗi kết nối khi tải ảnh lên.');
+                }
+            });
+        });
+
+        // Dạng 11 Tự luận · Dịch nhiều câu
+        bodyEl.querySelectorAll('[data-sent-prompt]').forEach((el) => {
+            el.addEventListener('input', () => {
+                state.data.sentences[Number(el.dataset.sentPrompt)].prompt = el.value;
+                updateFooterStatusOnly();
+            });
+        });
+        bodyEl.querySelectorAll('[data-sent-ref]').forEach((el) => {
+            el.addEventListener('input', () => {
+                state.data.sentences[Number(el.dataset.sentRef)].reference = el.value;
+                updateFooterStatusOnly();
+            });
+        });
+        bodyEl.querySelectorAll('[data-sent-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.data.sentences.splice(Number(btn.dataset.sentDel), 1);
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelector('[data-sent-add]')?.addEventListener('click', () => {
+            state.data.sentences.push({ prompt: '', reference: '' });
+            renderEditorStage();
+        });
+
+        // Dạng 12 & 13 Sub-questions + Audio Upload
+        bodyEl.querySelector('[data-audio-trigger]')?.addEventListener('click', () => {
+            bodyEl.querySelector('[data-audio-file]')?.click();
+        });
+        bodyEl.querySelector('[data-audio-file]')?.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const fd = new FormData();
+            fd.append('audio', file);
+            try {
+                const url = buildUrl(cfg.endpoints.uploadAudio, { scope: state.scope, target: state.targetId });
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': cfg.csrf, Accept: 'application/json' },
+                    body: fd,
+                });
+                const json = await res.json();
+                if (!res.ok || !json.ok) {
+                    showToast('error', json.message || 'Không tải được tệp nghe.');
+                    return;
+                }
+                state.data.audio = json.path;
+                state.data.audio_url = json.url;
+                state.data.audio_name = json.name;
+                delete state.errors.audio;
+                showToast('success', 'Đã tải tệp nghe lên.');
+                renderEditorStage();
+            } catch {
+                showToast('error', 'Lỗi kết nối khi tải tệp nghe.');
+            }
+        });
+
+        bodyEl.querySelector('[data-sub-add]')?.addEventListener('click', () => {
+            if (!Array.isArray(state.data.sub_questions)) state.data.sub_questions = [];
+            state.data.sub_questions.push({
+                prompt: '',
+                mode: 'choice',
+                options: ['', '', '', ''],
+                correct_index: 0,
+                reference: '',
+            });
+            renderEditorStage();
+        });
+        bodyEl.querySelectorAll('[data-sub-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.data.sub_questions.splice(Number(btn.dataset.subDel), 1);
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelectorAll('[data-sub-prompt]').forEach((el) => {
+            el.addEventListener('input', () => {
+                state.data.sub_questions[Number(el.dataset.subPrompt)].prompt = el.value;
+                updateFooterStatusOnly();
+            });
+        });
+        bodyEl.querySelectorAll('[data-sub-mode]').forEach((sel) => {
+            sel.addEventListener('change', () => {
+                const idx = Number(sel.dataset.subMode);
+                state.data.sub_questions[idx].mode = sel.value;
+                if (sel.value === 'choice' && (!state.data.sub_questions[idx].options || state.data.sub_questions[idx].options.length < 4)) {
+                    state.data.sub_questions[idx].options = ['', '', '', ''];
+                }
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelectorAll('[data-sub-opt-select]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const [idx, oIdx] = btn.dataset.subOptSelect.split(':').map(Number);
+                state.data.sub_questions[idx].correct_index = oIdx;
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelectorAll('[data-sub-opt-input]').forEach((el) => {
+            el.addEventListener('input', () => {
+                const [idx, oIdx] = el.dataset.subOptInput.split(':').map(Number);
+                if (!Array.isArray(state.data.sub_questions[idx].options)) {
+                    state.data.sub_questions[idx].options = ['', '', '', ''];
+                }
+                state.data.sub_questions[idx].options[oIdx] = el.value;
+            });
+        });
+        bodyEl.querySelectorAll('[data-sub-ref]').forEach((el) => {
+            el.addEventListener('input', () => {
+                state.data.sub_questions[Number(el.dataset.subRef)].reference = el.value;
+            });
+        });
+    };
+
+    const bindBlankRowInputs = () => {
+        bodyEl.querySelectorAll('[data-blank-ans]').forEach((el) => {
+            el.addEventListener('input', () => {
+                const idx = Number(el.dataset.blankAns);
+                if (!state.data.blanks[idx]) state.data.blanks[idx] = { answer: '', alternative: '' };
+                state.data.blanks[idx].answer = el.value;
+                updateFooterStatusOnly();
+            });
+        });
+        bodyEl.querySelectorAll('[data-blank-alt]').forEach((el) => {
+            el.addEventListener('input', () => {
+                const idx = Number(el.dataset.blankAlt);
+                if (!state.data.blanks[idx]) state.data.blanks[idx] = { answer: '', alternative: '' };
+                state.data.blanks[idx].alternative = el.value;
+            });
+        });
+    };
+
+    const bindPreviewEvents = () => {
+        bodyEl.querySelectorAll('[data-prev-choice]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.prevChoice);
+                const multi = btn.dataset.prevMulti === '1';
+                if (multi) {
+                    const set = new Set(state.previewState.picked || []);
+                    if (set.has(idx)) set.delete(idx);
+                    else set.add(idx);
+                    state.previewState.picked = Array.from(set);
+                } else {
+                    state.previewState.picked = [idx];
+                }
+                renderEditorStage();
+            });
+        });
+
+        bodyEl.querySelectorAll('[data-prev-wo-pick]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.prevWoPick);
+                const cur = state.previewState.wordOrder || [];
+                if (!cur.includes(idx)) {
+                    state.previewState.wordOrder = [...cur, idx];
+                    renderEditorStage();
+                }
+            });
+        });
+
+        bodyEl.querySelectorAll('[data-prev-wo-remove]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const pos = Number(btn.dataset.prevWoRemove);
+                const cur = [...(state.previewState.wordOrder || [])];
+                cur.splice(pos, 1);
+                state.previewState.wordOrder = cur;
+                renderEditorStage();
+            });
+        });
+
+        bodyEl.querySelectorAll('[data-prev-mem]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.prevMem);
+                const deck = state.previewState.memDeck || [];
+                const card = deck[idx];
+                if (!card) return;
+                const matched = state.previewState.memMatched || [];
+                const open = [...(state.previewState.memOpen || [])];
+                if (matched.includes(card.pairId) || open.includes(idx)) return;
+                if (open.length >= 2) {
+                    state.previewState.memOpen = [idx];
+                    renderEditorStage();
+                    return;
+                }
+                open.push(idx);
+                state.previewState.memOpen = open;
+                if (open.length === 2) {
+                    const first = deck[open[0]];
+                    if (first && first.pairId === card.pairId && first.kind !== card.kind) {
+                        state.previewState.memMatched = [...matched, card.pairId];
+                        state.previewState.memOpen = [];
+                    }
+                }
+                renderEditorStage();
+            });
+        });
+    };
+
+    /* ------------------------------------------------------------------
+     * API Calls (List / Show / Save / Delete / Reorder)
+     * ------------------------------------------------------------------ */
+    const fetchList = async () => {
+        const params = new URLSearchParams({
+            scope: state.scope,
+            target_id: String(state.targetId),
+            group: state.group,
+        });
+        const res = await fetch(`${cfg.endpoints.list}?${params.toString()}`, {
+            headers: { Accept: 'application/json' },
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) {
+            throw new Error(json.message || 'Không tải được danh sách câu hỏi.');
+        }
+        state.questions = json.questions || [];
+        syncHostPageAfterMutation(json.questions || [], json.group_counts || null);
+        return json;
+    };
+
+    const saveCurrentQuestion = async () => {
+        state.attemptedSubmit = true;
+        const check = validateCurrent();
+        state.errors = check.errors;
+        if (!check.valid) {
+            showToast('error', check.toast || 'Vui lòng kiểm tra lại các trường đánh dấu đỏ.');
+            renderEditorStage();
+            return;
+        }
+
+        state.saving = true;
+        renderEditorStage();
+
+        try {
+            const url = buildUrl(cfg.endpoints.save, { scope: state.scope, target: state.targetId });
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': cfg.csrf,
+                },
+                body: JSON.stringify({
+                    question_id: state.questionId,
+                    group: state.group,
+                    figma_code: state.figmaCode,
+                    points: state.showPoints ? state.points : null,
+                    data: state.data,
+                }),
+            });
+            const json = await res.json();
+            state.saving = false;
+
+            if (!res.ok || !json.ok) {
+                state.errors = json.errors || {};
+                showToast('error', json.message || 'Chưa lưu được câu hỏi.');
+                renderEditorStage();
+                return;
+            }
+
+            state.questions = json.questions || [];
+            showToast('success', json.message || 'Đã lưu câu hỏi.');
+            syncHostPageAfterMutation(state.questions, json.group_counts || null);
+            state.stage = 'list';
+            renderDrawer();
+        } catch {
+            state.saving = false;
+            showToast('error', 'Lỗi kết nối khi lưu câu hỏi.');
+            renderEditorStage();
+        }
+    };
+
+    const confirmDeleteQuestion = async () => {
+        const qId = state.pendingDeleteId;
+        if (!qId) return;
+        delModalEl.hidden = true;
+        state.pendingDeleteId = null;
+
+        try {
+            const url = buildUrl(cfg.endpoints.destroy, {
+                scope: state.scope,
+                target: state.targetId,
+                id: qId,
+            });
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': cfg.csrf },
+            });
+            const json = await res.json();
+            if (!res.ok || !json.ok) {
+                showToast('error', json.message || 'Không xóa được câu hỏi.');
+                return;
+            }
+            state.questions = json.questions || [];
+            showToast('success', json.message || 'Đã xóa câu hỏi.');
+            syncHostPageAfterMutation(state.questions, json.group_counts || null);
+            if (state.open && state.stage === 'list') {
+                renderDrawer();
+            }
+        } catch {
+            showToast('error', 'Lỗi kết nối khi xóa câu hỏi.');
+        }
+    };
+
+    const persistReorder = async (orderIds, ctx) => {
+        try {
+            const url = buildUrl(cfg.endpoints.reorder, { scope: ctx.scope, target: ctx.targetId });
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': cfg.csrf,
+                },
+                body: JSON.stringify({ order: orderIds, group: ctx.group }),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.ok) {
+                showToast('error', json.message || 'Không sắp xếp được câu hỏi.');
+                return;
+            }
+            if (state.scope === ctx.scope && state.targetId === ctx.targetId && state.group === ctx.group) {
+                state.questions = json.questions || [];
+            }
+            showToast('success', 'Đã cập nhật thứ tự câu hỏi.');
+            syncHostPageAfterMutation(json.questions || [], null, ctx);
+        } catch {
+            showToast('error', 'Lỗi kết nối khi sắp xếp câu hỏi.');
+        }
+    };
+
+    /* ------------------------------------------------------------------
+     * Host Page Synchronization (Inline List & Program Pages)
+     * ------------------------------------------------------------------ */
+    const syncHostPageAfterMutation = (questions, groupCounts, ctxOverride = null) => {
+        state.mutatedDuringOpen = true;
+        const ctx = ctxOverride || { scope: state.scope, targetId: state.targetId, group: state.group };
+
+        // Update session group counts on /nhap-bai-tap
+        if (groupCounts && ctx.scope === 'session') {
+            Object.entries(groupCounts).forEach(([gKey, cnt]) => {
+                const pillNum = document.querySelector(`[data-group-count="${gKey}"]`);
+                const emptyLbl = document.querySelector(`[data-group-count-empty="${gKey}"]`);
+                if (pillNum) {
+                    pillNum.textContent = String(cnt);
+                } else if (emptyLbl && cnt > 0) {
+                    const row = document.querySelector(`[data-ex-group-row="${gKey}"]`);
+                    const addBtn = row?.querySelector('[data-ex-open-picker]');
+                    if (addBtn) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'sn-ex-count-pill';
+                        btn.setAttribute('data-ex-open-list', '');
+                        ['scope', 'targetId', 'group', 'groupLabel', 'targetTitle', 'allowAll'].forEach((k) => {
+                            btn.dataset[k] = addBtn.dataset[k] || '';
+                        });
+                        btn.innerHTML = `<span data-group-count="${gKey}">${cnt}</span> câu`;
+                        emptyLbl.replaceWith(btn);
+                    }
+                }
+            });
+        }
+
+        // Update inline question list on /nhap-bai-tap if matching target/group
+        const inlineList = document.getElementById('snExInlineList');
+        if (
+            inlineList &&
+            inlineList.dataset.inlineScope === ctx.scope &&
+            Number(inlineList.dataset.inlineTarget) === Number(ctx.targetId) &&
+            inlineList.dataset.inlineGroup === ctx.group
+        ) {
+            state.inlineQuestions = questions;
+            renderInlineList();
+        }
+
+        // Notify Program Session / Assessment / Review host pages
+        window.dispatchEvent(
+            new CustomEvent('sn-exercise-studio:updated', {
+                detail: { scope: ctx.scope, targetId: ctx.targetId, group: ctx.group, questions, groupCounts },
+            })
+        );
+
+        if (typeof state.onMutated === 'function') {
+            state.onMutated({ scope: ctx.scope, targetId: ctx.targetId, group: ctx.group, questions, groupCounts });
+        }
+    };
+
+    const renderInlineList = () => {
+        const inlineList = document.getElementById('snExInlineList');
+        const inlineCount = document.getElementById('snExInlineCount');
+        if (!inlineList || !state.inlineMeta) return;
+
+        if (inlineCount) inlineCount.textContent = String(state.inlineQuestions.length);
+        inlineList.innerHTML = renderQuestionRowsHtml(state.inlineQuestions, {
+            archived: state.inlineMeta.archived,
+            showPoints: state.inlineMeta.showPoints,
+        });
+        bindQuestionListInteractions(inlineList, {
+            scope: state.inlineMeta.scope,
+            targetId: state.inlineMeta.targetId,
+            group: state.inlineMeta.group,
+        });
+    };
+
+    const bindQuestionListInteractions = (container, ctx) => {
+        if (!container) return;
+
+        container.querySelectorAll('[data-ex-edit-q]').forEach((el) => {
+            el.addEventListener('click', () => {
+                openQuestionEditorById(Number(el.dataset.exEditQ), ctx);
+            });
+        });
+
+        container.querySelectorAll('[data-ex-legacy-url]').forEach((el) => {
+            el.addEventListener('click', () => {
+                window.location.href = el.dataset.exLegacyUrl;
+            });
+        });
+
+        container.querySelectorAll('[data-ex-del-q]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.scope = ctx.scope;
+                state.targetId = ctx.targetId;
+                state.group = ctx.group;
+                state.pendingDeleteId = Number(btn.dataset.exDelQ);
+                const titleNode = document.getElementById('snExDeleteTitle');
+                if (titleNode) titleNode.textContent = `Xóa Câu ${btn.dataset.exDelNum || ''}?`;
+                delModalEl.hidden = false;
+            });
+        });
+
+        // Drag-and-drop reorder
+        const rows = container.querySelectorAll('.sn-ex-qrow[draggable="true"]');
+        if (rows.length < 2) return;
+        let dragged = null;
+
+        rows.forEach((row) => {
+            row.addEventListener('dragstart', () => {
+                dragged = row;
+                row.classList.add('is-dragging');
+            });
+            row.addEventListener('dragend', () => {
+                dragged = null;
+                row.classList.remove('is-dragging');
+                container.querySelectorAll('.sn-ex-qrow.is-over').forEach((r) => r.classList.remove('is-over'));
+            });
+            row.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                if (dragged && dragged !== row) row.classList.add('is-over');
+            });
+            row.addEventListener('dragleave', () => row.classList.remove('is-over'));
+            row.addEventListener('drop', (e) => {
+                e.preventDefault();
+                row.classList.remove('is-over');
+                if (!dragged || dragged === row) return;
+                const all = Array.from(container.querySelectorAll('.sn-ex-qrow[draggable="true"]'));
+                if (all.indexOf(dragged) < all.indexOf(row)) row.after(dragged);
+                else row.before(dragged);
+                const ordered = Array.from(container.querySelectorAll('.sn-ex-qrow')).map((r, i) => {
+                    const badge = r.querySelector('.sn-ex-qnum');
+                    if (badge) badge.textContent = `Câu ${i + 1}`;
+                    return Number(r.dataset.qId);
+                });
+                persistReorder(ordered, ctx);
+            });
+        });
+    };
+
+    /* ------------------------------------------------------------------
+     * Public API (for both /nhap-bai-tap & Program pages)
+     * ------------------------------------------------------------------ */
+    const applyContext = (opts = {}) => {
+        state.scope = opts.scope || state.inlineMeta?.scope || 'session';
+        state.targetId = Number(opts.targetId || state.inlineMeta?.targetId || 0);
+        state.group = opts.group || state.inlineMeta?.group || 'post_practice';
+        state.groupLabel = opts.groupLabel || state.inlineMeta?.groupLabel || 'Sau buổi học';
+        state.targetTitle = opts.targetTitle ?? state.inlineMeta?.targetTitle ?? '';
+        state.archived = Boolean(opts.archived ?? state.inlineMeta?.archived ?? false);
+        state.allowAll = opts.allowAll !== undefined ? Boolean(opts.allowAll) : state.group !== 'quiz';
+        state.showPoints = Boolean(opts.showPoints ?? (state.scope === 'assessment'));
+        state.onMutated = typeof opts.onMutated === 'function' ? opts.onMutated : null;
+    };
+
+    const openListDrawer = async (opts = {}) => {
+        applyContext(opts);
+        state.stage = 'list';
+        openDrawer();
+        bodyEl.innerHTML = '<div class="sn-ex-qempty"><p>Đang tải danh sách câu hỏi...</p></div>';
+        try {
+            await fetchList();
+            renderDrawer();
+        } catch (err) {
+            showToast('error', err.message || 'Không tải được danh sách câu hỏi.');
+            closeDrawer();
+        }
+    };
+
+    const openPickerDrawer = (opts = {}) => {
+        applyContext(opts);
+        state.questionId = null;
+        state.questionNumber = null;
+        state.errors = {};
+        state.attemptedSubmit = false;
+        state.catAddingGroupIdx = null;
+
+        if (!state.allowAll) {
+            // In-session live quiz only supports Type 01 -> jump straight to editor
+            state.figmaCode = '01';
+            state.data = defaultDataForType('01');
+            state.points = 1;
+            state.editorTab = 'edit';
+            state.previewState = {};
+            state.stage = 'editor';
+        } else {
+            state.stage = 'picker';
+        }
+        openDrawer();
+        renderDrawer();
+    };
+
+    const openQuestionEditorById = async (questionId, opts = {}) => {
+        applyContext(opts);
+        openDrawer();
+        titleEl.textContent = 'Đang tải câu hỏi...';
+        subtitleEl.innerHTML = '';
+        tabsEl.hidden = true;
+        bodyEl.innerHTML = '<div class="sn-ex-qempty"><p>Đang tải dữ liệu câu hỏi...</p></div>';
+        footActionsEl.innerHTML = '';
+        footStatusEl.textContent = '';
+
+        try {
+            const url = buildUrl(cfg.endpoints.show, {
+                scope: state.scope,
+                target: state.targetId,
+                id: questionId,
+            });
+            const res = await fetch(url, { headers: { Accept: 'application/json' } });
+            const json = await res.json();
+            if (!res.ok || !json.ok || !json.question) {
+                throw new Error(json.message || 'Không tìm thấy câu hỏi.');
+            }
+            const q = json.question;
+            if (q.is_legacy && q.legacy_edit_url) {
+                window.location.href = q.legacy_edit_url;
+                return;
+            }
+            state.questionId = q.id;
+            state.questionNumber = q.number;
+            state.figmaCode = q.figma_code;
+            state.points = q.points ?? 1;
+            state.data = cloneObj(q.data);
+            state.errors = {};
+            state.attemptedSubmit = false;
+            state.catAddingGroupIdx = null;
+            state.editorTab = 'edit';
+            state.previewState = {};
+            state.stage = 'editor';
+            renderDrawer();
+        } catch (err) {
+            showToast('error', err.message || 'Không mở được câu hỏi.');
+            closeDrawer();
+        }
+    };
+
+    window.SNExerciseStudio = {
+        openList: openListDrawer,
+        openPicker: openPickerDrawer,
+        openEdit: openQuestionEditorById,
+        close: closeDrawer,
+        toast: showToast,
+    };
+
+    /* ------------------------------------------------------------------
+     * Global Delegated Clicks (Drawer controls & Page triggers)
+     * ------------------------------------------------------------------ */
+    document.addEventListener('click', (e) => {
+        const closeTrigger = e.target.closest('[data-ex-close]');
+        if (closeTrigger && overlay.contains(closeTrigger)) {
+            closeDrawer();
+            return;
+        }
+
+        const openListBtn = e.target.closest('[data-ex-open-list]');
+        if (openListBtn) {
+            openListDrawer({
+                scope: openListBtn.dataset.scope,
+                targetId: Number(openListBtn.dataset.targetId),
+                group: openListBtn.dataset.group,
+                groupLabel: openListBtn.dataset.groupLabel,
+                targetTitle: openListBtn.dataset.targetTitle,
+                allowAll: openListBtn.dataset.allowAll !== '0',
+                showPoints: openListBtn.dataset.showPoints === '1',
+            });
+            return;
+        }
+
+        const openPickerBtn = e.target.closest('[data-ex-open-picker]');
+        if (openPickerBtn) {
+            openPickerDrawer({
+                scope: openPickerBtn.dataset.scope,
+                targetId: Number(openPickerBtn.dataset.targetId),
+                group: openPickerBtn.dataset.group,
+                groupLabel: openPickerBtn.dataset.groupLabel,
+                targetTitle: openPickerBtn.dataset.targetTitle,
+                allowAll: openPickerBtn.dataset.allowAll !== '0',
+                showPoints: openPickerBtn.dataset.showPoints === '1',
+            });
+            return;
+        }
+
+        const openEditBtn = e.target.closest('[data-ex-open-edit]');
+        if (openEditBtn) {
+            e.preventDefault();
+            openQuestionEditorById(Number(openEditBtn.dataset.exOpenEdit), {
+                scope: openEditBtn.dataset.scope,
+                targetId: Number(openEditBtn.dataset.targetId),
+                group: openEditBtn.dataset.group,
+                groupLabel: openEditBtn.dataset.groupLabel,
+                targetTitle: openEditBtn.dataset.targetTitle,
+                allowAll: openEditBtn.dataset.allowAll !== '0',
+                showPoints: openEditBtn.dataset.showPoints === '1',
+            });
+            return;
+        }
+
+        const gotoPicker = e.target.closest('[data-ex-goto-picker]');
+        if (gotoPicker) {
+            state.stage = 'picker';
+            renderDrawer();
+            return;
+        }
+
+        const pickType = e.target.closest('[data-ex-pick-type]');
+        if (pickType) {
+            const newCode = pickType.dataset.exPickType;
+            if (!state.questionId || newCode !== state.figmaCode) {
+                const keptPrompt = (state.data?.prompt || state.data?.reading_text || '').trim();
+                state.figmaCode = newCode;
+                state.data = defaultDataForType(newCode);
+                if (keptPrompt) {
+                    if (newCode === '12') state.data.reading_text = keptPrompt;
+                    else if ('prompt' in state.data) state.data.prompt = keptPrompt;
+                }
+            }
+            state.errors = {};
+            state.attemptedSubmit = false;
+            state.catAddingGroupIdx = null;
+            state.editorTab = 'edit';
+            state.previewState = {};
+            state.stage = 'editor';
+            renderDrawer();
+            return;
+        }
+
+        const tabBtn = e.target.closest('[data-ex-tab]');
+        if (tabBtn && tabsEl.contains(tabBtn)) {
+            state.editorTab = tabBtn.dataset.exTab;
+            state.previewState = {};
+            renderEditorStage();
+            return;
+        }
+
+        if (e.target.closest('[data-ex-save]')) {
+            saveCurrentQuestion();
+            return;
+        }
+
+        if (e.target.closest('[data-ex-cancel-picker]')) {
+            if (state.questionId) {
+                state.stage = 'editor';
+                renderDrawer();
+            } else if (state.questions.length > 0) {
+                state.stage = 'list';
+                renderDrawer();
+            } else {
+                closeDrawer();
+            }
+            return;
+        }
+
+        if (e.target.closest('[data-ex-cancel-editor]')) {
+            if (state.questions.length > 0) {
+                state.stage = 'list';
+                renderDrawer();
+            } else {
+                closeDrawer();
+            }
+            return;
+        }
+
+        if (e.target.closest('[data-ex-del-cancel]')) {
+            delModalEl.hidden = true;
+            state.pendingDeleteId = null;
+            return;
+        }
+
+        if (e.target.closest('[data-ex-del-confirm]')) {
+            confirmDeleteQuestion();
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            if (!delModalEl.hidden) {
+                delModalEl.hidden = true;
+                state.pendingDeleteId = null;
+            } else if (state.open && state.catAddingGroupIdx === null) {
+                closeDrawer();
+            }
+        }
+    });
+
+    /* ------------------------------------------------------------------
+     * Left Sidebar Search Filter & Initial Inline Render (/nhap-bai-tap)
+     * ------------------------------------------------------------------ */
+    const navSearch = document.getElementById('snExNavSearch');
+    const navList = document.getElementById('snExNavList');
+    const navEmptySearch = document.getElementById('snExNavEmptySearch');
+    if (navSearch && navList) {
+        navSearch.addEventListener('input', () => {
+            const q = normalizeSearch(navSearch.value);
+            let visible = 0;
+            navList.querySelectorAll('[data-nav-search]').forEach((item) => {
+                const hay = normalizeSearch(item.dataset.navSearch || '');
+                const match = !q || hay.includes(q);
+                item.hidden = !match;
+                if (match) visible++;
+            });
+            if (navEmptySearch) navEmptySearch.hidden = visible > 0 || !q;
+        });
+    }
+
+    if (document.getElementById('snExInlineList') && state.inlineMeta) {
+        renderInlineList();
+    }
+})();

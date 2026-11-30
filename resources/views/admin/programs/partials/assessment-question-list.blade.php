@@ -5,30 +5,42 @@
     }
     $typeIcons['essay'] = $typeIcons['essay'] ?? 'fa-pencil';
     $typeIcons['fill'] = $typeIcons['fill'] ?? 'fa-pencil';
+    $questionParser = app(\App\Support\Questions\QuestionParser::class);
 @endphp
+
+@push('styles-late')
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=1">
+@endpush
 
 <section class="pw-panel">
     <div class="pw-panel-head">
         <div>
             <h2>Danh sách câu hỏi</h2>
-            <p>{{ $questions->count() }} câu · kéo tay cầm để đổi thứ tự, bấm nội dung để soạn.</p>
+            <p>{{ $questions->count() }} câu · kéo tay cầm để đổi thứ tự, bấm nội dung để soạn bằng 13 dạng chuẩn Figma.</p>
         </div>
         @unless ($program->isArchived())
-            <div class="pw-panel-tools">
-                <details class="pw-type-pop">
-                    <summary class="op-btn"><i class="fa-solid fa-plus"></i> Thêm câu</summary>
-                    <div class="pw-type-menu">
-                        @foreach ($questionTypes as $type)
-                            <a href="{{ route('admin.programs.assessments.questions.create', [$program->id, $assessment->id, $type['slug']]) }}">
-                                <i class="fa-solid {{ $type['icon'] }}"></i>
-                                <span>
-                                    <strong>{{ $type['label'] }}</strong>
-                                    <small>{{ $type['desc'] }}</small>
-                                </span>
-                            </a>
-                        @endforeach
-                    </div>
-                </details>
+            <div class="pw-panel-tools" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button
+                    type="button"
+                    class="op-btn"
+                    data-ex-open-picker
+                    data-scope="assessment"
+                    data-target-id="{{ $assessment->id }}"
+                    data-group="post_practice"
+                    data-group-label="Bài thi"
+                    data-target-title="{{ $assessment->title }}"
+                    data-allow-all="1"
+                    data-show-points="1"
+                >
+                    <i class="fa-solid fa-plus"></i> Thêm câu hỏi
+                </button>
+                <a
+                    class="op-btn-ghost"
+                    href="{{ route('admin.exercises.index', ['program' => $program->id, 'mode' => 'assessment', 'target' => $assessment->id]) }}"
+                    title="Mở trong Nhập bài tập"
+                >
+                    <i class="fa-solid fa-table-columns"></i> Mở Nhập bài tập
+                </a>
             </div>
         @endunless
     </div>
@@ -43,8 +55,9 @@
                 $preview = \App\Support\Questions\QuestionParser::plainTextFromHtml($question->question_text);
                 $isReady = $preview !== '';
                 $type = (string) $question->question_type;
-                $typeLabel = $typeLabels[$type] ?? $type;
+                $typeLabel = $questionParser->resolveFigmaTypeLabel($question->toArray());
                 $typeIcon = $typeIcons[$type] ?? 'fa-circle-question';
+                $isLegacyType = in_array($type, ['word_select', 'image_hotspot', 'image_label_drop'], true);
                 $editUrl = route('admin.programs.assessments.questions.edit', [$program->id, $assessment->id, $question->id]);
                 $pointsLabel = $formatPoints((float) ($question->points ?? 1));
             @endphp
@@ -62,7 +75,20 @@
                     <span>Câu</span>
                     <strong data-q-num>{{ $index + 1 }}</strong>
                 </div>
-                <a href="{{ $editUrl }}" class="pw-qrow-body">
+                <a
+                    href="{{ $editUrl }}"
+                    class="pw-qrow-body"
+                    @if (! $isLegacyType && ! $program->isArchived())
+                        data-ex-open-edit="{{ $question->id }}"
+                        data-scope="assessment"
+                        data-target-id="{{ $assessment->id }}"
+                        data-group="post_practice"
+                        data-group-label="Bài thi"
+                        data-target-title="{{ $assessment->title }}"
+                        data-allow-all="1"
+                        data-show-points="1"
+                    @endif
+                >
                     <strong class="pw-qrow-title">{{ $isReady ? $preview : 'Chưa nhập nội dung câu hỏi' }}</strong>
                     <div class="pw-qrow-meta">
                         <span class="pw-qrow-type">
@@ -77,7 +103,25 @@
                         <strong>{{ $pointsLabel }}</strong>
                         <span>điểm</span>
                     </div>
-                    <a href="{{ $editUrl }}" class="pw-link-btn">Sửa</a>
+                    @if (! $isLegacyType && ! $program->isArchived())
+                        <button
+                            type="button"
+                            class="pw-link-btn"
+                            data-ex-open-edit="{{ $question->id }}"
+                            data-scope="assessment"
+                            data-target-id="{{ $assessment->id }}"
+                            data-group="post_practice"
+                            data-group-label="Bài thi"
+                            data-target-title="{{ $assessment->title }}"
+                            data-allow-all="1"
+                            data-show-points="1"
+                        >Sửa</button>
+                        <a href="{{ $editUrl }}" class="pw-icon-btn" title="Mở trình soạn nâng cao (RichText)">
+                            <i class="fa-solid fa-up-right-from-square"></i>
+                        </a>
+                    @else
+                        <a href="{{ $editUrl }}" class="pw-link-btn">Sửa</a>
+                    @endif
                 </div>
             </article>
         @empty
@@ -85,27 +129,37 @@
                 <span><i class="fa-solid fa-circle-question"></i></span>
                 <p>Chưa có câu hỏi trong đề này. Thêm câu đầu tiên để bắt đầu soạn.</p>
                 @unless ($program->isArchived())
-                    <details class="pw-type-pop">
-                        <summary class="op-btn"><i class="fa-solid fa-plus"></i> Thêm câu đầu tiên</summary>
-                        <div class="pw-type-menu">
-                            @foreach ($questionTypes as $type)
-                                <a href="{{ route('admin.programs.assessments.questions.create', [$program->id, $assessment->id, $type['slug']]) }}">
-                                    <i class="fa-solid {{ $type['icon'] }}"></i>
-                                    <span>
-                                        <strong>{{ $type['label'] }}</strong>
-                                        <small>{{ $type['desc'] }}</small>
-                                    </span>
-                                </a>
-                            @endforeach
-                        </div>
-                    </details>
+                    <button
+                        type="button"
+                        class="op-btn"
+                        data-ex-open-picker
+                        data-scope="assessment"
+                        data-target-id="{{ $assessment->id }}"
+                        data-group="post_practice"
+                        data-group-label="Bài thi"
+                        data-target-title="{{ $assessment->title }}"
+                        data-allow-all="1"
+                        data-show-points="1"
+                    >
+                        <i class="fa-solid fa-plus"></i> Thêm câu đầu tiên
+                    </button>
                 @endunless
             </div>
         @endforelse
     </div>
 </section>
 
+@include('admin.exercises.partials.studio-drawer')
+
 @push('scripts')
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=1"></script>
+<script>
+    window.addEventListener('sn-exercise-studio:closed', function (e) {
+        if (e.detail && e.detail.mutated) {
+            window.location.reload();
+        }
+    });
+</script>
 <script>
     (function () {
         var tokenMeta = document.querySelector('meta[name="csrf-token"]');

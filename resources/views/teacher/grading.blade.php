@@ -91,7 +91,7 @@
 @endpush
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-grading.css') }}?v=15">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-grading.css') }}?v=16">
 @endpush
 
 @section('content')
@@ -487,5 +487,5 @@
     <script src="{{ asset('assets/tinymce/tinymce.min.js') }}"></script>
     <script src="{{ asset('assets/js/assessment-comment-editor.js') }}?v=2"></script>
     <script src="{{ asset('assets/js/session-phat-am.js') }}?v=5"></script>
-    <script src="{{ asset('assets/js/teacher-grading.js') }}?v=6"></script>
+    <script src="{{ asset('assets/js/teacher-grading.js') }}?v=7"></script>
 @endpush

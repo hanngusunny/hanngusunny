@@ -97,35 +97,32 @@ class GradingController extends Controller
         }
 
         $wasGraded = trim((string) (($item['answer_row']['teacher_graded_at'] ?? '') ?: '')) !== '';
-        $isWordTranslate = ($item['question_type'] ?? '') === 'word_translate' || $gradeMode === 'word_translate';
-        $isFillBlanks = ($item['question_type'] ?? '') === 'fill_blanks' && $gradeMode === 'fill_blanks';
         $question = $grading->questionFromGradingItem($item);
-        $isCompositeFill = ! $isFillBlanks && ($gradeMode === 'composite_fill'
-            || (! $isWordTranslate && $parser->hasCompositeFillItems($question)));
-        $isPhatAm = ! $isFillBlanks && ! $isCompositeFill && ($item['question_type'] ?? '') === 'phat_am' && $gradeMode === 'phat_am';
+        $selectedAnswer = (string) ($item['selected_answer'] ?? '');
+        $itemType = strtolower(trim((string) ($item['question_type'] ?? '')));
+
+        // Nhóm 01–09 (bao gồm Điền chỗ trống, Dịch từ, Trắc nghiệm...) do hệ thống tự động chấm;
+        // giáo viên chỉ chấm tay các câu thuộc nhóm 10–13.
+        if (
+            in_array($gradeMode, ['fill_blanks', 'word_translate'], true)
+            || in_array($itemType, ['fill_blanks', 'word_translate'], true)
+            || ! $grading->isManualQuestionRow($question, $selectedAnswer)
+        ) {
+            $autoError = 'Câu hỏi này thuộc nhóm hệ thống tự động chấm, giáo viên không cần chấm.';
+
+            return $wantsJson
+                ? response()->json(['ok' => false, 'error' => $autoError], 422)
+                : redirect()->to($redirectUrl)->with('error', $autoError);
+        }
+
+        $isCompositeFill = $gradeMode === 'composite_fill' || $parser->hasCompositeFillItems($question);
+        $isPhatAm = ! $isCompositeFill && $itemType === 'phat_am';
         $recordingPath = trim((string) $request->input('teacher_recording', ''));
 
         $errorMessage = null;
         $saved = false;
 
-        if ($isFillBlanks) {
-            $blankCount = $grading->fillBlanksBlankCount($item);
-            if ($blankCount <= 0) {
-                $errorMessage = 'Câu hỏi chưa có chỗ trống để chấm.';
-            } else {
-                $itemGrades = $grading->parseFillBlanksItemGrades($request->input('item_grades'), $blankCount);
-                $saved = $grading->saveFillBlanksGrade($item, $itemGrades);
-            }
-        } elseif ($isWordTranslate) {
-            $itemCount = $grading->wordTranslateItemCount($item);
-            $itemGrades = $grading->parseWordTranslateItemGrades($request->input('item_grades'), $itemCount);
-
-            if ($itemGrades === null) {
-                $errorMessage = 'Vui lòng chấm Đúng/Sai cho tất cả các từ dịch.';
-            } else {
-                $saved = $grading->saveWordTranslateGrade($item, $itemGrades);
-            }
-        } elseif ($isCompositeFill) {
+        if ($isCompositeFill) {
             $fillIndexes = $parser->compositeFillItemIndexes($question);
             $itemGrades = $grading->parseCompositeFillItemGrades($request->input('item_grades'), $fillIndexes);
 
@@ -160,11 +157,9 @@ class GradingController extends Controller
                 : redirect()->to($redirectUrl)->with('error', 'Không thể lưu chấm bài.');
         }
 
-        $message = $isFillBlanks
-            ? 'Đã cập nhật điểm điền chỗ trống.'
-            : ($wasGraded
-                ? ($isWordTranslate ? 'Đã cập nhật chấm bài dịch từ.' : ($isCompositeFill ? 'Đã cập nhật chấm từng câu tự luận.' : ($isPhatAm ? 'Đã cập nhật chấm bài phát âm.' : 'Đã cập nhật chấm bài tự luận.')))
-                : ($isWordTranslate ? 'Đã lưu chấm bài dịch từ.' : ($isCompositeFill ? 'Đã lưu chấm từng câu tự luận.' : ($isPhatAm ? 'Đã lưu chấm bài phát âm.' : 'Đã lưu chấm bài tự luận.'))));
+        $message = $wasGraded
+            ? ($isCompositeFill ? 'Đã cập nhật chấm từng câu tự luận.' : ($isPhatAm ? 'Đã cập nhật chấm bài phát âm.' : 'Đã cập nhật chấm bài tự luận.'))
+            : ($isCompositeFill ? 'Đã lưu chấm từng câu tự luận.' : ($isPhatAm ? 'Đã lưu chấm bài phát âm.' : 'Đã lưu chấm bài tự luận.'));
 
         if ($wantsJson) {
             $detail = $grading->buildSubmissionDetail(

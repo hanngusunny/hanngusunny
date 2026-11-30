@@ -8,6 +8,7 @@ use App\Http\Controllers\ActivityPulseController;
 use App\Http\Controllers\Admin\ClassroomController;
 use App\Http\Controllers\Admin\CourseController;
 use App\Http\Controllers\Admin\DatabaseMaintenanceController;
+use App\Http\Controllers\Admin\ExerciseStudioController;
 use App\Http\Controllers\Admin\CourseMemberController;
 use App\Http\Controllers\Admin\CourseScheduleController;
 use App\Http\Controllers\Admin\StudyProgramAssessmentController;
@@ -297,5 +298,34 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/on-tap-kien-thuc/{reviewId}/cau-hoi/{questionId}/luu', [StudyProgramKnowledgeReviewController::class, 'updateQuestion'])->name('reviews.questions.update');
         Route::post('/{id}/on-tap-kien-thuc/{reviewId}/cau-hoi/{questionId}/luu-tu-dong', [StudyProgramKnowledgeReviewController::class, 'autosaveQuestion'])->name('reviews.questions.autosave');
         Route::post('/{id}/on-tap-kien-thuc/{reviewId}/cau-hoi/{questionId}/xoa', [StudyProgramKnowledgeReviewController::class, 'deleteQuestion'])->name('reviews.questions.destroy');
+    });
+
+    Route::middleware('admin')->prefix('nhap-bai-tap')->name('admin.exercises.')->group(function () {
+        Route::get('/', [ExerciseStudioController::class, 'index'])->name('index');
+        Route::get('/danh-sach', [ExerciseStudioController::class, 'listQuestions'])->name('questions.list');
+        Route::get('/cau-hoi/{scope}/{targetId}/{questionId}', [ExerciseStudioController::class, 'showQuestion'])
+            ->whereIn('scope', ['session', 'assessment', 'review'])
+            ->whereNumber(['targetId', 'questionId'])
+            ->name('questions.show');
+        Route::post('/cau-hoi/{scope}/{targetId}/luu', [ExerciseStudioController::class, 'saveQuestion'])
+            ->whereIn('scope', ['session', 'assessment', 'review'])
+            ->whereNumber('targetId')
+            ->name('questions.save');
+        Route::post('/cau-hoi/{scope}/{targetId}/{questionId}/xoa', [ExerciseStudioController::class, 'deleteQuestion'])
+            ->whereIn('scope', ['session', 'assessment', 'review'])
+            ->whereNumber(['targetId', 'questionId'])
+            ->name('questions.destroy');
+        Route::post('/cau-hoi/{scope}/{targetId}/sap-xep', [ExerciseStudioController::class, 'reorderQuestions'])
+            ->whereIn('scope', ['session', 'assessment', 'review'])
+            ->whereNumber('targetId')
+            ->name('questions.reorder');
+        Route::post('/upload/{scope}/{targetId}/anh', [ExerciseStudioController::class, 'uploadImage'])
+            ->whereIn('scope', ['session', 'assessment', 'review'])
+            ->whereNumber('targetId')
+            ->name('upload.image');
+        Route::post('/upload/{scope}/{targetId}/audio', [ExerciseStudioController::class, 'uploadAudio'])
+            ->whereIn('scope', ['session', 'assessment', 'review'])
+            ->whereNumber('targetId')
+            ->name('upload.audio');
     });
 });

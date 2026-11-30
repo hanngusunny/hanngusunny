@@ -211,9 +211,8 @@ class TeacherDashboardService
                 ->whereIn('s.course_id', $courseIds)
                 ->whereIn('q.question_group', ['pre', 'post_practice'])
                 ->where(function ($inner): void {
-                    $inner->whereIn('q.question_type', ['fill', 'listening', 'word_translate', 'phat_am'])
+                    $inner->whereIn('q.question_type', ['fill', 'listening', 'phat_am'])
                         ->orWhere('q.options_json', 'like', '%"phat_am"%')
-                        ->orWhere('q.options_json', 'like', '%"word_translate"%')
                         ->orWhere('q.options_json', 'like', '%"listening"%')
                         ->orWhere('a.selected_answer', 'like', '%"recording":%');
                 })
@@ -239,9 +238,8 @@ class TeacherDashboardService
                     ->join('course_knowledge_reviews as kr', 'kr.id', '=', 'a.course_knowledge_review_id')
                     ->whereIn('kr.course_id', $courseIds)
                     ->where(function ($inner): void {
-                        $inner->whereIn('q.question_type', ['fill', 'essay', 'listening', 'word_translate', 'phat_am'])
+                        $inner->whereIn('q.question_type', ['fill', 'essay', 'listening', 'phat_am'])
                             ->orWhere('q.options_json', 'like', '%"phat_am"%')
-                            ->orWhere('q.options_json', 'like', '%"word_translate"%')
                             ->orWhere('q.options_json', 'like', '%"listening"%')
                             ->orWhere('a.selected_answer', 'like', '%"recording":%');
                     })

@@ -1475,7 +1475,9 @@ class TeacherGradingService
                     continue;
                 }
 
-                $isGraded = ! $isDraft && ! $isRetaking && ! empty($summary['is_graded']);
+                $isPureAutoAssessment = (int) ($summary['manual_total'] ?? 1) === 0
+                    && (int) ($summary['pending_manual'] ?? 0) === 0;
+                $isGraded = ! $isDraft && ! $isRetaking && (! empty($summary['is_graded']) || $isPureAutoAssessment);
                 $status = $isDraft ? 'draft' : ($isGraded ? 'graded' : 'pending');
 
                 $studentName = trim((string) ($user->full_name ?: $user->username ?: $user->name ?: ''));
@@ -1787,9 +1789,19 @@ class TeacherGradingService
         }
 
         $totalEarned = round(min(100.0, max(0.0, $totalEarned)), 2);
+        $autoEarned = 0.0;
+        $autoPossible = 0.0;
+        foreach ($autoQuestions as $aq) {
+            $autoEarned += (float) ($aq['earned_points'] ?? 0.0);
+            $autoPossible += (float) ($aq['max_points'] ?? 0.0);
+        }
+        $autoEarned = round(min(100.0, max(0.0, $autoEarned)), 2);
+        $autoPossible = round(min(100.0, max(0.0, $autoPossible)), 2);
+
         $pendingCount = count($pendingManualLabels);
+        $hasManualQuestions = count($manualQuestions) > 0;
         $isGraded = $pendingCount === 0;
-        $isReadOnly = $isGraded && ! $forceEdit;
+        $isReadOnly = ! $hasManualQuestions || ($isGraded && ! $forceEdit);
 
         $studentName = trim((string) (($user->full_name ?? '') ?: ($user->username ?? '')));
         $studentName = $studentName !== '' ? $studentName : 'Học viên';
@@ -1799,15 +1811,7 @@ class TeacherGradingService
         $coursePill = trim($course->title.($courseLevelTitle !== '' ? ' · '.$courseLevelTitle : ''));
         $contextPills = array_values(array_filter([$coursePill, $contextShortLabel, $contextTypeLabel]));
 
-        $defaultMode = count($manualQuestions) > 0 ? 'manual' : 'auto';
-        if ($focusQuestionId > 0) {
-            foreach ($autoQuestions as $aq) {
-                if ((int) $aq['question_id'] === $focusQuestionId) {
-                    $defaultMode = 'auto';
-                    break;
-                }
-            }
-        }
+        $defaultMode = 'manual';
 
         return [
             'source' => $source,
@@ -1829,6 +1833,10 @@ class TeacherGradingService
             'all_questions' => $allQuestions,
             'manual_questions' => $manualQuestions,
             'auto_questions' => $autoQuestions,
+            'auto_earned' => $autoEarned,
+            'auto_possible' => $autoPossible,
+            'auto_earned_display' => $this->formatScoreVi($autoEarned),
+            'auto_possible_display' => $this->formatScoreVi($autoPossible),
             'total_earned' => $totalEarned,
             'total_possible' => 100.0,
             'total_earned_display' => $this->formatScoreVi($totalEarned),
@@ -1851,7 +1859,7 @@ class TeacherGradingService
             'retake_revoke_url' => '',
             'assessment_id' => 0,
             'back_url' => $this->pageUrl($courseId, $activeTab, '', $filterQuery),
-            'edit_url' => $this->pageUrl($courseId, $activeTab, $submissionKey, array_merge($filterQuery, ['sua' => 1])),
+            'edit_url' => $hasManualQuestions ? $this->pageUrl($courseId, $activeTab, $submissionKey, array_merge($filterQuery, ['sua' => 1])) : '',
             'view_url' => $this->pageUrl($courseId, $activeTab, $submissionKey, $filterQuery),
         ];
     }
@@ -1972,25 +1980,30 @@ class TeacherGradingService
         if ($totalPossible <= 0) {
             $totalPossible = 100.0;
         }
+        $autoEarned = 0.0;
+        $autoPossible = 0.0;
+        foreach ($autoQuestions as $aq) {
+            $autoEarned += (float) ($aq['earned_points'] ?? 0.0);
+            $autoPossible += (float) ($aq['max_points'] ?? 0.0);
+        }
+        $autoEarned = round(max(0.0, $autoEarned), 2);
+        $autoPossible = round(max(0.0, $autoPossible), 2);
+
         $pendingCount = ($hasSubmitted && ! $isDraftPreview && $result !== null)
             ? (int) ($result['pending_manual'] ?? count($pendingManualLabels))
             : count($pendingManualLabels);
+        $hasManualQuestions = count($manualQuestions) > 0;
+        if (! $hasManualQuestions && $hasSubmitted && ! $allowRetake) {
+            $isPublished = true;
+        }
 
-        $isReadOnly = ($isPublished || $isDraftPreview) && ! $forceEdit;
+        $isReadOnly = ! $hasManualQuestions || (($isPublished || $isDraftPreview) && ! $forceEdit);
         $assessmentTitle = trim((string) ($assessment?->title ?? 'Bài thi'));
         $submissionKey = 'ass-'.$assessmentId.'-'.$userId;
         $coursePill = trim($course->title.($courseLevelTitle !== '' ? ' · '.$courseLevelTitle : ''));
         $contextPills = array_values(array_filter([$coursePill, $assessmentTitle, 'Bài thi']));
 
-        $defaultMode = count($manualQuestions) > 0 ? 'manual' : 'auto';
-        if ($focusQuestionId > 0) {
-            foreach ($autoQuestions as $aq) {
-                if ((int) $aq['question_id'] === $focusQuestionId) {
-                    $defaultMode = 'auto';
-                    break;
-                }
-            }
-        }
+        $defaultMode = 'manual';
 
         return [
             'source' => 'assessment',
@@ -2012,6 +2025,10 @@ class TeacherGradingService
             'all_questions' => $allQuestions,
             'manual_questions' => $manualQuestions,
             'auto_questions' => $autoQuestions,
+            'auto_earned' => $autoEarned,
+            'auto_possible' => $autoPossible,
+            'auto_earned_display' => $this->formatScoreVi($autoEarned),
+            'auto_possible_display' => $this->formatScoreVi($autoPossible),
             'total_earned' => $totalEarned,
             'total_possible' => $totalPossible,
             'total_earned_display' => $this->formatScoreVi($totalEarned),
@@ -2034,9 +2051,17 @@ class TeacherGradingService
             'retake_revoke_url' => route('teacher.assessments.retake.revoke'),
             'assessment_id' => $assessmentId,
             'back_url' => $this->pageUrl($courseId, $activeTab, '', $filterQuery),
-            'edit_url' => $this->pageUrl($courseId, $activeTab, $submissionKey, array_merge($filterQuery, ['sua' => 1])),
+            'edit_url' => $hasManualQuestions ? $this->pageUrl($courseId, $activeTab, $submissionKey, array_merge($filterQuery, ['sua' => 1])) : '',
             'view_url' => $this->pageUrl($courseId, $activeTab, $submissionKey, $filterQuery),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $qNorm
+     */
+    public function isManualQuestionRow(array $qNorm, string $selectedAnswer = ''): bool
+    {
+        return $this->isManualQuestion($qNorm, $selectedAnswer);
     }
 
     /**
@@ -2063,35 +2088,14 @@ class TeacherGradingService
     {
         $type = (string) ($qNorm['question_type'] ?? 'choice');
         $comment = (string) ($ansRow['teacher_comment'] ?? '');
+        $selected = (string) ($ansRow['selected_answer'] ?? '');
 
         if ($type === 'word_translate') {
-            $total = count($this->parser->decodeWordTranslateData($qNorm)['items'] ?? []);
-            if ($total > 0) {
-                $reviews = $this->parser->decodeWordTranslateItemReview($comment);
-                $correct = $this->parser->countWordTranslateCorrectItems($reviews);
-
-                return round($weight * ($correct / $total), 2);
-            }
+            return (float) ($this->parser->scoreWordTranslateSubmission($qNorm, $selected, $weight)['earned'] ?? 0.0);
         }
 
         if ($type === 'fill_blanks') {
-            $blankData = $this->parser->decodeFillBlanksData($qNorm);
-            $expected = is_array($blankData['answers'] ?? null) ? $blankData['answers'] : [];
-            $total = count($expected);
-            if ($total > 0) {
-                $reviews = $this->parser->decodeFillBlanksBlankReview($comment);
-                if ($reviews !== []) {
-                    $correct = $this->parser->countWordTranslateCorrectItems($reviews);
-
-                    return round($weight * ($correct / $total), 2);
-                }
-                $decoded = json_decode((string) ($ansRow['selected_answer'] ?? ''), true);
-                $studentBlanks = is_array($decoded) && is_array($decoded['blanks'] ?? null) ? $decoded['blanks'] : [];
-                $autoMap = $this->parser->fillBlanksCorrectMap($expected, $studentBlanks);
-                $correct = count(array_filter($autoMap));
-
-                return round($weight * ($correct / $total), 2);
-            }
+            return (float) ($this->parser->scoreFillBlanksSubmission($qNorm, $selected, $weight)['earned'] ?? 0.0);
         }
 
         if ($this->parser->hasCompositeFillItems($qNorm)) {
@@ -2137,13 +2141,13 @@ class TeacherGradingService
     private function resolveSessionGradeMode(array $qNorm, string $selected): string
     {
         $type = (string) ($qNorm['question_type'] ?? 'fill');
-        if ($type === 'word_translate') {
-            return 'word_translate';
+        if (! $this->isManualQuestion($qNorm, $selected)) {
+            return '';
         }
         if ($this->parser->hasCompositeFillItems($qNorm)) {
             return 'composite_fill';
         }
-        if ($type === 'phat_am' && $this->parser->hasPhatAmRecordingInSubmission($selected)) {
+        if ($type === 'phat_am' && ($this->parser->phatAmRequiresRecording($qNorm) || $this->parser->hasPhatAmRecordingInSubmission($selected))) {
             return 'phat_am';
         }
 
@@ -2156,11 +2160,8 @@ class TeacherGradingService
     private function resolveAssessmentGradeMode(array $qNorm): string
     {
         $type = (string) ($qNorm['question_type'] ?? 'choice');
-        if ($type === 'word_translate') {
-            return 'word_translate';
-        }
-        if ($type === 'fill_blanks') {
-            return 'fill_blanks';
+        if (! $this->assessmentScoring->questionNeedsTeacherReview($qNorm)) {
+            return '';
         }
         if (in_array($type, ['listening', 'phat_am'], true)) {
             $bundle = $type === 'listening'
@@ -2245,9 +2246,8 @@ class TeacherGradingService
             ->whereIn('s.course_id', $otherIds)
             ->whereIn('q.question_group', ['pre', 'post_practice'])
             ->where(function ($inner): void {
-                $inner->whereIn('q.question_type', ['fill', 'listening', 'word_translate', 'phat_am'])
+                $inner->whereIn('q.question_type', ['fill', 'listening', 'phat_am'])
                     ->orWhere('q.options_json', 'like', '%"phat_am"%')
-                    ->orWhere('q.options_json', 'like', '%"word_translate"%')
                     ->orWhere('q.options_json', 'like', '%"listening"%')
                     ->orWhere('a.selected_answer', 'like', '%"recording":%');
             })
@@ -2272,9 +2272,8 @@ class TeacherGradingService
                 ->join('course_knowledge_reviews as kr', 'kr.id', '=', 'a.course_knowledge_review_id')
                 ->whereIn('kr.course_id', $otherIds)
                 ->where(function ($inner): void {
-                    $inner->whereIn('q.question_type', ['fill', 'essay', 'listening', 'word_translate', 'phat_am'])
+                    $inner->whereIn('q.question_type', ['fill', 'essay', 'listening', 'phat_am'])
                         ->orWhere('q.options_json', 'like', '%"phat_am"%')
-                        ->orWhere('q.options_json', 'like', '%"word_translate"%')
                         ->orWhere('q.options_json', 'like', '%"listening"%')
                         ->orWhere('a.selected_answer', 'like', '%"recording":%');
                 })

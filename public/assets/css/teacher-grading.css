@@ -2393,11 +2393,30 @@ body.os-body .os-main .sn-tg-retake-btn:hover {
     border-color: #FFB18A;
 }
 
-/* ---------- Cụm tab Chấm tay / Tự động & khung pane ---------- */
+/* ---------- Tiêu đề nhóm câu chấm tay & tóm tắt phần tự động ---------- */
 body.os-body .os-main .sn-tg-mode-row {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+}
+
+body.os-body .os-main .sn-tg-auto-summary-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+    color: #166534;
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+body.os-body .os-main .sn-tg-auto-summary-note strong {
+    font-weight: 700;
 }
 
 body.os-body .os-main .sn-tg-mode-pane {

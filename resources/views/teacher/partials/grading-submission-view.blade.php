@@ -51,7 +51,7 @@
         </div>
 
         <div class="sn-tg-view-top-right">
-            @if (! $isDraft && ! empty($detail['edit_url']))
+            @if (! $isDraft && $manualCount > 0 && ! empty($detail['edit_url']))
                 <a class="sn-tg-edit-link" href="{{ $detail['edit_url'] }}">Chỉnh sửa điểm</a>
             @endif
             @if ($isAssessment && ! $isDraft)
@@ -103,6 +103,8 @@
             <div class="sn-tg-view-summary-foot">
                 @if ($isDraft)
                     <span class="sn-tg-status-pill sn-tg-status-pill--draft">Bản nháp · Học sinh chưa nộp bài</span>
+                @elseif ($manualCount === 0 && $autoCount > 0)
+                    <span class="sn-tg-status-pill sn-tg-status-pill--graded">Hệ thống đã tự động chấm · Chỉ xem</span>
                 @else
                     <span class="sn-tg-status-pill sn-tg-status-pill--graded">Đã gửi kết quả · Chỉ xem, không thể chỉnh sửa</span>
                 @endif

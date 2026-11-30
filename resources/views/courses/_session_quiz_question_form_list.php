@@ -1,7 +1,7 @@
 <?php
   $quizQuestions = $quizQuestions ?? $questions ?? [];
   $richTextModel = $richTextModel ?? model(\App\Models\CourseMonthlyEvaluationModel::class);
-  $answerLabels = $answerLabels ?? ['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'D'];
+  $answerLabels = $answerLabels ?? ['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'D', 'e' => 'E', 'f' => 'F', 'g' => 'G', 'h' => 'H'];
   $showPoints = ! empty($showPoints);
   $answerModel = $answerModel ?? null;
   $savedAnswers = is_array($savedAnswers ?? null) ? $savedAnswers : [];
@@ -512,7 +512,7 @@
                     </div>
                   <?php else: ?>
                   <div class="session-quiz-options">
-                    <?php for ($i = 0; $i < 4; $i++): ?>
+                    <?php for ($i = 0, $choiceCount = max(4, count($options)); $i < $choiceCount && $i < 8; $i++): ?>
                       <?php
                         $key = chr(97 + $i);
                         $label = $answerLabels[$key] ?? strtoupper($key);
