@@ -12,22 +12,64 @@ class VoucherService
     }
 
     /**
+     * Parse manual Vietnamese/ISO date strings strictly without calendar overflow.
+     */
+    public static function parseDob(?string $raw): ?Carbon
+    {
+        $value = trim((string) $raw);
+        if ($value === '') {
+            return null;
+        }
+
+        // Vietnamese dd/mm/yyyy, dd-mm-yyyy, dd.mm.yyyy (optional HH:ii[:ss])
+        if (preg_match('/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/', $value, $m) === 1) {
+            $day = (int) $m[1];
+            $month = (int) $m[2];
+            $year = (int) $m[3];
+            $hour = isset($m[4]) && $m[4] !== '' ? (int) $m[4] : 0;
+            $minute = isset($m[5]) && $m[5] !== '' ? (int) $m[5] : 0;
+            $second = isset($m[6]) && $m[6] !== '' ? (int) $m[6] : 0;
+
+            if ($year < 1900 || $year > 2100 || ! checkdate($month, $day, $year)) {
+                return null;
+            }
+            if ($hour > 23 || $minute > 59 || $second > 59) {
+                return null;
+            }
+
+            return Carbon::create($year, $month, $day, $hour, $minute, $second);
+        }
+
+        // ISO yyyy-mm-dd or yyyy/mm/dd (optional HH:ii[:ss])
+        if (preg_match('/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/', $value, $m) === 1) {
+            $year = (int) $m[1];
+            $month = (int) $m[2];
+            $day = (int) $m[3];
+            $hour = isset($m[4]) && $m[4] !== '' ? (int) $m[4] : 0;
+            $minute = isset($m[5]) && $m[5] !== '' ? (int) $m[5] : 0;
+            $second = isset($m[6]) && $m[6] !== '' ? (int) $m[6] : 0;
+
+            if ($year < 1900 || $year > 2100 || ! checkdate($month, $day, $year)) {
+                return null;
+            }
+            if ($hour > 23 || $minute > 59 || $second > 59) {
+                return null;
+            }
+
+            return Carbon::create($year, $month, $day, $hour, $minute, $second);
+        }
+
+        return null;
+    }
+
+    /**
      * Create a voucher and generate its rendered image.
      *
      * @param  array{student_name:string,phone:string,dob:string,note?:string|null}  $validated
      */
     public function create(array $validated, ?int $createdBy = null): Voucher
     {
-        $rawDob = trim((string) ($validated['dob'] ?? ''));
-        $parsedDob = null;
-        if ($rawDob !== '') {
-            $normalized = str_replace('/', '-', $rawDob);
-            try {
-                $parsedDob = Carbon::parse($normalized);
-            } catch (\Throwable) {
-                $parsedDob = null;
-            }
-        }
+        $parsedDob = self::parseDob((string) ($validated['dob'] ?? ''));
 
         $voucher = new Voucher();
         $voucher->code = Voucher::generateUniqueCode('SN-');

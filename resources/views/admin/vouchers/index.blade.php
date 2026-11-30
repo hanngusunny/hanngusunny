@@ -84,12 +84,12 @@
     <!-- Khu vực Tạo mã & Cài đặt phôi -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Form Tạo mã Voucher mới (7 cols) -->
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-100 shadow-sm p-4 sm:p-6 min-w-0">
             <div class="flex items-center gap-3 border-b border-slate-100 pb-4 mb-5">
-                <div class="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-lg font-bold">
+                <div class="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-lg font-bold shrink-0">
                     <i class="fa-solid fa-wand-magic-sparkles"></i>
                 </div>
-                <div>
+                <div class="min-w-0">
                     <h2 class="text-lg font-bold text-slate-800">Tạo mã Voucher học viên mới</h2>
                     <p class="text-xs text-slate-500">Mã ngẫu nhiên 8 ký tự (ví dụ: SN-98765) được tạo và tự động xuất thành ảnh voucher gửi học viên.</p>
                 </div>
@@ -98,7 +98,7 @@
             <form id="createVoucherForm" method="POST" action="{{ route('admin.vouchers.store') }}" class="space-y-4">
                 @csrf
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="sm:col-span-2">
+                    <div class="sm:col-span-2 min-w-0">
                         <label class="block text-sm font-semibold text-slate-700 mb-1">
                             Họ và Tên học viên <span class="text-rose-500">*</span>
                         </label>
@@ -109,11 +109,11 @@
                             <input type="text" name="student_name" id="student_name" required maxlength="255"
                                 placeholder="Ví dụ: Nguyễn Văn A"
                                 style="padding-left: 44px !important;"
-                                class="voucher-input-icon w-full pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
+                                class="voucher-input-icon w-full min-w-0 text-base pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
                         </div>
                     </div>
 
-                    <div>
+                    <div class="min-w-0">
                         <label class="block text-sm font-semibold text-slate-700 mb-1">
                             Số Điện Thoại <span class="text-rose-500">*</span>
                         </label>
@@ -124,43 +124,43 @@
                             <input type="tel" name="phone" id="phone" required maxlength="50"
                                 placeholder="Ví dụ: 0912 345 678"
                                 style="padding-left: 44px !important;"
-                                class="voucher-input-icon w-full pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
+                                class="voucher-input-icon w-full min-w-0 text-base pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
                         </div>
                     </div>
 
-                    <div>
+                    <div class="min-w-0">
                         <label for="dob" class="block text-sm font-semibold text-slate-700 mb-1">
                             Ngày tháng năm sinh <span class="text-rose-500">*</span>
                         </label>
                         <div class="relative">
-                            <button type="button" onclick="openAdminDobPicker()" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 hover:text-orange-500 transition cursor-pointer z-10" title="Chọn từ lịch">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 pointer-events-none z-10">
                                 <i class="fa-solid fa-calendar"></i>
-                            </button>
-                            <input type="text" name="dob" id="dob" required maxlength="50"
-                                placeholder="dd/mm/yyyy (Ví dụ: 25/11/2000)"
+                            </span>
+                            <input type="text" name="dob" id="dob" required maxlength="10"
+                                inputmode="numeric" autocomplete="off"
+                                placeholder="dd/mm/yyyy (VD: 25/11/2000)"
                                 style="padding-left: 44px !important;"
-                                class="voucher-input-icon w-full pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
-                            <input type="date" id="dob_admin_hidden_picker" tabindex="-1" class="sr-only" aria-hidden="true" onchange="onAdminDobPicked(this.value)">
+                                class="voucher-input-icon w-full min-w-0 text-base pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
                         </div>
                     </div>
 
-                    <div class="sm:col-span-2">
+                    <div class="sm:col-span-2 min-w-0">
                         <label class="block text-sm font-semibold text-slate-700 mb-1">
                             Ghi chú / Khóa học áp dụng (Tùy chọn)
                         </label>
                         <input type="text" name="note" id="note" maxlength="500"
                             placeholder="Ví dụ: Áp dụng khóa Tiếng Hàn sơ cấp 1, giảm 500.000đ"
-                            class="w-full px-4 py-2 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition text-sm">
+                            class="w-full min-w-0 text-base sm:text-sm px-4 py-2 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
                     </div>
                 </div>
 
-                <div class="pt-2 flex items-center justify-between">
+                <div class="pt-2 flex flex-wrap items-center justify-between gap-3">
                     <p class="text-xs text-slate-500 flex items-center gap-1.5">
                         <i class="fa-solid fa-shield-halved text-emerald-500"></i>
                         Ảnh voucher tạo xong sẽ tự động hiện lên với nút <strong>Copy ảnh</strong>.
                     </p>
                     <button type="submit" id="btnSubmitCreate"
-                        class="px-6 py-3 rounded-xl font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 shadow-md shadow-orange-500/20 flex items-center gap-2 transition transform active:scale-95">
+                        class="w-full sm:w-auto justify-center px-6 py-3 rounded-xl font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 shadow-md shadow-orange-500/20 flex items-center gap-2 transition transform active:scale-95">
                         <i class="fa-solid fa-wand-magic-sparkles"></i>
                         <span>Tạo mã & Xuất ảnh</span>
                     </button>
@@ -441,29 +441,27 @@
 <script>
     let currentModalVoucher = null;
 
-    function openAdminDobPicker() {
-        const p = document.getElementById('dob_admin_hidden_picker');
-        if (!p) return;
-        try {
-            if (typeof p.showPicker === 'function') {
-                p.showPicker();
-            } else {
-                p.click();
-            }
-        } catch (e) {
-            p.click();
-        }
-    }
+    (function bindAdminManualDobFormat() {
+        const dobInput = document.getElementById('dob');
+        if (!dobInput) return;
 
-    function onAdminDobPicked(val) {
-        if (!val) return;
-        const parts = val.split('-');
-        if (parts.length === 3) {
-            document.getElementById('dob').value = `${parts[2]}/${parts[1]}/${parts[0]}`;
-        } else {
-            document.getElementById('dob').value = val;
-        }
-    }
+        dobInput.addEventListener('input', function (e) {
+            const raw = dobInput.value;
+            if (e.inputType && e.inputType.startsWith('delete')) {
+                return;
+            }
+            const digits = raw.replace(/\D/g, '').slice(0, 8);
+            let formatted = digits;
+            if (digits.length > 4) {
+                formatted = digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4);
+            } else if (digits.length > 2) {
+                formatted = digits.slice(0, 2) + '/' + digits.slice(2);
+            } else if (digits.length === 2 && raw.endsWith('/')) {
+                formatted = digits + '/';
+            }
+            dobInput.value = formatted;
+        });
+    })();
 
     // Toast helper
     function showAppToast(type, msg) {

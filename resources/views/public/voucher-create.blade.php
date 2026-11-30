@@ -57,12 +57,12 @@
         <div id="publicToast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-xl text-sm font-bold text-white flex items-center gap-2"></div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-6 min-w-0">
                 <div class="flex items-center gap-3 border-b border-slate-100 pb-4 mb-5">
-                    <div class="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-lg font-bold">
+                    <div class="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-lg font-bold shrink-0">
                         <i class="fa-solid fa-wand-magic-sparkles"></i>
                     </div>
-                    <div>
+                    <div class="min-w-0">
                         <h2 class="text-lg font-bold text-slate-800">Nhập thông tin tạo Voucher</h2>
                         <p class="text-xs text-slate-500">Điền đầy đủ thông tin bên dưới để nhận mã và ảnh voucher ngay lập tức.</p>
                     </div>
@@ -71,7 +71,7 @@
                 <form id="publicVoucherForm" method="POST" action="{{ route('public.vouchers.store') }}" class="space-y-4">
                     @csrf
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div class="sm:col-span-2">
+                        <div class="sm:col-span-2 min-w-0">
                             <label for="student_name" class="block text-sm font-semibold text-slate-700 mb-1">
                                 Họ và Tên học viên <span class="text-rose-500">*</span>
                             </label>
@@ -82,11 +82,11 @@
                                 <input type="text" name="student_name" id="student_name" value="{{ old('student_name') }}" required maxlength="255"
                                     placeholder="Ví dụ: Nguyễn Văn A"
                                     style="padding-left: 44px;"
-                                    class="w-full pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
+                                    class="w-full min-w-0 text-base pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
                             </div>
                         </div>
 
-                        <div>
+                        <div class="min-w-0">
                             <label for="phone" class="block text-sm font-semibold text-slate-700 mb-1">
                                 Số Điện Thoại <span class="text-rose-500">*</span>
                             </label>
@@ -97,33 +97,33 @@
                                 <input type="tel" name="phone" id="phone" value="{{ old('phone') }}" required maxlength="50"
                                     placeholder="Ví dụ: 0912 345 678"
                                     style="padding-left: 44px;"
-                                    class="w-full pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
+                                    class="w-full min-w-0 text-base pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
                             </div>
                         </div>
 
-                        <div>
+                        <div class="min-w-0">
                             <label for="dob" class="block text-sm font-semibold text-slate-700 mb-1">
                                 Ngày tháng năm sinh <span class="text-rose-500">*</span>
                             </label>
                             <div class="relative">
-                                <button type="button" onclick="openPublicDobPicker()" class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 hover:text-orange-500 transition cursor-pointer z-10" title="Chọn từ lịch">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 pointer-events-none">
                                     <i class="fa-solid fa-calendar"></i>
-                                </button>
-                                <input type="text" name="dob" id="dob" value="{{ old('dob') }}" required maxlength="50"
-                                    placeholder="dd/mm/yyyy (Ví dụ: 25/11/2000)"
+                                </span>
+                                <input type="text" name="dob" id="dob" value="{{ old('dob') }}" required maxlength="10"
+                                    inputmode="numeric" autocomplete="off"
+                                    placeholder="dd/mm/yyyy (VD: 25/11/2000)"
                                     style="padding-left: 44px;"
-                                    class="w-full pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
-                                <input type="date" id="dob_hidden_picker" tabindex="-1" class="sr-only" aria-hidden="true" onchange="onPublicDobPicked(this.value)">
+                                    class="w-full min-w-0 text-base pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
                             </div>
                         </div>
 
-                        <div class="sm:col-span-2">
+                        <div class="sm:col-span-2 min-w-0">
                             <label for="note" class="block text-sm font-semibold text-slate-700 mb-1">
                                 Ghi chú / Khóa học áp dụng (Tùy chọn)
                             </label>
                             <input type="text" name="note" id="note" value="{{ old('note') }}" maxlength="500"
                                 placeholder="Ví dụ: Áp dụng khóa Tiếng Hàn sơ cấp 1"
-                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition text-sm">
+                                class="w-full min-w-0 text-base sm:text-sm px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition">
                         </div>
                     </div>
 
@@ -133,7 +133,7 @@
                             Tạo xong sẽ hiển thị ngay ảnh voucher để bạn tải về hoặc copy.
                         </p>
                         <button type="submit" id="btnSubmitPublicVoucher"
-                            class="px-6 py-3 rounded-xl font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 shadow-md shadow-orange-500/20 flex items-center gap-2 transition cursor-pointer">
+                            class="w-full sm:w-auto justify-center px-6 py-3 rounded-xl font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 shadow-md shadow-orange-500/20 flex items-center gap-2 transition cursor-pointer">
                             <i class="fa-solid fa-wand-magic-sparkles"></i>
                             <span>Tạo mã & Xuất ảnh</span>
                         </button>
@@ -235,29 +235,28 @@
     <script>
         let currentVoucher = null;
 
-        function openPublicDobPicker() {
-            const p = document.getElementById('dob_hidden_picker');
-            if (!p) return;
-            try {
-                if (typeof p.showPicker === 'function') {
-                    p.showPicker();
-                } else {
-                    p.click();
-                }
-            } catch (e) {
-                p.click();
-            }
-        }
+        (function bindManualDobFormat() {
+            const dobInput = document.getElementById('dob');
+            if (!dobInput) return;
 
-        function onPublicDobPicked(val) {
-            if (!val) return;
-            const parts = val.split('-');
-            if (parts.length === 3) {
-                document.getElementById('dob').value = `${parts[2]}/${parts[1]}/${parts[0]}`;
-            } else {
-                document.getElementById('dob').value = val;
-            }
-        }
+            dobInput.addEventListener('input', function (e) {
+                const raw = dobInput.value;
+                // Cho phép người dùng xóa tự do không bị chèn lại dấu '/'
+                if (e.inputType && e.inputType.startsWith('delete')) {
+                    return;
+                }
+                const digits = raw.replace(/\D/g, '').slice(0, 8);
+                let formatted = digits;
+                if (digits.length > 4) {
+                    formatted = digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4);
+                } else if (digits.length > 2) {
+                    formatted = digits.slice(0, 2) + '/' + digits.slice(2);
+                } else if (digits.length === 2 && raw.endsWith('/')) {
+                    formatted = digits + '/';
+                }
+                dobInput.value = formatted;
+            });
+        })();
 
         function showPublicToast(type, msg) {
             const el = document.getElementById('publicToast');
