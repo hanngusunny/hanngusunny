@@ -13,6 +13,13 @@
     ];
     $search = (string) ($search ?? '');
     $statusFilter = (string) ($statusFilter ?? 'all');
+    $timeFilter = (string) ($timeFilter ?? 'all');
+    $dateFrom = (string) ($dateFrom ?? '');
+    $dateTo = (string) ($dateTo ?? '');
+    $scoreFilter = (string) ($scoreFilter ?? 'all');
+    $statusCounts = is_array($statusCounts ?? null) ? $statusCounts : [
+        'all' => (int) ($pagination['total'] ?? 0), 'pending' => 0, 'draft' => 0, 'graded' => 0,
+    ];
     $sort = (string) ($sort ?? 'priority');
     $filterQuery = is_array($filterQuery ?? null) ? $filterQuery : [];
 
@@ -25,20 +32,56 @@
     ];
 
     $statusOptions = [
-        'all' => 'Tất cả trạng thái',
+        'all' => 'Tất cả',
         'pending' => 'Chờ chấm',
         'draft' => 'Bản nháp',
         'graded' => 'Đã gửi kết quả',
     ];
 
-    $sortOptions = [
-        'priority' => 'Ưu tiên chờ chấm',
-        'newest' => 'Mới nộp nhất',
-        'oldest' => 'Cũ nhất',
-        'name' => 'Tên học viên A–Z',
+    $timeOptions = [
+        'all' => 'Tất cả',
+        'today' => 'Hôm nay',
+        '7d' => '7 ngày qua',
+        '30d' => '30 ngày qua',
+        'custom' => 'Tùy chọn',
     ];
 
-    $hasActiveFilter = $statusFilter !== 'all' || $sort !== 'priority';
+    $scoreOptions = [
+        'all' => 'Tất cả',
+        'scored' => 'Đã có điểm',
+        'unscored' => 'Chưa có điểm',
+    ];
+
+    $sortOptions = [
+        'priority' => 'Ưu tiên chờ chấm',
+        'newest' => 'Mới nhất',
+        'oldest' => 'Cũ nhất',
+        'name' => 'Tên A → Z',
+        'name_desc' => 'Tên Z → A',
+        'score_desc' => 'Điểm cao → thấp',
+    ];
+
+    $activeChips = [];
+    if ($statusFilter !== 'all') {
+        $activeChips[] = $statusOptions[$statusFilter] ?? $statusFilter;
+    }
+    if ($timeFilter !== 'all') {
+        if ($timeFilter === 'custom' && ($dateFrom !== '' || $dateTo !== '')) {
+            $fromTxt = $dateFrom !== '' ? date('d/m/Y', strtotime($dateFrom)) : '…';
+            $toTxt = $dateTo !== '' ? date('d/m/Y', strtotime($dateTo)) : '…';
+            $activeChips[] = "{$fromTxt} – {$toTxt}";
+        } else {
+            $activeChips[] = $timeOptions[$timeFilter] ?? $timeFilter;
+        }
+    }
+    if ($scoreFilter !== 'all') {
+        $activeChips[] = $scoreOptions[$scoreFilter] ?? $scoreFilter;
+    }
+    if ($sort !== 'priority') {
+        $activeChips[] = $sortOptions[$sort] ?? $sort;
+    }
+    $activeFilterCount = count($activeChips);
+    $hasActiveFilter = $activeFilterCount > 0;
 @endphp
 
 @section('title', 'Chấm điểm')
@@ -48,7 +91,7 @@
 @endpush
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-grading.css') }}?v=14">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-grading.css') }}?v=15">
 @endpush
 
 @section('content')
@@ -97,6 +140,18 @@
                     @endif
                     @if ($statusFilter !== 'all')
                         <input type="hidden" name="trang_thai" value="{{ $statusFilter }}">
+                    @endif
+                    @if ($timeFilter !== 'all')
+                        <input type="hidden" name="thoi_gian" value="{{ $timeFilter }}">
+                    @endif
+                    @if ($timeFilter === 'custom' && $dateFrom !== '')
+                        <input type="hidden" name="tu_ngay" value="{{ $dateFrom }}">
+                    @endif
+                    @if ($timeFilter === 'custom' && $dateTo !== '')
+                        <input type="hidden" name="den_ngay" value="{{ $dateTo }}">
+                    @endif
+                    @if ($scoreFilter !== 'all')
+                        <input type="hidden" name="diem" value="{{ $scoreFilter }}">
                     @endif
                     @if ($sort !== 'priority')
                         <input type="hidden" name="sap_xep" value="{{ $sort }}">
@@ -148,75 +203,119 @@
                             <path d="M9 22H15C20 22 22 20 22 15V9C22 4 20 2 15 2H9C4 2 2 4 2 9V15C2 20 4 22 9 22Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
                         @if ($hasActiveFilter)
-                            <span class="sn-tg-filter-dot" aria-hidden="true"></span>
+                            <span class="sn-tg-filter-badge" aria-label="{{ $activeFilterCount }} bộ lọc đang áp dụng">{{ $activeFilterCount }}</span>
                         @endif
                     </button>
 
-                    <div class="sn-tg-filter-menu" id="snTgFilterMenu" role="menu" hidden>
-                        <div class="sn-tg-filter-group">
-                            <span class="sn-tg-filter-label">Trạng thái chấm</span>
-                            <div class="sn-tg-filter-options">
-                                @foreach ($statusOptions as $stKey => $stLabel)
-                                    @php
-                                        $nextQuery = $filterQuery;
-                                        $nextQuery['trang_thai'] = $stKey;
-                                        $stUrl = $gradingService->pageUrl($courseId, $activeTab, '', $nextQuery);
-                                    @endphp
-                                    <a
-                                        class="sn-tg-filter-option{{ $statusFilter === $stKey ? ' is-selected' : '' }}"
-                                        href="{{ $stUrl }}"
-                                        role="menuitemradio"
-                                        aria-checked="{{ $statusFilter === $stKey ? 'true' : 'false' }}"
-                                    >
-                                        <span>{{ $stLabel }}</span>
-                                        @if ($statusFilter === $stKey)
-                                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                            </svg>
-                                        @endif
-                                    </a>
-                                @endforeach
+                    <div class="sn-tg-filter-menu sn-tg-filter-menu--panel" id="snTgFilterMenu" role="dialog" aria-label="Bộ lọc bài nộp" hidden>
+                        <form method="get" action="{{ route('teacher.grading') }}" id="snTgFilterForm">
+                            @if ($courseId > 0)
+                                <input type="hidden" name="khoa" value="{{ $courseId }}">
+                            @endif
+                            @if ($activeTab !== \App\Services\TeacherGradingService::TAB_ALL)
+                                <input type="hidden" name="muc" value="{{ $activeTab }}">
+                            @endif
+                            @if ($search !== '')
+                                <input type="hidden" name="q" value="{{ $search }}">
+                            @endif
+
+                            <div class="sn-tg-filter-head">
+                                <strong>Bộ lọc</strong>
+                                @if ($activeFilterCount > 0)
+                                    <span>{{ $activeFilterCount }} bộ lọc đang chọn</span>
+                                @endif
                             </div>
-                        </div>
 
-                        <div class="sn-tg-filter-divider"></div>
-
-                        <div class="sn-tg-filter-group">
-                            <span class="sn-tg-filter-label">Sắp xếp theo</span>
-                            <div class="sn-tg-filter-options">
-                                @foreach ($sortOptions as $soKey => $soLabel)
-                                    @php
-                                        $nextQuery = $filterQuery;
-                                        $nextQuery['sap_xep'] = $soKey;
-                                        $soUrl = $gradingService->pageUrl($courseId, $activeTab, '', $nextQuery);
-                                    @endphp
-                                    <a
-                                        class="sn-tg-filter-option{{ $sort === $soKey ? ' is-selected' : '' }}"
-                                        href="{{ $soUrl }}"
-                                        role="menuitemradio"
-                                        aria-checked="{{ $sort === $soKey ? 'true' : 'false' }}"
-                                    >
-                                        <span>{{ $soLabel }}</span>
-                                        @if ($sort === $soKey)
-                                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                                <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                            </svg>
-                                        @endif
-                                    </a>
-                                @endforeach
+                            <div class="sn-tg-filter-group">
+                                <span class="sn-tg-filter-label">Trạng thái chấm</span>
+                                <div class="sn-tg-filter-chips">
+                                    @foreach ($statusOptions as $stKey => $stLabel)
+                                        <label class="sn-tg-fchip{{ $statusFilter === $stKey ? ' is-selected' : '' }}">
+                                            <input type="radio" name="trang_thai" value="{{ $stKey }}" @checked($statusFilter === $stKey)>
+                                            <span>{{ $stLabel }}</span>
+                                            <em>{{ (int) ($statusCounts[$stKey] ?? 0) }}</em>
+                                        </label>
+                                    @endforeach
+                                </div>
                             </div>
-                        </div>
 
-                        @if ($hasActiveFilter)
                             <div class="sn-tg-filter-divider"></div>
-                            <a
-                                class="sn-tg-filter-reset"
-                                href="{{ $gradingService->pageUrl($courseId, $activeTab, '', $search !== '' ? ['q' => $search] : []) }}"
-                            >Đặt lại bộ lọc</a>
-                        @endif
+
+                            <div class="sn-tg-filter-group">
+                                <span class="sn-tg-filter-label">Thời gian nộp</span>
+                                <div class="sn-tg-filter-chips">
+                                    @foreach ($timeOptions as $tmKey => $tmLabel)
+                                        <label class="sn-tg-fchip{{ $timeFilter === $tmKey ? ' is-selected' : '' }}">
+                                            <input type="radio" name="thoi_gian" value="{{ $tmKey }}" data-tg-time-radio @checked($timeFilter === $tmKey)>
+                                            <span>{{ $tmLabel }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+
+                                <div class="sn-tg-date-range" id="snTgCustomDateRange" @if ($timeFilter !== 'custom') hidden @endif>
+                                    <label>
+                                        <small>Từ ngày</small>
+                                        <input type="date" name="tu_ngay" value="{{ $dateFrom }}">
+                                    </label>
+                                    <label>
+                                        <small>Đến ngày</small>
+                                        <input type="date" name="den_ngay" value="{{ $dateTo }}">
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="sn-tg-filter-divider"></div>
+
+                            <div class="sn-tg-filter-group">
+                                <span class="sn-tg-filter-label">Điểm</span>
+                                <div class="sn-tg-filter-chips">
+                                    @foreach ($scoreOptions as $scKey => $scLabel)
+                                        <label class="sn-tg-fchip{{ $scoreFilter === $scKey ? ' is-selected' : '' }}">
+                                            <input type="radio" name="diem" value="{{ $scKey }}" @checked($scoreFilter === $scKey)>
+                                            <span>{{ $scLabel }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </div>
+
+                            <div class="sn-tg-filter-divider"></div>
+
+                            <div class="sn-tg-filter-group">
+                                <span class="sn-tg-filter-label">Sắp xếp theo</span>
+                                <div class="sn-tg-filter-chips">
+                                    @foreach ($sortOptions as $soKey => $soLabel)
+                                        <label class="sn-tg-fchip{{ $sort === $soKey ? ' is-selected' : '' }}">
+                                            <input type="radio" name="sap_xep" value="{{ $soKey }}" @checked($sort === $soKey)>
+                                            <span>{{ $soLabel }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </div>
+
+                            <div class="sn-tg-filter-foot">
+                                <a
+                                    class="sn-tg-filter-clear"
+                                    href="{{ $gradingService->pageUrl($courseId, $activeTab, '', $search !== '' ? ['q' => $search] : []) }}"
+                                >Xóa bộ lọc</a>
+                                <button type="submit" class="sn-tg-filter-apply">Áp dụng</button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             </div>
+
+            @if ($hasActiveFilter)
+                <div class="sn-tg-active-bar" aria-label="Bộ lọc đang áp dụng">
+                    <span class="sn-tg-active-label">Đang lọc:</span>
+                    <div class="sn-tg-active-chips">
+                        @foreach ($activeChips as $chipText)
+                            <span class="sn-tg-active-chip">{{ $chipText }}</span>
+                        @endforeach
+                    </div>
+                    <a class="sn-tg-active-clear" href="{{ $gradingService->pageUrl($courseId, $activeTab, '', $search !== '' ? ['q' => $search] : []) }}">Xóa bộ lọc</a>
+                    <span class="sn-tg-active-count">{{ (int) ($pagination['total'] ?? 0) }} bài nộp</span>
+                </div>
+            @endif
 
             <div class="sn-tg-list-shell">
                 @if ($pageItems === [])
@@ -388,5 +487,5 @@
     <script src="{{ asset('assets/tinymce/tinymce.min.js') }}"></script>
     <script src="{{ asset('assets/js/assessment-comment-editor.js') }}?v=2"></script>
     <script src="{{ asset('assets/js/session-phat-am.js') }}?v=5"></script>
-    <script src="{{ asset('assets/js/teacher-grading.js') }}?v=5"></script>
+    <script src="{{ asset('assets/js/teacher-grading.js') }}?v=6"></script>
 @endpush

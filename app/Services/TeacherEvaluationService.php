@@ -7,6 +7,8 @@ use App\Models\CourseMember;
 use App\Models\CourseMonthlyEvaluation;
 use App\Models\CourseSession;
 use App\Models\CourseSessionAttendance;
+use App\Models\CourseSessionQuestion;
+use App\Models\CourseSessionQuizAnswer;
 use Illuminate\Support\Facades\Schema;
 
 class TeacherEvaluationService
@@ -58,7 +60,8 @@ class TeacherEvaluationService
         $members = CourseMember::activeMembersForCourse($courseId);
         $evalMap = CourseMonthlyEvaluation::mapForCoursePeriod($courseId, $evalWeek);
         $attendanceMap = CourseSessionAttendance::summaryMapForCourseWeek($courseId, $evalWeek);
-        $weekSessionCount = CourseSession::scheduledForWeek($courseId, $evalWeek)->count();
+        $weekSessions = CourseSession::scheduledForWeek($courseId, $evalWeek);
+        $weekSessionCount = $weekSessions->count();
 
         if ($userId <= 0 && $members->isNotEmpty()) {
             $userId = (int) $members->first()?->user_id;
@@ -74,6 +77,21 @@ class TeacherEvaluationService
         $evaluation = $userId > 0
             ? CourseMonthlyEvaluation::forStudent($courseId, $userId, $evalWeek)
             : null;
+
+        $studentMetrics = $userId > 0
+            ? $this->buildStudentWeekMetrics(
+                $userId,
+                $weekSessions->pluck('id')->map(static fn ($id): int => (int) $id)->all(),
+                (int) ($attendanceMap[$userId]['attended'] ?? 0),
+                $weekSessionCount
+            )
+            : [
+                'attended' => 0,
+                'week_sessions' => $weekSessionCount,
+                'homework_done' => 0,
+                'homework_total' => 0,
+                'avg_score' => null,
+            ];
 
         $evaluatedCount = 0;
 
@@ -163,8 +181,77 @@ class TeacherEvaluationService
             'weekSessionCount' => $weekSessionCount,
             'evaluatedCount' => $evaluatedCount,
             'evaluation' => $evaluation,
+            'studentMetrics' => $studentMetrics,
             'canEdit' => CourseMonthlyEvaluation::canEditPeriod($evalWeek),
             'scoreLabels' => CourseMonthlyEvaluation::scoreLabels(),
+        ];
+    }
+
+    /**
+     * Tính thông số tham chiếu tự động trong tuần cho học viên đang đánh giá (#673:68662):
+     * Điểm danh x/y · Bài tập a/b · Điểm TB z / 100.
+     *
+     * @param  list<int>  $weekSessionIds
+     * @return array{attended: int, week_sessions: int, homework_done: int, homework_total: int, avg_score: int|null}
+     */
+    private function buildStudentWeekMetrics(int $userId, array $weekSessionIds, int $attended, int $weekSessions): array
+    {
+        $hwTotal = 0;
+        $hwDone = 0;
+        $avgScore = null;
+
+        if ($weekSessionIds !== [] && Schema::hasTable('course_session_questions') && Schema::hasTable('course_session_quiz_answers')) {
+            $qRows = CourseSessionQuestion::query()
+                ->whereIn('course_session_id', $weekSessionIds)
+                ->whereIn('question_group', ['pre', 'post_practice'])
+                ->get(['id', 'course_session_id', 'question_group']);
+
+            $groupByQid = [];
+            $totalGroups = [];
+            foreach ($qRows as $qr) {
+                $key = (int) $qr->course_session_id.':'.(string) $qr->question_group;
+                $groupByQid[(int) $qr->id] = $key;
+                $totalGroups[$key] = true;
+            }
+            $hwTotal = count($totalGroups);
+
+            if ($groupByQid !== []) {
+                $ansRows = CourseSessionQuizAnswer::query()
+                    ->whereIn('course_session_id', $weekSessionIds)
+                    ->where('user_id', $userId)
+                    ->get(['question_id', 'is_correct', 'teacher_graded_at']);
+
+                $doneGroups = [];
+                $gradedCount = 0;
+                $correctCount = 0;
+
+                foreach ($ansRows as $ar) {
+                    $qid = (int) $ar->question_id;
+                    if (! isset($groupByQid[$qid])) {
+                        continue;
+                    }
+                    $doneGroups[$groupByQid[$qid]] = true;
+                    if ($ar->is_correct !== null) {
+                        $gradedCount++;
+                        if ((bool) $ar->is_correct) {
+                            $correctCount++;
+                        }
+                    }
+                }
+
+                $hwDone = count($doneGroups);
+                if ($gradedCount > 0) {
+                    $avgScore = (int) round(($correctCount / $gradedCount) * 100);
+                }
+            }
+        }
+
+        return [
+            'attended' => $attended,
+            'week_sessions' => $weekSessions,
+            'homework_done' => $hwDone,
+            'homework_total' => $hwTotal,
+            'avg_score' => $avgScore,
         ];
     }
 

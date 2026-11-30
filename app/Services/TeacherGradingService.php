@@ -61,6 +61,10 @@ class TeacherGradingService
         int $page = 1,
         bool $forceEdit = false,
         int $focusQuestionId = 0,
+        string $timeFilter = 'all',
+        string $dateFrom = '',
+        string $dateTo = '',
+        string $scoreFilter = 'all',
     ): ?array {
         if ($teacherId <= 0 || ! $this->tablesReady()) {
             return null;
@@ -105,6 +109,10 @@ class TeacherGradingService
         $activeTab = $this->normalizeTab($activeTab);
         $statusFilter = $this->normalizeStatusFilter($statusFilter);
         $sort = $this->normalizeSort($sort);
+        $timeFilter = $this->normalizeTimeFilter($timeFilter);
+        $scoreFilter = $this->normalizeScoreFilter($scoreFilter);
+        $dateFrom = $this->normalizeDateInput($dateFrom);
+        $dateTo = $this->normalizeDateInput($dateTo);
         $search = trim($search);
         $page = max(1, $page);
 
@@ -115,6 +123,10 @@ class TeacherGradingService
         $filterQuery = array_filter([
             'q' => $search !== '' ? $search : null,
             'trang_thai' => $statusFilter !== 'all' ? $statusFilter : null,
+            'thoi_gian' => $timeFilter !== 'all' ? $timeFilter : null,
+            'tu_ngay' => ($timeFilter === 'custom' && $dateFrom !== '') ? $dateFrom : null,
+            'den_ngay' => ($timeFilter === 'custom' && $dateTo !== '') ? $dateTo : null,
+            'diem' => $scoreFilter !== 'all' ? $scoreFilter : null,
             'sap_xep' => $sort !== 'priority' ? $sort : null,
         ], static fn ($v) => $v !== null && $v !== '');
 
@@ -176,7 +188,14 @@ class TeacherGradingService
             default => $allCourseItems,
         };
 
-        $filteredItems = $this->filterItems($tabItems, $search, $statusFilter);
+        $statusCounts = [
+            'all' => count($tabItems),
+            'pending' => $this->countStatus($tabItems, 'pending'),
+            'draft' => $this->countStatus($tabItems, 'draft'),
+            'graded' => $this->countStatus($tabItems, 'graded'),
+        ];
+
+        $filteredItems = $this->filterItems($tabItems, $search, $statusFilter, $timeFilter, $dateFrom, $dateTo, $scoreFilter);
         $filteredItems = $this->sortItems($filteredItems, $sort);
 
         foreach ($filteredItems as &$item) {
@@ -240,6 +259,11 @@ class TeacherGradingService
             'pendingTotal' => $tabCounts[self::TAB_ALL],
             'search' => $search,
             'statusFilter' => $statusFilter,
+            'timeFilter' => $timeFilter,
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+            'scoreFilter' => $scoreFilter,
+            'statusCounts' => $statusCounts,
             'sort' => $sort,
             'filterQuery' => $filterQuery,
         ];
@@ -465,9 +489,32 @@ class TeacherGradingService
     public function normalizeSort(string $sort): string
     {
         return match ($sort) {
-            'newest', 'oldest', 'name' => $sort,
+            'newest', 'oldest', 'name', 'name_desc', 'score_desc' => $sort,
             default => 'priority',
         };
+    }
+
+    public function normalizeTimeFilter(string $time): string
+    {
+        return match ($time) {
+            'today', '7d', '30d', 'custom' => $time,
+            default => 'all',
+        };
+    }
+
+    public function normalizeScoreFilter(string $score): string
+    {
+        return match ($score) {
+            'scored', 'unscored' => $score,
+            default => 'all',
+        };
+    }
+
+    private function normalizeDateInput(string $raw): string
+    {
+        $trimmed = trim($raw);
+
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmed) === 1 ? $trimmed : '';
     }
 
     public function tabLabel(string $tab): string
@@ -498,6 +545,12 @@ class TeacherGradingService
         }
         if (($params['trang_thai'] ?? '') === 'all') {
             unset($params['trang_thai']);
+        }
+        if (($params['thoi_gian'] ?? '') === 'all') {
+            unset($params['thoi_gian'], $params['tu_ngay'], $params['den_ngay']);
+        }
+        if (($params['diem'] ?? '') === 'all') {
+            unset($params['diem']);
         }
         if (($params['sap_xep'] ?? '') === 'priority') {
             unset($params['sap_xep']);
@@ -561,6 +614,35 @@ class TeacherGradingService
         }
 
         return $row->saveTeacherWordTranslateReview($itemGrades, $itemCount);
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @param  list<array{is_correct: bool, comment?: string}>  $itemGrades
+     */
+    public function saveFillBlanksGrade(array $item, array $itemGrades): bool
+    {
+        $blankCount = $this->fillBlanksBlankCount($item);
+        if ($blankCount <= 0) {
+            return false;
+        }
+
+        $row = $this->findAnswerRow($item);
+        if ($row === null) {
+            return false;
+        }
+
+        return $row->saveTeacherFillBlanksReview($itemGrades, $blankCount);
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    public function fillBlanksBlankCount(array $item): int
+    {
+        $data = $this->parser->decodeFillBlanksData($this->questionFromGradingItem($item));
+
+        return count(is_array($data['answers'] ?? null) ? $data['answers'] : []);
     }
 
     /**
@@ -1992,6 +2074,26 @@ class TeacherGradingService
             }
         }
 
+        if ($type === 'fill_blanks') {
+            $blankData = $this->parser->decodeFillBlanksData($qNorm);
+            $expected = is_array($blankData['answers'] ?? null) ? $blankData['answers'] : [];
+            $total = count($expected);
+            if ($total > 0) {
+                $reviews = $this->parser->decodeFillBlanksBlankReview($comment);
+                if ($reviews !== []) {
+                    $correct = $this->parser->countWordTranslateCorrectItems($reviews);
+
+                    return round($weight * ($correct / $total), 2);
+                }
+                $decoded = json_decode((string) ($ansRow['selected_answer'] ?? ''), true);
+                $studentBlanks = is_array($decoded) && is_array($decoded['blanks'] ?? null) ? $decoded['blanks'] : [];
+                $autoMap = $this->parser->fillBlanksCorrectMap($expected, $studentBlanks);
+                $correct = count(array_filter($autoMap));
+
+                return round($weight * ($correct / $total), 2);
+            }
+        }
+
         if ($this->parser->hasCompositeFillItems($qNorm)) {
             $fillIndexes = $this->parser->compositeFillItemIndexes($qNorm);
             $total = count($fillIndexes);
@@ -2215,13 +2317,69 @@ class TeacherGradingService
      * @param  list<array<string, mixed>>  $items
      * @return list<array<string, mixed>>
      */
-    private function filterItems(array $items, string $search, string $statusFilter): array
-    {
+    private function filterItems(
+        array $items,
+        string $search,
+        string $statusFilter,
+        string $timeFilter = 'all',
+        string $dateFrom = '',
+        string $dateTo = '',
+        string $scoreFilter = 'all',
+    ): array {
         $needle = mb_strtolower($search, 'UTF-8');
+        $todayYmd = date('Y-m-d');
+        $cutoff7d = date('Y-m-d', strtotime('-6 days'));
+        $cutoff30d = date('Y-m-d', strtotime('-29 days'));
 
-        return array_values(array_filter($items, static function (array $item) use ($needle, $statusFilter): bool {
+        return array_values(array_filter($items, static function (array $item) use (
+            $needle,
+            $statusFilter,
+            $timeFilter,
+            $dateFrom,
+            $dateTo,
+            $scoreFilter,
+            $todayYmd,
+            $cutoff7d,
+            $cutoff30d
+        ): bool {
             if ($statusFilter !== 'all' && ($item['status'] ?? '') !== $statusFilter) {
                 return false;
+            }
+
+            if ($scoreFilter !== 'all') {
+                $scoreDisplay = trim((string) ($item['score_display'] ?? ''));
+                $hasScore = $scoreDisplay !== '' && $scoreDisplay !== '—';
+                if ($scoreFilter === 'scored' && ! $hasScore) {
+                    return false;
+                }
+                if ($scoreFilter === 'unscored' && $hasScore) {
+                    return false;
+                }
+            }
+
+            if ($timeFilter !== 'all') {
+                $submittedRaw = trim((string) ($item['submitted_at'] ?? ''));
+                $submittedDate = $submittedRaw !== '' ? substr($submittedRaw, 0, 10) : '';
+                if ($submittedDate === '') {
+                    return false;
+                }
+                if ($timeFilter === 'today' && $submittedDate !== $todayYmd) {
+                    return false;
+                }
+                if ($timeFilter === '7d' && $submittedDate < $cutoff7d) {
+                    return false;
+                }
+                if ($timeFilter === '30d' && $submittedDate < $cutoff30d) {
+                    return false;
+                }
+                if ($timeFilter === 'custom') {
+                    if ($dateFrom !== '' && $submittedDate < $dateFrom) {
+                        return false;
+                    }
+                    if ($dateTo !== '' && $submittedDate > $dateTo) {
+                        return false;
+                    }
+                }
             }
 
             if ($needle !== '') {
@@ -2258,12 +2416,37 @@ class TeacherGradingService
             default => 2,
         };
 
-        usort($items, static function (array $a, array $b) use ($sort, $rankOf): int {
+        $scoreOf = static function (array $item): float {
+            $raw = trim((string) ($item['score_display'] ?? ''));
+            if ($raw === '' || $raw === '—') {
+                return -1.0;
+            }
+            if (preg_match('/^([\d,.]+)/', $raw, $m) === 1) {
+                return (float) str_replace(',', '.', $m[1]);
+            }
+
+            return -1.0;
+        };
+
+        usort($items, static function (array $a, array $b) use ($sort, $rankOf, $scoreOf): int {
             if ($sort === 'name') {
                 $cmp = strcmp(
                     mb_strtolower((string) ($a['student_name'] ?? ''), 'UTF-8'),
                     mb_strtolower((string) ($b['student_name'] ?? ''), 'UTF-8')
                 );
+                if ($cmp !== 0) {
+                    return $cmp;
+                }
+            } elseif ($sort === 'name_desc') {
+                $cmp = strcmp(
+                    mb_strtolower((string) ($b['student_name'] ?? ''), 'UTF-8'),
+                    mb_strtolower((string) ($a['student_name'] ?? ''), 'UTF-8')
+                );
+                if ($cmp !== 0) {
+                    return $cmp;
+                }
+            } elseif ($sort === 'score_desc') {
+                $cmp = $scoreOf($b) <=> $scoreOf($a);
                 if ($cmp !== 0) {
                     return $cmp;
                 }

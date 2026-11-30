@@ -15,6 +15,7 @@ class StoreTeacherEvaluationRequest extends FormRequest
     {
         $this->merge([
             'eval_week' => trim((string) $this->input('eval_week', '')),
+            'mode' => strtolower(trim((string) $this->input('mode', 'submit'))),
             'comment' => (string) $this->input('comment', ''),
         ]);
     }
@@ -24,14 +25,20 @@ class StoreTeacherEvaluationRequest extends FormRequest
      */
     public function rules(): array
     {
+        $isDraft = $this->input('mode') === 'draft';
+        $scoreRule = $isDraft
+            ? ['nullable', 'integer', 'min:1', 'max:5']
+            : ['required', 'integer', 'min:1', 'max:5'];
+
         return [
             'course_id' => ['required', 'integer', 'min:1'],
             'user_id' => ['required', 'integer', 'min:1'],
             'eval_week' => ['required', 'string', 'regex:/^\d{4}-W\d{1,2}$/i'],
-            'score_attitude' => ['nullable', 'integer', 'min:1', 'max:5'],
-            'score_progress' => ['nullable', 'integer', 'min:1', 'max:5'],
-            'score_participation' => ['nullable', 'integer', 'min:1', 'max:5'],
-            'comment' => ['nullable', 'string'],
+            'mode' => ['required', 'in:draft,submit'],
+            'score_attitude' => $scoreRule,
+            'score_progress' => $scoreRule,
+            'score_participation' => $scoreRule,
+            'comment' => ['nullable', 'string', 'max:10000'],
         ];
     }
 
@@ -45,6 +52,9 @@ class StoreTeacherEvaluationRequest extends FormRequest
             'user_id.required' => 'Thiếu học viên.',
             'eval_week.required' => 'Thiếu tuần đánh giá.',
             'eval_week.regex' => 'Tuần đánh giá không hợp lệ.',
+            'score_attitude.required' => 'Vui lòng chọn mức Thái độ học tập.',
+            'score_progress.required' => 'Vui lòng chọn mức Bài tập.',
+            'score_participation.required' => 'Vui lòng chọn mức Chuyên cần.',
         ];
     }
 }

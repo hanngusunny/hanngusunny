@@ -46,7 +46,7 @@ class CourseManageController extends Controller
             max(0, (int) $request->query('buoi', 0)),
             [
                 'tab' => (string) ($request->query('tab') ?: TeacherCourseManageService::TAB_INFO),
-                'filter_mode' => (string) ($request->query('che_do') ?: ($request->query('buoi') && $request->query('tab') === TeacherCourseManageService::TAB_STUDENTS ? TeacherCourseManageService::FILTER_SESSION : TeacherCourseManageService::FILTER_WEEK)),
+                'filter_mode' => (string) ($request->query('che_do') ?: TeacherCourseManageService::FILTER_WEEK),
                 'week' => (string) ($request->query('tuan') ?: ''),
                 'package_filter' => (string) ($request->query('loai') ?: 'all'),
                 'q' => (string) ($request->query('q') ?: ''),

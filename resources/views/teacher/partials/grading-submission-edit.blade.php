@@ -46,19 +46,17 @@
     data-view-url="{{ (string) ($detail['view_url'] ?? '') }}"
     data-pending-manual="{{ $pendingManual }}"
 >
-    {{-- Thanh điều hướng ngữ cảnh (#909:122557) --}}
+    {{-- Thanh điều hướng trên cùng gọn gàng (#652:30679 / comment 20/11) --}}
     <div class="sn-tg-ctx-bar">
         <a class="sn-tg-back-sq" href="{{ (string) ($detail['back_url'] ?? route('teacher.grading')) }}" aria-label="Quay lại danh sách bài nộp" title="Quay lại danh sách bài nộp">
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
         </a>
-        <span class="sn-tg-ctx-label">Giữ nguyên:</span>
-        <div class="sn-tg-ctx-pills">
-            @foreach ($contextPills as $pillText)
-                <span class="sn-tg-ctx-pill">{{ $pillText }}</span>
-            @endforeach
-        </div>
+        <span class="sn-tg-view-top-title">Danh sách bài nộp</span>
+        @if ($contextPills !== [])
+            <span class="sn-tg-ctx-summary">{{ implode(' · ', $contextPills) }}</span>
+        @endif
     </div>
 
     {{-- Thẻ thông tin học sinh (#909:122567) --}}
@@ -229,7 +227,7 @@
                     @include('teacher.partials.grading-question-body', [
                         'entry' => $aq,
                         'detail' => $detail,
-                        'interactive' => false,
+                        'interactive' => ($aq['question_type'] ?? '') === 'fill_blanks',
                         'activeTab' => $activeTab,
                     ])
                 </article>
@@ -297,4 +295,22 @@
             </div>
         </div>
     </section>
+
+    {{-- Toast thông báo lưu nháp / lỗi chấm điểm (#636:58872 / #636:58881) --}}
+    <div class="sn-tg-toast" id="snTgToast" role="status" aria-live="polite" hidden>
+        <span id="snTgToastMsg"></span>
+    </div>
+
+    {{-- Modal xác nhận gửi kết quả chấm điểm (#636:59667) --}}
+    <div class="sn-tg-modal-root" id="snTgConfirmModal" hidden>
+        <div class="sn-tg-modal-backdrop" id="snTgConfirmBackdrop"></div>
+        <div class="sn-tg-modal-card" role="dialog" aria-modal="true" aria-labelledby="snTgConfirmTitle">
+            <h3 class="sn-tg-modal-title" id="snTgConfirmTitle">Gửi kết quả chấm điểm?</h3>
+            <p class="sn-tg-modal-desc" id="snTgConfirmDesc">Điểm số và nhận xét sẽ được gửi đến học sinh. Học sinh có thể xem kết quả sau khi gửi.</p>
+            <div class="sn-tg-modal-actions">
+                <button type="button" class="sn-tg-btn-draft" id="snTgConfirmCancel">Hủy</button>
+                <button type="button" class="sn-tg-btn-submit is-ready" id="snTgConfirmOk">Xác nhận gửi</button>
+            </div>
+        </div>
+    </div>
 </div>

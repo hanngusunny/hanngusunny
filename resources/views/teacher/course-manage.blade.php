@@ -68,7 +68,7 @@
 @section('title', ($course?->title ?? 'Khóa học').' · Quản lý khóa học')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=3">
 @endpush
 
 @section('content')
@@ -430,7 +430,7 @@
                             <div class="sn-tc-dd-list" data-dd-mode-pane="week" @if ($filterMode !== 'week') hidden @endif>
                                 @foreach ($weekOptions as $wk)
                                     @php
-                                        $wkQuery = array_merge($baseStudentsQuery, ['che_do' => 'week', 'tuan' => $wk['key'], 'page' => null]);
+                                        $wkQuery = array_merge($baseStudentsQuery, ['che_do' => null, 'buoi' => null, 'tuan' => $wk['key'], 'page' => null]);
                                         $wkQuery = array_filter($wkQuery, static fn ($v) => $v !== null && $v !== '');
                                     @endphp
                                     <a
@@ -487,8 +487,8 @@
                                 <thead>
                                     <tr>
                                         <th>Học viên</th>
-                                        <th>BTVN trước</th>
-                                        <th>BTVN sau</th>
+                                        <th>BT Trước buổi</th>
+                                        <th>BT Sau buổi</th>
                                         <th>Bài kiểm tra</th>
                                         <th>Chuyên cần</th>
                                         <th>Đánh giá</th>
@@ -629,5 +629,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=2"></script>
 @endpush

@@ -32,7 +32,11 @@ class GradingController extends Controller
             (string) ($request->query('sap_xep') ?: 'priority'),
             max(1, (int) $request->query('page', 1)),
             $request->boolean('sua'),
-            max(0, (int) $request->query('cau', 0))
+            max(0, (int) $request->query('cau', 0)),
+            (string) ($request->query('thoi_gian') ?: 'all'),
+            (string) ($request->query('tu_ngay') ?: ''),
+            (string) ($request->query('den_ngay') ?: ''),
+            (string) ($request->query('diem') ?: 'all')
         );
 
         if ($payload === null) {
@@ -94,16 +98,25 @@ class GradingController extends Controller
 
         $wasGraded = trim((string) (($item['answer_row']['teacher_graded_at'] ?? '') ?: '')) !== '';
         $isWordTranslate = ($item['question_type'] ?? '') === 'word_translate' || $gradeMode === 'word_translate';
+        $isFillBlanks = ($item['question_type'] ?? '') === 'fill_blanks' && $gradeMode === 'fill_blanks';
         $question = $grading->questionFromGradingItem($item);
-        $isCompositeFill = $gradeMode === 'composite_fill'
-            || (! $isWordTranslate && $parser->hasCompositeFillItems($question));
-        $isPhatAm = ! $isCompositeFill && ($item['question_type'] ?? '') === 'phat_am' && $gradeMode === 'phat_am';
+        $isCompositeFill = ! $isFillBlanks && ($gradeMode === 'composite_fill'
+            || (! $isWordTranslate && $parser->hasCompositeFillItems($question)));
+        $isPhatAm = ! $isFillBlanks && ! $isCompositeFill && ($item['question_type'] ?? '') === 'phat_am' && $gradeMode === 'phat_am';
         $recordingPath = trim((string) $request->input('teacher_recording', ''));
 
         $errorMessage = null;
         $saved = false;
 
-        if ($isWordTranslate) {
+        if ($isFillBlanks) {
+            $blankCount = $grading->fillBlanksBlankCount($item);
+            if ($blankCount <= 0) {
+                $errorMessage = 'Câu hỏi chưa có chỗ trống để chấm.';
+            } else {
+                $itemGrades = $grading->parseFillBlanksItemGrades($request->input('item_grades'), $blankCount);
+                $saved = $grading->saveFillBlanksGrade($item, $itemGrades);
+            }
+        } elseif ($isWordTranslate) {
             $itemCount = $grading->wordTranslateItemCount($item);
             $itemGrades = $grading->parseWordTranslateItemGrades($request->input('item_grades'), $itemCount);
 
@@ -147,9 +160,11 @@ class GradingController extends Controller
                 : redirect()->to($redirectUrl)->with('error', 'Không thể lưu chấm bài.');
         }
 
-        $message = $wasGraded
-            ? ($isWordTranslate ? 'Đã cập nhật chấm bài dịch từ.' : ($isCompositeFill ? 'Đã cập nhật chấm từng câu tự luận.' : ($isPhatAm ? 'Đã cập nhật chấm bài phát âm.' : 'Đã cập nhật chấm bài tự luận.')))
-            : ($isWordTranslate ? 'Đã lưu chấm bài dịch từ.' : ($isCompositeFill ? 'Đã lưu chấm từng câu tự luận.' : ($isPhatAm ? 'Đã lưu chấm bài phát âm.' : 'Đã lưu chấm bài tự luận.')));
+        $message = $isFillBlanks
+            ? 'Đã cập nhật điểm điền chỗ trống.'
+            : ($wasGraded
+                ? ($isWordTranslate ? 'Đã cập nhật chấm bài dịch từ.' : ($isCompositeFill ? 'Đã cập nhật chấm từng câu tự luận.' : ($isPhatAm ? 'Đã cập nhật chấm bài phát âm.' : 'Đã cập nhật chấm bài tự luận.')))
+                : ($isWordTranslate ? 'Đã lưu chấm bài dịch từ.' : ($isCompositeFill ? 'Đã lưu chấm từng câu tự luận.' : ($isPhatAm ? 'Đã lưu chấm bài phát âm.' : 'Đã lưu chấm bài tự luận.'))));
 
         if ($wantsJson) {
             $detail = $grading->buildSubmissionDetail(

@@ -27,7 +27,7 @@
 @section('title', 'Đánh giá học viên')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-evaluation.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-evaluation.css') }}?v=4">
 @endpush
 
 @section('content')
@@ -49,12 +49,6 @@
                             aria-selected="{{ $isTabActive ? 'true' : 'false' }}"
                         >{{ $tabLabel }}</a>
                     @endforeach
-                    <a
-                        class="sn-te-tab"
-                        href="{{ route('teacher.grading', ['muc' => 'bai-thi']) }}"
-                        role="tab"
-                        aria-selected="false"
-                    >Bài thi</a>
                 </nav>
             </div>
 
@@ -180,7 +174,7 @@
         @else
             {{-- Chế độ 2: Không gian đánh giá tuần chi tiết cho khóa đã chọn --}}
             <div class="sn-te-detail-bar">
-                <a class="sn-te-back-btn" href="{{ $backToOverviewUrl }}">
+                <a class="sn-te-back-btn" href="{{ $backToOverviewUrl }}" data-te-nav-guard>
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                         <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
@@ -217,9 +211,11 @@
                         'courseId' => $courseId,
                         'userId' => $userId,
                         'evalWeek' => $evalWeek,
+                        'weekLabel' => $weekLabel,
                         'weekOptions' => $weekOptions ?? [],
                         'member' => $member,
                         'evaluation' => $evaluation ?? null,
+                        'studentMetrics' => $studentMetrics ?? [],
                         'canEdit' => (bool) ($canEdit ?? false),
                         'scoreLabels' => $scoreLabels ?? [],
                         'evaluationService' => $evaluationService,
@@ -228,16 +224,34 @@
             </div>
         @endif
     </section>
+
+    {{-- Toast thông báo kiểm tra hợp lệ (#673:69509) --}}
+    <div class="sn-te-toast" id="snTeToast" role="status" aria-live="polite" hidden>
+        <span class="sn-te-toast-msg" id="snTeToastMsg"></span>
+    </div>
+
+    {{-- Modal xác nhận gửi/sửa đánh giá & cảnh báo chưa lưu (#673:70483 / #681:61907) --}}
+    <div class="sn-te-modal-root" id="snTeConfirmModal" hidden>
+        <div class="sn-te-modal-backdrop" id="snTeConfirmBackdrop"></div>
+        <div class="sn-te-modal-card" role="dialog" aria-modal="true" aria-labelledby="snTeConfirmTitle">
+            <h3 class="sn-te-modal-title" id="snTeConfirmTitle">Xác nhận</h3>
+            <p class="sn-te-modal-desc" id="snTeConfirmDesc"></p>
+            <div class="sn-te-modal-actions">
+                <button type="button" class="sn-te-modal-btn sn-te-modal-btn--secondary" id="snTeConfirmCancel">Hủy</button>
+                <button type="button" class="sn-te-modal-btn sn-te-modal-btn--primary" id="snTeConfirmOk">Xác nhận</button>
+            </div>
+        </div>
+    </div>
 </div>
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/teacher-evaluation.js') }}?v=2"></script>
+    <script src="{{ asset('assets/js/teacher-evaluation.js') }}?v=3"></script>
     @if ($isCourseSelected && ! empty($canEdit) && $member !== null)
         <script>
             document.body.dataset.tinymceBase = @json(asset('assets/tinymce'));
         </script>
         <script src="{{ asset('assets/tinymce/tinymce.min.js') }}"></script>
-        <script src="{{ asset('assets/js/course-eval-form.js') }}"></script>
+        <script src="{{ asset('assets/js/course-eval-form.js') }}?v=2"></script>
     @endif
 @endpush

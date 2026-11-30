@@ -216,13 +216,23 @@
 
 .sn-avatar-role-badge {
     display: inline-flex;
-    padding: 4px 8px;
+    padding: 4px 10px;
     border-radius: 9999px;
     background: #E8FBF2;
     color: #33A957;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 18px;
+}
+
+.sn-avatar-role-badge--teacher {
+    background: #EFF5FD;
+    color: #0D99FF;
+}
+
+.sn-avatar-role-badge--admin {
+    background: #FFF1E5;
+    color: #FF7614;
 }
 
 .sn-avatar-actions {

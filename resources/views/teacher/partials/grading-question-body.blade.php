@@ -124,40 +124,110 @@
             : $parser->decodeFillBlanksData($question);
         $lineGroups = $parser->parseFillBlanksLineGroups((string) ($blankData['template'] ?? ''));
         $expectedBlanks = is_array($blankData['answers'] ?? null) ? $blankData['answers'] : [];
+        $blankCount = count($expectedBlanks);
         $studentBlanks = is_array($decodedJson) && is_array($decodedJson['blanks'] ?? null) ? $decodedJson['blanks'] : [];
         $autoBlankMap = $parser->fillBlanksCorrectMap($expectedBlanks, $studentBlanks);
         $savedBlankReviews = $parser->decodeFillBlanksBlankReview($rawComment);
+        $canToggleBlanks = $interactive && $qType === 'fill_blanks' && $blankCount > 0 && ($isAssessment || ! empty($entry['has_answer']));
     @endphp
     <div class="sn-tg-answer-box">
         @if ($hasPrompt && mb_strtolower($plainPrompt) !== mb_strtolower($entry['question_type_label'] ?? ''))
             <div class="sn-tg-prompt course-rich-content">{!! \App\Support\HtmlContent::render($questionHtml) !!}</div>
         @endif
-        <div class="sn-tg-blanks-lines">
-            @foreach ($lineGroups as $lineIdx => $segments)
-                <div class="sn-tg-blank-line">
-                    @foreach ($segments as $seg)
-                        @if (($seg['type'] ?? '') === 'blank')
-                            @php
-                                $bIdx = (int) ($seg['index'] ?? 0);
-                                $expVal = trim((string) ($expectedBlanks[$bIdx] ?? ''));
-                                $stuVal = trim((string) ($studentBlanks[$bIdx] ?? ''));
-                                $bOk = isset($savedBlankReviews[$bIdx]['is_correct'])
-                                    ? ! empty($savedBlankReviews[$bIdx]['is_correct'])
-                                    : ! empty($autoBlankMap[$bIdx]);
-                            @endphp
-                            <span class="sn-tg-blank-pair">
-                                @if ($expVal !== '')
-                                    <span class="sn-tg-blank-model" title="Đáp án mẫu">{{ $expVal }}</span>
-                                @endif
-                                <span class="sn-tg-blank-student {{ $bOk ? 'is-correct' : 'is-wrong' }}">{{ $stuVal !== '' ? $stuVal : '—' }}</span>
-                            </span>
-                        @else
-                            <span class="sn-tg-blank-text">{{ (string) ($seg['text'] ?? '') }}</span>
-                        @endif
-                    @endforeach
-                </div>
-            @endforeach
+
+        @if ($canToggleBlanks)
+            <form
+                method="post"
+                action="{{ $saveUrl }}"
+                class="sn-tg-grade-form sn-tg-fill-blanks-form"
+                data-unified-grade-form
+                data-question-id="{{ $qId }}"
+                data-max-points="{{ $scoring->formatPoints($maxPoints) }}"
+                data-blank-count="{{ $blankCount }}"
+                data-grade-kind="fill_blanks"
+            >
+                @csrf
+                <input type="hidden" name="grade_mode" value="fill_blanks">
+                <input type="hidden" name="course_id" value="{{ $courseId }}">
+                @if ($isAssessment)
+                    <input type="hidden" name="assessment_id" value="{{ $assessmentId }}">
+                    <input type="hidden" name="user_id" value="{{ $studentId }}">
+                    <input type="hidden" name="question_id" value="{{ $qId }}">
+                @else
+                    <input type="hidden" name="muc" value="{{ $activeTab }}">
+                    <input type="hidden" name="submission_key" value="{{ $submissionKey }}">
+                    <input type="hidden" name="answer_key" value="{{ $answerKey }}">
+                    <input type="hidden" name="bai" value="{{ $answerKey }}">
+                @endif
+                <p class="sn-tg-blanks-tip">Bấm trực tiếp vào từ học sinh điền để đổi Đúng (xanh) / Sai (đỏ) — điểm tự động cập nhật.</p>
+        @endif
+
+        <div class="sn-tg-blanks-layout{{ $expectedBlanks !== [] ? ' has-key' : '' }}">
+            <div class="sn-tg-blanks-lines">
+                @foreach ($lineGroups as $lineIdx => $segments)
+                    <div class="sn-tg-blank-line">
+                        @foreach ($segments as $seg)
+                            @if (($seg['type'] ?? '') === 'blank')
+                                @php
+                                    $bIdx = (int) ($seg['index'] ?? 0);
+                                    $expVal = trim((string) ($expectedBlanks[$bIdx] ?? ''));
+                                    $stuVal = trim((string) ($studentBlanks[$bIdx] ?? ''));
+                                    $bOk = isset($savedBlankReviews[$bIdx]['is_correct'])
+                                        ? ! empty($savedBlankReviews[$bIdx]['is_correct'])
+                                        : ! empty($autoBlankMap[$bIdx]);
+                                @endphp
+                                <span class="sn-tg-blank-pair">
+                                    @if ($expVal !== '')
+                                        <span class="sn-tg-blank-model" title="Đáp án đúng #{{ $bIdx + 1 }}">{{ $expVal }}</span>
+                                    @endif
+                                    @if ($canToggleBlanks)
+                                        <input
+                                            type="hidden"
+                                            name="item_grades[{{ $bIdx }}][is_correct]"
+                                            value="{{ $bOk ? '1' : '0' }}"
+                                            data-blank-input="{{ $bIdx }}"
+                                        >
+                                        <button
+                                            type="button"
+                                            class="sn-tg-blank-student sn-tg-blank-toggle {{ $bOk ? 'is-correct' : 'is-wrong' }}"
+                                            data-blank-toggle="{{ $bIdx }}"
+                                            aria-pressed="{{ $bOk ? 'true' : 'false' }}"
+                                            title="Bấm để chuyển Đúng / Sai"
+                                        >{{ $stuVal !== '' ? $stuVal : '—' }}</button>
+                                    @else
+                                        <span class="sn-tg-blank-student {{ $bOk ? 'is-correct' : 'is-wrong' }}">{{ $stuVal !== '' ? $stuVal : '—' }}</span>
+                                    @endif
+                                </span>
+                            @else
+                                <span class="sn-tg-blank-text">{{ (string) ($seg['text'] ?? '') }}</span>
+                            @endif
+                        @endforeach
+                    </div>
+                @endforeach
+            </div>
+
+            @if ($expectedBlanks !== [])
+                <aside class="sn-tg-blanks-key" aria-label="Bảng đáp án đúng">
+                    <span class="sn-tg-blanks-key-title">Đáp án đúng</span>
+                    <ol class="sn-tg-blanks-key-list">
+                        @foreach ($expectedBlanks as $kIdx => $kVal)
+                            <li>
+                                <span class="sn-tg-blanks-key-idx">{{ $kIdx + 1 }}</span>
+                                <strong>{{ trim((string) $kVal) !== '' ? trim((string) $kVal) : '—' }}</strong>
+                            </li>
+                        @endforeach
+                    </ol>
+                </aside>
+            @endif
         </div>
+
+        @if ($canToggleBlanks)
+                <div class="sn-tg-inline-form-foot">
+                    <span class="sn-tg-autosave-hint" data-form-status></span>
+                    <button type="submit" class="sn-tg-mini-save-btn">Lưu câu này</button>
+                </div>
+            </form>
+        @endif
     </div>
 
 @elseif ($qType === 'word_translate')
@@ -226,7 +296,7 @@
                         $isOk = $hasVerdict && ! empty($savedRev['is_correct']);
                         $rowPts = $hasVerdict ? ($isOk ? $itemWeight : 0.0) : null;
                     @endphp
-                    <tr data-wt-row>
+                    <tr data-wt-row @if ((int) $idx >= 10) data-wt-extra hidden @endif>
                         <td>
                             <div class="sn-tg-wt-src">
                                 @if ($srcImg !== '')
@@ -276,6 +346,12 @@
                 @endforeach
             </tbody>
         </table>
+        @if ($wtTotal > 10)
+            <div class="sn-tg-wt-more-bar" data-wt-more-bar data-wt-total="{{ $wtTotal }}">
+                <span data-wt-count-label>Hiển thị 10/{{ $wtTotal }} từ</span>
+                <button type="button" class="sn-tg-wt-more-btn" data-wt-expand>Xem thêm {{ $wtTotal - 10 }} từ</button>
+            </div>
+        @endif
     </div>
 
     @if ($canGradeWt)
@@ -315,7 +391,8 @@
             </div>
             <p class="sn-tg-hint-text">{{ $gameDone ? 'Đã ghép '.count($pairs).'/'.count($pairs).' cặp' : 'Chưa hoàn thành lật thẻ' }}</p>
         @else
-            <div class="sn-tg-pair-list">
+            {{-- Hiển thị gọn dạng pill ngang theo đề xuất Figma (#1238:78599) --}}
+            <div class="sn-tg-compact-pairs">
                 @foreach ($pairs as $pair)
                     @php
                         $lType = (string) ($pair['a_type'] ?? 'text');
@@ -323,25 +400,28 @@
                         $lVal = (string) ($pair['a_value'] ?? $pair['image'] ?? '');
                         $rVal = (string) ($pair['b_value'] ?? $pair['label'] ?? '');
                     @endphp
-                    <div class="sn-tg-pair-row">
-                        <span class="sn-tg-pair-left">
+                    <span class="sn-tg-compact-pair-pill {{ $isRight ? 'is-correct' : 'is-wrong' }}">
+                        <span class="sn-tg-compact-pair-part">
                             @if ($lType === 'image' && $lVal !== '')
-                                <img src="{{ $lVal }}" alt="">
+                                <img src="{{ $lVal }}" alt="" class="sn-tg-compact-pair-img">
                             @else
-                                {{ $lVal !== '' ? $lVal : '—' }}
+                                <strong>{{ $lVal !== '' ? $lVal : '—' }}</strong>
                             @endif
                         </span>
-                        <span class="sn-tg-pair-arrow">→</span>
-                        <span class="sn-tg-pair-right {{ $isRight ? 'is-correct' : 'is-wrong' }}">
+                        <span class="sn-tg-compact-pair-dash" aria-hidden="true">—</span>
+                        <span class="sn-tg-compact-pair-part">
                             @if ($rType === 'image' && $rVal !== '')
-                                <img src="{{ $rVal }}" alt="">
+                                <img src="{{ $rVal }}" alt="" class="sn-tg-compact-pair-img">
                             @else
-                                {{ $rVal !== '' ? $rVal : '—' }}
+                                <span>{{ $rVal !== '' ? $rVal : '—' }}</span>
                             @endif
                         </span>
-                    </div>
+                    </span>
                 @endforeach
             </div>
+            <p class="sn-tg-hint-text {{ $isRight ? 'is-ok' : 'is-no' }}">
+                {{ $isRight ? 'Đã nối đúng '.count($pairs).'/'.count($pairs).' cặp' : 'Chưa đúng đủ '.count($pairs).' cặp' }}
+            </p>
         @endif
     </div>
 
@@ -549,10 +629,11 @@
 
         <div class="sn-tg-comment-box">
             <textarea
-                class="sn-tg-comment-input"
+                class="sn-tg-comment-input sn-tg-comment-input--compact"
                 name="teacher_comment"
-                rows="2"
-                placeholder="Nhận xét cho học sinh..."
+                rows="1"
+                data-autogrow-comment
+                placeholder="Nhận xét cho học sinh…"
             >{{ $plainComment }}</textarea>
         </div>
 
@@ -640,10 +721,11 @@
 
             <div class="sn-tg-comment-box">
                 <textarea
-                    class="sn-tg-comment-input"
+                    class="sn-tg-comment-input sn-tg-comment-input--compact"
                     name="teacher_comment"
-                    rows="2"
-                    placeholder="Nhận xét cho học sinh..."
+                    rows="1"
+                    data-autogrow-comment
+                    placeholder="Nhận xét cho học sinh…"
                 >{{ $plainComment }}</textarea>
             </div>
 

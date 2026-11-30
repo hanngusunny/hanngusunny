@@ -28,6 +28,25 @@
     filterMenu.addEventListener("click", (event) => {
       event.stopPropagation();
     });
+
+    const customDateWrap = document.getElementById("snTgCustomDateRange");
+    filterMenu.querySelectorAll("[data-tg-time-radio]").forEach((radio) => {
+      radio.addEventListener("change", () => {
+        if (customDateWrap) {
+          customDateWrap.hidden = radio.value !== "custom";
+        }
+      });
+    });
+
+    filterMenu.querySelectorAll(".sn-tg-fchip input[type=\"radio\"]").forEach((radio) => {
+      radio.addEventListener("change", () => {
+        const name = radio.name;
+        filterMenu.querySelectorAll(`input[type="radio"][name="${CSS.escape(name)}"]`).forEach((sib) => {
+          const chip = sib.closest(".sn-tg-fchip");
+          if (chip) chip.classList.toggle("is-selected", sib.checked);
+        });
+      });
+    });
   }
 
   document.addEventListener("click", (event) => {
@@ -262,6 +281,92 @@
   const saveDraftBtn = document.getElementById("snTgSaveDraftBtn");
   const submitResultBtn = document.getElementById("snTgSubmitResultBtn");
   const publishForm = document.getElementById("snTgPublishForm");
+  const toastEl = document.getElementById("snTgToast");
+  const toastMsgEl = document.getElementById("snTgToastMsg");
+  const confirmModal = document.getElementById("snTgConfirmModal");
+  const confirmBackdrop = document.getElementById("snTgConfirmBackdrop");
+  const confirmCancel = document.getElementById("snTgConfirmCancel");
+  const confirmOk = document.getElementById("snTgConfirmOk");
+  let toastTimer = 0;
+  let pendingConfirmAction = null;
+
+  const showToast = (msg, isError = false) => {
+    if (!toastEl || !toastMsgEl || !msg) return;
+    toastMsgEl.textContent = msg;
+    toastEl.classList.toggle("is-error", Boolean(isError));
+    toastEl.hidden = false;
+    window.requestAnimationFrame(() => toastEl.classList.add("is-visible"));
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toastEl.classList.remove("is-visible");
+      window.setTimeout(() => {
+        if (!toastEl.classList.contains("is-visible")) toastEl.hidden = true;
+      }, 220);
+    }, 3200);
+  };
+
+  const closeConfirm = () => {
+    pendingConfirmAction = null;
+    if (confirmModal) confirmModal.hidden = true;
+  };
+
+  const openConfirm = (onConfirm) => {
+    if (!confirmModal) {
+      onConfirm();
+      return;
+    }
+    pendingConfirmAction = onConfirm;
+    confirmModal.hidden = false;
+  };
+
+  if (confirmCancel) confirmCancel.addEventListener("click", closeConfirm);
+  if (confirmBackdrop) confirmBackdrop.addEventListener("click", closeConfirm);
+  if (confirmOk) {
+    confirmOk.addEventListener("click", () => {
+      const fn = pendingConfirmAction;
+      closeConfirm();
+      if (typeof fn === "function") fn();
+    });
+  }
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && confirmModal && !confirmModal.hidden) {
+      closeConfirm();
+    }
+  });
+
+  // Tự giãn ô nhận xét 1 dòng (#909:123422 / comment 17/11)
+  workspace.querySelectorAll("[data-autogrow-comment]").forEach((ta) => {
+    const resize = () => {
+      ta.style.height = "auto";
+      ta.style.height = Math.max(40, ta.scrollHeight) + "px";
+    };
+    ta.addEventListener("input", resize);
+    if (ta.value.trim() !== "") resize();
+  });
+
+  // Dịch từ: nút Xem thêm N từ (#909:122859)
+  workspace.querySelectorAll("[data-wt-expand]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tableWrap = btn.closest(".sn-tg-wt-table-wrap");
+      const bar = btn.closest("[data-wt-more-bar]");
+      if (!tableWrap || !bar) return;
+      const total = Number(bar.dataset.wtTotal || 0);
+      const isExpanded = btn.dataset.expanded === "1";
+      tableWrap.querySelectorAll("[data-wt-extra]").forEach((row) => {
+        row.hidden = isExpanded;
+      });
+      const label = bar.querySelector("[data-wt-count-label]");
+      if (isExpanded) {
+        btn.dataset.expanded = "0";
+        btn.textContent = `Xem thêm ${Math.max(0, total - 10)} từ`;
+        if (label) label.textContent = `Hiển thị 10/${total} từ`;
+      } else {
+        btn.dataset.expanded = "1";
+        btn.textContent = "Thu gọn";
+        if (label) label.textContent = `Hiển thị ${total}/${total} từ`;
+      }
+    });
+  });
 
   const setGlobalState = (text, tone) => {
     if (!globalSaveStateEl) return;
@@ -314,6 +419,10 @@
     if (kind === "composite_items") {
       const subInputs = Array.from(form.querySelectorAll("[data-sub-points]"));
       return subInputs.length > 0 && subInputs.some((inp) => Number.isFinite(parseDecimal(inp.value)));
+    }
+
+    if (kind === "fill_blanks") {
+      return form.querySelectorAll("[data-blank-input]").length > 0;
     }
 
     return true;
@@ -536,6 +645,36 @@
       saveForm(form, { applyGeneralComment: true });
     });
 
+    form.addEventListener("click", (event) => {
+      const blankBtn = event.target instanceof Element ? event.target.closest("[data-blank-toggle]") : null;
+      if (!blankBtn || form.dataset.gradeKind !== "fill_blanks") return;
+      event.preventDefault();
+      const idx = blankBtn.getAttribute("data-blank-toggle");
+      const hiddenInput = form.querySelector(`[data-blank-input="${CSS.escape(idx || "")}"]`);
+      if (!hiddenInput) return;
+
+      const nextOk = hiddenInput.value !== "1";
+      hiddenInput.value = nextOk ? "1" : "0";
+      blankBtn.classList.toggle("is-correct", nextOk);
+      blankBtn.classList.toggle("is-wrong", !nextOk);
+      blankBtn.setAttribute("aria-pressed", nextOk ? "true" : "false");
+      form.dataset.dirty = "1";
+
+      // Cập nhật preview điểm tức thì cho câu Điền chỗ trống
+      const totalBlanks = Number(form.dataset.blankCount || 0);
+      const maxPts = parseDecimal(form.dataset.maxPoints);
+      if (totalBlanks > 0 && Number.isFinite(maxPts)) {
+        let okCount = 0;
+        form.querySelectorAll("[data-blank-input]").forEach((inp) => {
+          if (inp.value === "1") okCount += 1;
+        });
+        const earned = Math.round((maxPts * (okCount / totalBlanks)) * 100) / 100;
+        updateScoreBadge(form.dataset.questionId || "", formatScoreVi(earned), computeScoreState(earned, maxPts));
+      }
+
+      scheduleAutoSave(180);
+    });
+
     form.addEventListener("change", (event) => {
       const target = event.target;
       form.dataset.dirty = "1";
@@ -600,43 +739,54 @@
     saveDraftBtn.addEventListener("click", async () => {
       const dirtyForms = gradeForms.filter((f) => f.dataset.dirty === "1");
       if (dirtyForms.length > 0) {
-        await flushDirtyForms(true);
+        const ok = await flushDirtyForms(true);
+        if (ok) showToast("Đã lưu nháp thành công.");
         return;
       }
 
       const visibleManualCard = workspace.querySelector('[data-qcard="manual"]:not([hidden])');
       const activeForm = visibleManualCard?.querySelector("[data-unified-grade-form]");
       if (activeForm && isFormReadyForAutoSave(activeForm)) {
-        await saveForm(activeForm, { applyGeneralComment: true });
+        const ok = await saveForm(activeForm, { applyGeneralComment: true });
+        if (ok) showToast("Đã lưu nháp thành công.");
       } else {
-        setGlobalState("Đã lưu nháp hiện tại", "saved");
+        setGlobalState("Đã lưu nháp thành công.", "saved");
+        showToast("Đã lưu nháp thành công.");
       }
     });
   }
 
+  let confirmedPublish = false;
   if (publishForm) {
-    publishForm.addEventListener("submit", async (event) => {
-      const hasDirty = gradeForms.some((f) => f.dataset.dirty === "1");
-      if (!hasDirty) return;
-
+    publishForm.addEventListener("submit", (event) => {
+      if (confirmedPublish) return;
       event.preventDefault();
-      const ok = await flushDirtyForms(true);
-      if (ok && Number(workspace.dataset.pendingManual || 0) === 0) {
+      openConfirm(async () => {
+        const ok = await flushDirtyForms(true);
+        if (!ok) return;
+        if (Number(workspace.dataset.pendingManual || 0) > 0) {
+          showToast("Chưa thể gửi kết quả: vẫn còn câu chấm tay chưa có điểm.", true);
+          return;
+        }
+        confirmedPublish = true;
         publishForm.submit();
-      }
+      });
     });
   } else if (submitResultBtn && submitResultBtn.type === "button") {
-    submitResultBtn.addEventListener("click", async () => {
-      const ok = await flushDirtyForms(true);
-      if (!ok) return;
-      if (Number(workspace.dataset.pendingManual || 0) > 0) {
-        setGlobalState("Vui lòng chấm đủ tất cả câu chấm tay trước khi gửi", "error");
-        return;
-      }
-      const finishUrl = submitResultBtn.dataset.finishUrl || workspace.dataset.viewUrl;
-      if (finishUrl) {
-        window.location.href = finishUrl;
-      }
+    submitResultBtn.addEventListener("click", () => {
+      openConfirm(async () => {
+        const ok = await flushDirtyForms(true);
+        if (!ok) return;
+        if (Number(workspace.dataset.pendingManual || 0) > 0) {
+          setGlobalState("Vui lòng chấm đủ tất cả câu chấm tay trước khi gửi", "error");
+          showToast("Chưa thể gửi kết quả: vẫn còn câu chấm tay chưa có điểm.", true);
+          return;
+        }
+        const finishUrl = submitResultBtn.dataset.finishUrl || workspace.dataset.viewUrl;
+        if (finishUrl) {
+          window.location.href = finishUrl;
+        }
+      });
     });
   }
 })();
@@ -681,6 +831,30 @@
       if (!target) return;
       event.preventDefault();
       target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+
+  // Dịch từ: nút Xem thêm N từ ở màn Xem chi tiết kết quả
+  viewRoot.querySelectorAll("[data-wt-expand]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tableWrap = btn.closest(".sn-tg-wt-table-wrap");
+      const bar = btn.closest("[data-wt-more-bar]");
+      if (!tableWrap || !bar) return;
+      const total = Number(bar.dataset.wtTotal || 0);
+      const isExpanded = btn.dataset.expanded === "1";
+      tableWrap.querySelectorAll("[data-wt-extra]").forEach((row) => {
+        row.hidden = isExpanded;
+      });
+      const label = bar.querySelector("[data-wt-count-label]");
+      if (isExpanded) {
+        btn.dataset.expanded = "0";
+        btn.textContent = `Xem thêm ${Math.max(0, total - 10)} từ`;
+        if (label) label.textContent = `Hiển thị 10/${total} từ`;
+      } else {
+        btn.dataset.expanded = "1";
+        btn.textContent = "Thu gọn";
+        if (label) label.textContent = `Hiển thị ${total}/${total} từ`;
+      }
     });
   });
 })();

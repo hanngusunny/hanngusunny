@@ -66,16 +66,26 @@ class EvaluationController extends Controller
             return redirect()->back()->with('error', 'Không thể đánh giá cho tuần tương lai.');
         }
 
-        CourseMonthlyEvaluation::upsertEvaluation($courseId, $userId, (int) $teacher->id, $evalWeek, $request->validated());
+        $isDraft = (string) $request->validated('mode') === 'draft';
+        $existing = CourseMonthlyEvaluation::forStudent($courseId, $userId, $evalWeek);
+        $wasEvaluated = $existing !== null && $existing->isFilled();
+
+        CourseMonthlyEvaluation::upsertEvaluation($courseId, $userId, (int) $teacher->id, $evalWeek, $request->validated(), $isDraft);
 
         $member = CourseMember::query()
             ->where('course_id', $courseId)
             ->where('user_id', $userId)
             ->with('user')
             ->first();
-        $memberName = trim((string) ($member?->user?->name ?? ''));
+        $memberName = trim((string) ($member?->user?->name ?? '')) ?: 'học viên';
+
+        $message = $isDraft
+            ? 'Đã lưu nháp thành công.'
+            : ($wasEvaluated
+                ? "Đánh giá của {$memberName} đã được cập nhật."
+                : "Đã gửi đánh giá cho {$memberName}.");
 
         return redirect()->to($evaluations->pageUrl($courseId, $userId, $evalWeek))
-            ->with('success', 'Đã lưu đánh giá tuần cho '.($memberName !== '' ? $memberName : 'học viên').'.');
+            ->with('success', $message);
     }
 }

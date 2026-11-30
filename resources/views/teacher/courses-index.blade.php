@@ -19,7 +19,7 @@
 @section('title', 'Quản lý khóa học')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=3">
 @endpush
 
 @section('content')
@@ -174,5 +174,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=2"></script>
 @endpush

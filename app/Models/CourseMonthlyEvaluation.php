@@ -58,7 +58,7 @@ class CourseMonthlyEvaluation extends Model
     public static function scoreLabels(): array
     {
         return [
-            1 => 'Yếu',
+            1 => 'Cần cố gắng',
             2 => 'Trung bình',
             3 => 'Khá',
             4 => 'Tốt',
@@ -296,6 +296,10 @@ class CourseMonthlyEvaluation extends Model
 
     public function isDraft(): bool
     {
+        if (array_key_exists('is_draft', $this->attributes)) {
+            return (bool) $this->attributes['is_draft'];
+        }
+
         return self::supportsDraftColumn() && (bool) ($this->is_draft ?? false);
     }
 
@@ -439,8 +443,8 @@ class CourseMonthlyEvaluation extends Model
 
         foreach ([
             'score_attitude' => 'Thái độ',
-            'score_progress' => 'Tiến độ',
-            'score_participation' => 'Tham gia',
+            'score_progress' => 'Bài tập',
+            'score_participation' => 'Chuyên cần',
         ] as $field => $label) {
             $score = (int) ($this->{$field} ?? 0);
 

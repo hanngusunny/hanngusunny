@@ -174,4 +174,23 @@ class CourseKnowledgeReviewAnswer extends Model
 
         return $this->save();
     }
+
+    /**
+     * @param  list<array{is_correct: bool, comment?: string}>  $itemGrades
+     */
+    public function saveTeacherFillBlanksReview(array $itemGrades, int $blankCount): bool
+    {
+        $parser = app(QuestionParser::class);
+
+        if ($blankCount <= 0) {
+            return false;
+        }
+
+        $correctCount = $parser->countWordTranslateCorrectItems($itemGrades);
+        $this->is_correct = $correctCount === $blankCount ? 1 : 0;
+        $this->teacher_comment = $parser->encodeFillBlanksBlankReview($itemGrades);
+        $this->teacher_graded_at = now();
+
+        return $this->save();
+    }
 }

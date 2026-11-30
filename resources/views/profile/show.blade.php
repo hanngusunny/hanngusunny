@@ -69,7 +69,7 @@
 
                         <div class="sn-avatar-user-info">
                             <h2 class="sn-avatar-user-name">{{ $user?->full_name }}</h2>
-                            <span class="sn-avatar-role-badge">{{ $user?->role_label }}</span>
+                            <span class="sn-avatar-role-badge sn-avatar-role-badge--{{ $user?->role ?? 'student' }}">{{ $user?->role_label }}</span>
                         </div>
 
                         <div class="sn-avatar-actions">

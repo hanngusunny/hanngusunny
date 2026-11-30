@@ -364,7 +364,7 @@
         let currentDrawer = null;
         let activeDrawerTab = 'attendance';
         let evalMode = 'new'; // 'new' | 'draft' | 'edit'
-        let pendingCommitment = null;
+        let pendingModalAction = null;
         let isBusy = false;
 
         function setDrawerTab(tabName) {
@@ -516,13 +516,14 @@
                     return (
                         '<button type="button" class="sn-tc-att-opt' + (sel ? ' is-selected' : '') + '" ' +
                             'data-att-pick="' + escapeHtml(ch.key) + '" ' +
+                            'data-att-current="' + escapeHtml(st) + '" ' +
+                            'data-att-label="' + escapeHtml(item.label || 'Buổi học') + '" ' +
+                            'data-att-date="' + escapeHtml(item.date_label || '') + '" ' +
+                            'data-att-phase="' + escapeHtml(item.phase || '') + '" ' +
                             'data-att-url="' + escapeHtml(item.update_url) + '">' +
-                            '<span class="sn-tc-att-opt-left">' +
-                                '<span class="sn-tc-att-dot is-' + escapeHtml(ch.key) + '"></span>' +
-                                '<span>' + escapeHtml(ch.label) + '</span>' +
-                            '</span>' +
+                            '<span class="sn-tc-att-opt-pill is-' + escapeHtml(ch.key) + '">' + escapeHtml(ch.label) + '</span>' +
                             (sel
-                                ? '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.2L6.6 11.3L12.6 5.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+                                ? '<svg class="sn-tc-att-check" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.2L6.6 11.3L12.6 5.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
                                 : '') +
                         '</button>'
                     );
@@ -585,8 +586,7 @@
                         attPill.textContent = '—';
                     } else {
                         let tone = 'red';
-                        if (done === 0) tone = 'gray';
-                        else if (done >= total) tone = 'green';
+                        if (done >= total) tone = 'green';
                         else if (done / total >= 0.5) tone = 'yellow';
                         attPill.classList.add('is-' + tone);
                         attPill.textContent = done + '/' + total + ' buổi';
@@ -763,60 +763,141 @@
                 if (pickBtn && !isBusy) {
                     ev.stopPropagation();
                     const status = pickBtn.getAttribute('data-att-pick');
+                    const currentStatus = pickBtn.getAttribute('data-att-current') || 'absent';
+                    const sessionLabel = pickBtn.getAttribute('data-att-label') || 'Buổi học';
+                    const sessionDate = pickBtn.getAttribute('data-att-date') || '';
+                    const sessionPhase = pickBtn.getAttribute('data-att-phase') || '';
                     const url = pickBtn.getAttribute('data-att-url');
                     closeAllAttendanceMenus();
-                    if (!url || !status) return;
+                    if (!url || !status || status === currentStatus) return;
 
-                    isBusy = true;
-                    const payload = {
+                    openAttendanceConfirmModal({
+                        url: url,
                         status: status,
-                        eval_week: currentDrawer && currentDrawer.week ? currentDrawer.week.key : ''
-                    };
-
-                    fetch(url, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken,
-                            'X-Requested-With': 'XMLHttpRequest'
-                        },
-                        credentials: 'same-origin',
-                        body: JSON.stringify(payload)
-                    })
-                        .then(function (res) {
-                            return res.json().then(function (data) {
-                                if (!res.ok || !data.ok) {
-                                    throw new Error((data && data.message) || 'Không thể cập nhật điểm danh.');
-                                }
-                                return data;
-                            });
-                        })
-                        .then(function (data) {
-                            if (data.drawer) renderDrawer(data.drawer);
-                            showToast(data.message || 'Đã cập nhật trạng thái điểm danh.');
-                        })
-                        .catch(function (err) {
-                            showToast(err.message || 'Lỗi khi cập nhật điểm danh.', true);
-                        })
-                        .finally(function () {
-                            isBusy = false;
-                        });
+                        currentStatus: currentStatus,
+                        sessionLabel: sessionLabel,
+                        sessionDate: sessionDate,
+                        sessionPhase: sessionPhase
+                    });
                 }
             });
         }
 
+        function executeAttendanceUpdate(action) {
+            if (!action || !action.url || !action.status || isBusy) return;
+            isBusy = true;
+            const payload = {
+                status: action.status,
+                eval_week: currentDrawer && currentDrawer.week ? currentDrawer.week.key : ''
+            };
+
+            fetch(action.url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify(payload)
+            })
+                .then(function (res) {
+                    return res.json().then(function (data) {
+                        if (!res.ok || !data.ok) {
+                            throw new Error((data && data.message) || 'Không thể cập nhật điểm danh.');
+                        }
+                        return data;
+                    });
+                })
+                .then(function (data) {
+                    if (data.drawer) renderDrawer(data.drawer);
+                    showToast('Đã cập nhật trạng thái thành công');
+                })
+                .catch(function (err) {
+                    showToast(err.message || 'Lỗi khi cập nhật điểm danh.', true);
+                })
+                .finally(function () {
+                    isBusy = false;
+                });
+        }
+
         /* ------------------------------------------------------------------
-           5. Commitment Adjustment + Modal Xác nhận đặc cách (#882:58193)
+           5. Modal Xác nhận (Đặc cách #882:58193 & Điểm danh #888:41196)
            ------------------------------------------------------------------ */
+        function attendanceStatusName(code) {
+            if (code === 'present') return 'Có mặt';
+            if (code === 'late') return 'Đi muộn';
+            return 'Vắng';
+        }
+
         function closeConfirmModal() {
-            pendingCommitment = null;
+            pendingModalAction = null;
             if (modalRoot) modalRoot.hidden = true;
+        }
+
+        function openAttendanceConfirmModal(info) {
+            if (!currentDrawer || !modalRoot || !modalDesc) {
+                executeAttendanceUpdate(info);
+                return;
+            }
+            pendingModalAction = {
+                type: 'attendance',
+                url: info.url,
+                status: info.status
+            };
+
+            const cm = currentDrawer.commitment || {};
+            const limit = cm.limit !== null && cm.limit !== undefined ? parseInt(cm.limit, 10) : null;
+            const rawAbsent = parseInt(cm.absence_raw || 0, 10);
+            const rawLate = parseInt(cm.late_count || 0, 10);
+            const absAdj = parseInt(cm.absence_adjustment || 0, 10);
+            const curEffective = parseInt(cm.absence_count || 0, 10);
+
+            let nextRawAbsent = rawAbsent;
+            let nextRawLate = rawLate;
+            const isPast = info.sessionPhase === 'ended';
+
+            if (isPast) {
+                if (info.currentStatus === 'absent' && info.status !== 'absent') {
+                    nextRawAbsent = Math.max(0, nextRawAbsent - 1);
+                } else if (info.currentStatus !== 'absent' && info.status === 'absent') {
+                    nextRawAbsent += 1;
+                }
+            }
+            if (info.currentStatus === 'late' && info.status !== 'late') {
+                nextRawLate = Math.max(0, nextRawLate - 1);
+            } else if (info.currentStatus !== 'late' && info.status === 'late') {
+                nextRawLate += 1;
+            }
+
+            const nextEffective = Math.max(0, nextRawAbsent + Math.floor(nextRawLate / 2) + absAdj);
+            const sessionHead = info.sessionDate && info.sessionDate !== '—'
+                ? info.sessionLabel + ' · ' + info.sessionDate
+                : info.sessionLabel;
+            const transition = attendanceStatusName(info.currentStatus) + ' → ' + attendanceStatusName(info.status);
+
+            let impactText = '';
+            if (limit !== null && !isNaN(limit)) {
+                if (nextEffective !== curEffective) {
+                    impactText = ' Số buổi vắng tính vào cam kết sẽ đổi từ ' + curEffective + '/' + limit + ' thành ' + nextEffective + '/' + limit + '.';
+                } else {
+                    impactText = ' Số buổi vắng tính vào cam kết giữ nguyên (' + curEffective + '/' + limit + '; quy tắc 2 lần đi muộn = 1 buổi vắng).';
+                }
+            } else if (nextEffective !== curEffective) {
+                impactText = ' Số buổi vắng trong quỹ vi phạm sẽ đổi từ ' + curEffective + ' thành ' + nextEffective + ' buổi.';
+            }
+
+            if (modalTitle) {
+                modalTitle.textContent = 'Cập nhật trạng thái điểm danh?';
+            }
+            modalDesc.textContent = sessionHead + ': ' + transition + '.' + impactText;
+            modalRoot.hidden = false;
         }
 
         function openConfirmModal(metric, delta) {
             if (!currentDrawer || !modalRoot || !modalDesc) return;
-            pendingCommitment = { metric: metric, delta: delta };
+            pendingModalAction = { type: 'commitment', metric: metric, delta: delta };
             const studentName = (currentDrawer.student && currentDrawer.student.name) || 'học viên';
             const label = metric === 'homework' ? 'bài tập' : 'chuyên cần';
 
@@ -846,14 +927,22 @@
 
         if (modalOk) {
             modalOk.addEventListener('click', function () {
-                if (!pendingCommitment || !currentDrawer || !currentDrawer.commitment_url || isBusy) return;
+                if (!pendingModalAction || !currentDrawer || isBusy) return;
+                const action = pendingModalAction;
+                closeConfirmModal();
+
+                if (action.type === 'attendance') {
+                    executeAttendanceUpdate(action);
+                    return;
+                }
+
+                if (!currentDrawer.commitment_url) return;
                 const reqData = {
-                    metric: pendingCommitment.metric,
-                    delta: pendingCommitment.delta,
+                    metric: action.metric,
+                    delta: action.delta,
                     eval_week: currentDrawer.week ? currentDrawer.week.key : ''
                 };
                 const url = currentDrawer.commitment_url;
-                closeConfirmModal();
                 isBusy = true;
 
                 fetch(url, {
@@ -951,9 +1040,10 @@
                 }
                 if (missing.length > 0) {
                     if (evalError) {
-                        evalError.textContent = 'Vui lòng chọn đầy đủ tiêu chí đánh giá: ' + missing.join(', ') + '.';
+                        evalError.textContent = 'Chọn đủ 3 tiêu chí trước khi gửi đánh giá (' + missing.join(', ') + ').';
                         evalError.hidden = false;
                     }
+                    showToast('Chưa gửi được: chọn đủ 3 tiêu chí đánh giá.', true);
                     return;
                 }
             }

@@ -36,6 +36,20 @@ class TeacherCourseManageService
     /** @var list<string> */
     private const AVATAR_TONES = ['blue', 'orange', 'green', 'purple', 'pink'];
 
+    /**
+     * 6 nhãn trình độ chuẩn hóa theo chốt nghiệp vụ (21/11).
+     *
+     * @var array<string, array{label: string, tone: string}>
+     */
+    public const CANONICAL_LEVELS = [
+        'dinh-huong' => ['label' => 'Định hướng', 'tone' => 'slate'],
+        'so-cap-1' => ['label' => 'Sơ cấp 1', 'tone' => 'blue'],
+        'so-cap-2' => ['label' => 'Sơ cấp 2', 'tone' => 'teal'],
+        'topik-2' => ['label' => 'Topik 2', 'tone' => 'orange'],
+        'trung-cap' => ['label' => 'Trung cấp', 'tone' => 'green'],
+        'topik-3-4' => ['label' => 'Topik 3-4', 'tone' => 'purple'],
+    ];
+
     public function __construct(
         private ProgramCourseSyncService $sync,
         private OnlineRoomService $rooms,
@@ -130,6 +144,8 @@ class TeacherCourseManageService
                 'manage_url' => route('teacher.course.show', ['id' => $cid]),
             ];
         }
+
+        $levelTabs = $this->orderOptionMap($levelTabs);
 
         $levelFilter = trim($levelFilter);
         if ($levelFilter === '' || ! isset($levelTabs[$levelFilter])) {
@@ -346,6 +362,21 @@ class TeacherCourseManageService
                 ? [$selectedSession]
                 : array_values(array_filter($sessions, static fn (array $s): bool => ($s['week_key'] ?? '') === $activeWeek));
 
+            $drawerSessionId = $selectedSessionId;
+            if ($filterMode === self::FILTER_WEEK && $scopeSessions !== []) {
+                $inScope = false;
+                foreach ($scopeSessions as $ss) {
+                    if ((int) ($ss['id'] ?? 0) === $selectedSessionId) {
+                        $inScope = true;
+                        break;
+                    }
+                }
+                if (! $inScope) {
+                    $latestInWeek = end($scopeSessions);
+                    $drawerSessionId = is_array($latestInWeek) ? (int) ($latestInWeek['id'] ?? $selectedSessionId) : $selectedSessionId;
+                }
+            }
+
             $rosterBundle = $this->buildStudentRoster(
                 $course,
                 $courseLevelTitle,
@@ -355,7 +386,7 @@ class TeacherCourseManageService
                 $evalMap,
                 $filterMode,
                 $activeWeek,
-                $selectedSessionId
+                $drawerSessionId
             );
 
             $allStudentRows = $rosterBundle['rows'];
@@ -378,7 +409,7 @@ class TeacherCourseManageService
                 }
                 if ($needle !== '') {
                     $hay = mb_strtolower(
-                        ($row['name'] ?? '').' '.($row['student_code'] ?? '').' '.($row['phone'] ?? '').' '.($row['tag_label'] ?? ''),
+                        ($row['name'] ?? '').' '.($row['student_code'] ?? '').' '.($row['tag_label'] ?? ''),
                         'UTF-8'
                     );
                     if (! str_contains($hay, $needle)) {
@@ -535,7 +566,7 @@ class TeacherCourseManageService
             $evalWeek = CourseMonthlyEvaluation::normalizePeriod($evalWeek);
         }
 
-        $tag = $this->resolveMemberTag($course, $member, $courseLevelTitle);
+        $tag = $this->resolveMemberTag($course, $member, $courseLevelTitle, count($sessions));
         $commitment = $this->computeCommitmentSummary($course, $member, $sessions);
 
         // Danh sách buổi học trong tuần đang lọc cho tab Điểm danh
@@ -572,6 +603,7 @@ class TeacherCourseManageService
                 'label' => 'Buổi '.$ws['ordinal'],
                 'title' => (string) $ws['title'],
                 'date_label' => (string) $ws['date_label'],
+                'phase' => (string) ($ws['phase'] ?? ''),
                 'status' => $status,
                 'status_label' => $this->attendanceStatusLabel($status),
                 'update_url' => route('teacher.course.attendance', [
@@ -777,17 +809,24 @@ class TeacherCourseManageService
             return ['ok' => false, 'message' => 'Không thể đánh giá cho tuần tương lai.'];
         }
 
+        $existing = CourseMonthlyEvaluation::forStudent($courseId, $userId, $evalWeek);
+        $wasEvaluated = $existing !== null && $existing->isFilled();
+
         CourseMonthlyEvaluation::upsertEvaluation($courseId, $userId, $teacherId, $evalWeek, $data, $isDraft);
 
         $drawer = $this->buildStudentDrawer($courseId, $teacherId, $userId, $evalWeek);
         $studentName = (string) ($drawer['student']['name'] ?? 'học viên');
         $weekTitle = (string) ($drawer['week']['title'] ?? $evalWeek);
 
+        $message = $isDraft
+            ? 'Đã lưu nháp thành công.'
+            : ($wasEvaluated
+                ? "Đã cập nhật đánh giá {$weekTitle}."
+                : "Đã gửi đánh giá {$weekTitle} cho {$studentName}.");
+
         return [
             'ok' => true,
-            'message' => $isDraft
-                ? "Đã lưu nháp đánh giá {$weekTitle} cho {$studentName}."
-                : "Đã gửi đánh giá {$weekTitle} cho {$studentName}.",
+            'message' => $message,
             'drawer' => $drawer ?? [],
         ];
     }
@@ -1062,6 +1101,20 @@ class TeacherCourseManageService
         $totalTestScope = count($scopeKrIdList) + count($scopeAssessmentIds);
         $totalAttScope = count($scopeSessionIds);
 
+        $totalSessionsAll = count($allSessions);
+        $resolvedTags = [];
+        $kindsByBaseKey = [];
+
+        foreach ($members as $member) {
+            if ($member->user === null) {
+                continue;
+            }
+            $uid = (int) $member->user->id;
+            $tag = $this->resolveMemberTag($course, $member, $courseLevelTitle, $totalSessionsAll);
+            $resolvedTags[$uid] = $tag;
+            $kindsByBaseKey[$tag['key']][$tag['is_combo'] ? 'combo' : 'single'] = true;
+        }
+
         $rows = [];
         $packageOptions = ['all' => 'Tất cả'];
 
@@ -1072,8 +1125,16 @@ class TeacherCourseManageService
             }
 
             $uid = (int) $user->id;
-            $tag = $this->resolveMemberTag($course, $member, $courseLevelTitle);
-            $packageOptions[$tag['key']] = $tag['label'];
+            $tag = $resolvedTags[$uid];
+            $baseKey = $tag['key'];
+            $hasCollision = count($kindsByBaseKey[$baseKey] ?? []) > 1;
+            $filterKey = $hasCollision
+                ? ($tag['is_combo'] ? 'combo-'.$baseKey : 'le-'.$baseKey)
+                : $baseKey;
+            $filterLabel = $hasCollision
+                ? ($tag['is_combo'] ? 'Combo · '.$tag['label'] : 'Lẻ · '.$tag['label'])
+                : $tag['label'];
+            $packageOptions[$filterKey] = $filterLabel;
 
             $preDone = isset($preAnsweredByUserSession[$uid]) ? count($preAnsweredByUserSession[$uid]) : 0;
             $postDone = isset($postAnsweredByUserSession[$uid]) ? count($postAnsweredByUserSession[$uid]) : 0;
@@ -1096,11 +1157,10 @@ class TeacherCourseManageService
                 'user_id' => $uid,
                 'name' => (string) ($user->name ?: 'Học viên'),
                 'student_code' => (string) ($user->student_code ?? ''),
-                'phone' => (string) ($user->phone ?? ''),
                 'avatar' => $user->avatarUrl(),
                 'initials' => $this->initials((string) ($user->name ?: 'HV')),
                 'avatar_tone' => self::AVATAR_TONES[$uid % count(self::AVATAR_TONES)],
-                'tag_key' => $tag['key'],
+                'tag_key' => $filterKey,
                 'tag_label' => $tag['label'],
                 'tag_tone' => $tag['tone'],
                 'pre' => $this->formatWorkCell($preDone, $totalPreScope, $filterMode),
@@ -1120,7 +1180,7 @@ class TeacherCourseManageService
 
         return [
             'rows' => $rows,
-            'package_options' => $packageOptions,
+            'package_options' => $this->orderOptionMap($packageOptions),
         ];
     }
 
@@ -1227,29 +1287,52 @@ class TeacherCourseManageService
         ];
     }
 
+    /** @var bool|null */
+    private static ?bool $hasPackageTypeColumn = null;
+
+    private function resolveEffectivePackageType(Course $course, CourseMember $member, int $totalSessions): string
+    {
+        $attrs = $member->getAttributes();
+        if (array_key_exists('package_type', $attrs)) {
+            $stored = strtolower(trim((string) ($attrs['package_type'] ?? '')));
+        } else {
+            if (self::$hasPackageTypeColumn === null) {
+                self::$hasPackageTypeColumn = Schema::hasColumn('course_members', 'package_type');
+            }
+            $stored = self::$hasPackageTypeColumn
+                ? strtolower(trim((string) ($member->package_type ?? '')))
+                : '';
+        }
+
+        if ($stored !== '') {
+            return match ($stored) {
+                'combo_topik4', 'combo_topik2', 'single' => $stored,
+                default => 'single',
+            };
+        }
+
+        $hay = mb_strtolower(
+            trim((string) $course->title).' '.trim((string) ($course->program?->title ?? '')),
+            'UTF-8'
+        );
+
+        if ($totalSessions >= 100 || str_contains($hay, 'topik 4') || str_contains($hay, 'topik 3') || str_contains($hay, 'định hướng') || str_contains($hay, 'dh-')) {
+            return 'combo_topik4';
+        }
+
+        if ($totalSessions >= 40 || str_contains($hay, 'topik 2') || str_contains($hay, 'sc12')) {
+            return 'combo_topik2';
+        }
+
+        return 'single';
+    }
+
     /**
      * @return array{type: string, title: string, subtitle: string, limit: int|null}
      */
     private function resolvePackageConfig(Course $course, CourseMember $member, int $totalSessions): array
     {
-        $stored = Schema::hasColumn('course_members', 'package_type')
-            ? strtolower(trim((string) ($member->package_type ?? '')))
-            : '';
-
-        if ($stored === '') {
-            $hay = mb_strtolower(
-                trim((string) $course->title).' '.trim((string) ($course->program?->title ?? '')),
-                'UTF-8'
-            );
-
-            if ($totalSessions >= 100 || str_contains($hay, 'topik 4') || str_contains($hay, 'topik 3') || str_contains($hay, 'định hướng') || str_contains($hay, 'dh-')) {
-                $stored = 'combo_topik4';
-            } elseif ($totalSessions >= 40 || str_contains($hay, 'topik 2') || str_contains($hay, 'sc12')) {
-                $stored = 'combo_topik2';
-            } else {
-                $stored = 'single';
-            }
-        }
+        $stored = $this->resolveEffectivePackageType($course, $member, $totalSessions);
 
         return match ($stored) {
             'combo_topik4' => [
@@ -1274,9 +1357,12 @@ class TeacherCourseManageService
     }
 
     /**
+     * Chuẩn hóa nhãn trình độ theo 6 nhãn thống nhất:
+     * Định hướng, Sơ cấp 1, Sơ cấp 2, Topik 2, Trung cấp, Topik 3-4.
+     *
      * @return array{key: string, label: string, tone: string}
      */
-    private function resolveProgramTag(Course $course, string $levelTitle = ''): array
+    public function resolveProgramTag(Course $course, string $levelTitle = ''): array
     {
         $label = trim($levelTitle);
         if ($label === '') {
@@ -1287,46 +1373,103 @@ class TeacherCourseManageService
         }
 
         $low = mb_strtolower($label, 'UTF-8');
-        $tone = 'blue';
-        if (str_contains($low, 'topik 3') || str_contains($low, 'topik 4') || $low === 'topik') {
-            $tone = 'purple';
-        } elseif (str_contains($low, 'trung cấp') || str_contains($low, 'trung cap')) {
-            $tone = 'green';
-        } elseif (str_contains($low, 'topik 2') || str_contains($low, 'sơ cấp 2') || str_contains($low, 'so cap 2')) {
-            $tone = 'orange';
-        } elseif (str_contains($low, 'sơ cấp 1') || str_contains($low, 'so cap 1')) {
-            $tone = 'blue';
-        } elseif (str_contains($low, 'định hướng') || str_contains($low, 'dinh huong')) {
-            $tone = 'slate';
+        $ascii = mb_strtolower($this->stripVietnamese($label), 'UTF-8');
+
+        $canonicalKey = null;
+        if (str_contains($ascii, 'topik 3') || str_contains($ascii, 'topik 4') || str_contains($ascii, 'topik3') || str_contains($ascii, 'topik4') || $ascii === 'topik') {
+            $canonicalKey = 'topik-3-4';
+        } elseif (str_contains($ascii, 'topik 2') || str_contains($ascii, 'topik2')) {
+            $canonicalKey = 'topik-2';
+        } elseif (str_contains($ascii, 'so cap 2') || preg_match('/\bsc\s*2\b/', $ascii) === 1) {
+            $canonicalKey = 'so-cap-2';
+        } elseif (str_contains($ascii, 'so cap 1') || preg_match('/\bsc\s*1\b/', $ascii) === 1) {
+            $canonicalKey = 'so-cap-1';
+        } elseif (str_contains($ascii, 'trung cap')) {
+            $canonicalKey = 'trung-cap';
+        } elseif (str_contains($ascii, 'dinh huong') || str_contains($low, 'định hướng')) {
+            $canonicalKey = 'dinh-huong';
         }
 
-        $key = preg_replace('/[^a-z0-9]+/u', '-', mb_strtolower($this->stripVietnamese($label), 'UTF-8')) ?: 'other';
+        if ($canonicalKey !== null && isset(self::CANONICAL_LEVELS[$canonicalKey])) {
+            return [
+                'key' => $canonicalKey,
+                'label' => self::CANONICAL_LEVELS[$canonicalKey]['label'],
+                'tone' => self::CANONICAL_LEVELS[$canonicalKey]['tone'],
+            ];
+        }
+
+        $key = preg_replace('/[^a-z0-9]+/u', '-', $ascii) ?: 'other';
         $key = trim($key, '-') ?: 'other';
 
         return [
             'key' => $key,
             'label' => $label,
-            'tone' => $tone,
+            'tone' => 'blue',
         ];
     }
 
     /**
-     * @return array{key: string, label: string, tone: string}
+     * @return array{key: string, label: string, tone: string, is_combo: bool}
      */
-    private function resolveMemberTag(Course $course, CourseMember $member, string $courseLevelTitle): array
+    public function resolveMemberTag(Course $course, CourseMember $member, string $courseLevelTitle, int $totalSessions = 0): array
     {
-        $pkg = Schema::hasColumn('course_members', 'package_type')
-            ? strtolower(trim((string) ($member->package_type ?? '')))
-            : '';
+        $pkg = $this->resolveEffectivePackageType($course, $member, $totalSessions);
 
         if ($pkg === 'combo_topik4') {
-            return ['key' => 'topik-3-4', 'label' => 'Topik 3-4', 'tone' => 'purple'];
+            return [
+                'key' => 'topik-3-4',
+                'label' => self::CANONICAL_LEVELS['topik-3-4']['label'],
+                'tone' => self::CANONICAL_LEVELS['topik-3-4']['tone'],
+                'is_combo' => true,
+            ];
         }
         if ($pkg === 'combo_topik2') {
-            return ['key' => 'topik-2', 'label' => 'Topik 2', 'tone' => 'orange'];
+            return [
+                'key' => 'topik-2',
+                'label' => self::CANONICAL_LEVELS['topik-2']['label'],
+                'tone' => self::CANONICAL_LEVELS['topik-2']['tone'],
+                'is_combo' => true,
+            ];
         }
 
-        return $this->resolveProgramTag($course, $courseLevelTitle);
+        $tag = $this->resolveProgramTag($course, $courseLevelTitle);
+
+        return [
+            'key' => $tag['key'],
+            'label' => $tag['label'],
+            'tone' => $tag['tone'],
+            'is_combo' => false,
+        ];
+    }
+
+    /**
+     * Sắp xếp danh sách tab/option theo thứ tự chuẩn của 6 trình độ (không trùng lặp).
+     *
+     * @param  array<string, string>  $options
+     * @return array<string, string>
+     */
+    public function orderOptionMap(array $options): array
+    {
+        $ordered = [];
+        if (isset($options['all'])) {
+            $ordered['all'] = $options['all'];
+            unset($options['all']);
+        }
+
+        foreach (array_keys(self::CANONICAL_LEVELS) as $baseKey) {
+            foreach ([$baseKey, 'combo-'.$baseKey, 'le-'.$baseKey] as $candidate) {
+                if (isset($options[$candidate])) {
+                    $ordered[$candidate] = $options[$candidate];
+                    unset($options[$candidate]);
+                }
+            }
+        }
+
+        foreach ($options as $key => $label) {
+            $ordered[$key] = $label;
+        }
+
+        return $ordered;
     }
 
     /**
