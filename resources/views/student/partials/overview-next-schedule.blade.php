@@ -7,7 +7,6 @@
     $sessionTitle = trim((string) ($nextSchedule['sessionTitle'] ?? ''));
     $scheduleWhen = trim((string) ($nextSchedule['scheduleWhen'] ?? ''));
     $timeLabel = trim((string) ($nextSchedule['timeLabel'] ?? ''));
-    $hasPreStudy = ! empty($nextSchedule['hasPreStudy']);
     $levelTitle = trim((string) ($nextSchedule['levelTitle'] ?? ''));
     $countdownLabel = trim((string) ($nextSchedule['countdownLabel'] ?? ''));
     $durationLabel = trim((string) ($nextSchedule['durationLabel'] ?? ''));
@@ -107,22 +106,6 @@
                 </div>
             </div>
         </div>
-
-        <!-- Tài liệu ôn tập trước buổi học (nếu có) -->
-        @if ($hasPreStudy)
-            <div class="sn-prestudy-box">
-                <div class="sn-prestudy-title">
-                    <i class="fa-solid fa-book-open text-orange-500"></i>
-                    <span>Tài liệu chuẩn bị trước buổi học đã sẵn sàng</span>
-                </div>
-                @if ($preStudyUrl !== null)
-                    <a href="{{ $preStudyUrl }}" class="sn-login-link flex items-center gap-1">
-                        <span>Xem chi tiết</span>
-                        <i class="fa-solid fa-arrow-right text-xs"></i>
-                    </a>
-                @endif
-            </div>
-        @endif
 
         <!-- Action Bar: Vào lớp học / Ôn tập -->
         <footer class="sn-session-action-bar">

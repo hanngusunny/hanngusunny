@@ -129,7 +129,7 @@
     border: 1px solid #dbe4f0;
     color: #475569;
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: 700;
     text-decoration: none;
     transition: all 0.15s ease;
 }
@@ -967,7 +967,7 @@
     background: transparent;
     color: #475569;
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
     transition: all 0.15s ease;
 }

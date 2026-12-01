@@ -147,7 +147,7 @@ body.os-body .os-main .sn-eval-tab {
   border-radius: 9999px;
   font-size: 16px;
   line-height: 24px;
-  font-weight: 500;
+  font-weight: 700;
   color: var(--sn-ev-title);
   text-decoration: none;
   transition: background-color 0.15s ease, color 0.15s ease;

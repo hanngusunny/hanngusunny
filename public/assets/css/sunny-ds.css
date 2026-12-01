@@ -558,7 +558,14 @@ body.os-body .os-main textarea.is-invalid {
   user-select: none;
   font-family: var(--sn-font-sans);
   font-size: 14px;
+  font-weight: 700;
   color: var(--sn-text-body);
+}
+
+.sn-toggle-text,
+[role="tablist"] [role="tab"],
+[role="switch"] {
+  font-weight: 700 !important;
 }
 
 .sn-toggle-input {
