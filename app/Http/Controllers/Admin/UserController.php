@@ -6,118 +6,168 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\User;
-use App\Support\UserRole;
+use App\Services\AdminMemberWorkspaceService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class UserController extends Controller
 {
+    public function __construct(private AdminMemberWorkspaceService $members)
+    {
+    }
+
     public function index(Request $request): View
     {
-        $filters = [
-            'search' => trim((string) $request->query('q', '')),
-            'role' => trim((string) $request->query('role', '')),
-            'status' => trim((string) $request->query('status', '')),
-        ];
+        $payload = $this->members->buildIndexPayload([
+            'tab' => $request->query('tab'),
+            'role' => $request->query('role'),
+            'q' => $request->query('q'),
+            'status' => $request->query('status'),
+            'week' => $request->query('week'),
+        ]);
 
-        $stats = [
-            'total' => User::query()->count(),
-            'active' => User::query()->where('status', 'active')->count(),
-            'admins' => User::query()->where('role', UserRole::ADMIN)->count(),
-            'month' => User::query()->where('created_at', '>=', now()->startOfMonth())->count(),
-        ];
-
-        $users = User::query()
-            ->forAdmin($filters)
-            ->orderByDesc('id')
-            ->paginate(10)
-            ->withQueryString();
-
-        return view('admin.users.index', [
-            'users' => $users,
-            'stats' => $stats,
-            'filters' => $filters,
-            'roles' => UserRole::labels(),
-            'statuses' => UserRole::statuses(),
+        return view('admin.users.index', $payload + [
+            'memberService' => $this->members,
         ]);
     }
 
-    public function store(StoreUserRequest $request): RedirectResponse
+    public function teacherDetail(Request $request, int $id): JsonResponse
     {
-        $data = $request->validated();
-        $user = new User;
+        $teacher = User::query()->find($id);
 
-        if (($data['username'] ?? '') === '' && ! empty($data['phone'])) {
-            $data['username'] = $user->generateUsernameFromPhone($data['phone']);
+        if (! $teacher) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Không tìm thấy giáo viên.',
+            ], 404);
         }
 
-        $user->fill($data);
-        $user->syncStudentCode();
-        $user->save();
-
-        return redirect()->route('admin.users.index')->with('success', 'Đã thêm tài khoản mới.');
+        return response()->json(
+            $this->members->buildTeacherWeeklyDetail(
+                $teacher,
+                $request->query('week'),
+                (int) $request->user()->id
+            )
+        );
     }
 
-    public function update(UpdateUserRequest $request, int $id): RedirectResponse
+    public function store(StoreUserRequest $request): RedirectResponse|JsonResponse
+    {
+        $result = $this->members->createMember($request->validated());
+        $redirectParams = array_filter([
+            'tab' => $result['tab'],
+            'week' => $request->input('current_week'),
+        ]);
+        $redirectUrl = route('admin.users.index', $redirectParams);
+
+        if ($request->expectsJson()) {
+            $request->session()->flash('member_toast', $result['message']);
+
+            return response()->json([
+                'ok' => true,
+                'message' => $result['message'],
+                'tab' => $result['tab'],
+                'user_id' => (int) $result['user']->id,
+                'redirect_url' => $redirectUrl,
+            ]);
+        }
+
+        return redirect($redirectUrl)->with('member_toast', $result['message']);
+    }
+
+    public function update(UpdateUserRequest $request, int $id): RedirectResponse|JsonResponse
     {
         $user = User::query()->find($id);
 
         if (! $user) {
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => 'Không tìm thấy người dùng.'], 404);
+            }
+
             return redirect()->route('admin.users.index')->with('error', 'Không tìm thấy người dùng.');
         }
 
-        $data = $request->validated();
+        $result = $this->members->updateMember($user, $request->validated());
+        $redirectParams = array_filter([
+            'tab' => $result['tab'],
+            'week' => $request->input('current_week'),
+        ]);
+        $redirectUrl = route('admin.users.index', $redirectParams);
 
-        if (($data['username'] ?? '') === '' && ! empty($data['phone'])) {
-            $data['username'] = $user->generateUsernameFromPhone($data['phone']);
+        if ($request->expectsJson()) {
+            $request->session()->flash('member_toast', $result['message']);
+
+            return response()->json([
+                'ok' => true,
+                'message' => $result['message'],
+                'tab' => $result['tab'],
+                'user_id' => (int) $result['user']->id,
+                'redirect_url' => $redirectUrl,
+            ]);
         }
 
-        if (empty($data['password'])) {
-            unset($data['password']);
-        }
-
-        $user->fill($data);
-        $user->syncStudentCode();
-        $user->save();
-
-        return redirect()->route('admin.users.index')->with('success', 'Đã cập nhật tài khoản.');
+        return redirect($redirectUrl)->with('member_toast', $result['message']);
     }
 
-    public function destroy(Request $request, int $id): RedirectResponse
+    public function destroy(Request $request, int $id): RedirectResponse|JsonResponse
     {
-        if ((int) $request->user()->id === $id) {
-            return redirect()->route('admin.users.index')->with('error', 'Không thể xóa tài khoản đang đăng nhập.');
-        }
-
         $user = User::query()->find($id);
 
         if (! $user) {
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => 'Không tìm thấy người dùng.'], 404);
+            }
+
             return redirect()->route('admin.users.index')->with('error', 'Không tìm thấy người dùng.');
         }
 
-        $user->delete();
+        $tab = $this->members->tabForRole((string) $user->role);
+        $result = $this->members->deleteMember($request->user(), $user);
 
-        return redirect()->route('admin.users.index')->with('success', 'Đã xóa tài khoản.');
-    }
+        if ($request->expectsJson()) {
+            if ($result['ok']) {
+                $request->session()->flash('member_toast', $result['message']);
+            }
 
-    public function toggleStatus(Request $request, int $id): RedirectResponse
-    {
-        if ((int) $request->user()->id === $id) {
-            return redirect()->route('admin.users.index')->with('error', 'Không thể khóa tài khoản đang đăng nhập.');
+            return response()->json($result + [
+                'redirect_url' => route('admin.users.index', ['tab' => $tab]),
+            ], $result['ok'] ? 200 : 422);
         }
 
+        return redirect()
+            ->route('admin.users.index', ['tab' => $tab])
+            ->with($result['ok'] ? 'member_toast' : 'error', $result['message']);
+    }
+
+    public function toggleStatus(Request $request, int $id): RedirectResponse|JsonResponse
+    {
         $user = User::query()->find($id);
 
         if (! $user) {
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => 'Không tìm thấy người dùng.'], 404);
+            }
+
             return redirect()->route('admin.users.index')->with('error', 'Không tìm thấy người dùng.');
         }
 
-        $user->status = $user->status === 'active' ? 'inactive' : 'active';
-        $user->save();
+        $tab = $this->members->tabForRole((string) $user->role);
+        $result = $this->members->toggleStatus($request->user(), $user);
 
-        $message = $user->status === 'inactive' ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.';
+        if ($request->expectsJson()) {
+            if ($result['ok']) {
+                $request->session()->flash('member_toast', $result['message']);
+            }
 
-        return redirect()->route('admin.users.index')->with('success', $message);
+            return response()->json($result + [
+                'redirect_url' => route('admin.users.index', ['tab' => $tab]),
+            ], $result['ok'] ? 200 : 422);
+        }
+
+        return redirect()
+            ->route('admin.users.index', ['tab' => $tab])
+            ->with($result['ok'] ? 'member_toast' : 'error', $result['message']);
     }
 }

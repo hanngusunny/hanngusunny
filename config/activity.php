@@ -60,8 +60,6 @@ return [
         'quan-ly-lop-hoc/update/(:num)' => 'Cập nhật phòng học',
         'quan-ly-lop-hoc/delete/(:num)' => 'Xóa phòng học',
         'nguoi-dung' => 'Quản lý người dùng',
-        'cap-nhat-csdl' => 'Xem cập nhật CSDL',
-        'cap-nhat-csdl/longtext-cau-hoi' => 'Chạy SQL nâng cấp cột câu hỏi LONGTEXT',
         'lich-su-hoat-dong' => 'Xem lịch sử hoạt động',
         'lich-su-hoat-dong/check-diem-danh' => 'Check điểm danh khóa học',
         'lich-su-hoat-dong/check-diem-danh/(:num)' => 'Check điểm danh theo khóa',

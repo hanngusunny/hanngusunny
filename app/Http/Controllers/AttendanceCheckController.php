@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AdminActivityWorkspaceService;
 use App\Services\AttendanceCheckService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -12,6 +13,7 @@ class AttendanceCheckController extends Controller
 {
     public function __construct(
         private AttendanceCheckService $attendance,
+        private AdminActivityWorkspaceService $workspace,
     ) {
     }
 
@@ -23,10 +25,31 @@ class AttendanceCheckController extends Controller
             return redirect()->route('dashboard');
         }
 
-        return view('activity_logs.attendance.index', [
-            'courses' => $this->attendance->coursesForViewer($viewer),
-            'activityTab' => 'attendance',
+        $courseId = (int) ($request->query('course_id') ?: $request->query('khoa', 0));
+        $week = $request->query('week') ?: $request->query('tuan');
+
+        $payload = $this->workspace->buildAttendanceTab([
+            'q' => $request->query('q'),
+            'course_id' => $courseId,
+            'week' => $week,
         ]);
+
+        return view('activity_logs.figma-workspace', $payload);
+    }
+
+    public function sessionDetail(Request $request, int $sessionId): JsonResponse
+    {
+        $viewer = $request->user();
+        if ($viewer === null || ! $viewer->isAdmin()) {
+            return response()->json(['ok' => false, 'message' => 'Không có quyền truy cập.'], 403);
+        }
+
+        $detail = $this->workspace->buildAttendanceSessionDetail($sessionId);
+        if ($detail === null) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy dữ liệu điểm danh buổi học.'], 404);
+        }
+
+        return response()->json($detail);
     }
 
     public function show(Request $request, int $courseId): View|RedirectResponse

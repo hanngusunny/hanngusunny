@@ -133,6 +133,11 @@ class User extends Authenticatable
         return $this->hasMany(CourseMember::class, 'user_id');
     }
 
+    public function teachingCourses()
+    {
+        return $this->hasMany(Course::class, 'teacher_id');
+    }
+
     public function homePath(): string
     {
         if ($this->isGuest()) {
@@ -142,6 +147,7 @@ class User extends Authenticatable
         }
 
         return match ($this->role) {
+            UserRole::ADMIN => route('admin.programs.index'),
             UserRole::STUDENT, UserRole::STUDY_ABROAD_STUDENT => route('overview'),
             default => route('dashboard'),
         };
@@ -319,6 +325,38 @@ class User extends Authenticatable
             $query->where('role', $role);
         } else {
             $query->where('role', '!=', UserRole::GUEST);
+        }
+
+        if (in_array($status, ['active', 'inactive'], true)) {
+            $query->where('status', $status);
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param  list<string>  $roles
+     * @param  array{search?: string, status?: string}  $filters
+     */
+    public function scopeForAdminRoles(Builder $query, array $roles, array $filters = []): Builder
+    {
+        $search = trim((string) ($filters['search'] ?? ''));
+        $status = trim((string) ($filters['status'] ?? ''));
+
+        if ($roles !== []) {
+            $query->whereIn('role', $roles);
+        } else {
+            $query->where('role', '!=', UserRole::GUEST);
+        }
+
+        if ($search !== '') {
+            $query->where(function (Builder $inner) use ($search) {
+                $inner->where('full_name', 'like', "%{$search}%")
+                    ->orWhere('username', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%")
+                    ->orWhere('student_code', 'like', "%{$search}%");
+            });
         }
 
         if (in_array($status, ['active', 'inactive'], true)) {

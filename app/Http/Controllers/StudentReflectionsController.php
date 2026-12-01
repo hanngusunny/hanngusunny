@@ -2,8 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CourseMonthlyEvaluation;
-use App\Services\StudentReflectionsService;
+use App\Services\AdminActivityWorkspaceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,11 +11,11 @@ use Illuminate\View\View;
 class StudentReflectionsController extends Controller
 {
     public function __construct(
-        private StudentReflectionsService $reflections,
+        private AdminActivityWorkspaceService $workspace,
     ) {
     }
 
-    public function index(Request $request): View|JsonResponse|RedirectResponse
+    public function index(Request $request): View|RedirectResponse
     {
         $viewer = $request->user();
 
@@ -24,46 +23,30 @@ class StudentReflectionsController extends Controller
             return redirect()->route('dashboard');
         }
 
-        $hasWeekParam = $request->query->has('tuan');
-        $period = trim((string) $request->query('tuan', ''));
+        $courseId = (int) ($request->query('course_id') ?: $request->query('khoa', 0));
+        $week = $request->query('week') ?: $request->query('tuan');
 
-        if (! $hasWeekParam) {
-            $period = CourseMonthlyEvaluation::currentWeekKey();
-        } elseif ($period !== '') {
-            $period = CourseMonthlyEvaluation::normalizePeriod($period);
-        }
-
-        $filters = [
-            'course_id' => (int) $request->query('khoa', 0),
-            'user_id' => (int) $request->query('hoc_vien', 0),
-            'period' => $period,
-            'q' => trim((string) $request->query('q', '')),
-        ];
-
-        $courses = $this->reflections->coursesForViewer($viewer);
-        $students = $this->reflections->studentsForFilter($viewer, $filters['course_id']);
-        $rows = $this->reflections->paginate($viewer, $filters);
-        $stats = $this->reflections->stats($viewer);
-
-        if ($request->ajax() || $request->wantsJson()) {
-            return response()->json([
-                'html' => view('activity_logs.reflections.partials.list', ['rows' => $rows])->render(),
-                'stats' => $stats,
-                'students' => $students->map(static fn ($student): array => [
-                    'id' => (int) $student->id,
-                    'label' => trim($student->name.($student->phone ? ' · '.$student->phone : '')),
-                ])->values()->all(),
-            ]);
-        }
-
-        return view('activity_logs.reflections.index', [
-            'rows' => $rows,
-            'courses' => $courses,
-            'students' => $students,
-            'weekOptions' => CourseMonthlyEvaluation::weekOptions(24),
-            'filters' => $filters,
-            'stats' => $stats,
-            'activityTab' => 'reflections',
+        $payload = $this->workspace->buildStudentFeedbackTab([
+            'q' => $request->query('q'),
+            'course_id' => $courseId,
+            'week' => $week,
         ]);
+
+        return view('activity_logs.figma-workspace', $payload);
+    }
+
+    public function detail(Request $request, int $reflectionId): JsonResponse
+    {
+        $viewer = $request->user();
+        if ($viewer === null || ! $viewer->isAdmin()) {
+            return response()->json(['ok' => false, 'message' => 'Không có quyền truy cập.'], 403);
+        }
+
+        $detail = $this->workspace->buildStudentFeedbackDetail($reflectionId);
+        if ($detail === null) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy phản hồi học sinh.'], 404);
+        }
+
+        return response()->json($detail);
     }
 }

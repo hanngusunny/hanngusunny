@@ -2,8 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CourseMonthlyEvaluation;
-use App\Services\TeacherCommentsService;
+use App\Services\AdminActivityWorkspaceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,11 +11,11 @@ use Illuminate\View\View;
 class TeacherCommentsController extends Controller
 {
     public function __construct(
-        private TeacherCommentsService $comments,
+        private AdminActivityWorkspaceService $workspace,
     ) {
     }
 
-    public function index(Request $request): View|JsonResponse|RedirectResponse
+    public function index(Request $request): View|RedirectResponse
     {
         $viewer = $request->user();
 
@@ -24,46 +23,34 @@ class TeacherCommentsController extends Controller
             return redirect()->route('dashboard');
         }
 
-        $hasWeekParam = $request->query->has('tuan');
-        $period = trim((string) $request->query('tuan', ''));
+        $courseId = (int) ($request->query('course_id') ?: $request->query('khoa', 0));
+        $week = $request->query('week') ?: $request->query('tuan');
 
-        if (! $hasWeekParam) {
-            $period = CourseMonthlyEvaluation::currentWeekKey();
-        } elseif ($period !== '') {
-            $period = CourseMonthlyEvaluation::normalizePeriod($period);
-        }
-
-        $filters = [
-            'course_id' => (int) $request->query('khoa', 0),
-            'user_id' => (int) $request->query('hoc_vien', 0),
-            'period' => $period,
-            'q' => trim((string) $request->query('q', '')),
-        ];
-
-        $courses = $this->comments->coursesForViewer($viewer);
-        $students = $this->comments->studentsForFilter($viewer, $filters['course_id']);
-        $rows = $this->comments->paginateComments($viewer, $filters);
-        $stats = $this->comments->stats($viewer);
-
-        if ($request->ajax() || $request->wantsJson()) {
-            return response()->json([
-                'html' => view('activity_logs.comments.partials.list', ['rows' => $rows])->render(),
-                'stats' => $stats,
-                'students' => $students->map(static fn ($student): array => [
-                    'id' => (int) $student->id,
-                    'label' => trim($student->name.($student->phone ? ' · '.$student->phone : '')),
-                ])->values()->all(),
-            ]);
-        }
-
-        return view('activity_logs.comments.index', [
-            'rows' => $rows,
-            'courses' => $courses,
-            'students' => $students,
-            'weekOptions' => CourseMonthlyEvaluation::weekOptions(24),
-            'filters' => $filters,
-            'stats' => $stats,
-            'activityTab' => 'comments',
+        $payload = $this->workspace->buildTeacherCommentsTab([
+            'q' => $request->query('q'),
+            'course_id' => $courseId,
+            'week' => $week,
+            'page' => (int) $request->query('page', 1),
         ]);
+
+        return view('activity_logs.figma-workspace', $payload);
+    }
+
+    public function detail(Request $request): JsonResponse
+    {
+        $viewer = $request->user();
+        if ($viewer === null || ! $viewer->isAdmin()) {
+            return response()->json(['ok' => false, 'message' => 'Không có quyền truy cập.'], 403);
+        }
+
+        $kind = trim((string) $request->query('kind', 'weekly'));
+        $id = (int) $request->query('id', 0);
+
+        $detail = $this->workspace->buildTeacherCommentDetail($kind, $id);
+        if ($detail === null) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy nhận xét giáo viên.'], 404);
+        }
+
+        return response()->json($detail);
     }
 }

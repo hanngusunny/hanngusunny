@@ -3,17 +3,23 @@
 namespace App\Http\Controllers;
 
 use App\Services\StudentOverviewService;
+use App\Support\UserRole;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class OverviewController extends Controller
 {
-    public function __invoke(Request $request, StudentOverviewService $overview): View
+    public function __invoke(Request $request, StudentOverviewService $overview): View|RedirectResponse
     {
         $user = $request->user();
 
         if ($user?->isGuest()) {
             return redirect()->to($user->homePath());
+        }
+
+        if ($user?->isAdmin()) {
+            return redirect()->route('admin.programs.index');
         }
 
         if ($user?->isLearner()) {
@@ -22,10 +28,10 @@ class OverviewController extends Controller
             return view('overview', $data);
         }
 
-        return view('admin.dashboard', [
-            'totalUsers' => \App\Models\User::query()->count(),
-            'activeUsers' => \App\Models\User::query()->where('status', 'active')->count(),
-            'adminUsers' => \App\Models\User::query()->where('role', \App\Support\UserRole::ADMIN)->count(),
-        ]);
+        if ($user?->isTeacher() || $user?->role === UserRole::LECTURER) {
+            return redirect()->route('dashboard');
+        }
+
+        return redirect()->route('profile.show');
     }
 }

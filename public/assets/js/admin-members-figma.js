@@ -1,0 +1,756 @@
+(function () {
+    'use strict';
+
+    const cfgEl = document.getElementById('mb-page-config');
+    if (!cfgEl) return;
+
+    let config = {};
+    try {
+        config = JSON.parse(cfgEl.textContent || '{}');
+    } catch (e) {
+        return;
+    }
+
+    const TEACHER_ROLES = ['teacher', 'lecturer'];
+    const STUDENT_ROLES = ['student', 'study_abroad_student'];
+
+    const state = {
+        activeTeacherId: null,
+        activeTeacherWeek: config.currentWeek || '',
+        activeTeacherPayload: null,
+        editingUserId: null,
+        deletingUserId: null,
+    };
+
+    /* ----------------------------------------------------------------------
+     * Helpers
+     * -------------------------------------------------------------------- */
+    function esc(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function showToast(type, message) {
+        const root = document.getElementById('mb-toast-root');
+        if (!root || !message) return;
+
+        const el = document.createElement('div');
+        el.className = 'mb-toast' + (type === 'error' ? ' mb-toast--error' : '');
+        const ico = type === 'error'
+            ? '<i class="fa-solid fa-circle-exclamation"></i>'
+            : '<i class="fa-solid fa-check"></i>';
+        el.innerHTML = `<span class="mb-toast-ico">${ico}</span><span>${esc(message)}</span>`;
+        root.appendChild(el);
+
+        setTimeout(() => {
+            el.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+            el.style.opacity = '0';
+            el.style.transform = 'translateY(8px)';
+            setTimeout(() => el.remove(), 260);
+        }, 4000);
+    }
+
+    function openOverlay(el) {
+        if (!el) return;
+        el.hidden = false;
+        el.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeOverlay(el) {
+        if (!el) return;
+        el.hidden = true;
+        el.setAttribute('aria-hidden', 'true');
+        const anyOpen = document.querySelector('.mb-overlay:not([hidden])');
+        if (!anyOpen) {
+            document.body.style.overflow = '';
+        }
+    }
+
+    function closeAllDropdowns(exceptWrap) {
+        document.querySelectorAll('[data-mb-dropdown]').forEach((wrap) => {
+            if (wrap === exceptWrap) return;
+            const trigger = wrap.querySelector('[data-mb-dropdown-trigger]');
+            const menu = wrap.querySelector('[data-mb-dropdown-menu]');
+            if (trigger) trigger.setAttribute('aria-expanded', 'false');
+            if (menu) menu.hidden = true;
+        });
+
+        const tdWeekBtn = document.getElementById('mb-td-week-trigger');
+        const tdWeekMenu = document.getElementById('mb-td-week-menu');
+        if (exceptWrap !== 'td-week' && tdWeekBtn && tdWeekMenu) {
+            tdWeekBtn.setAttribute('aria-expanded', 'false');
+            tdWeekMenu.hidden = true;
+        }
+    }
+
+    /* ----------------------------------------------------------------------
+     * Toolbar: Search, Status Dropdown, Week Popover
+     * -------------------------------------------------------------------- */
+    const filterForm = document.getElementById('mb-filter-form');
+    const searchInput = document.getElementById('mb-search-input');
+    const searchClear = document.getElementById('mb-search-clear');
+    const statusInput = document.getElementById('mb-status-input');
+    const weekInput = document.getElementById('mb-week-input');
+
+    if (searchInput && searchClear) {
+        searchInput.addEventListener('input', () => {
+            searchClear.hidden = searchInput.value.trim() === '';
+        });
+        searchClear.addEventListener('click', () => {
+            searchInput.value = '';
+            searchClear.hidden = true;
+            if (filterForm) filterForm.submit();
+        });
+    }
+
+    document.querySelectorAll('[data-mb-dropdown]').forEach((wrap) => {
+        const trigger = wrap.querySelector('[data-mb-dropdown-trigger]');
+        const menu = wrap.querySelector('[data-mb-dropdown-menu]');
+        if (!trigger || !menu) return;
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = menu.hidden;
+            closeAllDropdowns(willOpen ? wrap : null);
+            menu.hidden = !willOpen;
+            trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+    });
+
+    document.querySelectorAll('[data-mb-pick-status]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (statusInput) statusInput.value = btn.getAttribute('data-mb-pick-status') || '';
+            if (filterForm) filterForm.submit();
+        });
+    });
+
+    document.querySelectorAll('[data-mb-pick-week]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (weekInput) weekInput.value = btn.getAttribute('data-mb-pick-week') || '';
+            if (filterForm) filterForm.submit();
+        });
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-mb-dropdown]') && !e.target.closest('.mb-td-week-wrap')) {
+            closeAllDropdowns(null);
+        }
+        const multiWrap = document.getElementById('mb-course-multiselect');
+        const multiPanel = document.getElementById('mb-course-panel');
+        const multiTrigger = document.getElementById('mb-course-trigger');
+        if (multiWrap && multiPanel && !multiPanel.hidden && !e.target.closest('#mb-course-multiselect')) {
+            multiPanel.hidden = true;
+            if (multiTrigger) multiTrigger.setAttribute('aria-expanded', 'false');
+        }
+    });
+
+    /* ----------------------------------------------------------------------
+     * Teacher Weekly Quality Detail Drawer
+     * -------------------------------------------------------------------- */
+    const teacherDrawer = document.getElementById('mb-teacher-drawer');
+    const tdAvatar = document.getElementById('mb-td-avatar');
+    const tdName = document.getElementById('mb-td-name');
+    const tdSub = document.getElementById('mb-td-sub');
+    const tdEditBtn = document.getElementById('mb-td-edit-btn');
+    const tdLockBtn = document.getElementById('mb-td-lock-btn');
+    const tdDeleteBtn = document.getElementById('mb-td-delete-btn');
+    const tdWeekTrigger = document.getElementById('mb-td-week-trigger');
+    const tdWeekMenu = document.getElementById('mb-td-week-menu');
+    const tdWeekCaption = document.getElementById('mb-td-week-caption');
+    const tdWeekLabel = document.getElementById('mb-td-week-label');
+    const tdEvalCount = document.getElementById('mb-td-eval-count');
+    const tdStudentsSub = document.getElementById('mb-td-students-sub');
+    const tdAssessCount = document.getElementById('mb-td-assess-count');
+    const tdBody = document.getElementById('mb-td-body');
+
+    function renderTeacherLoading() {
+        if (!tdBody) return;
+        tdBody.innerHTML = `
+            <div class="mb-td-loading">
+                <div class="mb-skeleton"></div>
+                <div class="mb-skeleton"></div>
+                <div class="mb-skeleton"></div>
+            </div>
+        `;
+    }
+
+    function renderTeacherDetail(data) {
+        state.activeTeacherPayload = data;
+        const t = data.teacher || {};
+        const w = data.week || {};
+
+        if (tdAvatar) {
+            if (t.avatar_url) {
+                tdAvatar.outerHTML = `<img id="mb-td-avatar" src="${esc(t.avatar_url)}" alt="${esc(t.full_name)}" class="mb-avatar mb-avatar--lg mb-avatar--img">`;
+            } else {
+                const cur = document.getElementById('mb-td-avatar');
+                if (cur && cur.tagName === 'IMG') {
+                    cur.outerHTML = `<span id="mb-td-avatar" class="mb-avatar mb-avatar--lg mb-avatar--${esc(t.avatar_tone || 'blue')}">${esc(t.initials || 'GV')}</span>`;
+                } else if (cur) {
+                    cur.className = `mb-avatar mb-avatar--lg mb-avatar--${esc(t.avatar_tone || 'blue')}`;
+                    cur.textContent = t.initials || 'GV';
+                }
+            }
+        }
+
+        if (tdName) tdName.textContent = t.full_name || 'Giáo viên';
+        if (tdSub) {
+            const roleLbl = t.role_label || 'Giáo viên';
+            const courseCount = Number(t.active_courses_count || 0);
+            const statusSuffix = t.status === 'inactive' ? ' · Đã khóa' : '';
+            tdSub.textContent = `${roleLbl} · ${courseCount} khóa đang dạy${statusSuffix}`;
+        }
+
+        if (tdEditBtn) tdEditBtn.hidden = false;
+        if (tdLockBtn) {
+            tdLockBtn.hidden = !t.can_manage;
+            const isInactive = t.status === 'inactive';
+            tdLockBtn.className = 'mb-icon-btn ' + (isInactive ? 'mb-icon-btn--unlock' : 'mb-icon-btn--lock');
+            tdLockBtn.title = isInactive ? 'Mở khóa tài khoản' : 'Khóa tài khoản';
+        }
+        if (tdDeleteBtn) {
+            tdDeleteBtn.hidden = !t.can_manage;
+        }
+
+        if (tdWeekCaption) tdWeekCaption.textContent = w.caption || 'Số liệu theo tuần hiện tại';
+        if (tdWeekLabel) tdWeekLabel.textContent = w.full_label || '';
+
+        // Highlight selected week in drawer week menu
+        document.querySelectorAll('[data-mb-td-pick-week]').forEach((btn) => {
+            btn.classList.toggle('is-selected', btn.getAttribute('data-mb-td-pick-week') === w.key);
+        });
+
+        const evalCnt = Number(data.evaluated_count || 0);
+        const stuCnt = Number(data.evaluated_students_count || 0);
+        const assessCnt = Number(data.assessments_graded_count || 0);
+
+        if (tdEvalCount) {
+            tdEvalCount.textContent = String(evalCnt);
+            tdEvalCount.classList.toggle('is-zero', evalCnt === 0);
+        }
+        if (tdStudentsSub) {
+            tdStudentsSub.textContent = `${stuCnt} học sinh được đánh giá`;
+        }
+        if (tdAssessCount) {
+            tdAssessCount.textContent = String(assessCnt);
+            tdAssessCount.classList.toggle('is-zero', assessCnt === 0);
+        }
+
+        if (!tdBody) return;
+
+        const students = Array.isArray(data.students) ? data.students : [];
+        if (students.length === 0) {
+            tdBody.innerHTML = `
+                <div class="mb-empty-state mb-empty-state--drawer">
+                    <div class="mb-empty-ico" aria-hidden="true">
+                        <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+                            <circle cx="36" cy="36" r="36" fill="#E9F2FE"/>
+                            <rect x="22" y="18" width="28" height="36" rx="5" fill="#FFFFFF"/>
+                            <circle cx="36" cy="34" r="10" fill="#2A7BF6"/>
+                            <path d="M32.5 30.5L39.5 37.5M39.5 30.5L32.5 37.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+                            <rect x="27" y="48" width="18" height="2.6" rx="1.3" fill="#D5E4FB"/>
+                        </svg>
+                    </div>
+                    <h3 class="mb-empty-title">${esc(data.empty_title || 'Tuần này chưa có bài đánh giá')}</h3>
+                    <p class="mb-empty-desc">${esc(data.empty_message || '')}</p>
+                </div>
+            `;
+            return;
+        }
+
+        const cardsHtml = students.map((stu, idx) => {
+            const isOpen = idx === 0;
+            const avatarHtml = stu.avatar_url
+                ? `<img src="${esc(stu.avatar_url)}" alt="${esc(stu.full_name)}" class="mb-avatar mb-avatar--img">`
+                : `<span class="mb-avatar mb-avatar--${esc(stu.avatar_tone || 'blue')}">${esc(stu.initials || 'HV')}</span>`;
+
+            const itemsHtml = (stu.items || []).map((item) => `
+                <div class="mb-review-item">
+                    <div class="mb-review-head">
+                        <span class="mb-review-kind">${esc(item.kind_label || 'Nhận xét')}</span>
+                        <span class="mb-review-time">${esc(item.timestamp_label || '')}</span>
+                    </div>
+                    <p class="mb-review-comment">${esc(item.comment || '')}</p>
+                    <div class="mb-review-source">
+                        <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
+                        <span>${esc(item.source_label || '')}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            return `
+                <article class="mb-stu-card ${isOpen ? 'is-open' : ''}" data-mb-stu-card>
+                    <button type="button" class="mb-stu-trigger" data-mb-stu-toggle aria-expanded="${isOpen ? 'true' : 'false'}">
+                        <span class="mb-stu-left">
+                            ${avatarHtml}
+                            <span class="mb-stu-info">
+                                <span class="mb-stu-name">${esc(stu.full_name)}</span>
+                                <span class="mb-stu-course">${esc(stu.course_label || 'Khóa học')}</span>
+                            </span>
+                        </span>
+                        <span class="mb-stu-right">
+                            <span class="mb-stu-pill">${Number(stu.items_count || 0)} bài</span>
+                            <span class="mb-stu-chevron" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="6 9 12 15 18 9"/>
+                                </svg>
+                            </span>
+                        </span>
+                    </button>
+                    <div class="mb-stu-body" ${isOpen ? '' : 'hidden'}>
+                        ${itemsHtml}
+                    </div>
+                </article>
+            `;
+        }).join('');
+
+        tdBody.innerHTML = `
+            <h3 class="mb-td-section-title">Học sinh được đánh giá trong tuần (${stuCnt})</h3>
+            <div class="mb-stu-list">${cardsHtml}</div>
+        `;
+    }
+
+    async function loadTeacherDetail(teacherId, weekKey) {
+        state.activeTeacherId = teacherId;
+        state.activeTeacherWeek = weekKey || config.currentWeek || '';
+        openOverlay(teacherDrawer);
+        renderTeacherLoading();
+
+        const url = `${config.routes.teacherDetailBase}/${encodeURIComponent(teacherId)}/chi-tiet?week=${encodeURIComponent(state.activeTeacherWeek)}`;
+        try {
+            const resp = await fetch(url, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.ok) {
+                throw new Error(data.message || 'Không tải được dữ liệu giáo viên.');
+            }
+            renderTeacherDetail(data);
+        } catch (err) {
+            if (tdBody) {
+                tdBody.innerHTML = `<div class="mb-empty-state mb-empty-state--drawer"><p class="mb-empty-desc">${esc(err.message || 'Lỗi tải dữ liệu.')}</p></div>`;
+            }
+        }
+    }
+
+    document.querySelectorAll('[data-mb-view-teacher]').forEach((el) => {
+        el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const tid = el.getAttribute('data-mb-view-teacher');
+            if (tid) {
+                loadTeacherDetail(tid, config.currentWeek);
+            }
+        });
+    });
+
+    if (tdBody) {
+        tdBody.addEventListener('click', (e) => {
+            const toggle = e.target.closest('[data-mb-stu-toggle]');
+            if (!toggle) return;
+            const card = toggle.closest('[data-mb-stu-card]');
+            const body = card ? card.querySelector('.mb-stu-body') : null;
+            if (!card || !body) return;
+            const opening = body.hidden;
+            body.hidden = !opening;
+            card.classList.toggle('is-open', opening);
+            toggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        });
+    }
+
+    if (tdWeekTrigger && tdWeekMenu) {
+        tdWeekTrigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = tdWeekMenu.hidden;
+            closeAllDropdowns(willOpen ? 'td-week' : null);
+            tdWeekMenu.hidden = !willOpen;
+            tdWeekTrigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+    }
+
+    document.querySelectorAll('[data-mb-td-pick-week]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const wk = btn.getAttribute('data-mb-td-pick-week') || '';
+            if (tdWeekMenu) tdWeekMenu.hidden = true;
+            if (tdWeekTrigger) tdWeekTrigger.setAttribute('aria-expanded', 'false');
+            if (state.activeTeacherId) {
+                loadTeacherDetail(state.activeTeacherId, wk);
+            }
+        });
+    });
+
+    // Teacher drawer header account actions (Edit / Lock / Delete)
+    if (tdEditBtn) {
+        tdEditBtn.addEventListener('click', () => {
+            const t = state.activeTeacherPayload?.teacher;
+            if (!t) return;
+            closeOverlay(teacherDrawer);
+            openMemberForm(true, {
+                id: t.id,
+                fullName: t.full_name,
+                username: t.username,
+                phone: t.phone,
+                email: t.email,
+                role: t.role,
+                status: t.status,
+                studentCode: t.student_code,
+                courseIds: t.course_ids || [],
+            });
+        });
+    }
+
+    if (tdLockBtn) {
+        tdLockBtn.addEventListener('click', () => {
+            const t = state.activeTeacherPayload?.teacher;
+            if (!t) return;
+            handleToggleStatus(t.id);
+        });
+    }
+
+    if (tdDeleteBtn) {
+        tdDeleteBtn.addEventListener('click', () => {
+            const t = state.activeTeacherPayload?.teacher;
+            if (!t) return;
+            closeOverlay(teacherDrawer);
+            openDeleteModal(t.id, t.full_name);
+        });
+    }
+
+    /* ----------------------------------------------------------------------
+     * Add / Edit Member Drawer
+     * -------------------------------------------------------------------- */
+    const memberDrawer = document.getElementById('mb-member-drawer');
+    const memberForm = document.getElementById('mb-member-form');
+    const formTitle = document.getElementById('mb-form-title');
+    const formSubmit = document.getElementById('mb-form-submit');
+    const passwordLabel = document.getElementById('mb-f-password-label');
+    const roleSelect = document.getElementById('mb-f-role');
+    const coursesField = document.getElementById('mb-courses-field');
+    const studentCodeField = document.getElementById('mb-student-code-field');
+    const courseTrigger = document.getElementById('mb-course-trigger');
+    const courseTriggerText = document.getElementById('mb-course-trigger-text');
+    const coursePanel = document.getElementById('mb-course-panel');
+
+    function clearFormErrors() {
+        if (!memberForm) return;
+        memberForm.querySelectorAll('.mb-field.is-invalid').forEach((f) => f.classList.remove('is-invalid'));
+        memberForm.querySelectorAll('[data-error-for]').forEach((p) => {
+            p.textContent = '';
+            p.hidden = true;
+        });
+    }
+
+    function applyFormErrors(errors) {
+        clearFormErrors();
+        if (!memberForm || !errors) return;
+        let firstBadInput = null;
+
+        Object.keys(errors).forEach((key) => {
+            const fieldKey = key.split('.')[0];
+            const msgs = Array.isArray(errors[key]) ? errors[key] : [String(errors[key])];
+            const fieldWrap = memberForm.querySelector(`[data-field="${fieldKey}"]`);
+            const errEl = memberForm.querySelector(`[data-error-for="${fieldKey}"]`);
+
+            if (fieldWrap) {
+                fieldWrap.classList.add('is-invalid');
+                if (!firstBadInput) {
+                    firstBadInput = fieldWrap.querySelector('input, select, button');
+                }
+            }
+            if (errEl && msgs[0]) {
+                errEl.textContent = msgs[0];
+                errEl.hidden = false;
+            }
+        });
+
+        if (firstBadInput && typeof firstBadInput.focus === 'function') {
+            firstBadInput.focus();
+        }
+    }
+
+    function updateCourseTriggerText() {
+        if (!courseTriggerText || !coursePanel) return;
+        const checked = Array.from(coursePanel.querySelectorAll('input[type="checkbox"]:checked'));
+        if (checked.length === 0) {
+            courseTriggerText.textContent = 'Chọn khóa học (chọn được nhiều khóa)';
+            courseTriggerText.classList.add('is-placeholder');
+        } else {
+            const titles = checked.map((cb) => cb.getAttribute('data-course-title') || '').filter(Boolean);
+            courseTriggerText.textContent = titles.join(', ');
+            courseTriggerText.classList.remove('is-placeholder');
+        }
+    }
+
+    function syncRoleConditionalFields() {
+        if (!roleSelect) return;
+        const role = roleSelect.value;
+        const isTeacher = TEACHER_ROLES.includes(role);
+        const isStudent = STUDENT_ROLES.includes(role);
+
+        if (coursesField) coursesField.hidden = !isTeacher;
+        if (studentCodeField) studentCodeField.hidden = !isStudent;
+    }
+
+    function openMemberForm(isEdit, data = {}) {
+        if (!memberForm) return;
+        clearFormErrors();
+        state.editingUserId = isEdit ? data.id : null;
+
+        memberForm.action = isEdit
+            ? `${config.routes.updateBase}/${encodeURIComponent(data.id)}`
+            : config.routes.store;
+
+        if (formTitle) {
+            formTitle.textContent = isEdit ? 'Sửa thành viên' : (config.createTitle || 'Thêm thành viên');
+        }
+        if (formSubmit) {
+            formSubmit.textContent = isEdit ? 'Lưu thay đổi' : 'Tạo tài khoản';
+            formSubmit.disabled = false;
+        }
+
+        memberForm.elements.full_name.value = data.fullName || '';
+        memberForm.elements.phone.value = data.phone || '';
+        memberForm.elements.username.value = data.username || '';
+        memberForm.elements.email.value = data.email || '';
+        memberForm.elements.password.value = '';
+        memberForm.elements.password.required = !isEdit;
+        memberForm.elements.password.placeholder = isEdit ? 'Để trống nếu không đổi' : 'Tối thiểu 6 ký tự';
+        if (passwordLabel) {
+            passwordLabel.innerHTML = isEdit
+                ? 'Mật khẩu (không bắt buộc)'
+                : 'Mật khẩu <span class="mb-req">*</span>';
+        }
+
+        memberForm.elements.role.value = data.role || config.defaultRole || 'student';
+        memberForm.elements.status.value = data.status || 'active';
+        memberForm.elements.student_code.value = data.studentCode || '';
+
+        // Reset & pre-check teacher courses
+        const selectedIds = (Array.isArray(data.courseIds)
+            ? data.courseIds
+            : String(data.courseIds || '').split(','))
+            .map((v) => String(v).trim())
+            .filter(Boolean);
+
+        if (coursePanel) {
+            coursePanel.hidden = true;
+            coursePanel.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+                cb.checked = selectedIds.includes(String(cb.value));
+            });
+        }
+        if (courseTrigger) courseTrigger.setAttribute('aria-expanded', 'false');
+        updateCourseTriggerText();
+        syncRoleConditionalFields();
+
+        openOverlay(memberDrawer);
+        setTimeout(() => memberForm.elements.full_name?.focus(), 60);
+    }
+
+    if (roleSelect) {
+        roleSelect.addEventListener('change', syncRoleConditionalFields);
+    }
+
+    if (courseTrigger && coursePanel) {
+        courseTrigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = coursePanel.hidden;
+            coursePanel.hidden = !willOpen;
+            courseTrigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+        coursePanel.addEventListener('change', updateCourseTriggerText);
+    }
+
+    if (memberForm) {
+        memberForm.querySelectorAll('input, select').forEach((inp) => {
+            inp.addEventListener('input', () => {
+                const wrap = inp.closest('.mb-field');
+                if (wrap && wrap.classList.contains('is-invalid')) {
+                    wrap.classList.remove('is-invalid');
+                    const err = wrap.querySelector('[data-error-for]');
+                    if (err) {
+                        err.textContent = '';
+                        err.hidden = true;
+                    }
+                }
+            });
+        });
+
+        memberForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            clearFormErrors();
+
+            if (formSubmit) formSubmit.disabled = true;
+
+            try {
+                const formData = new FormData(memberForm);
+                const resp = await fetch(memberForm.action, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': config.csrf || '',
+                    },
+                });
+                const payload = await resp.json().catch(() => ({}));
+
+                if (resp.status === 422 && payload.errors) {
+                    applyFormErrors(payload.errors);
+                    if (formSubmit) formSubmit.disabled = false;
+                    return;
+                }
+
+                if (!resp.ok || !payload.ok) {
+                    showToast('error', payload.message || 'Không thể lưu tài khoản. Vui lòng thử lại.');
+                    if (formSubmit) formSubmit.disabled = false;
+                    return;
+                }
+
+                closeOverlay(memberDrawer);
+                window.location.href = payload.redirect_url || window.location.href;
+            } catch (err) {
+                showToast('error', 'Mất kết nối máy chủ. Vui lòng thử lại.');
+                if (formSubmit) formSubmit.disabled = false;
+            }
+        });
+    }
+
+    document.querySelectorAll('[data-mb-open-create]').forEach((btn) => {
+        btn.addEventListener('click', () => openMemberForm(false));
+    });
+
+    document.querySelectorAll('[data-mb-open-edit]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openMemberForm(true, {
+                id: btn.dataset.id,
+                fullName: btn.dataset.fullName,
+                username: btn.dataset.username,
+                phone: btn.dataset.phone,
+                email: btn.dataset.email,
+                role: btn.dataset.role,
+                status: btn.dataset.status,
+                studentCode: btn.dataset.studentCode,
+                courseIds: btn.dataset.courseIds || '',
+            });
+        });
+    });
+
+    /* ----------------------------------------------------------------------
+     * Toggle Status (Lock / Unlock) & Delete Modal
+     * -------------------------------------------------------------------- */
+    async function handleToggleStatus(userId) {
+        try {
+            const resp = await fetch(`${config.routes.toggleBase}/${encodeURIComponent(userId)}/trang-thai`, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': config.csrf || '',
+                },
+            });
+            const payload = await resp.json().catch(() => ({}));
+            if (!resp.ok || !payload.ok) {
+                showToast('error', payload.message || 'Không thể đổi trạng thái tài khoản.');
+                return;
+            }
+            window.location.reload();
+        } catch (err) {
+            showToast('error', 'Không thể kết nối máy chủ.');
+        }
+    }
+
+    document.querySelectorAll('[data-mb-toggle-status]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const uid = btn.getAttribute('data-mb-toggle-status');
+            if (uid) handleToggleStatus(uid);
+        });
+    });
+
+    const deleteModal = document.getElementById('mb-delete-modal');
+    const deleteDesc = document.getElementById('mb-delete-desc');
+    const deleteConfirm = document.getElementById('mb-delete-confirm');
+
+    function openDeleteModal(userId, userName) {
+        state.deletingUserId = userId;
+        if (deleteDesc) {
+            deleteDesc.textContent = `Bạn có chắc muốn xóa tài khoản “${userName || ''}”? Thao tác này không thể hoàn tác.`;
+        }
+        if (deleteConfirm) deleteConfirm.disabled = false;
+        openOverlay(deleteModal);
+    }
+
+    document.querySelectorAll('[data-mb-open-delete]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openDeleteModal(
+                btn.getAttribute('data-mb-open-delete'),
+                btn.getAttribute('data-user-name') || ''
+            );
+        });
+    });
+
+    if (deleteConfirm) {
+        deleteConfirm.addEventListener('click', async () => {
+            if (!state.deletingUserId) return;
+            deleteConfirm.disabled = true;
+            try {
+                const resp = await fetch(`${config.routes.deleteBase}/${encodeURIComponent(state.deletingUserId)}`, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': config.csrf || '',
+                    },
+                });
+                const payload = await resp.json().catch(() => ({}));
+                if (!resp.ok || !payload.ok) {
+                    closeOverlay(deleteModal);
+                    showToast('error', payload.message || 'Không thể xóa tài khoản.');
+                    return;
+                }
+                closeOverlay(deleteModal);
+                window.location.reload();
+            } catch (err) {
+                deleteConfirm.disabled = false;
+                showToast('error', 'Không thể kết nối máy chủ.');
+            }
+        });
+    }
+
+    /* ----------------------------------------------------------------------
+     * Close Handlers & Initial Toast
+     * -------------------------------------------------------------------- */
+    document.querySelectorAll('[data-mb-close]').forEach((el) => {
+        el.addEventListener('click', () => {
+            const target = el.getAttribute('data-mb-close');
+            if (target === 'teacher') closeOverlay(teacherDrawer);
+            if (target === 'member') closeOverlay(memberDrawer);
+            if (target === 'delete') closeOverlay(deleteModal);
+        });
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        closeAllDropdowns(null);
+        if (deleteModal && !deleteModal.hidden) {
+            closeOverlay(deleteModal);
+        } else if (memberDrawer && !memberDrawer.hidden) {
+            closeOverlay(memberDrawer);
+        } else if (teacherDrawer && !teacherDrawer.hidden) {
+            closeOverlay(teacherDrawer);
+        }
+    });
+
+    if (config.initialToast) {
+        showToast('success', config.initialToast);
+    }
+    if (config.initialError) {
+        showToast('error', config.initialError);
+    }
+})();

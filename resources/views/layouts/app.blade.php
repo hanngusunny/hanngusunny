@@ -56,14 +56,15 @@
     @php
         $authUser = auth()->user();
         $active = $active ?? 'home';
-        $nav = [
-            ['id' => 'home', 'href' => $authUser?->homePath() ?? route('dashboard'), 'icon' => 'fa-house', 'svg' => 'home', 'label' => 'Tổng quan'],
-        ];
+        $nav = [];
         if ($authUser?->isGuest()) {
             $nav = [
                 ['id' => 'home', 'href' => $authUser->homePath(), 'icon' => 'fa-video', 'svg' => 'classroom', 'label' => 'Phòng chờ'],
             ];
-        } elseif ($authUser?->isLearner()) {
+        } elseif (! $authUser?->isAdmin()) {
+            $nav[] = ['id' => 'home', 'href' => $authUser?->homePath() ?? route('dashboard'), 'icon' => 'fa-house', 'svg' => 'home', 'label' => 'Tổng quan'];
+        }
+        if ($authUser?->isLearner()) {
             $studentNav = app(\App\Services\StudentCourseNavService::class);
             $nav[] = [
                 'id' => 'course',
@@ -143,7 +144,6 @@
             $nav[] = ['id' => 'rules', 'href' => route('school-rules.edit'), 'icon' => 'fa-book', 'svg' => 'rules', 'label' => 'Nội quy'];
             $nav[] = ['id' => 'classroom', 'href' => route('classroom.index'), 'icon' => 'fa-video', 'svg' => 'classroom', 'label' => 'Lớp học online'];
             $nav[] = ['id' => 'classrooms', 'href' => route('admin.classrooms.index'), 'icon' => 'fa-gear', 'label' => 'Phòng học Zoom'];
-            $nav[] = ['id' => 'database', 'href' => route('admin.database.index'), 'icon' => 'fa-database', 'label' => 'Cập nhật CSDL'];
         }
     @endphp
 

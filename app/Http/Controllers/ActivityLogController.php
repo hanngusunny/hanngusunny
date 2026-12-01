@@ -3,8 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AdminActivityWorkspaceService;
 use App\Services\UserActivityService;
-use App\Support\UserRole;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -13,6 +14,7 @@ class ActivityLogController extends Controller
 {
     public function __construct(
         private UserActivityService $activity,
+        private AdminActivityWorkspaceService $workspace,
     ) {
     }
 
@@ -24,23 +26,28 @@ class ActivityLogController extends Controller
             return redirect()->route('dashboard');
         }
 
-        $role = trim((string) $request->query('role', UserRole::STUDENT));
-        $from = $this->dateQuery($request, 'from', now()->subDays(30)->toDateString());
-        $to = $this->dateQuery($request, 'to', now()->toDateString());
-        $roles = $this->activity->roleOptions();
+        $payload = $this->workspace->buildAccessTab([
+            'q' => $request->query('q'),
+            'role' => $request->query('role'),
+            'week' => $request->query('week') ?: $request->query('tuan'),
+        ]);
 
-        if (! isset($roles[$role])) {
-            $role = UserRole::STUDENT;
+        return view('activity_logs.figma-workspace', $payload);
+    }
+
+    public function accessDetail(Request $request, int $sessionId): JsonResponse
+    {
+        $viewer = $request->user();
+        if ($viewer === null || ! $viewer->isAdmin()) {
+            return response()->json(['ok' => false, 'message' => 'Không có quyền truy cập.'], 403);
         }
 
-        $summaries = $this->activity->getUserSummaries($role, $from, $to);
+        $detail = $this->workspace->buildAccessDetail($sessionId);
+        if ($detail === null) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy phiên truy cập.'], 404);
+        }
 
-        return view('activity_logs.index', [
-            'summaries' => $summaries,
-            'filters' => compact('role', 'from', 'to'),
-            'roles' => $roles,
-            'activity' => $this->activity,
-        ]);
+        return response()->json($detail);
     }
 
     public function show(Request $request, int $id): View|RedirectResponse

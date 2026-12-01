@@ -2,237 +2,502 @@
 
 @section('title', 'Thành viên')
 
-@section('subnav')
-    <a href="{{ route('admin.users.index') }}" class="os-tab is-on">Thành viên</a>
-@endsection
+@push('styles-late')
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-members-figma.css') }}?v=1">
+@endpush
+
+@php
+    $statusLabels = [
+        '' => 'Tất cả',
+        'active' => 'Hoạt động',
+        'inactive' => 'Ngưng hoạt động',
+    ];
+    $currentStatusLabel = $statusLabels[$filters['status']] ?? 'Tất cả';
+    $totalCount = $users->total();
+    $firstItem = $users->firstItem() ?? 0;
+    $lastItem = $users->lastItem() ?? 0;
+
+    $pageConfig = [
+        'activeTab' => $activeTab,
+        'defaultRole' => $tabMeta['default_role'],
+        'createTitle' => $tabMeta['create_title'],
+        'currentWeek' => $selectedWeek['key'],
+        'nextStudentCode' => $nextStudentCode,
+        'csrf' => csrf_token(),
+        'routes' => [
+            'index' => route('admin.users.index'),
+            'store' => route('admin.users.store'),
+            'updateBase' => url('nguoi-dung/update'),
+            'deleteBase' => url('nguoi-dung/delete'),
+            'toggleBase' => url('nguoi-dung'),
+            'teacherDetailBase' => url('nguoi-dung/giao-vien'),
+        ],
+        'weekOptions' => $weekOptions,
+        'activeCourses' => $activeCourses,
+        'initialToast' => session('member_toast') ?: session('success') ?: null,
+        'initialError' => session('error') ?: ($errors->any() ? $errors->first() : null),
+    ];
+@endphp
 
 @section('content')
-<div class="op-stack">
-    <x-page-title kicker="Quản trị" icon="fa-users" title="Thành viên" />
-
-    <div class="op-stat-grid is-4">
-        <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-blue"><i class="fa-solid fa-users"></i></span><p>Tổng thành viên<small>Toàn bộ tài khoản</small></p></span><strong>{{ $stats['total'] }}</strong></article>
-        <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-sky"><i class="fa-solid fa-shield-halved"></i></span><p>Quản trị viên<small>Có quyền admin</small></p></span><strong>{{ $stats['admins'] }}</strong></article>
-        <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-emerald"><i class="fa-solid fa-user-check"></i></span><p>Đang hoạt động<small>Tài khoản mở</small></p></span><strong>{{ $stats['active'] }}</strong></article>
-        <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-amber"><i class="fa-solid fa-clock"></i></span><p>Mới trong tháng<small>{{ now()->format('m/Y') }}</small></p></span><strong>{{ $stats['month'] }}</strong></article>
-    </div>
-
-    <section class="op-panel">
-        <div class="op-panel-head is-static">
-            <span class="op-panel-ico"><i class="fa-solid fa-users"></i></span>
-            <span class="op-panel-title">Danh sách thành viên</span>
-            <div class="op-panel-tools">
-                <form class="flex flex-wrap items-center justify-end gap-2" method="get" action="{{ route('admin.users.index') }}">
-                    <select name="role" class="px-3 py-2 text-sm sm:w-44" onchange="this.form.submit()">
-                        <option value="">Tất cả vai trò</option>
-                        @foreach ($roles as $key => $label)
-                            <option value="{{ $key }}" @selected($filters['role'] === $key)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                    <select name="status" class="px-3 py-2 text-sm sm:w-40" onchange="this.form.submit()">
-                        <option value="">Tất cả trạng thái</option>
-                        @foreach ($statuses as $key => $label)
-                            <option value="{{ $key }}" @selected($filters['status'] === $key)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                    <div class="flex">
-                        <input type="search" name="q" value="{{ $filters['search'] }}" placeholder="Tìm tên, SĐT, email..." class="rounded-r-none px-3 py-2 text-sm sm:w-52">
-                        <button class="op-btn rounded-l-none" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
-                    </div>
-                </form>
-                <button type="button" class="op-btn js-user-create"><i class="fa-solid fa-plus"></i> Thêm</button>
+<div class="mb-page" id="mb-app" data-active-tab="{{ $activeTab }}">
+    <section class="mb-card">
+        {{-- Header --}}
+        <header class="mb-header">
+            <div class="mb-header-text">
+                <h1 class="mb-title">Thành viên</h1>
+                <p class="mb-subtitle">{{ $tabMeta['subtitle'] }}</p>
             </div>
-        </div>
-        <div class="op-panel-body is-flush">
-            <div class="overflow-x-auto">
-                <table class="min-w-full text-left text-sm">
-                    <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                        <tr>
-                            <th class="px-5 py-3 font-medium">Thành viên</th>
-                            <th class="px-5 py-3 font-medium">Liên hệ</th>
-                            <th class="px-5 py-3 font-medium">Vai trò</th>
-                            <th class="px-5 py-3 font-medium">Mã HV</th>
-                            <th class="px-5 py-3 font-medium">Đăng nhập cuối</th>
-                            <th class="px-5 py-3 text-right font-medium">Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @forelse ($users as $user)
-                            <tr class="hover:bg-slate-50/80">
-                                <td class="px-5 py-3">
-                                    <div class="flex items-center gap-3">
-                                        <x-user-avatar
-                                            class="h-9 w-9 rounded-full bg-blue-50 text-xs font-semibold text-blue-600"
-                                            :url="$user->avatarUrl()"
-                                            :name="$user->name"
-                                        />
-                                        <div>
-                                            <p class="font-medium text-slate-900">{{ $user->full_name ?: $user->username }}</p>
-                                            <p class="text-xs text-slate-400">{{ '@'.$user->username }}</p>
-                                            @if ($user->id === auth()->id())
-                                                <p class="text-xs text-blue-600">Bạn</p>
+            <button type="button" class="mb-btn mb-btn--primary" data-mb-open-create>
+                Thêm thành viên
+            </button>
+        </header>
+
+        {{-- 3 Role Tabs --}}
+        <nav class="mb-role-tabs" aria-label="Phân loại vai trò thành viên">
+            @foreach ($tabs as $tabKey => $tab)
+                @php
+                    $tabUrl = route('admin.users.index', array_filter([
+                        'tab' => $tabKey,
+                        'week' => $filters['week'],
+                    ]));
+                @endphp
+                <a
+                    href="{{ $tabUrl }}"
+                    class="mb-role-tab {{ $activeTab === $tabKey ? 'is-active' : '' }}"
+                    aria-current="{{ $activeTab === $tabKey ? 'page' : 'false' }}"
+                >
+                    <span>{{ $tab['label'] }}</span>
+                </a>
+            @endforeach
+        </nav>
+
+        {{-- Main Filter + Table Surface --}}
+        <div class="mb-surface">
+            {{-- Filter Toolbar --}}
+            <form
+                method="get"
+                action="{{ route('admin.users.index') }}"
+                class="mb-toolbar"
+                id="mb-filter-form"
+            >
+                <input type="hidden" name="tab" value="{{ $activeTab }}">
+                <input type="hidden" name="status" value="{{ $filters['status'] }}" id="mb-status-input">
+                <input type="hidden" name="week" value="{{ $filters['week'] }}" id="mb-week-input">
+
+                {{-- Search --}}
+                <div class="mb-search-box {{ $filters['search'] !== '' ? 'has-value' : '' }}" id="mb-search-box">
+                    <span class="mb-search-ico" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="7.5"/>
+                            <line x1="20" y1="20" x2="16.4" y2="16.4"/>
+                        </svg>
+                    </span>
+                    <input
+                        type="text"
+                        name="q"
+                        id="mb-search-input"
+                        class="mb-search-input"
+                        value="{{ $filters['search'] }}"
+                        placeholder="{{ $tabMeta['search_placeholder'] }}"
+                        autocomplete="off"
+                    >
+                    <button
+                        type="button"
+                        class="mb-search-clear"
+                        id="mb-search-clear"
+                        aria-label="Xóa từ khóa tìm kiếm"
+                        @if ($filters['search'] === '') hidden @endif
+                    >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="9"/>
+                            <line x1="15" y1="9" x2="9" y2="15"/>
+                            <line x1="9" y1="9" x2="15" y2="15"/>
+                        </svg>
+                    </button>
+                </div>
+
+                {{-- Status Popover Dropdown --}}
+                <div class="mb-dropdown-wrap" data-mb-dropdown="status">
+                    <button type="button" class="mb-filter-pill" data-mb-dropdown-trigger="status" aria-expanded="false">
+                        <span class="mb-filter-pill-text">
+                            <span class="mb-filter-caption">Trạng thái</span>
+                            <span class="mb-filter-value">{{ $currentStatusLabel }}</span>
+                        </span>
+                        <span class="mb-filter-chevron" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"/>
+                            </svg>
+                        </span>
+                    </button>
+                    <div class="mb-popover mb-popover--status" data-mb-dropdown-menu="status" hidden>
+                        @foreach ($statusLabels as $stKey => $stLabel)
+                            <button
+                                type="button"
+                                class="mb-popover-item {{ $filters['status'] === $stKey ? 'is-selected' : '' }}"
+                                data-mb-pick-status="{{ $stKey }}"
+                            >
+                                <span>{{ $stLabel }}</span>
+                                @if ($filters['status'] === $stKey)
+                                    <i class="fa-solid fa-check" aria-hidden="true"></i>
+                                @endif
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- Week Popover Dropdown --}}
+                <div class="mb-dropdown-wrap" data-mb-dropdown="week">
+                    <button type="button" class="mb-filter-pill mb-filter-pill--week" data-mb-dropdown-trigger="week" aria-expanded="false">
+                        <span class="mb-filter-pill-text">
+                            <span class="mb-filter-caption">{{ $selectedWeek['caption'] }}</span>
+                            <span class="mb-filter-value">{{ $selectedWeek['short_label'] }}</span>
+                        </span>
+                        <span class="mb-filter-chevron" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"/>
+                            </svg>
+                        </span>
+                    </button>
+                    <div class="mb-popover mb-popover--week" data-mb-dropdown-menu="week" hidden>
+                        <div class="mb-popover-head">Danh sách tuần</div>
+                        <div class="mb-week-list">
+                            @foreach ($weekOptions as $wk)
+                                <button
+                                    type="button"
+                                    class="mb-week-item {{ $wk['key'] === $selectedWeek['key'] ? 'is-selected' : '' }}"
+                                    data-mb-pick-week="{{ $wk['key'] }}"
+                                >
+                                    <span class="mb-week-item-sub">
+                                        Tuần{{ $wk['is_current'] ? ' · Hiện tại' : '' }}
+                                    </span>
+                                    <span class="mb-week-item-main">
+                                        {{ $wk['is_current'] ? "Tuần {$wk['week_num']} ({$wk['range_short']})" : $wk['full_label'] }}
+                                    </span>
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            </form>
+
+            {{-- Result Counter --}}
+            <div class="mb-count-line">
+                @if ($activeTab === 'teacher' && $totalCount > 0)
+                    <span>{{ $totalCount }} giáo viên · {{ $selectedWeek['summary_suffix'] }}</span>
+                @else
+                    <span>{{ $totalCount }} {{ $tabMeta['unit'] }}</span>
+                @endif
+            </div>
+
+            {{-- Table or Empty State --}}
+            @if ($totalCount === 0)
+                <div class="mb-empty-state">
+                    <div class="mb-empty-ico" aria-hidden="true">
+                        <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+                            <circle cx="36" cy="36" r="36" fill="#E9F2FE"/>
+                            <rect x="22" y="18" width="28" height="36" rx="5" fill="#FFFFFF"/>
+                            <circle cx="36" cy="34" r="10" fill="#2A7BF6"/>
+                            <path d="M32.5 30.5L39.5 37.5M39.5 30.5L32.5 37.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+                            <rect x="27" y="48" width="18" height="2.6" rx="1.3" fill="#D5E4FB"/>
+                        </svg>
+                    </div>
+                    <h2 class="mb-empty-title">{{ $tabMeta['empty_title'] }}</h2>
+                    <p class="mb-empty-desc">
+                        @if ($filters['search'] !== '')
+                            Không có {{ $tabMeta['unit'] }} nào khớp với “{{ $filters['search'] }}”. Thử tìm theo SĐT, email hoặc kiểm tra bộ lọc Trạng thái và Tuần.
+                        @else
+                            Chưa có {{ $tabMeta['unit'] }} nào phù hợp với bộ lọc hiện tại.
+                        @endif
+                    </p>
+                </div>
+            @elseif ($activeTab === 'teacher')
+                {{-- TEACHER TABLE (5 Columns — Weekly Quality View) --}}
+                <div class="mb-table-wrap">
+                    <table class="mb-table mb-table--teacher">
+                        <thead>
+                            <tr>
+                                <th>Giáo viên</th>
+                                <th class="is-num">Bài đã đánh giá</th>
+                                <th class="is-num">Số khóa đang dạy</th>
+                                <th class="is-num">Bài kiểm tra đã chấm</th>
+                                <th class="is-action">Hành động</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($users as $teacher)
+                                @php
+                                    $m = $teacherMetrics[$teacher->id] ?? ['evaluated' => 0, 'active_courses' => 0, 'assessments_graded' => 0];
+                                    $tone = $memberService->avatarTone((int) $teacher->id);
+                                    $teacherCourseIds = $teacherCourseIdsMap[$teacher->id] ?? [];
+                                @endphp
+                                <tr
+                                    class="mb-teacher-row"
+                                    data-mb-view-teacher="{{ $teacher->id }}"
+                                    data-course-ids="{{ implode(',', $teacherCourseIds) }}"
+                                >
+                                    <td>
+                                        <div class="mb-user-cell">
+                                            @if ($teacher->avatarUrl())
+                                                <img src="{{ $teacher->avatarUrl() }}" alt="{{ $teacher->name }}" class="mb-avatar mb-avatar--img">
+                                            @else
+                                                <span class="mb-avatar mb-avatar--{{ $tone }}">{{ $teacher->initials }}</span>
+                                            @endif
+                                            <div class="mb-user-meta">
+                                                <div class="mb-user-name-row">
+                                                    <span class="mb-user-name">{{ $teacher->full_name ?: $teacher->username }}</span>
+                                                    @if ($teacher->role === \App\Support\UserRole::LECTURER)
+                                                        <span class="mb-mini-pill">Giảng viên</span>
+                                                    @endif
+                                                    @if ($teacher->status === 'inactive')
+                                                        <span class="mb-badge mb-badge--danger">Đã khóa</span>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="is-num">
+                                        <span class="mb-metric-num {{ $m['evaluated'] === 0 ? 'is-zero' : '' }}">{{ $m['evaluated'] }}</span>
+                                    </td>
+                                    <td class="is-num">
+                                        <span class="mb-metric-num {{ $m['active_courses'] === 0 ? 'is-zero' : '' }}">{{ $m['active_courses'] }}</span>
+                                    </td>
+                                    <td class="is-num">
+                                        <span class="mb-metric-num {{ $m['assessments_graded'] === 0 ? 'is-zero' : '' }}">{{ $m['assessments_graded'] }}</span>
+                                    </td>
+                                    <td class="is-action">
+                                        <button
+                                            type="button"
+                                            class="mb-link-btn"
+                                            data-mb-view-teacher="{{ $teacher->id }}"
+                                        >
+                                            Xem
+                                        </button>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                {{-- ADMIN & STUDENT TABLE (6 Columns) --}}
+                <div class="mb-table-wrap">
+                    <table class="mb-table">
+                        <thead>
+                            <tr>
+                                <th>Thành viên</th>
+                                <th>Liên hệ</th>
+                                <th>Vai trò</th>
+                                <th>{{ $activeTab === 'admin' ? 'Quyền' : 'Mã HV' }}</th>
+                                <th>Đăng nhập cuối</th>
+                                <th class="is-action">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($users as $user)
+                                @php
+                                    $tone = $memberService->avatarTone((int) $user->id);
+                                    $isSelf = (int) $user->id === (int) auth()->id();
+                                    $isInactive = $user->status === 'inactive';
+                                @endphp
+                                <tr class="{{ $isInactive ? 'is-muted-row' : '' }}">
+                                    <td>
+                                        <div class="mb-user-cell">
+                                            @if ($user->avatarUrl())
+                                                <img src="{{ $user->avatarUrl() }}" alt="{{ $user->name }}" class="mb-avatar mb-avatar--img">
+                                            @else
+                                                <span class="mb-avatar mb-avatar--{{ $tone }}">{{ $user->initials }}</span>
+                                            @endif
+                                            <div class="mb-user-meta">
+                                                <div class="mb-user-name-row">
+                                                    <span class="mb-user-name">{{ $user->full_name ?: $user->username }}</span>
+                                                    @if ($isSelf)
+                                                        <span class="mb-self-pill">Bạn</span>
+                                                    @endif
+                                                </div>
+                                                <span class="mb-user-handle">{{ '@'.$user->username }}</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="mb-contact-cell">
+                                            <span class="mb-contact-phone">{{ $user->phone ?: '—' }}</span>
+                                            <span class="mb-contact-email">{{ $user->email }}</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="mb-badges">
+                                            <span class="mb-badge {{ $user->role === \App\Support\UserRole::ADMIN ? 'mb-badge--admin' : 'mb-badge--neutral' }}">
+                                                {{ $user->role_label }}
+                                            </span>
+                                            @if ($isInactive)
+                                                <span class="mb-badge mb-badge--danger">Đã khóa</span>
                                             @endif
                                         </div>
-                                    </div>
-                                </td>
-                                <td class="px-5 py-3 text-slate-600">
-                                    <p>{{ $user->phone ?: '—' }}</p>
-                                    <p class="text-xs text-slate-400">{{ $user->email }}</p>
-                                </td>
-                                <td class="px-5 py-3">
-                                    <div class="flex flex-wrap gap-1.5">
-                                        <span class="rounded-full {{ $user->role === 'admin' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-700' }} px-2.5 py-1 text-xs font-medium">{{ $user->role_label }}</span>
-                                        @if ($user->status === 'inactive')
-                                            <span class="rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">Đã khóa</span>
+                                    </td>
+                                    <td>
+                                        @if ($activeTab === 'admin')
+                                            <span class="mb-cell-text">{{ $memberService->permissionLabel($user) }}</span>
+                                        @else
+                                            <span class="mb-code-text {{ $isInactive || ! $user->student_code ? 'is-muted' : '' }}">
+                                                {{ $user->student_code ?: '—' }}
+                                            </span>
                                         @endif
-                                    </div>
-                                </td>
-                                <td class="px-5 py-3 text-slate-600">{{ $user->student_code ?: '—' }}</td>
-                                <td class="px-5 py-3 text-slate-600">{{ $user->last_login_at?->format('d/m/Y H:i') ?: 'Chưa đăng nhập' }}</td>
-                                <td class="px-5 py-3">
-                                    <div class="flex justify-end gap-1.5">
-                                        <button type="button" class="js-user-edit inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600"
-                                            data-id="{{ $user->id }}"
-                                            data-full-name="{{ $user->full_name }}"
-                                            data-username="{{ $user->username }}"
-                                            data-phone="{{ $user->phone }}"
-                                            data-email="{{ $user->email }}"
-                                            data-role="{{ $user->role }}"
-                                            data-status="{{ $user->status }}"
-                                            data-student-code="{{ $user->student_code }}"
-                                            title="Sửa">
-                                            <i class="fa-solid fa-pen"></i>
-                                        </button>
-                                        @if ($user->id !== auth()->id())
-                                            <form method="post" action="{{ route('admin.users.toggle-status', $user->id) }}">
-                                                @csrf
-                                                <button type="submit" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border {{ $user->status === 'active' ? 'border-amber-100 text-amber-700' : 'border-emerald-100 text-emerald-700' }}" title="{{ $user->status === 'active' ? 'Khóa' : 'Mở khóa' }}">
-                                                    <i class="fa-solid {{ $user->status === 'active' ? 'fa-lock' : 'fa-lock-open' }}"></i>
-                                                </button>
-                                            </form>
-                                            <form method="post" action="{{ route('admin.users.destroy', $user->id) }}" onsubmit="return confirm('Xóa tài khoản này? Thao tác không thể hoàn tác.');">
-                                                @csrf
-                                                <button type="submit" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-100 text-red-600" title="Xóa">
-                                                    <i class="fa-solid fa-trash"></i>
-                                                </button>
-                                            </form>
+                                    </td>
+                                    <td>
+                                        @if ($user->last_login_at)
+                                            <span class="mb-cell-text">{{ $user->last_login_at->format('d/m/Y H:i') }}</span>
+                                        @else
+                                            <span class="mb-cell-text is-muted">Chưa đăng nhập</span>
                                         @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="px-5 py-10 text-center text-slate-500">Không có tài khoản nào phù hợp.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-            @if ($users->hasPages())
-                <div class="os-pager">
-                    {{ $users->onEachSide(1)->links('pagination.office') }}
+                                    </td>
+                                    <td class="is-action">
+                                        <div class="mb-row-actions">
+                                            <button
+                                                type="button"
+                                                class="mb-icon-btn mb-icon-btn--edit"
+                                                title="Sửa thành viên"
+                                                aria-label="Sửa {{ $user->name }}"
+                                                data-mb-open-edit
+                                                data-id="{{ $user->id }}"
+                                                data-full-name="{{ $user->full_name }}"
+                                                data-username="{{ $user->username }}"
+                                                data-phone="{{ $user->phone }}"
+                                                data-email="{{ $user->email }}"
+                                                data-role="{{ $user->role }}"
+                                                data-status="{{ $user->status }}"
+                                                data-student-code="{{ $user->student_code }}"
+                                                data-course-ids=""
+                                            >
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M12 20h9"/>
+                                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+                                                </svg>
+                                            </button>
+
+                                            @if (! $isSelf)
+                                                <button
+                                                    type="button"
+                                                    class="mb-icon-btn {{ $isInactive ? 'mb-icon-btn--unlock' : 'mb-icon-btn--lock' }}"
+                                                    title="{{ $isInactive ? 'Mở khóa tài khoản' : 'Khóa tài khoản' }}"
+                                                    aria-label="{{ $isInactive ? 'Mở khóa' : 'Khóa' }} {{ $user->name }}"
+                                                    data-mb-toggle-status="{{ $user->id }}"
+                                                    data-user-name="{{ $user->full_name ?: $user->username }}"
+                                                    data-current-status="{{ $user->status }}"
+                                                >
+                                                    @if ($isInactive)
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                                                            <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+                                                        </svg>
+                                                    @else
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                                                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                                                        </svg>
+                                                    @endif
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    class="mb-icon-btn mb-icon-btn--delete"
+                                                    title="Xóa tài khoản"
+                                                    aria-label="Xóa {{ $user->name }}"
+                                                    data-mb-open-delete="{{ $user->id }}"
+                                                    data-user-name="{{ $user->full_name ?: $user->username }}"
+                                                >
+                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                        <polyline points="3 6 5 6 21 6"/>
+                                                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                                                        <path d="M10 11v6"/>
+                                                        <path d="M14 11v6"/>
+                                                        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                                                    </svg>
+                                                </button>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+
+            {{-- Pagination Bar --}}
+            @if ($totalCount > 0)
+                <div class="mb-pagination-bar">
+                    <span class="mb-pagination-summary">
+                        Hiển thị {{ $firstItem }}–{{ $lastItem }} / {{ $totalCount }} {{ $tabMeta['unit'] }}
+                    </span>
+
+                    @php
+                        $currentPage = $users->currentPage();
+                        $lastPage = max(1, $users->lastPage());
+                        $startPage = max(1, $currentPage - 2);
+                        $endPage = min($lastPage, $currentPage + 2);
+                    @endphp
+                    <nav class="mb-pagination" aria-label="Phân trang danh sách thành viên">
+                        @if ($users->onFirstPage())
+                            <span class="mb-page-btn is-disabled" aria-disabled="true">
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </span>
+                        @else
+                            <a href="{{ $users->previousPageUrl() }}" class="mb-page-btn" aria-label="Trang trước">
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </a>
+                        @endif
+
+                        @if ($startPage > 1)
+                            <a href="{{ $users->url(1) }}" class="mb-page-btn">1</a>
+                            @if ($startPage > 2)
+                                <span class="mb-page-dots">…</span>
+                            @endif
+                        @endif
+
+                        @for ($p = $startPage; $p <= $endPage; $p++)
+                            @if ($p === $currentPage)
+                                <span class="mb-page-btn is-active" aria-current="page">{{ $p }}</span>
+                            @else
+                                <a href="{{ $users->url($p) }}" class="mb-page-btn">{{ $p }}</a>
+                            @endif
+                        @endfor
+
+                        @if ($endPage < $lastPage)
+                            @if ($endPage < $lastPage - 1)
+                                <span class="mb-page-dots">…</span>
+                            @endif
+                            <a href="{{ $users->url($lastPage) }}" class="mb-page-btn">{{ $lastPage }}</a>
+                        @endif
+
+                        @if ($users->hasMorePages())
+                            <a href="{{ $users->nextPageUrl() }}" class="mb-page-btn" aria-label="Trang sau">
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </a>
+                        @else
+                            <span class="mb-page-btn is-disabled" aria-disabled="true">
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </span>
+                        @endif
+                    </nav>
                 </div>
             @endif
         </div>
     </section>
 </div>
-@endsection
 
-@section('drawer')
-<div id="user-form-tpl" hidden>
-    <form id="user-form" class="space-y-3 p-5 text-sm" method="post" action="{{ route('admin.users.store') }}">
-        @csrf
-        <label class="block">Họ tên *
-            <input name="full_name" required minlength="2" maxlength="120" class="mt-1 w-full rounded-lg bg-slate-100 px-3 py-2">
-        </label>
-        <label class="block">Số điện thoại *
-            <input name="phone" type="tel" required minlength="9" maxlength="20" placeholder="0912345678" class="mt-1 w-full rounded-lg bg-slate-100 px-3 py-2">
-        </label>
-        <label class="block">Tên đăng nhập
-            <input name="username" maxlength="50" placeholder="Để trống sẽ tạo từ SĐT" class="mt-1 w-full rounded-lg bg-slate-100 px-3 py-2">
-        </label>
-        <label class="block">Email *
-            <input name="email" type="email" required maxlength="120" class="mt-1 w-full rounded-lg bg-slate-100 px-3 py-2">
-        </label>
-        <label class="block">Mật khẩu <span data-password-hint>*</span>
-            <input name="password" type="password" minlength="6" class="mt-1 w-full rounded-lg bg-slate-100 px-3 py-2" placeholder="Tối thiểu 6 ký tự">
-        </label>
-        <label class="block">Vai trò *
-            <select name="role" required class="mt-1 w-full rounded-lg bg-slate-100 px-3 py-2">
-                @foreach ($roles as $key => $label)
-                    <option value="{{ $key }}" @selected($key === 'student')>{{ $label }}</option>
-                @endforeach
-            </select>
-        </label>
-        <label class="block">Trạng thái *
-            <select name="status" required class="mt-1 w-full rounded-lg bg-slate-100 px-3 py-2">
-                @foreach ($statuses as $key => $label)
-                    <option value="{{ $key }}">{{ $label }}</option>
-                @endforeach
-            </select>
-        </label>
-        <label class="block js-student-code hidden">Mã học viên
-            <input name="student_code_display" readonly class="mt-1 w-full rounded-lg bg-slate-50 px-3 py-2 text-slate-500">
-        </label>
-        <button type="submit" class="op-btn">Lưu</button>
-    </form>
-</div>
+@include('admin.users.partials.drawers', [
+    'roles' => $roles,
+    'statuses' => $statuses,
+    'activeCourses' => $activeCourses,
+    'weekOptions' => $weekOptions,
+    'selectedWeek' => $selectedWeek,
+    'nextStudentCode' => $nextStudentCode,
+])
+
+<script id="mb-page-config" type="application/json">@json($pageConfig)</script>
 @endsection
 
 @push('scripts')
-<script>
-    const storeUrl = @json(route('admin.users.store'));
-    const updateUrl = @json(url('nguoi-dung/update'));
-    const studentRoles = ['student', 'study_abroad_student'];
-
-    function bindUserForm(form, isEdit, data = {}) {
-        form.action = isEdit ? `${updateUrl}/${data.id}` : storeUrl;
-        form.full_name.value = data.fullName || data.full_name || '';
-        form.phone.value = data.phone || '';
-        form.username.value = data.username || '';
-        form.email.value = data.email || '';
-        form.password.value = '';
-        form.password.required = !isEdit;
-        form.password.placeholder = isEdit ? 'Để trống nếu không đổi' : 'Tối thiểu 6 ký tự';
-        form.querySelector('[data-password-hint]').textContent = isEdit ? '(không bắt buộc)' : '*';
-        form.role.value = data.role || 'student';
-        form.status.value = data.status || 'active';
-        form.student_code_display.value = data.studentCode || data.student_code || '';
-        toggleStudentCode(form);
-        form.role.addEventListener('change', () => toggleStudentCode(form));
-    }
-
-    function toggleStudentCode(form) {
-        const box = form.querySelector('.js-student-code');
-        box.classList.toggle('hidden', !studentRoles.includes(form.role.value));
-    }
-
-    document.querySelector('.js-user-create')?.addEventListener('click', () => {
-        TemplateUI.openDrawer({ title: 'Thêm thành viên', html: document.getElementById('user-form-tpl').innerHTML });
-        bindUserForm(document.querySelector('#drawer-body form'), false);
-    });
-
-    document.querySelectorAll('.js-user-edit').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            TemplateUI.openDrawer({ title: 'Sửa thành viên', html: document.getElementById('user-form-tpl').innerHTML });
-            bindUserForm(document.querySelector('#drawer-body form'), true, btn.dataset);
-        });
-    });
-
-    @if ($errors->any())
-        document.addEventListener('DOMContentLoaded', () => {
-            TemplateUI.toast('error', @json($errors->first()));
-            TemplateUI.openDrawer({ title: 'Thêm / sửa thành viên', html: document.getElementById('user-form-tpl').innerHTML });
-            const form = document.querySelector('#drawer-body form');
-            bindUserForm(form, false, {
-                full_name: @json(old('full_name')),
-                phone: @json(old('phone')),
-                username: @json(old('username')),
-                email: @json(old('email')),
-                role: @json(old('role', 'student')),
-                status: @json(old('status', 'active')),
-            });
-        });
-    @endif
-</script>
+    <script src="{{ asset('assets/js/admin-members-figma.js') }}?v=1"></script>
 @endpush

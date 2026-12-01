@@ -16,12 +16,23 @@ class UpdateUserRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $phone = \App\Models\User::normalizePhone((string) $this->input('phone', ''));
+        $studentCode = strtoupper(trim((string) $this->input('student_code', '')));
+        $rawCourseIds = $this->input('course_ids', []);
+
+        if (is_string($rawCourseIds)) {
+            $rawCourseIds = array_filter(array_map('trim', explode(',', $rawCourseIds)));
+        }
+        $courseIds = is_array($rawCourseIds)
+            ? array_values(array_unique(array_filter(array_map('intval', $rawCourseIds), static fn (int $id): bool => $id > 0)))
+            : [];
 
         $this->merge([
             'phone' => $phone !== '' ? $phone : null,
             'username' => trim((string) $this->input('username', '')),
             'email' => trim((string) $this->input('email', '')),
             'full_name' => trim((string) $this->input('full_name', '')),
+            'student_code' => $studentCode !== '' ? $studentCode : null,
+            'course_ids' => $courseIds,
         ]);
     }
 
@@ -37,6 +48,9 @@ class UpdateUserRequest extends FormRequest
             'password' => ['nullable', 'string', 'min:6', 'max:255'],
             'role' => ['required', Rule::in(UserRole::keys())],
             'status' => ['required', Rule::in(['active', 'inactive'])],
+            'student_code' => ['nullable', 'string', 'max:32', Rule::unique('users', 'student_code')->ignore($id)],
+            'course_ids' => ['nullable', 'array'],
+            'course_ids.*' => ['integer', 'exists:courses,id'],
         ];
     }
 
@@ -44,12 +58,20 @@ class UpdateUserRequest extends FormRequest
     {
         return [
             'full_name.required' => 'Vui lòng nhập họ tên.',
+            'full_name.min' => 'Họ tên tối thiểu 2 ký tự.',
             'phone.required' => 'Vui lòng nhập số điện thoại.',
+            'phone.min' => 'Số điện thoại chưa đúng định dạng',
+            'phone.max' => 'Số điện thoại chưa đúng định dạng',
+            'phone.regex' => 'Số điện thoại chưa đúng định dạng',
             'phone.unique' => 'Số điện thoại đã được sử dụng.',
-            'email.required' => 'Vui lòng nhập email.',
-            'email.unique' => 'Email đã được sử dụng.',
+            'username.min' => 'Tên đăng nhập tối thiểu 3 ký tự.',
             'username.unique' => 'Tên đăng nhập đã được sử dụng.',
-            'password.min' => 'Mật khẩu phải có ít nhất 6 ký tự.',
+            'email.required' => 'Vui lòng nhập email',
+            'email.email' => 'Email chưa đúng định dạng',
+            'email.unique' => 'Email đã được sử dụng.',
+            'password.min' => 'Mật khẩu tối thiểu 6 ký tự',
+            'student_code.unique' => 'Mã học viên đã được sử dụng.',
+            'course_ids.*.exists' => 'Khóa học được chọn không tồn tại.',
         ];
     }
 }

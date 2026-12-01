@@ -7,7 +7,6 @@ use App\Http\Controllers\StudentReflectionsController;
 use App\Http\Controllers\ActivityPulseController;
 use App\Http\Controllers\Admin\ClassroomController;
 use App\Http\Controllers\Admin\CourseController;
-use App\Http\Controllers\Admin\DatabaseMaintenanceController;
 use App\Http\Controllers\Admin\ExerciseStudioController;
 use App\Http\Controllers\Admin\CourseMemberController;
 use App\Http\Controllers\Admin\CourseScheduleController;
@@ -98,13 +97,17 @@ Route::middleware('auth')->group(function () {
         Route::post('/noi-quy/luu', [SchoolRuleController::class, 'update'])->name('school-rules.update');
         Route::get('/noi-quy/xem-truoc', [SchoolRuleController::class, 'preview'])->name('school-rules.preview');
         Route::get('/lich-su-hoat-dong', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+        Route::get('/lich-su-hoat-dong/truy-cap/{sessionId}/chi-tiet', [ActivityLogController::class, 'accessDetail'])->whereNumber('sessionId')->name('activity-logs.access-detail');
         Route::get('/lich-su-hoat-dong/check-diem-danh', [AttendanceCheckController::class, 'index'])->name('activity-attendance.index');
-        Route::get('/lich-su-hoat-dong/check-diem-danh/{courseId}', [AttendanceCheckController::class, 'show'])->name('activity-attendance.show');
+        Route::get('/lich-su-hoat-dong/check-diem-danh/buoi/{sessionId}/chi-tiet', [AttendanceCheckController::class, 'sessionDetail'])->whereNumber('sessionId')->name('activity-attendance.session-detail');
+        Route::get('/lich-su-hoat-dong/check-diem-danh/{courseId}', [AttendanceCheckController::class, 'show'])->whereNumber('courseId')->name('activity-attendance.show');
         Route::post('/lich-su-hoat-dong/check-diem-danh/{courseId}/buoi/{sessionId}/hoc-vien/{userId}', [AttendanceCheckController::class, 'toggle'])->name('activity-attendance.toggle');
         Route::post('/lich-su-hoat-dong/check-diem-danh/{courseId}/hoc-vien/{userId}/co-mat-tat-ca', [AttendanceCheckController::class, 'markAll'])->name('activity-attendance.mark-all');
         Route::get('/lich-su-hoat-dong/nhan-xet-giao-vien', [TeacherCommentsController::class, 'index'])->name('activity-comments.index');
+        Route::get('/lich-su-hoat-dong/nhan-xet-giao-vien/chi-tiet', [TeacherCommentsController::class, 'detail'])->name('activity-comments.detail');
         Route::get('/lich-su-hoat-dong/nhan-xet-hoc-vien', [StudentReflectionsController::class, 'index'])->name('activity-reflections.index');
-        Route::get('/lich-su-hoat-dong/{id}', [ActivityLogController::class, 'show'])->name('activity-logs.show');
+        Route::get('/lich-su-hoat-dong/nhan-xet-hoc-vien/{reflectionId}/chi-tiet', [StudentReflectionsController::class, 'detail'])->whereNumber('reflectionId')->name('activity-reflections.detail');
+        Route::get('/lich-su-hoat-dong/{id}', [ActivityLogController::class, 'show'])->whereNumber('id')->name('activity-logs.show');
     });
     Route::get('/bai-kiem-tra', AssessmentHubController::class)->name('student.assessments');
     Route::get('/bai-kiem-tra/trang-thai', [TeacherAssessmentController::class, 'live'])->middleware('teacher')->name('teacher.assessments.live');
@@ -198,11 +201,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/delete/{id}', [ClassroomController::class, 'destroy'])->name('destroy');
     });
 
-    Route::middleware('admin')->prefix('cap-nhat-csdl')->name('admin.database.')->group(function () {
-        Route::get('/', [DatabaseMaintenanceController::class, 'index'])->name('index');
-        Route::post('/longtext-cau-hoi', [DatabaseMaintenanceController::class, 'expandQuestionText'])->name('expand-question-text');
-    });
-
     Route::middleware('admin')->prefix('quan-ly-voucher')->name('admin.vouchers.')->group(function () {
         Route::get('/', [VoucherController::class, 'index'])->name('index');
         Route::post('/tao', [VoucherController::class, 'store'])->name('store');
@@ -215,6 +213,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('admin')->prefix('nguoi-dung')->name('admin.users.')->group(function () {
         Route::get('/', [UserController::class, 'index'])->name('index');
+        Route::get('/giao-vien/{id}/chi-tiet', [UserController::class, 'teacherDetail'])->whereNumber('id')->name('teacher-detail');
         Route::post('/store', [UserController::class, 'store'])->name('store');
         Route::post('/update/{id}', [UserController::class, 'update'])->name('update');
         Route::post('/delete/{id}', [UserController::class, 'destroy'])->name('destroy');
