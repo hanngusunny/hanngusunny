@@ -121,6 +121,12 @@ class StudyProgramCopyService
                 'title' => $assessment->title,
                 'description' => $assessment->description,
                 'duration_minutes' => $assessment->duration_minutes,
+                'exam_type' => $assessment->exam_type,
+                'pass_score' => $assessment->pass_score,
+                'max_attempts' => $assessment->max_attempts ?? 1,
+                'sections_json' => $assessment->sections_json,
+                'preparation_notes' => $assessment->preparation_notes,
+                'important_notes' => $assessment->important_notes,
                 'sort_order' => $assessment->sort_order,
             ]);
             $this->copyAssessmentQuestions((int) $assessment->id, (int) $created->id);
@@ -135,6 +141,7 @@ class StudyProgramCopyService
         foreach (StudyProgramAssessmentQuestion::query()->where('assessment_id', $sourceId)->orderBy('sort_order')->orderBy('id')->get() as $row) {
             $batch[] = [
                 'assessment_id' => $copyId,
+                'section_key' => $row->section_key,
                 'question_text' => $row->question_text,
                 'question_type' => $this->safeQuestionType($row->toArray()),
                 'options_json' => $row->options_json,

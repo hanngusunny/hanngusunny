@@ -450,6 +450,12 @@ class ProgramCourseSyncService
                 'title' => $assessment->title,
                 'description' => $assessment->description,
                 'duration_minutes' => $assessment->duration_minutes,
+                'exam_type' => $assessment->exam_type,
+                'pass_score' => $assessment->pass_score,
+                'max_attempts' => $assessment->max_attempts ?? 1,
+                'sections_json' => $assessment->sections_json,
+                'preparation_notes' => $assessment->preparation_notes,
+                'important_notes' => $assessment->important_notes,
                 'sort_order' => $assessment->sort_order,
             ]);
 
@@ -481,6 +487,12 @@ class ProgramCourseSyncService
                         'title' => $item->title,
                         'description' => $item->description,
                         'duration_minutes' => $item->duration_minutes,
+                        'exam_type' => $item->exam_type,
+                        'pass_score' => $item->pass_score,
+                        'max_attempts' => $item->max_attempts ?? 1,
+                        'sections_json' => $item->sections_json,
+                        'preparation_notes' => $item->preparation_notes,
+                        'important_notes' => $item->important_notes,
                         'sort_order' => $index,
                     ]);
                     $this->syncAssessmentQuestions($item->id, $existing->id);
@@ -493,6 +505,12 @@ class ProgramCourseSyncService
                     'title' => $item->title,
                     'description' => $item->description,
                     'duration_minutes' => $item->duration_minutes,
+                    'exam_type' => $item->exam_type,
+                    'pass_score' => $item->pass_score,
+                    'max_attempts' => $item->max_attempts ?? 1,
+                    'sections_json' => $item->sections_json,
+                    'preparation_notes' => $item->preparation_notes,
+                    'important_notes' => $item->important_notes,
                     'sort_order' => $index,
                     'status' => 'active',
                 ]);
@@ -665,6 +683,7 @@ class ProgramCourseSyncService
         $normalized = $parser->normalizeQuestionRowForEdit($row->toArray());
 
         return [
+            'section_key' => $row->section_key,
             'question_text' => $row->question_text,
             'question_type' => $this->syncedQuestionType($parser, $row->toArray()),
             'options_json' => $row->options_json,

@@ -10,6 +10,7 @@ class StudyProgramAssessmentQuestion extends Model
 {
     protected $fillable = [
         'assessment_id',
+        'section_key',
         'question_text',
         'question_type',
         'options_json',

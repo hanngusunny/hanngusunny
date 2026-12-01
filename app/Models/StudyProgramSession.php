@@ -42,4 +42,22 @@ class StudyProgramSession extends Model
     {
         return $this->belongsTo(StudyProgramKnowledgeReview::class, 'program_knowledge_review_id');
     }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function decodedPreSessionVideos(): array
+    {
+        $raw = trim((string) ($this->pre_session_videos ?? ''));
+        if ($raw === '' || $raw === '[]' || ! str_starts_with($raw, '[')) {
+            return [];
+        }
+
+        $decoded = json_decode($raw, true);
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        return array_values(array_filter($decoded, 'is_array'));
+    }
 }

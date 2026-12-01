@@ -3,49 +3,43 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\SaveCourseSessionRecordVideosRequest;
+use App\Http\Requests\Admin\SaveProgramAssessmentDrawerRequest;
+use App\Http\Requests\Admin\SaveProgramSessionInlineRequest;
+use App\Http\Requests\Admin\SaveProgramSessionVideosRequest;
 use App\Http\Requests\Admin\StoreStudyProgramRequest;
 use App\Http\Requests\Admin\UpdateStudyProgramRequest;
 use App\Models\CourseSession;
 use App\Models\StudyProgram;
 use App\Models\StudyProgramLevel;
 use App\Models\StudyProgramSession;
+use App\Services\AdminProgramWorkspaceService;
 use App\Services\ProgramCourseSyncService;
 use App\Services\StudyProgramCopyService;
+use App\Support\Questions\QuestionUploader;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class StudyProgramController extends Controller
 {
+    public function __construct(
+        private AdminProgramWorkspaceService $workspace,
+        private ProgramCourseSyncService $sync,
+    ) {
+    }
+
     public function index(Request $request): View
     {
-        $filters = [
+        $payload = $this->workspace->buildIndexPayload([
             'search' => trim((string) $request->query('q', '')),
             'status' => trim((string) $request->query('status', '')),
-        ];
-
-        $stats = [
-            'total' => StudyProgram::query()->count(),
-            'active' => StudyProgram::query()->where('status', 'active')->count(),
-            'sessions' => StudyProgramSession::query()->count(),
-            'archived' => StudyProgram::query()->where('status', 'archived')->count(),
-        ];
-
-        $programs = StudyProgram::query()
-            ->forAdmin($filters)
-            ->with(['teacher', 'levels', 'sessions'])
-            ->withCount(['levels', 'sessions'])
-            ->orderByDesc('id')
-            ->paginate(10)
-            ->withQueryString();
-
-        return view('admin.programs.index', [
-            'programs' => $programs,
-            'stats' => $stats,
-            'filters' => $filters,
         ]);
+
+        return view('admin.programs.index', $payload);
     }
 
     public function store(StoreStudyProgramRequest $request): RedirectResponse
@@ -58,13 +52,13 @@ class StudyProgramController extends Controller
         ]);
 
         $program->levels()->create([
-            'title' => 'Trình độ 1',
+            'title' => $program->title,
             'sort_order' => 1,
         ]);
 
         return redirect()
-            ->route('admin.programs.show', ['id' => $program->id, 'tab' => 'levels'])
-            ->with('success', 'Đã tạo chương trình mới.');
+            ->route('admin.programs.show', ['id' => $program->id])
+            ->with('success', "Đã tạo {$program->title}.");
     }
 
     public function copy(int $id, StudyProgramCopyService $copier): RedirectResponse
@@ -78,7 +72,7 @@ class StudyProgramController extends Controller
         $copy = $copier->copy($program, (int) (auth()->id() ?: 0));
 
         return redirect()
-            ->route('admin.programs.show', ['id' => $copy->id, 'tab' => 'levels'])
+            ->route('admin.programs.show', ['id' => $copy->id])
             ->with('success', 'Đã tạo bản sao: '.$copy->title);
     }
 
@@ -90,30 +84,266 @@ class StudyProgramController extends Controller
             return redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy chương trình.');
         }
 
-        $tab = $request->query('tab', 'info');
-        if (! in_array($tab, ['info', 'levels', 'assessments', 'reviews'], true)) {
-            $tab = 'info';
+        $selectedSessionId = (int) $request->query('buoi', 0);
+        if ($selectedSessionId <= 0) {
+            $selectedSessionId = (int) $request->query('session', 0);
         }
 
-        $program->load(['teacher', 'assessments.questions', 'knowledgeReviews.questions']);
-        $program->load(['levels.sessions' => function ($query) {
-            $query->withCount([
-                'questions',
-                'questions as pre_count' => fn ($q) => $q->where('question_group', 'pre'),
-                'questions as review_count' => fn ($q) => $q->where('question_group', 'review'),
-                'questions as quiz_count' => fn ($q) => $q->where('question_group', 'quiz'),
-                'questions as post_practice_count' => fn ($q) => $q->where('question_group', 'post_practice'),
-            ])->orderBy('sort_order')->orderBy('id');
-        }]);
+        $openDrawer = trim((string) $request->query('drawer', ''));
+        $legacyTab = trim((string) $request->query('tab', ''));
+        if ($openDrawer === '' && in_array($legacyTab, ['assessments', 'info', 'reviews'], true)) {
+            $openDrawer = match ($legacyTab) {
+                'assessments' => 'exams',
+                'info' => 'settings',
+                'reviews' => 'reviews',
+                default => '',
+            };
+        }
 
-        $selectedLevelId = (int) $request->query('level', 0);
-        $selectedLevel = $program->levels->firstWhere('id', $selectedLevelId) ?? $program->levels->first();
+        $payload = $this->workspace->buildWorkspacePayload($program, $selectedSessionId ?: null);
+        $payload['openDrawer'] = $openDrawer;
 
-        return view('admin.programs.workspace', [
-            'program' => $program,
-            'tab' => $tab,
-            'selectedLevel' => $selectedLevel,
+        return view('admin.programs.workspace', $payload);
+    }
+
+    public function sessionDetail(int $id, int $sessionId): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        $session = $program?->sessions()->whereKey($sessionId)->first();
+
+        if (! $program || ! $session) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy buổi học.'], 404);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'detail' => $this->workspace->buildSessionDetail($program, $session),
+            'archived' => $program->isArchived(),
         ]);
+    }
+
+    public function quickUpdateSession(SaveProgramSessionInlineRequest $request, int $id, int $sessionId): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        $session = $program?->sessions()->whereKey($sessionId)->first();
+
+        if (! $program || ! $session) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy buổi học.'], 404);
+        }
+
+        if ($program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Chương trình đã lưu trữ — không thể chỉnh sửa.'], 422);
+        }
+
+        $data = $request->validated();
+        $session->update([
+            'title' => trim((string) $data['title']),
+            'description' => isset($data['description']) && trim((string) $data['description']) !== ''
+                ? trim((string) $data['description'])
+                : null,
+        ]);
+
+        $program->touch();
+        $this->sync->syncSession($session->fresh() ?? $session);
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Đã lưu thay đổi thông tin thành công.',
+            'detail' => $this->workspace->buildSessionDetail($program, $session->fresh() ?? $session),
+        ]);
+    }
+
+    public function saveSessionVideos(SaveProgramSessionVideosRequest $request, int $id, int $sessionId): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        $session = $program?->sessions()->whereKey($sessionId)->first();
+
+        if (! $program || ! $session) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy buổi học.'], 404);
+        }
+
+        if ($program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Chương trình đã lưu trữ — không thể chỉnh sửa.'], 422);
+        }
+
+        $videos = $this->workspace->savePreSessionVideos($program, $session, $request->validated('videos'));
+        $count = count($videos);
+
+        return response()->json([
+            'ok' => true,
+            'message' => $count > 0
+                ? "Đã lưu {$count} video vào Trước buổi học."
+                : 'Đã cập nhật danh sách tài liệu Trước buổi học.',
+            'detail' => $this->workspace->buildSessionDetail($program, $session->fresh() ?? $session),
+        ]);
+    }
+
+    public function toggleSessionVideo(Request $request, int $id, int $sessionId): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        $session = $program?->sessions()->whereKey($sessionId)->first();
+
+        if (! $program || ! $session || $program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Không thể cập nhật tài liệu.'], 422);
+        }
+
+        $videoId = trim((string) $request->input('video_id', ''));
+        $result = $this->workspace->togglePreSessionVideoVisibility($program, $session, $videoId);
+
+        if (! $result['ok']) {
+            return response()->json($result, 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'visible' => $result['visible'],
+            'message' => $result['message'],
+            'detail' => $this->workspace->buildSessionDetail($program, $session->fresh() ?? $session),
+        ]);
+    }
+
+    public function deleteSessionVideo(Request $request, int $id, int $sessionId): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        $session = $program?->sessions()->whereKey($sessionId)->first();
+
+        if (! $program || ! $session || $program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Không thể xóa tài liệu.'], 422);
+        }
+
+        $videoId = trim((string) $request->input('video_id', ''));
+        $result = $this->workspace->deletePreSessionVideo($program, $session, $videoId);
+
+        if (! $result['ok']) {
+            return response()->json($result, 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'message' => $result['message'],
+            'detail' => $this->workspace->buildSessionDetail($program, $session->fresh() ?? $session),
+        ]);
+    }
+
+    public function inspectVideoLink(Request $request, int $id): JsonResponse
+    {
+        if (! $this->findProgram($id)) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy chương trình.'], 404);
+        }
+
+        $result = $this->workspace->inspectVideoLink((string) $request->input('url', ''));
+
+        return response()->json($result, $result['ok'] ? 200 : 422);
+    }
+
+    public function saveRecordVideos(SaveCourseSessionRecordVideosRequest $request, int $id): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        if (! $program || $program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Không thể lưu video record.'], 422);
+        }
+
+        $data = $request->validated();
+        $result = $this->workspace->saveCourseRecordVideos(
+            $program,
+            (int) $data['course_id'],
+            (int) $data['program_session_id'],
+            $data['videos']
+        );
+
+        return response()->json($result, $result['ok'] ? 200 : 422);
+    }
+
+    public function deleteRecordVideos(Request $request, int $id): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        if (! $program || $program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Không thể xóa video record.'], 422);
+        }
+
+        $result = $this->workspace->deleteCourseRecordVideos(
+            $program,
+            (int) $request->input('course_id', 0),
+            (int) $request->input('program_session_id', 0)
+        );
+
+        return response()->json($result, $result['ok'] ? 200 : 422);
+    }
+
+    public function uploadRecordVideo(Request $request, int $id): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        if (! $program || $program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Không thể tải video lên.'], 422);
+        }
+
+        $file = $request->file('video');
+        if (! $file instanceof UploadedFile) {
+            return response()->json(['ok' => false, 'message' => 'Thiếu tệp video tải lên.'], 422);
+        }
+
+        $path = app(QuestionUploader::class)->storeRecordVideo($file);
+        if (! $path) {
+            return response()->json(['ok' => false, 'message' => 'Tệp không hợp lệ (hỗ trợ MP4, MOV, WEBM · tối đa 200 MB).'], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'path' => $path,
+            'url' => asset($path),
+            'name' => $file->getClientOriginalName() ?: basename($path),
+            'size' => $this->formatBytes((int) ($file->getSize() ?: 0)),
+        ]);
+    }
+
+    public function listExams(int $id): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        if (! $program) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy chương trình.'], 404);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'max_exams' => AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM,
+            'exams' => $this->workspace->buildExamListPayload($program),
+        ]);
+    }
+
+    public function saveExam(SaveProgramAssessmentDrawerRequest $request, int $id): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        if (! $program || $program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Không thể lưu bài thi.'], 422);
+        }
+
+        $result = $this->workspace->saveExam($program, $request->validated());
+
+        return response()->json($result, $result['ok'] ? 200 : 422);
+    }
+
+    public function addExamSection(Request $request, int $id, int $assessmentId): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        if (! $program || $program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Không thể thêm phần thi.'], 422);
+        }
+
+        $result = $this->workspace->addExamSection($program, $assessmentId, (string) $request->input('title', ''));
+
+        return response()->json($result, $result['ok'] ? 200 : 422);
+    }
+
+    public function deleteExam(int $id, int $assessmentId): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        if (! $program || $program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Không thể xóa bài thi.'], 422);
+        }
+
+        $result = $this->workspace->deleteExam($program, $assessmentId);
+
+        return response()->json($result, $result['ok'] ? 200 : 422);
     }
 
     public function refresh(int $id): RedirectResponse
@@ -128,7 +358,7 @@ class StudyProgramController extends Controller
             return $this->archivedRedirect($program);
         }
 
-        $result = app(ProgramCourseSyncService::class)->refreshProgramStructure($program->id);
+        $result = $this->sync->refreshProgramStructure($program->id);
 
         $parts = [
             "{$result['levels']} trình độ",
@@ -162,8 +392,8 @@ class StudyProgramController extends Controller
         $program->update($request->validated());
 
         return redirect()
-            ->route('admin.programs.show', ['id' => $program->id, 'tab' => 'info'])
-            ->with('success', 'Đã cập nhật chương trình.');
+            ->route('admin.programs.show', ['id' => $program->id])
+            ->with('success', 'Đã cập nhật thông tin chương trình.');
     }
 
     public function archive(int $id): RedirectResponse
@@ -177,7 +407,7 @@ class StudyProgramController extends Controller
         $program->update(['status' => 'archived']);
 
         return redirect()
-            ->route('admin.programs.show', ['id' => $program->id, 'tab' => 'info'])
+            ->route('admin.programs.index', ['status' => 'archived'])
             ->with('success', 'Đã lưu trữ chương trình.');
     }
 
@@ -249,7 +479,6 @@ class StudyProgramController extends Controller
         }
 
         $sessionIds = $level->sessions()->pluck('id')->map(fn ($v) => (int) $v)->all();
-        // Dọn buổi học từng bị gỡ liên kết khi xóa trình độ (hành vi cũ).
         $orphanIds = $program->sessions()->whereNull('level_id')->pluck('id')->map(fn ($v) => (int) $v)->all();
         $deleteIds = array_values(array_unique(array_merge($sessionIds, $orphanIds)));
 
@@ -293,86 +522,167 @@ class StudyProgramController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function saveSession(Request $request, int $id): RedirectResponse
+    public function saveSession(SaveProgramSessionInlineRequest $request, int $id): RedirectResponse|JsonResponse
     {
         $program = $this->findProgram($id);
 
         if (! $program) {
-            return redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy chương trình.');
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'message' => 'Không tìm thấy chương trình.'], 404)
+                : redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy chương trình.');
         }
 
         if ($program->isArchived()) {
-            return $this->archivedRedirect($program);
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'message' => 'Chương trình đã lưu trữ.'], 422)
+                : $this->archivedRedirect($program);
         }
 
-        $data = $request->validate([
-            'session_id' => ['nullable', 'integer'],
-            'level_id' => ['required', 'integer'],
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-        ], [
-            'level_id.required' => 'Vui lòng chọn trình độ.',
-            'title.required' => 'Vui lòng nhập tên buổi học.',
-        ]);
-
-        $level = $program->levels()->whereKey($data['level_id'])->first();
+        $data = $request->validated();
+        $levelId = (int) ($data['level_id'] ?? 0);
+        $level = $levelId > 0
+            ? $program->levels()->whereKey($levelId)->first()
+            : $program->levels()->orderBy('sort_order')->orderBy('id')->first();
 
         if (! $level) {
-            return $this->levelsRedirect($program)->with('error', 'Không tìm thấy trình độ.');
+            $level = $program->levels()->create([
+                'title' => $program->title,
+                'sort_order' => 1,
+            ]);
         }
 
         if (! empty($data['session_id'])) {
             $session = $program->sessions()->whereKey($data['session_id'])->first();
 
             if (! $session) {
-                return $this->levelsRedirect($program, $level->id)->with('error', 'Không tìm thấy buổi học.');
+                return $request->expectsJson()
+                    ? response()->json(['ok' => false, 'message' => 'Không tìm thấy buổi học.'], 404)
+                    : $this->levelsRedirect($program, $level->id)->with('error', 'Không tìm thấy buổi học.');
             }
 
             $session->update([
                 'level_id' => $level->id,
-                'title' => $data['title'],
-                'description' => $data['description'] ?? null,
+                'title' => trim((string) $data['title']),
+                'description' => isset($data['description']) && trim((string) $data['description']) !== ''
+                    ? trim((string) $data['description'])
+                    : null,
             ]);
 
-            return $this->levelsRedirect($program, $level->id)->with('success', 'Đã cập nhật buổi học.');
+            $program->touch();
+            $this->sync->syncSession($session->fresh() ?? $session);
+
+            if ($request->expectsJson()) {
+                $wp = $this->workspace->buildWorkspacePayload($program, (int) $session->id);
+
+                return response()->json([
+                    'ok' => true,
+                    'message' => 'Đã lưu thay đổi thông tin thành công.',
+                    'session_id' => (int) $session->id,
+                    'levels' => $wp['levelsData'],
+                    'total_sessions' => $wp['totalSessions'],
+                    'detail' => $wp['selectedDetail'],
+                ]);
+            }
+
+            return redirect()
+                ->route('admin.programs.show', ['id' => $program->id, 'buoi' => $session->id])
+                ->with('success', 'Đã cập nhật buổi học.');
         }
 
         $sort = ((int) $level->sessions()->max('sort_order')) + 1;
         $session = $level->sessions()->create([
             'program_id' => $program->id,
-            'title' => $data['title'],
-            'description' => $data['description'] ?? null,
+            'title' => trim((string) $data['title']),
+            'description' => isset($data['description']) && trim((string) $data['description']) !== ''
+                ? trim((string) $data['description'])
+                : null,
             'sort_order' => $sort,
         ]);
 
-        app(ProgramCourseSyncService::class)->reconcileSessions($program->id);
-        app(ProgramCourseSyncService::class)->syncSession($session);
+        $program->touch();
+        $this->sync->reconcileSessions($program->id);
+        $this->sync->syncSession($session);
 
-        return $this->levelsRedirect($program, $level->id)->with('success', 'Đã thêm buổi học.');
+        $displayNo = $this->workspace->resolveSessionDisplayNumber($program, (int) $session->id);
+
+        if ($request->expectsJson()) {
+            $wp = $this->workspace->buildWorkspacePayload($program, (int) $session->id);
+
+            return response()->json([
+                'ok' => true,
+                'message' => "Đã thêm Buổi {$displayNo}.",
+                'session_id' => (int) $session->id,
+                'levels' => $wp['levelsData'],
+                'total_sessions' => $wp['totalSessions'],
+                'detail' => $wp['selectedDetail'],
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.programs.show', ['id' => $program->id, 'buoi' => $session->id])
+            ->with('success', "Đã thêm Buổi {$displayNo}.");
     }
 
-    public function deleteSession(int $id, int $sessionId): RedirectResponse
+    public function deleteSession(Request $request, int $id, int $sessionId): RedirectResponse|JsonResponse
     {
         $program = $this->findProgram($id);
 
         if (! $program) {
-            return redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy chương trình.');
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'message' => 'Không tìm thấy chương trình.'], 404)
+                : redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy chương trình.');
         }
 
         if ($program->isArchived()) {
-            return $this->archivedRedirect($program);
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'message' => 'Chương trình đã lưu trữ.'], 422)
+                : $this->archivedRedirect($program);
         }
 
         $session = $program->sessions()->whereKey($sessionId)->first();
 
         if (! $session) {
-            return $this->levelsRedirect($program)->with('error', 'Không tìm thấy buổi học.');
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'message' => 'Không tìm thấy buổi học.'], 404)
+                : $this->levelsRedirect($program)->with('error', 'Không tìm thấy buổi học.');
         }
 
-        $levelId = $session->level_id;
+        $displayNo = $this->workspace->resolveSessionDisplayNumber($program, (int) $session->id);
+        $levelId = (int) $session->level_id;
         $this->deleteProgramSessionsAndLinkedCourseSessions([(int) $session->id]);
 
-        return $this->levelsRedirect($program, $levelId)->with('success', 'Đã xóa buổi học.');
+        // Re-sequence remaining sort_order in that level
+        $remaining = StudyProgramSession::query()
+            ->where('program_id', $program->id)
+            ->where('level_id', $levelId)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+        foreach ($remaining->values() as $idx => $row) {
+            $order = $idx + 1;
+            if ((int) $row->sort_order !== $order) {
+                $row->update(['sort_order' => $order]);
+                CourseSession::query()->where('program_session_id', $row->id)->update(['sort_order' => $order]);
+            }
+        }
+
+        $program->touch();
+
+        if ($request->expectsJson()) {
+            $wp = $this->workspace->buildWorkspacePayload($program);
+
+            return response()->json([
+                'ok' => true,
+                'message' => "Đã xóa Buổi {$displayNo}. Các buổi sau đã lùi số thứ tự.",
+                'levels' => $wp['levelsData'],
+                'total_sessions' => $wp['totalSessions'],
+                'detail' => $wp['selectedDetail'],
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.programs.show', ['id' => $program->id])
+            ->with('success', "Đã xóa Buổi {$displayNo}. Các buổi sau đã lùi số thứ tự.");
     }
 
     public function reorderSessions(Request $request, int $id): JsonResponse
@@ -403,14 +713,31 @@ class StudyProgramController extends Controller
         }
 
         foreach ($order as $index => $sessionId) {
+            $newOrder = $index + 1;
             StudyProgramSession::query()
                 ->where('program_id', $program->id)
                 ->where('level_id', $level->id)
                 ->whereKey($sessionId)
-                ->update(['sort_order' => $index + 1]);
+                ->update(['sort_order' => $newOrder]);
+            CourseSession::query()
+                ->where('program_session_id', $sessionId)
+                ->update(['sort_order' => $newOrder]);
         }
 
-        return response()->json(['ok' => true]);
+        $program->touch();
+
+        $movedId = (int) $request->input('moved_id', 0);
+        $newPos = $movedId > 0 ? $this->workspace->resolveSessionDisplayNumber($program, $movedId) : null;
+        $wp = $this->workspace->buildWorkspacePayload($program, $movedId ?: null);
+
+        return response()->json([
+            'ok' => true,
+            'message' => $newPos
+                ? "Đã chuyển buổi tới vị trí {$newPos}. Số thứ tự các buổi đã cập nhật."
+                : 'Đã cập nhật thứ tự buổi học.',
+            'levels' => $wp['levelsData'],
+            'total_sessions' => $wp['totalSessions'],
+        ]);
     }
 
     /**
@@ -424,7 +751,6 @@ class StudyProgramController extends Controller
             return;
         }
 
-        // course_sessions.program_session_id chỉ nullOnDelete — phải xóa thủ công.
         CourseSession::query()->whereIn('program_session_id', $sessionIds)->delete();
         StudyProgramSession::query()->whereIn('id', $sessionIds)->delete();
     }
@@ -437,18 +763,30 @@ class StudyProgramController extends Controller
     private function archivedRedirect(StudyProgram $program): RedirectResponse
     {
         return redirect()
-            ->route('admin.programs.show', ['id' => $program->id, 'tab' => 'info'])
+            ->route('admin.programs.show', ['id' => $program->id])
             ->with('error', 'Chương trình đã lưu trữ.');
     }
 
     private function levelsRedirect(StudyProgram $program, ?int $levelId = null): RedirectResponse
     {
-        $params = ['id' => $program->id, 'tab' => 'levels'];
+        $params = ['id' => $program->id];
 
         if ($levelId) {
             $params['level'] = $levelId;
         }
 
         return redirect()->route('admin.programs.show', $params);
+    }
+
+    private function formatBytes(int $bytes): string
+    {
+        if ($bytes <= 0) {
+            return '';
+        }
+        if ($bytes >= 1024 * 1024) {
+            return number_format($bytes / (1024 * 1024), 1, ',', '.') . ' MB';
+        }
+
+        return number_format($bytes / 1024, 0, ',', '.') . ' KB';
     }
 }

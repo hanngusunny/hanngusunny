@@ -315,11 +315,22 @@ class StudyProgramSessionController extends Controller
             return $this->jsonError('Tệp không hợp lệ hoặc vượt dung lượng.');
         }
 
-        if ($kind === 'video') {
+        if ($kind === 'video' && $request->input('mode') !== 'multi') {
             $session->update(['pre_session_video_url' => $path]);
             $this->sync->syncSession($session);
         }
 
-        return response()->json(['ok' => true, 'path' => $path, 'url' => asset($path)]);
+        $bytes = (int) ($file->getSize() ?: 0);
+        $sizeLabel = $bytes >= 1024 * 1024
+            ? number_format($bytes / (1024 * 1024), 1, ',', '.') . ' MB'
+            : ($bytes > 0 ? number_format($bytes / 1024, 0, ',', '.') . ' KB' : '');
+
+        return response()->json([
+            'ok' => true,
+            'path' => $path,
+            'url' => asset($path),
+            'name' => $file->getClientOriginalName() ?: basename($path),
+            'size' => $sizeLabel,
+        ]);
     }
 }

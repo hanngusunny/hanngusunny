@@ -1,0 +1,1122 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Course;
+use App\Models\CourseSession;
+use App\Models\StudyProgram;
+use App\Models\StudyProgramAssessment;
+use App\Models\StudyProgramSession;
+use App\Support\MediaUrl;
+use App\Support\VideoEmbed;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+
+class AdminProgramWorkspaceService
+{
+    public const MAX_EXAMS_PER_PROGRAM = 3;
+
+    public const DEFAULT_PREPARATION_NOTES = "• Chuẩn bị thiết bị có kết nối Internet ổn định và tai nghe. Kiểm tra âm thanh trước khi vào bài.\n• Không sử dụng từ điển hoặc công cụ dịch trong suốt thời gian làm bài.\n• Câu trả lời được tự động lưu. Theo dõi trạng thái lưu và kiểm tra lại khi mất kết nối.\n• Em có 60 phút cho bài thi này và chỉ được làm 1 lần. Không thể làm lại sau khi nộp.\n• Nộp bài thủ công chỉ khi đã trả lời đủ tất cả câu hỏi. Hết giờ hoặc vi phạm toàn màn hình sẽ tự động nộp, kể cả khi còn câu trống.\n• Đáp án và điểm chỉ hiển thị sau khi giáo viên chấm xong và công bố kết quả.";
+
+    public const DEFAULT_IMPORTANT_NOTES = 'Hệ thống sẽ chuyển sang chế độ toàn màn hình khi bắt đầu. Nếu thoát khỏi toàn màn hình quá 10 giây, bài thi sẽ tự động nộp!';
+
+    public function __construct(
+        private ProgramCourseSyncService $sync,
+        private AdminExerciseStudioService $studio,
+    ) {
+    }
+
+    /**
+     * @param  array{search?: string, status?: string}  $filters
+     * @return array<string, mixed>
+     */
+    public function buildIndexPayload(array $filters): array
+    {
+        $statusFilter = trim((string) ($filters['status'] ?? ''));
+        $search = trim((string) ($filters['search'] ?? ''));
+
+        $query = StudyProgram::query()
+            ->with(['teacher'])
+            ->withCount([
+                'levels',
+                'sessions',
+                'assessments',
+                'courses as courses_count' => fn ($q) => $q->where('status', '!=', 'cancelled'),
+            ]);
+
+        if ($search !== '') {
+            $query->where(function ($inner) use ($search) {
+                $inner->where('title', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%");
+            });
+        }
+
+        if (in_array($statusFilter, ['active', 'archived'], true)) {
+            $query->where('status', $statusFilter);
+        } elseif ($search === '') {
+            // Mặc định giống Figma: hiển thị chương trình đang dùng trước (vẫn có tab xem Đã lưu trữ)
+            $query->where('status', 'active');
+        }
+
+        $programs = $query
+            ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $stats = [
+            'total' => StudyProgram::query()->count(),
+            'active' => StudyProgram::query()->where('status', 'active')->count(),
+            'archived' => StudyProgram::query()->where('status', 'archived')->count(),
+            'sessions' => StudyProgramSession::query()->count(),
+        ];
+
+        return [
+            'programs' => $programs,
+            'stats' => $stats,
+            'filters' => [
+                'search' => $search,
+                'status' => $statusFilter,
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function buildWorkspacePayload(StudyProgram $program, ?int $selectedSessionId = null): array
+    {
+        $program->load([
+            'teacher',
+            'knowledgeReviews' => fn ($q) => $q->withCount('questions')->orderBy('sort_order')->orderBy('id'),
+            'levels' => fn ($q) => $q->orderBy('sort_order')->orderBy('id'),
+            'levels.sessions' => function ($query) {
+                $query->withCount([
+                    'questions',
+                    'questions as pre_count' => fn ($q) => $q->where('question_group', 'pre'),
+                    'questions as review_count' => fn ($q) => $q->where('question_group', 'review'),
+                    'questions as quiz_count' => fn ($q) => $q->where('question_group', 'quiz'),
+                    'questions as post_practice_count' => fn ($q) => $q->where('question_group', 'post_practice'),
+                ])->orderBy('sort_order')->orderBy('id');
+            },
+        ]);
+
+        $levelsData = [];
+        $flatSessions = collect();
+        $globalNo = 0;
+
+        foreach ($program->levels as $level) {
+            $levelSessions = [];
+            foreach ($level->sessions as $session) {
+                $globalNo++;
+                $session->setAttribute('display_number', $globalNo);
+                $session->setAttribute('level_title', $level->title);
+                $flatSessions->push($session);
+                $levelSessions[] = [
+                    'id' => (int) $session->id,
+                    'level_id' => (int) $level->id,
+                    'number' => $globalNo,
+                    'title' => (string) $session->title,
+                    'description' => (string) ($session->description ?? ''),
+                ];
+            }
+
+            $levelsData[] = [
+                'id' => (int) $level->id,
+                'title' => (string) $level->title,
+                'description' => (string) ($level->description ?? ''),
+                'sessions_count' => count($levelSessions),
+                'sessions' => $levelSessions,
+            ];
+        }
+
+        $courses = Course::query()
+            ->where('program_id', $program->id)
+            ->where('status', '!=', 'cancelled')
+            ->with('teacher:id,full_name,username')
+            ->orderByDesc('id')
+            ->get();
+
+        $selectedSession = ($selectedSessionId ? $flatSessions->firstWhere('id', $selectedSessionId) : null)
+            ?? $flatSessions->first();
+
+        $selectedDetail = $selectedSession
+            ? $this->buildSessionDetail($program, $selectedSession, (int) $selectedSession->display_number, $courses)
+            : null;
+
+        $exams = $this->buildExamListPayload($program);
+
+        return [
+            'program' => $program,
+            'levelsData' => $levelsData,
+            'flatSessions' => $flatSessions,
+            'totalSessions' => $flatSessions->count(),
+            'courses' => $courses,
+            'courseCount' => $courses->count(),
+            'selectedSession' => $selectedSession,
+            'selectedDetail' => $selectedDetail,
+            'exams' => $exams,
+            'maxExams' => self::MAX_EXAMS_PER_PROGRAM,
+            'examTypes' => StudyProgramAssessment::EXAM_TYPES,
+            'defaultPrepNotes' => self::DEFAULT_PREPARATION_NOTES,
+            'defaultImportantNotes' => self::DEFAULT_IMPORTANT_NOTES,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Course>|null  $courses
+     * @return array<string, mixed>
+     */
+    public function buildSessionDetail(
+        StudyProgram $program,
+        StudyProgramSession $session,
+        ?int $displayNumber = null,
+        ?Collection $courses = null
+    ): array {
+        if ($displayNumber === null) {
+            $displayNumber = $this->resolveSessionDisplayNumber($program, (int) $session->id);
+        }
+
+        if ($courses === null) {
+            $courses = Course::query()
+                ->where('program_id', $program->id)
+                ->where('status', '!=', 'cancelled')
+                ->with('teacher:id,full_name,username')
+                ->orderByDesc('id')
+                ->get();
+        }
+
+        $session->loadMissing('level:id,title');
+
+        // Question group counts
+        $countsRow = DB::table('study_program_session_questions')
+            ->selectRaw('question_group, COUNT(*) as cnt')
+            ->where('session_id', $session->id)
+            ->groupBy('question_group')
+            ->pluck('cnt', 'question_group');
+
+        $preCount = (int) ($countsRow['pre'] ?? 0);
+        $postCount = (int) ($countsRow['post_practice'] ?? 0);
+        $reviewCount = (int) ($countsRow['review'] ?? 0);
+        $quizCount = (int) ($countsRow['quiz'] ?? 0);
+
+        $exerciseGroups = [
+            [
+                'key' => 'pre',
+                'label' => 'Trước buổi học',
+                'count' => $preCount,
+                'allow_all' => true,
+            ],
+            [
+                'key' => 'post_practice',
+                'label' => 'Sau buổi học',
+                'count' => $postCount,
+                'allow_all' => true,
+            ],
+            [
+                'key' => 'review',
+                'label' => 'Bài kiểm tra',
+                'count' => $reviewCount,
+                'allow_all' => true,
+            ],
+        ];
+        if ($quizCount > 0) {
+            $exerciseGroups[] = [
+                'key' => 'quiz',
+                'label' => 'Trắc nghiệm trong buổi',
+                'count' => $quizCount,
+                'allow_all' => false,
+            ];
+        }
+
+        // Pre-session structured videos + legacy items
+        $structuredVideos = $this->normalizePreSessionVideosForView($session->decodedPreSessionVideos());
+        $legacyMaterials = $this->extractLegacyMaterials($session);
+
+        // Course video records for this program session
+        $courseRecords = $this->buildCourseRecordsForSession($courses, $session, $displayNumber);
+
+        return [
+            'id' => (int) $session->id,
+            'level_id' => (int) ($session->level_id ?? 0),
+            'level_title' => (string) ($session->level?->title ?? $program->title),
+            'number' => $displayNumber,
+            'title' => (string) $session->title,
+            'description' => (string) ($session->description ?? ''),
+            'legacy_edit_url' => route('admin.programs.sessions.show', [$program->id, $session->id]),
+            'videos' => $structuredVideos,
+            'legacy_materials' => $legacyMaterials,
+            'total_materials' => count($structuredVideos) + count($legacyMaterials),
+            'course_records' => $courseRecords,
+            'exercise_groups' => $exerciseGroups,
+            'target_title' => "Buổi {$displayNumber} · {$session->title}",
+        ];
+    }
+
+    public function resolveSessionDisplayNumber(StudyProgram $program, int $sessionId): int
+    {
+        $levels = $program->levels()->orderBy('sort_order')->orderBy('id')->pluck('id');
+        $n = 0;
+
+        foreach ($levels as $levelId) {
+            $ids = StudyProgramSession::query()
+                ->where('program_id', $program->id)
+                ->where('level_id', $levelId)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->pluck('id');
+
+            foreach ($ids as $sid) {
+                $n++;
+                if ((int) $sid === $sessionId) {
+                    return $n;
+                }
+            }
+        }
+
+        return max(1, $n);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rawVideos
+     * @return list<array<string, mixed>>
+     */
+    public function savePreSessionVideos(StudyProgram $program, StudyProgramSession $session, array $rawVideos): array
+    {
+        $vocab = [];
+        $grammar = [];
+
+        foreach ($rawVideos as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $url = trim((string) ($item['video_url'] ?? $item['url'] ?? ''));
+            if ($url === '') {
+                continue;
+            }
+            $category = (($item['category'] ?? 'vocab') === 'grammar') ? 'grammar' : 'vocab';
+            $sourceType = $this->detectVideoSourceType($url, (string) ($item['source_type'] ?? ''));
+            $title = trim((string) ($item['title'] ?? ''));
+            if ($title === '') {
+                $title = $this->fallbackVideoTitle($url, $sourceType);
+            }
+
+            $entry = [
+                'id' => trim((string) ($item['id'] ?? '')) ?: ('v_' . Str::lower(Str::random(10))),
+                'category' => $category,
+                'order_label' => '',
+                'title' => Str::limit($title, 220, ''),
+                'video_url' => $url,
+                'source_type' => $sourceType,
+                'duration' => Str::limit(trim((string) ($item['duration'] ?? '')), 20, ''),
+                'file_size' => Str::limit(trim((string) ($item['file_size'] ?? '')), 30, ''),
+                'visible' => array_key_exists('visible', $item) ? (bool) $item['visible'] : true,
+            ];
+
+            if ($category === 'grammar') {
+                $grammar[] = $entry;
+            } else {
+                $vocab[] = $entry;
+            }
+        }
+
+        $ordered = [];
+        foreach ($vocab as $idx => $v) {
+            $v['order_label'] = '1.' . ($idx + 1);
+            $ordered[] = $v;
+        }
+        foreach ($grammar as $idx => $v) {
+            $v['order_label'] = '2.' . ($idx + 1);
+            $ordered[] = $v;
+        }
+
+        $session->update([
+            'pre_session_videos' => $ordered === []
+                ? null
+                : json_encode($ordered, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ]);
+
+        $program->touch();
+        $this->sync->syncSession($session->fresh() ?? $session);
+
+        return $this->normalizePreSessionVideosForView($ordered);
+    }
+
+    /**
+     * @return array{ok: bool, visible?: bool, videos?: list<array<string, mixed>>, message?: string}
+     */
+    public function togglePreSessionVideoVisibility(StudyProgram $program, StudyProgramSession $session, string $videoId): array
+    {
+        $items = $session->decodedPreSessionVideos();
+        $found = false;
+        $newVisible = true;
+
+        foreach ($items as &$item) {
+            if ((string) ($item['id'] ?? '') === $videoId) {
+                $current = array_key_exists('visible', $item) ? (bool) $item['visible'] : true;
+                $newVisible = ! $current;
+                $item['visible'] = $newVisible;
+                $found = true;
+                break;
+            }
+        }
+        unset($item);
+
+        if (! $found) {
+            return ['ok' => false, 'message' => 'Không tìm thấy video cần cập nhật.'];
+        }
+
+        $saved = $this->savePreSessionVideos($program, $session, $items);
+
+        return [
+            'ok' => true,
+            'visible' => $newVisible,
+            'videos' => $saved,
+            'message' => $newVisible ? 'Đã hiện tài liệu cho học viên.' : 'Đã ẩn tài liệu khỏi học viên.',
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, videos?: list<array<string, mixed>>, message?: string}
+     */
+    public function deletePreSessionVideo(StudyProgram $program, StudyProgramSession $session, string $videoId): array
+    {
+        $items = $session->decodedPreSessionVideos();
+        $remaining = array_values(array_filter(
+            $items,
+            static fn (array $item): bool => (string) ($item['id'] ?? '') !== $videoId
+        ));
+
+        if (count($remaining) === count($items)) {
+            return ['ok' => false, 'message' => 'Không tìm thấy video cần xóa.'];
+        }
+
+        $saved = $this->savePreSessionVideos($program, $session, $remaining);
+
+        return [
+            'ok' => true,
+            'videos' => $saved,
+            'message' => 'Đã xóa tài liệu khỏi buổi học.',
+        ];
+    }
+
+    /**
+     * Validate YouTube / Vimeo / Google Drive / direct video link & try fetching oEmbed title.
+     *
+     * @return array{ok: bool, url?: string, title?: string, source_type?: string, source_label?: string, duration?: string, embed?: ?array<string, string>, message?: string}
+     */
+    public function inspectVideoLink(string $rawUrl): array
+    {
+        $url = trim($rawUrl);
+        if ($url === '') {
+            return ['ok' => false, 'message' => 'Vui lòng nhập liên kết video.'];
+        }
+
+        if (! preg_match('/^https?:\/\//i', $url)) {
+            $url = 'https://' . ltrim($url, '/');
+        }
+
+        if (! filter_var($url, FILTER_VALIDATE_URL)) {
+            return ['ok' => false, 'message' => 'Liên kết không hợp lệ. Hỗ trợ YouTube, Vimeo, Google Drive.'];
+        }
+
+        $embed = VideoEmbed::parse($url);
+        $type = $embed['type'] ?? 'link';
+
+        if (! in_array($type, ['youtube', 'vimeo', 'drive', 'file'], true)) {
+            return ['ok' => false, 'message' => 'Liên kết không hợp lệ. Hỗ trợ YouTube, Vimeo, Google Drive.'];
+        }
+
+        $title = '';
+        $duration = '';
+
+        if ($type === 'youtube') {
+            try {
+                $resp = Http::timeout(2)->get('https://www.youtube.com/oembed', [
+                    'url' => $url,
+                    'format' => 'json',
+                ]);
+                if ($resp->ok()) {
+                    $json = $resp->json();
+                    $title = trim((string) ($json['title'] ?? ''));
+                }
+            } catch (\Throwable) {
+                // Graceful fallback when offline or blocked
+            }
+        } elseif ($type === 'vimeo') {
+            try {
+                $resp = Http::timeout(2)->get('https://vimeo.com/api/oembed.json', [
+                    'url' => $url,
+                ]);
+                if ($resp->ok()) {
+                    $json = $resp->json();
+                    $title = trim((string) ($json['title'] ?? ''));
+                    $secs = (int) ($json['duration'] ?? 0);
+                    if ($secs > 0) {
+                        $duration = sprintf('%02d:%02d', intdiv($secs, 60), $secs % 60);
+                    }
+                }
+            } catch (\Throwable) {
+                // Graceful fallback
+            }
+        }
+
+        if ($title === '') {
+            $title = $this->fallbackVideoTitle($url, $type);
+        }
+
+        return [
+            'ok' => true,
+            'url' => $url,
+            'title' => $title,
+            'source_type' => $type,
+            'source_label' => $this->sourceLabel($type),
+            'duration' => $duration,
+            'embed' => $embed,
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rawVideos
+     * @return array{ok: bool, message: string, course_records?: list<array<string, mixed>>}
+     */
+    public function saveCourseRecordVideos(
+        StudyProgram $program,
+        int $courseId,
+        int $programSessionId,
+        array $rawVideos
+    ): array {
+        $course = Course::query()
+            ->where('program_id', $program->id)
+            ->where('status', '!=', 'cancelled')
+            ->whereKey($courseId)
+            ->first();
+
+        $programSession = $program->sessions()->whereKey($programSessionId)->first();
+
+        if (! $course || ! $programSession) {
+            return ['ok' => false, 'message' => 'Không tìm thấy khóa học hoặc buổi học tương ứng.'];
+        }
+
+        $courseSession = CourseSession::query()
+            ->where('course_id', $course->id)
+            ->where('program_session_id', $programSession->id)
+            ->first();
+
+        if (! $courseSession) {
+            $this->sync->ensureMissingSessionsForCourse((int) $course->id, (int) $program->id);
+            $courseSession = CourseSession::query()
+                ->where('course_id', $course->id)
+                ->where('program_session_id', $programSession->id)
+                ->first();
+        }
+
+        if (! $courseSession) {
+            return ['ok' => false, 'message' => 'Không tìm thấy buổi học đồng bộ trên khóa học này.'];
+        }
+
+        $displayNumber = $this->resolveSessionDisplayNumber($program, (int) $programSession->id);
+        $phase = $courseSession->livePhase();
+
+        if ($courseSession->isTimed() && $phase !== 'ended') {
+            $disp = $courseSession->studentDisplay();
+            $endTime = $disp['endTime'] ?: ($disp['startTime'] ?: '21:00');
+            $dateLabel = $disp['dateLabel'] ?: '';
+
+            return [
+                'ok' => false,
+                'message' => "Buổi {$displayNumber} của khóa {$course->title} chưa diễn ra. Bạn có thể tải record sau {$endTime} · {$dateLabel}.",
+            ];
+        }
+
+        $normalized = [];
+        foreach (array_values($rawVideos) as $idx => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $url = trim((string) ($item['url'] ?? $item['video_url'] ?? ''));
+            if ($url === '') {
+                continue;
+            }
+            $partNo = count($normalized) + 1;
+            $sourceType = $this->detectVideoSourceType($url, (string) ($item['source_type'] ?? ''));
+            $title = trim((string) ($item['title'] ?? ''));
+            if ($title === '') {
+                $title = "Phần {$partNo} · Buổi {$displayNumber} · {$course->title}";
+            }
+
+            $normalized[] = [
+                'id' => trim((string) ($item['id'] ?? '')) ?: ('rec_' . Str::lower(Str::random(8))),
+                'title' => Str::limit($title, 220, ''),
+                'url' => $url,
+                'source_type' => $sourceType,
+                'duration' => Str::limit(trim((string) ($item['duration'] ?? '')), 20, ''),
+            ];
+        }
+
+        if ($normalized === []) {
+            return ['ok' => false, 'message' => 'Thêm ít nhất 1 liên kết hoặc tệp video record trước khi lưu.'];
+        }
+
+        $firstUrl = $normalized[0]['url'];
+
+        $courseSession->update([
+            'record_videos' => json_encode($normalized, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'record_video_url' => Str::limit($firstUrl, 512, ''),
+        ]);
+
+        $courses = Course::query()
+            ->where('program_id', $program->id)
+            ->where('status', '!=', 'cancelled')
+            ->with('teacher:id,full_name,username')
+            ->orderByDesc('id')
+            ->get();
+
+        $count = count($normalized);
+
+        return [
+            'ok' => true,
+            'message' => "Đã gắn {$count} video record Buổi {$displayNumber} cho khóa {$course->title}.",
+            'course_records' => $this->buildCourseRecordsForSession($courses, $programSession, $displayNumber),
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, message: string, course_records?: list<array<string, mixed>>}
+     */
+    public function deleteCourseRecordVideos(StudyProgram $program, int $courseId, int $programSessionId): array
+    {
+        $course = Course::query()
+            ->where('program_id', $program->id)
+            ->whereKey($courseId)
+            ->first();
+        $programSession = $program->sessions()->whereKey($programSessionId)->first();
+
+        if (! $course || ! $programSession) {
+            return ['ok' => false, 'message' => 'Không tìm thấy bản ghi video record.'];
+        }
+
+        CourseSession::query()
+            ->where('course_id', $course->id)
+            ->where('program_session_id', $programSession->id)
+            ->update([
+                'record_videos' => null,
+                'record_video_url' => null,
+            ]);
+
+        $displayNumber = $this->resolveSessionDisplayNumber($program, (int) $programSession->id);
+        $courses = Course::query()
+            ->where('program_id', $program->id)
+            ->where('status', '!=', 'cancelled')
+            ->with('teacher:id,full_name,username')
+            ->orderByDesc('id')
+            ->get();
+
+        return [
+            'ok' => true,
+            'message' => "Đã xóa video record Buổi {$displayNumber} của khóa {$course->title}.",
+            'course_records' => $this->buildCourseRecordsForSession($courses, $programSession, $displayNumber),
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function buildExamListPayload(StudyProgram $program): array
+    {
+        $assessments = $program->assessments()
+            ->withCount('questions')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $out = [];
+        foreach ($assessments->values() as $idx => $assessment) {
+            $sections = $assessment->decodedSections();
+            $questions = $this->studio->listAssessmentQuestions($program, $assessment);
+
+            // Group questions by section_key (defaulting unmapped questions to first section)
+            $firstSectionId = $sections[0]['id'] ?? 'sec_1';
+            $validSectionIds = array_column($sections, 'id');
+            $bySection = [];
+            foreach ($validSectionIds as $sid) {
+                $bySection[$sid] = [];
+            }
+            foreach ($questions as $q) {
+                $sk = trim((string) ($q['section_key'] ?? ''));
+                if ($sk === '' || ! array_key_exists($sk, $bySection)) {
+                    $sk = $firstSectionId;
+                }
+                $bySection[$sk][] = $q;
+            }
+
+            $sectionsPayload = [];
+            foreach ($sections as $sec) {
+                $secQuestions = $bySection[$sec['id']] ?? [];
+                $sectionsPayload[] = [
+                    'id' => $sec['id'],
+                    'title' => $sec['title'],
+                    'questions_count' => count($secQuestions),
+                    'questions' => $secQuestions,
+                ];
+            }
+
+            $out[] = [
+                'id' => (int) $assessment->id,
+                'order_number' => $idx + 1,
+                'title' => (string) $assessment->title,
+                'exam_type' => (string) ($assessment->exam_type ?: 'midterm'),
+                'exam_type_label' => $assessment->examTypeLabel(),
+                'duration_minutes' => $assessment->duration_minutes !== null ? (int) $assessment->duration_minutes : 60,
+                'duration_label' => $assessment->durationLabel(),
+                'pass_score' => $assessment->pass_score !== null ? (int) $assessment->pass_score : 50,
+                'max_attempts' => (int) ($assessment->max_attempts ?? 1),
+                'max_attempts_label' => $assessment->maxAttemptsLabel(),
+                'preparation_notes' => (string) ($assessment->preparation_notes ?? $assessment->description ?? ''),
+                'important_notes' => (string) ($assessment->important_notes ?? ''),
+                'questions_count' => count($questions),
+                'sections' => $sectionsPayload,
+                'legacy_url' => route('admin.programs.assessments.show', [$program->id, $assessment->id]),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{ok: bool, message: string, exam?: array<string, mixed>, exams?: list<array<string, mixed>>}
+     */
+    public function saveExam(StudyProgram $program, array $data): array
+    {
+        $assessmentId = (int) ($data['assessment_id'] ?? 0);
+        $isNew = $assessmentId <= 0;
+
+        if ($isNew && $program->assessments()->count() >= self::MAX_EXAMS_PER_PROGRAM) {
+            return [
+                'ok' => false,
+                'message' => 'Đã đủ 3 bài thi. Xóa một bài thi để tạo mới.',
+            ];
+        }
+
+        $sectionsRaw = is_array($data['sections'] ?? null) ? $data['sections'] : [];
+        $sections = [];
+        foreach (array_values($sectionsRaw) as $idx => $sec) {
+            $title = is_array($sec) ? trim((string) ($sec['title'] ?? '')) : trim((string) $sec);
+            if ($title === '') {
+                continue;
+            }
+            $secId = (is_array($sec) && trim((string) ($sec['id'] ?? '')) !== '')
+                ? trim((string) $sec['id'])
+                : ('sec_' . ($idx + 1) . '_' . Str::lower(Str::random(4)));
+            $sections[] = [
+                'id' => $secId,
+                'title' => Str::limit($title, 140, ''),
+            ];
+        }
+
+        if ($sections === []) {
+            $sections = [
+                ['id' => 'sec_1', 'title' => 'Phần 1 · Nghe'],
+                ['id' => 'sec_2', 'title' => 'Phần 2 · Đọc'],
+            ];
+        }
+
+        $prepNotes = trim((string) ($data['preparation_notes'] ?? ''));
+        $importantNotes = trim((string) ($data['important_notes'] ?? ''));
+
+        $payload = [
+            'title' => trim((string) $data['title']),
+            'exam_type' => (string) ($data['exam_type'] ?? 'midterm'),
+            'duration_minutes' => isset($data['duration_minutes']) && $data['duration_minutes'] !== ''
+                ? (int) $data['duration_minutes']
+                : 60,
+            'pass_score' => isset($data['pass_score']) && $data['pass_score'] !== ''
+                ? (int) $data['pass_score']
+                : 50,
+            'max_attempts' => isset($data['max_attempts']) && $data['max_attempts'] !== ''
+                ? (int) $data['max_attempts']
+                : 1,
+            'sections_json' => json_encode($sections, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'preparation_notes' => $prepNotes !== '' ? $prepNotes : null,
+            'important_notes' => $importantNotes !== '' ? $importantNotes : null,
+        ];
+
+        if ($prepNotes !== '') {
+            $payload['description'] = nl2br(e($prepNotes));
+        }
+
+        if ($isNew) {
+            $payload['sort_order'] = ((int) $program->assessments()->max('sort_order')) + 1;
+            $assessment = $program->assessments()->create($payload);
+        } else {
+            $assessment = $program->assessments()->whereKey($assessmentId)->first();
+            if (! $assessment) {
+                return ['ok' => false, 'message' => 'Không tìm thấy bài thi cần cập nhật.'];
+            }
+            $assessment->update($payload);
+        }
+
+        $this->sync->syncAssessment($assessment->fresh() ?? $assessment);
+        $program->touch();
+
+        $exams = $this->buildExamListPayload($program);
+        $savedExam = null;
+        foreach ($exams as $ex) {
+            if ($ex['id'] === (int) $assessment->id) {
+                $savedExam = $ex;
+                break;
+            }
+        }
+
+        return [
+            'ok' => true,
+            'message' => $isNew
+                ? "Đã tạo bài thi {$assessment->title}."
+                : "Đã lưu thay đổi bài thi {$assessment->title}.",
+            'exam' => $savedExam,
+            'exams' => $exams,
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, message: string, exam?: array<string, mixed>, exams?: list<array<string, mixed>>}
+     */
+    public function addExamSection(StudyProgram $program, int $assessmentId, string $sectionTitle): array
+    {
+        $assessment = $program->assessments()->whereKey($assessmentId)->first();
+        if (! $assessment) {
+            return ['ok' => false, 'message' => 'Không tìm thấy bài thi.'];
+        }
+
+        $sections = $assessment->decodedSections();
+        $nextNo = count($sections) + 1;
+        $title = trim($sectionTitle) !== '' ? trim($sectionTitle) : "Phần {$nextNo}";
+
+        $sections[] = [
+            'id' => 'sec_' . $nextNo . '_' . Str::lower(Str::random(4)),
+            'title' => Str::limit($title, 140, ''),
+        ];
+
+        $assessment->update([
+            'sections_json' => json_encode($sections, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ]);
+        $this->sync->syncAssessment($assessment->fresh() ?? $assessment);
+
+        $exams = $this->buildExamListPayload($program);
+        $updated = collect($exams)->firstWhere('id', (int) $assessment->id);
+
+        return [
+            'ok' => true,
+            'message' => "Đã thêm {$title}.",
+            'exam' => $updated,
+            'exams' => $exams,
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, message: string, exams?: list<array<string, mixed>>}
+     */
+    public function deleteExam(StudyProgram $program, int $assessmentId): array
+    {
+        $assessment = $program->assessments()->whereKey($assessmentId)->first();
+        if (! $assessment) {
+            return ['ok' => false, 'message' => 'Không tìm thấy bài thi.'];
+        }
+
+        $title = $assessment->title;
+        $assessment->delete();
+        $program->touch();
+
+        return [
+            'ok' => true,
+            'message' => "Đã xóa bài thi {$title}.",
+            'exams' => $this->buildExamListPayload($program),
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function normalizePreSessionVideosForView(array $items): array
+    {
+        $out = [];
+        $vocabIdx = 0;
+        $grammarIdx = 0;
+
+        foreach ($items as $item) {
+            $url = trim((string) ($item['video_url'] ?? $item['url'] ?? ''));
+            if ($url === '') {
+                continue;
+            }
+            $category = (($item['category'] ?? 'vocab') === 'grammar') ? 'grammar' : 'vocab';
+            if ($category === 'grammar') {
+                $grammarIdx++;
+                $defaultOrder = '2.' . $grammarIdx;
+            } else {
+                $vocabIdx++;
+                $defaultOrder = '1.' . $vocabIdx;
+            }
+
+            $sourceType = $this->detectVideoSourceType($url, (string) ($item['source_type'] ?? ''));
+            $visible = array_key_exists('visible', $item) ? (bool) $item['visible'] : true;
+            $duration = trim((string) ($item['duration'] ?? ''));
+            $fileSize = trim((string) ($item['file_size'] ?? ''));
+            $metaParts = ['Video'];
+            if ($duration !== '') {
+                $metaParts[] = $duration;
+            } elseif ($fileSize !== '') {
+                $metaParts[] = $fileSize;
+            }
+            $metaParts[] = $this->sourceLabel($sourceType);
+            if ($visible) {
+                $metaParts[] = 'Học viên xem trước buổi';
+            } else {
+                $metaParts[] = 'Đang ẩn với học viên';
+            }
+
+            $embed = VideoEmbed::parse(
+                str_starts_with($url, 'http://') || str_starts_with($url, 'https://')
+                    ? $url
+                    : MediaUrl::to($url)
+            );
+
+            $out[] = [
+                'id' => trim((string) ($item['id'] ?? ('v_' . count($out)))),
+                'category' => $category,
+                'category_label' => $category === 'grammar' ? 'Ngữ pháp' : 'Từ vựng',
+                'order_label' => trim((string) ($item['order_label'] ?? '')) ?: $defaultOrder,
+                'title' => trim((string) ($item['title'] ?? '')) ?: $this->fallbackVideoTitle($url, $sourceType),
+                'video_url' => $url,
+                'play_url' => str_starts_with($url, 'http://') || str_starts_with($url, 'https://')
+                    ? $url
+                    : MediaUrl::to($url),
+                'embed' => $embed,
+                'source_type' => $sourceType,
+                'source_label' => $this->sourceLabel($sourceType),
+                'duration' => $duration,
+                'file_size' => $fileSize,
+                'visible' => $visible,
+                'meta_label' => implode(' · ', $metaParts),
+                'is_legacy' => false,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Extract read-only preview rows for legacy pre_session_video_url & pre_session_materials iframes
+     * so existing data in production DB is visible in the new Tài liệu card.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function extractLegacyMaterials(StudyProgramSession $session): array
+    {
+        $items = [];
+        $seenUrls = [];
+
+        $singleUrl = trim((string) ($session->pre_session_video_url ?? ''));
+        if ($singleUrl !== '') {
+            $seenUrls[$singleUrl] = true;
+            $type = $this->detectVideoSourceType($singleUrl, '');
+            $playUrl = str_starts_with($singleUrl, 'http') ? $singleUrl : MediaUrl::to($singleUrl);
+            $items[] = [
+                'id' => 'legacy_single',
+                'title' => 'Video chuẩn bị (dữ liệu cũ)',
+                'video_url' => $singleUrl,
+                'play_url' => $playUrl,
+                'embed' => VideoEmbed::parse($playUrl),
+                'source_type' => $type,
+                'meta_label' => $this->sourceLabel($type) . ' · Học viên xem trước buổi',
+                'visible' => true,
+                'is_legacy' => true,
+            ];
+        }
+
+        $html = trim((string) ($session->pre_session_materials ?? ''));
+        if ($html !== '') {
+            preg_match_all('/<iframe[^>]+src=["\']([^"\']+)["\']/i', $html, $matches);
+            foreach ($matches[1] ?? [] as $idx => $src) {
+                $src = html_entity_decode(trim($src), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if ($src === '' || isset($seenUrls[$src])) {
+                    continue;
+                }
+                $seenUrls[$src] = true;
+                $type = $this->detectVideoSourceType($src, '');
+                $items[] = [
+                    'id' => 'legacy_html_' . ($idx + 1),
+                    'title' => 'Tài liệu / Video nhúng #' . ($idx + 1),
+                    'video_url' => $src,
+                    'play_url' => $src,
+                    'embed' => VideoEmbed::parse($src),
+                    'source_type' => $type,
+                    'meta_label' => $this->sourceLabel($type) . ' · Trong nội dung trước buổi (HTML)',
+                    'visible' => true,
+                    'is_legacy' => true,
+                ];
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param  Collection<int, Course>  $courses
+     * @return list<array<string, mixed>>
+     */
+    private function buildCourseRecordsForSession(
+        Collection $courses,
+        StudyProgramSession $session,
+        int $displayNumber
+    ): array {
+        if ($courses->isEmpty()) {
+            return [];
+        }
+
+        $courseSessions = CourseSession::query()
+            ->whereIn('course_id', $courses->pluck('id')->all())
+            ->where('program_session_id', $session->id)
+            ->get()
+            ->keyBy('course_id');
+
+        $out = [];
+        foreach ($courses as $course) {
+            /** @var ?CourseSession $cs */
+            $cs = $courseSessions->get($course->id);
+            $videos = $cs ? $cs->decodedRecordVideos() : [];
+            $hasRecord = $videos !== [];
+
+            $disp = $cs ? $cs->studentDisplay() : null;
+            $hasSchedule = (bool) ($disp['hasSchedule'] ?? false);
+            $phase = $cs ? $cs->livePhase() : 'upcoming';
+
+            $dateFull = $hasSchedule
+                ? trim(($disp['weekdayFull'] ?? '') . ', ' . ($disp['dateLabel'] ?? ''))
+                : 'Chưa lên lịch';
+            $shortDate = $hasSchedule && ! empty($disp['dateLabel'])
+                ? substr((string) $disp['dateLabel'], 0, 5)
+                : 'Chưa lịch';
+            $timeLabel = (string) ($disp['timeLabel'] ?? '');
+            $endTime = (string) ($disp['endTime'] ?: ($disp['startTime'] ?: '21:00'));
+
+            $teacherName = trim((string) ($course->teacher?->name ?? ''));
+            $metaParts = ["Buổi {$displayNumber}", $dateFull];
+            if ($timeLabel !== '') {
+                $metaParts[] = $timeLabel;
+            }
+            if ($teacherName !== '') {
+                $metaParts[] = 'GV ' . $teacherName;
+            }
+
+            // Can upload: allowed once ended (or if course hasn't set schedule date yet & not strictly future)
+            $isFutureBlocked = $hasSchedule && $phase !== 'ended';
+
+            if ($hasRecord) {
+                $status = 'has_record';
+                $partCount = count($videos);
+                $statusLabel = $partCount > 1 ? "Đã có record · {$partCount} phần" : 'Đã có record · 1 phần';
+                $dropdownStatus = 'Đã có record';
+            } elseif ($isFutureBlocked) {
+                $status = 'upcoming';
+                $statusLabel = 'Chưa diễn ra';
+                $dropdownStatus = 'Chưa diễn ra';
+            } else {
+                $status = 'waiting_record';
+                $statusLabel = 'Chờ record';
+                $dropdownStatus = 'Chờ record';
+            }
+
+            $scheduleLine = "Buổi {$displayNumber} của {$course->title} · {$dateFull}" . ($timeLabel !== '' ? " · {$timeLabel}" : '');
+            $unlockHint = $isFutureBlocked
+                ? "Buổi {$displayNumber} của khóa {$course->title} chưa diễn ra. Bạn có thể tải record sau {$endTime} · " . ($disp['dateLabel'] ?? '') . '.'
+                : '';
+
+            $formattedVideos = [];
+            foreach ($videos as $v) {
+                $playUrl = str_starts_with($v['url'], 'http') ? $v['url'] : MediaUrl::to($v['url']);
+                $formattedVideos[] = $v + [
+                    'play_url' => $playUrl,
+                    'embed' => VideoEmbed::parse($playUrl),
+                ];
+            }
+
+            $out[] = [
+                'course_id' => (int) $course->id,
+                'course_title' => (string) $course->title,
+                'teacher_name' => $teacherName,
+                'course_session_id' => $cs ? (int) $cs->id : null,
+                'session_number' => $displayNumber,
+                'meta_line' => implode(' · ', $metaParts),
+                'dropdown_label' => "{$course->title} · Buổi {$displayNumber}: {$shortDate} · {$dropdownStatus}",
+                'schedule_line' => $scheduleLine,
+                'phase' => $hasSchedule ? $phase : 'unscheduled',
+                'phase_pill' => $isFutureBlocked ? 'Chưa diễn ra' : ($hasSchedule ? 'Đã diễn ra' : 'Chưa lên lịch'),
+                'can_upload' => ! $isFutureBlocked,
+                'unlock_hint' => $unlockHint,
+                'status' => $status,
+                'status_label' => $statusLabel,
+                'videos' => $formattedVideos,
+            ];
+        }
+
+        return $out;
+    }
+
+    private function detectVideoSourceType(string $url, string $hint): string
+    {
+        if (in_array($hint, ['youtube', 'vimeo', 'drive', 'upload', 'file'], true)) {
+            return $hint;
+        }
+        $lower = strtolower($url);
+        if (str_contains($lower, 'youtube.com') || str_contains($lower, 'youtu.be')) {
+            return 'youtube';
+        }
+        if (str_contains($lower, 'vimeo.com')) {
+            return 'vimeo';
+        }
+        if (str_contains($lower, 'drive.google.com')) {
+            return 'drive';
+        }
+        if (str_starts_with($lower, 'uploads/') || str_contains($lower, '/uploads/')) {
+            return 'upload';
+        }
+        if (preg_match('/\.(mp4|webm|mov|m4v|ogg)(\?|$)/i', $lower) === 1) {
+            return 'file';
+        }
+
+        return 'link';
+    }
+
+    private function sourceLabel(string $type): string
+    {
+        return match ($type) {
+            'youtube' => 'YouTube',
+            'vimeo' => 'Vimeo',
+            'drive' => 'Google Drive',
+            'upload' => 'Video tải lên',
+            'file' => 'Tệp video',
+            default => 'Liên kết',
+        };
+    }
+
+    private function fallbackVideoTitle(string $url, string $type): string
+    {
+        if ($type === 'upload' || $type === 'file') {
+            $path = parse_url($url, PHP_URL_PATH) ?: $url;
+            $base = pathinfo(basename($path), PATHINFO_FILENAME);
+
+            return $base !== '' ? str_replace(['-', '_'], ' ', $base) : 'Video bài học';
+        }
+
+        return match ($type) {
+            'youtube' => 'Video YouTube',
+            'vimeo' => 'Video Vimeo',
+            'drive' => 'Video Google Drive',
+            default => 'Video bài giảng',
+        };
+    }
+}

@@ -26,6 +26,7 @@ class CourseSession extends Model
         'start_time',
         'end_time',
         'record_video_url',
+        'record_videos',
         'sort_order',
         'status',
         'online_room_id',
@@ -291,6 +292,49 @@ class CourseSession extends Model
     public function questions(): HasMany
     {
         return $this->hasMany(CourseSessionQuestion::class, 'course_session_id');
+    }
+
+    /**
+     * @return list<array{id: string, title: string, url: string, source_type: string, duration: string}>
+     */
+    public function decodedRecordVideos(): array
+    {
+        $raw = trim((string) ($this->record_videos ?? ''));
+        if ($raw !== '' && $raw !== '[]' && str_starts_with($raw, '[')) {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $items = [];
+                foreach (array_values(array_filter($decoded, 'is_array')) as $idx => $item) {
+                    $url = trim((string) ($item['url'] ?? $item['video_url'] ?? ''));
+                    if ($url === '') {
+                        continue;
+                    }
+                    $items[] = [
+                        'id' => trim((string) ($item['id'] ?? ('rec_' . ($idx + 1)))),
+                        'title' => trim((string) ($item['title'] ?? ('Phần ' . ($idx + 1)))),
+                        'url' => $url,
+                        'source_type' => trim((string) ($item['source_type'] ?? 'link')),
+                        'duration' => trim((string) ($item['duration'] ?? '')),
+                    ];
+                }
+                if ($items !== []) {
+                    return $items;
+                }
+            }
+        }
+
+        $legacyUrl = trim((string) ($this->record_video_url ?? ''));
+        if ($legacyUrl !== '') {
+            return [[
+                'id' => 'rec_1',
+                'title' => 'Phần 1 · Video ghi hình',
+                'url' => $legacyUrl,
+                'source_type' => str_contains($legacyUrl, 'youtu') ? 'youtube' : (str_contains($legacyUrl, 'drive.google.com') ? 'drive' : (str_contains($legacyUrl, 'vimeo.com') ? 'vimeo' : 'link')),
+                'duration' => '',
+            ]];
+        }
+
+        return [];
     }
 
     /**

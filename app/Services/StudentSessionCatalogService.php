@@ -218,6 +218,7 @@ class StudentSessionCatalogService
             'start_time' => (string) ($session->start_time ?? ''),
             'end_time' => (string) ($session->end_time ?? ''),
             'record_video_url' => (string) ($session->record_video_url ?? ''),
+            'record_videos' => (string) ($session->record_videos ?? ''),
             'status' => (string) $session->status,
             'online_room_id' => (int) ($session->online_room_id ?: $course?->online_room_id ?: 0),
             'teacher_id' => (int) ($course?->teacher_id ?? 0),

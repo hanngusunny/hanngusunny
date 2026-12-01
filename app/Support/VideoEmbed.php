@@ -22,7 +22,21 @@ class VideoEmbed
             ];
         }
 
-        if (preg_match('/\.(mp4|webm|ogg)(\?|$)/i', $url) === 1) {
+        if (preg_match('/vimeo\.com\/(?:video\/)?(\d+)/', $url, $match) === 1) {
+            return [
+                'type' => 'vimeo',
+                'src' => 'https://player.vimeo.com/video/'.$match[1],
+            ];
+        }
+
+        if (preg_match('/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([a-zA-Z0-9_-]{10,})/', $url, $match) === 1) {
+            return [
+                'type' => 'drive',
+                'src' => 'https://drive.google.com/file/d/'.$match[1].'/preview',
+            ];
+        }
+
+        if (preg_match('/\.(mp4|webm|mov|m4v|ogg)(\?|$)/i', $url) === 1) {
             return [
                 'type' => 'file',
                 'src' => $url,

@@ -153,12 +153,18 @@ class ExerciseStudioController extends Controller
             $question->updateFromPost($postItem);
             $this->sync->syncSessionQuestions($target->id);
         } elseif ($scope === 'assessment') {
+            $sectionKey = trim((string) $request->input('section_key', ''));
             $question = $isNew
                 ? StudyProgramAssessmentQuestion::createEmpty($target->id, $meta['db_type'])
                 : StudyProgramAssessmentQuestion::query()->where('assessment_id', $target->id)->whereKey($questionId)->first();
 
             if (! $question) {
                 return response()->json(['ok' => false, 'message' => 'Không tìm thấy câu hỏi cần sửa.'], 404);
+            }
+
+            if ($sectionKey !== '') {
+                $question->section_key = $sectionKey;
+                $question->save();
             }
 
             $question->updateFromPost($postItem);

@@ -128,4 +128,29 @@ class QuestionUploader
 
         return 'uploads/session-videos/' . $fileName;
     }
+
+    public function storeRecordVideo(UploadedFile $file): ?string
+    {
+        if (! $file->isValid() || $file->getSize() > 200 * 1024 * 1024) {
+            return null;
+        }
+
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        $allowed = ['mp4', 'webm', 'mov', 'm4v', 'ogg'];
+
+        if (! in_array($ext, $allowed, true)) {
+            return null;
+        }
+
+        $uploadDir = public_path('uploads/record-videos');
+
+        if (! is_dir($uploadDir) && ! mkdir($uploadDir, 0755, true) && ! is_dir($uploadDir)) {
+            return null;
+        }
+
+        $fileName = 'record-video-' . date('Ymd-His') . '-' . bin2hex(random_bytes(6)) . '.' . $ext;
+        $file->move($uploadDir, $fileName);
+
+        return 'uploads/record-videos/' . $fileName;
+    }
 }

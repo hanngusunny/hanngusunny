@@ -275,6 +275,7 @@ class AdminExerciseStudioService
             'scope' => $scope,
             'target_id' => $targetId,
             'group' => $group,
+            'section_key' => isset($raw['section_key']) ? (string) $raw['section_key'] : null,
             'figma_code' => $figmaCode,
             'figma_label' => $figmaLabel,
             'db_type' => $dbType,

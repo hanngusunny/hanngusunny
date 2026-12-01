@@ -41,6 +41,11 @@ class StudyProgram extends Model
         return $this->hasMany(StudyProgramKnowledgeReview::class, 'program_id')->orderBy('sort_order')->orderBy('id');
     }
 
+    public function courses(): HasMany
+    {
+        return $this->hasMany(Course::class, 'program_id');
+    }
+
     public function isArchived(): bool
     {
         return $this->status === 'archived';

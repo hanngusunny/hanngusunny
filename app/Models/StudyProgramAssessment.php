@@ -8,11 +8,24 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StudyProgramAssessment extends Model
 {
+    public const EXAM_TYPES = [
+        'midterm' => 'Giữa kỳ',
+        'final' => 'Cuối kỳ',
+        'periodic' => 'Định kỳ',
+        'placement' => 'Đầu vào',
+    ];
+
     protected $fillable = [
         'program_id',
         'title',
         'description',
         'duration_minutes',
+        'exam_type',
+        'pass_score',
+        'max_attempts',
+        'sections_json',
+        'preparation_notes',
+        'important_notes',
         'sort_order',
     ];
 
@@ -31,5 +44,51 @@ class StudyProgramAssessment extends Model
         $minutes = (int) $this->duration_minutes;
 
         return $minutes > 0 ? $minutes . ' phút' : 'Không giới hạn';
+    }
+
+    public function examTypeLabel(): string
+    {
+        $key = (string) ($this->exam_type ?? '');
+
+        return self::EXAM_TYPES[$key] ?? 'Giữa kỳ';
+    }
+
+    public function maxAttemptsLabel(): string
+    {
+        $max = (int) ($this->max_attempts ?? 1);
+
+        return $max <= 0 ? 'Không giới hạn' : $max . ' lần làm';
+    }
+
+    /**
+     * @return list<array{id: string, title: string}>
+     */
+    public function decodedSections(): array
+    {
+        $raw = trim((string) ($this->sections_json ?? ''));
+        if ($raw !== '' && $raw !== '[]' && str_starts_with($raw, '[')) {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $out = [];
+                foreach (array_values(array_filter($decoded, 'is_array')) as $idx => $sec) {
+                    $title = trim((string) ($sec['title'] ?? ''));
+                    if ($title === '') {
+                        continue;
+                    }
+                    $out[] = [
+                        'id' => trim((string) ($sec['id'] ?? ('sec_' . ($idx + 1)))),
+                        'title' => $title,
+                    ];
+                }
+                if ($out !== []) {
+                    return $out;
+                }
+            }
+        }
+
+        return [
+            ['id' => 'sec_1', 'title' => 'Phần 1 · Nghe'],
+            ['id' => 'sec_2', 'title' => 'Phần 2 · Đọc'],
+        ];
     }
 }

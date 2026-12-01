@@ -469,8 +469,29 @@
                             ! empty($postDisplay['quizPracticeMode'])
                         );
                     }
+                    $rawRecordVideos = trim((string) ($session['record_videos'] ?? ''));
+                    $recordParts = [];
+                    if ($rawRecordVideos !== '' && $rawRecordVideos !== '[]' && str_starts_with($rawRecordVideos, '[')) {
+                        $decodedRec = json_decode($rawRecordVideos, true);
+                        if (is_array($decodedRec)) {
+                            foreach (array_values(array_filter($decodedRec, 'is_array')) as $rIdx => $rItem) {
+                                $rUrl = trim((string) ($rItem['url'] ?? $rItem['video_url'] ?? ''));
+                                if ($rUrl === '') {
+                                    continue;
+                                }
+                                $playUrl = str_starts_with($rUrl, 'http://') || str_starts_with($rUrl, 'https://')
+                                    ? $rUrl
+                                    : \App\Support\MediaUrl::to($rUrl);
+                                $recordParts[] = [
+                                    'title' => trim((string) ($rItem['title'] ?? ('Phần ' . ($rIdx + 1)))),
+                                    'play_url' => $playUrl,
+                                    'embed' => VideoEmbed::parse($playUrl),
+                                ];
+                            }
+                        }
+                    }
                     $record = VideoEmbed::parse($session['record_video_url'] ?? '');
-                    $hasRecord = $record && $record['type'] === 'youtube';
+                    $hasRecord = $record && in_array($record['type'], ['youtube', 'vimeo', 'drive'], true);
                     $rawRecordUrl = trim((string) ($session['record_video_url'] ?? ''));
                     $hasMaterials = HtmlContent::has($session['materials'] ?? '') || HtmlContent::has($session['session_summary'] ?? '');
                     $defaultPostSubtab = ($hasQuiz && (! empty($postDisplay['quizPracticeMode']) || ! empty($postDisplay['quizIsPracticeResult'])))
@@ -508,9 +529,40 @@
                                 <span class="sn-material-num">{{ $postSectionIdx++ }}</span>
                                 <h3 class="sn-material-group-title">Video record</h3>
                             </div>
-                            @if ($hasRecord)
+                            @if ($recordParts !== [])
+                                <div style="display:flex;flex-direction:column;gap:14px;">
+                                    @foreach ($recordParts as $rPart)
+                                        <div>
+                                            @if (count($recordParts) > 1)
+                                                <p style="margin:0 0 8px;font-weight:700;font-size:15px;color:#171C22;">{{ $rPart['title'] }}</p>
+                                            @endif
+                                            @if ($rPart['embed'] && in_array($rPart['embed']['type'], ['youtube', 'vimeo', 'drive'], true))
+                                                <div class="sn-video-frame">
+                                                    <iframe src="{{ $rPart['embed']['src'] }}" title="{{ $rPart['title'] }}" allowfullscreen loading="lazy"></iframe>
+                                                </div>
+                                            @elseif ($rPart['embed'] && $rPart['embed']['type'] === 'file')
+                                                <div class="sn-video-frame">
+                                                    <video controls preload="metadata" style="width:100%;height:100%;border-radius:12px;background:#000;" src="{{ $rPart['embed']['src'] }}"></video>
+                                                </div>
+                                            @else
+                                                <div class="sn-video-external-box">
+                                                    <p>Xem lại video ghi hình buổi học tại liên kết bên dưới.</p>
+                                                    <a class="sn-course-btn sn-course-btn--primary" href="{{ $rPart['play_url'] }}" target="_blank" rel="noopener">
+                                                        <span>Mở video</span>
+                                                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                                    </a>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @elseif ($hasRecord)
                                 <div class="sn-video-frame">
                                     <iframe src="{{ $record['src'] }}" title="Video buổi học" allowfullscreen loading="lazy"></iframe>
+                                </div>
+                            @elseif ($record && $record['type'] === 'file')
+                                <div class="sn-video-frame">
+                                    <video controls preload="metadata" style="width:100%;height:100%;border-radius:12px;background:#000;" src="{{ $record['src'] }}"></video>
                                 </div>
                             @elseif ($rawRecordUrl !== '')
                                 <div class="sn-video-external-box">

@@ -26,6 +26,8 @@
         group: 'post_practice',
         groupLabel: 'Sau buổi học',
         targetTitle: '',
+        sectionKey: null,
+        closeAfterSave: false,
         archived: false,
         allowAll: true,
         showPoints: false,
@@ -2029,6 +2031,7 @@
                 body: JSON.stringify({
                     question_id: state.questionId,
                     group: state.group,
+                    section_key: state.sectionKey || undefined,
                     figma_code: state.figmaCode,
                     points: state.showPoints ? state.points : null,
                     data: state.data,
@@ -2047,8 +2050,12 @@
             state.questions = json.questions || [];
             showToast('success', json.message || 'Đã lưu câu hỏi.');
             syncHostPageAfterMutation(state.questions, json.group_counts || null);
-            state.stage = 'list';
-            renderDrawer();
+            if (state.closeAfterSave) {
+                closeDrawer();
+            } else {
+                state.stage = 'list';
+                renderDrawer();
+            }
         } catch {
             state.saving = false;
             showToast('error', 'Lỗi kết nối khi lưu câu hỏi.');
@@ -2261,6 +2268,8 @@
         state.group = opts.group || state.inlineMeta?.group || 'post_practice';
         state.groupLabel = opts.groupLabel || state.inlineMeta?.groupLabel || 'Sau buổi học';
         state.targetTitle = opts.targetTitle ?? state.inlineMeta?.targetTitle ?? '';
+        state.sectionKey = opts.sectionKey ?? null;
+        state.closeAfterSave = Boolean(opts.closeAfterSave ?? false);
         state.archived = Boolean(opts.archived ?? state.inlineMeta?.archived ?? false);
         state.allowAll = opts.allowAll !== undefined ? Boolean(opts.allowAll) : state.group !== 'quiz';
         state.showPoints = Boolean(opts.showPoints ?? (state.scope === 'assessment'));
