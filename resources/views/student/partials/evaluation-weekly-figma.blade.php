@@ -85,9 +85,6 @@
     }
 
     $hasComment = $hasEvalForWeek && $evaluation !== null && $evaluation->hasComment();
-    $attendanceItems = $attendanceReport['items'] ?? [];
-    $attendanceTotal = (int) ($attendanceReport['total'] ?? 0);
-    $attendanceAttended = (int) ($attendanceReport['attended'] ?? 0);
 @endphp
 
 <div class="sn-eval-weekly">
@@ -269,47 +266,5 @@
                 </div>
             @endif
         </article>
-    @endif
-
-    {{-- Điểm danh tuần (giữ trọn chức năng hiện có, đồng bộ giao diện Sunny) --}}
-    @if ($attendanceTotal > 0)
-        <section class="sn-eval-attendance-card" aria-label="Điểm danh tuần">
-            <div class="sn-eval-card-top">
-                <h3 class="sn-eval-sub-heading">Điểm danh tuần</h3>
-                <span class="sn-eval-attendance-count">{{ $attendanceAttended }}/{{ $attendanceTotal }} buổi có mặt</span>
-            </div>
-
-            <ul class="sn-eval-attendance-list">
-                @foreach ($attendanceItems as $item)
-                    @php
-                        $sess = $item['session'] ?? [];
-                        $sTitle = trim((string) ($sess['title'] ?? 'Buổi học'));
-                        $sDate = trim((string) ($sess['session_date'] ?? ''));
-                        $sStart = substr((string) ($sess['start_time'] ?? ''), 0, 5);
-                        $sStatus = (string) ($item['status_label'] ?? '');
-                        $sJoined = $item['joined_at'] ?? null;
-                        $tone = match ($sStatus) {
-                            'Có mặt' => 'present',
-                            'Chưa diễn ra' => 'upcoming',
-                            default => 'absent',
-                        };
-                    @endphp
-                    <li class="sn-eval-attendance-row">
-                        <div class="sn-eval-attendance-copy">
-                            <strong>{{ $sTitle }}</strong>
-                            <span>
-                                {{ $sDate !== '' ? date('d/m/Y', strtotime($sDate)) : '' }}{{ $sStart !== '' ? ' · '.$sStart : '' }}
-                            </span>
-                        </div>
-                        <span class="sn-eval-attendance-pill sn-eval-attendance-pill--{{ $tone }}">
-                            {{ $sStatus }}
-                            @if ($sJoined)
-                                · {{ date('H:i', strtotime((string) $sJoined)) }}
-                            @endif
-                        </span>
-                    </li>
-                @endforeach
-            </ul>
-        </section>
     @endif
 </div>

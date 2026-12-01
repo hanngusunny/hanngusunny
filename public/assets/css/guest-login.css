@@ -282,6 +282,74 @@ body.ga-body {
     box-shadow: 0 0 0 3px rgba(255, 118, 20, 0.14);
 }
 
+/* Trạng thái lỗi chuẩn Figma Global / Forms / Text Field · State=Warning (#36:2906) */
+.sn-login-input-wrap.is-invalid,
+.sn-login-input-wrap.is-invalid:hover,
+.sn-login-input-wrap.is-invalid:focus-within {
+    background: #FDF3F2;
+    border-color: #FA553C;
+    box-shadow: none;
+}
+
+.sn-login-input-wrap.is-invalid .sn-login-field-icon,
+.sn-login-input-wrap.is-invalid:focus-within .sn-login-field-icon {
+    color: #FA553C;
+}
+
+.sn-login-input-wrap.is-invalid .sn-login-input:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 30px #FDF3F2 inset !important;
+}
+
+.sn-login-error {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 21px;
+    color: #FA553C;
+    margin: 0;
+}
+
+.sn-login-error[hidden] {
+    display: none;
+}
+
+/* Nút mắt toggle mật khẩu trên màn Đăng nhập */
+.sn-login-toggle-pw {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    color: #63758D;
+    cursor: pointer;
+    flex-shrink: 0;
+    border-radius: 6px;
+    transition: color 0.15s ease;
+}
+
+.sn-login-toggle-pw:hover {
+    color: #0D99FF;
+}
+
+.sn-login-toggle-pw svg {
+    width: 24px;
+    height: 24px;
+    display: block;
+}
+
+.sn-login-toggle-pw svg[hidden],
+.sn-login-toggle-pw .sn-eye-icon--visible,
+.sn-login-toggle-pw.is-revealed .sn-eye-icon--hidden {
+    display: none;
+}
+
+.sn-login-toggle-pw.is-revealed .sn-eye-icon--visible {
+    display: block;
+}
+
 .sn-login-field-icon {
     width: 24px;
     height: 24px;

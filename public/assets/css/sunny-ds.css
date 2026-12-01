@@ -516,17 +516,37 @@
 }
 
 .sn-error-text {
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 14px;
+  line-height: 21px;
   color: var(--sn-danger);
-  font-weight: 600;
+  font-weight: 400;
+  margin: 0;
 }
 
 .sn-input--error,
 .sn-select--error,
-.sn-textarea--error {
-  border-color: var(--sn-danger) !important;
+.sn-textarea--error,
+.sn-input--error:hover,
+.sn-input--error:focus,
+.sn-select--error:hover,
+.sn-select--error:focus,
+.sn-textarea--error:hover,
+.sn-textarea--error:focus,
+body.os-body .os-main input.sn-input--error,
+body.os-body .os-main select.sn-select--error,
+body.os-body .os-main textarea.sn-textarea--error,
+body.os-body .os-main input.is-invalid,
+body.os-body .os-main select.is-invalid,
+body.os-body .os-main textarea.is-invalid {
+  border: 2px solid var(--sn-danger) !important;
   background-color: var(--sn-danger-soft) !important;
+  box-shadow: none !important;
+}
+
+.sn-input-wrapper--error .sn-input-icon-left,
+.sn-input-wrapper:has(.sn-input--error) .sn-input-icon-left,
+.sn-input-wrapper:has(.is-invalid) .sn-input-icon-left {
+  color: var(--sn-danger) !important;
 }
 
 /* Toggle Switch (Global / Forms / Toggle) */

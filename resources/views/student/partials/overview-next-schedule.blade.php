@@ -16,7 +16,7 @@
     $hasSession = $session !== [];
     $isLive = $schedulePhase === 'live';
     $isUpcoming = $hasSession && ! $isLive;
-    $preStudyDetailUrl = $scheduleUrl !== null ? $scheduleUrl.'#session-pre-materials' : null;
+    $preStudyUrl = $nextSchedule['preStudyUrl'] ?? $scheduleUrl;
     $showJoinActions = $isLive || ! empty($session['is_joinable']) || ! empty($session['waiting_teacher']);
     $publicCode = (string) ($session['public_code'] ?? $nextSchedule['publicCode'] ?? '');
     $scheduleDate = '';
@@ -115,8 +115,8 @@
                     <i class="fa-solid fa-book-open text-orange-500"></i>
                     <span>Tài liệu chuẩn bị trước buổi học đã sẵn sàng</span>
                 </div>
-                @if ($preStudyDetailUrl !== null)
-                    <a href="{{ $preStudyDetailUrl }}" class="sn-login-link flex items-center gap-1">
+                @if ($preStudyUrl !== null)
+                    <a href="{{ $preStudyUrl }}" class="sn-login-link flex items-center gap-1">
                         <span>Xem chi tiết</span>
                         <i class="fa-solid fa-arrow-right text-xs"></i>
                     </a>
@@ -126,8 +126,8 @@
 
         <!-- Action Bar: Vào lớp học / Ôn tập -->
         <footer class="sn-session-action-bar">
-            @if ($hasPreStudy && $preStudyDetailUrl !== null)
-                <x-sunny.button variant="white" href="{{ $preStudyDetailUrl }}" icon="fa-solid fa-book-open">
+            @if ($preStudyUrl !== null)
+                <x-sunny.button variant="white" href="{{ $preStudyUrl }}" icon="fa-solid fa-book-open">
                     Ôn tập trước buổi
                 </x-sunny.button>
             @endif

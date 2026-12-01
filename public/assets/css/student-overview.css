@@ -2,8 +2,13 @@
    SUNNY STUDENT OVERVIEW / DASHBOARD (Figma Node #710:72681 / #84:4968)
    ========================================================================== */
 
+:root {
+    --app-font: var(--sn-font-sans, 'Nunito', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+}
+
 body.os-body {
     background-color: #EFF5FD;
+    font-family: var(--sn-font-sans, 'Nunito', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
 }
 
 .os-wrap {
@@ -27,6 +32,11 @@ body.os-body {
     flex-direction: column;
     gap: 32px;
     box-sizing: border-box;
+    font-family: var(--sn-font-sans, 'Nunito', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+}
+
+.so-page :where(h1, h2, h3, h4, h5, p, span, strong, small, a, button, input, select, textarea) {
+    font-family: inherit;
 }
 
 /* 1. Homework Reminder Banner (Figma Node #135:1583) */
@@ -154,7 +164,7 @@ body.os-body {
 .sn-next-session-box {
     background: #F4F5F7;
     border-radius: 20px;
-    border: 1px solid #E4E8ED;
+    border: none;
     padding: 24px;
     display: flex;
     flex-direction: column;

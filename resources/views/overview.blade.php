@@ -3,14 +3,13 @@
 @section('title', 'Tổng quan')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/student-overview.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-overview.css') }}?v=5">
 @endpush
 
 @section('content')
 @php
     $levels = $levels ?? [];
     $hasLevels = $levels !== [];
-    $activeLevelId = (int) ($nextSchedule['levelId'] ?? 0);
     $course = $course ?? null;
     $hasPendingHomework = ! empty($hasPendingHomework);
 @endphp
@@ -46,7 +45,7 @@
                 </div>
                 <div class="sn-reminder-action">
                     <x-sunny.button
-                        href="{{ $homeworkUrl ?? route('student.assessments') }}"
+                        href="{{ $homeworkUrl ?? route('dashboard') }}"
                         variant="primary"
                         iconRight="fa-solid fa-arrow-right"
                     >
@@ -88,73 +87,6 @@
         <!-- 3. Nội dung Tab 1: Lịch học sắp tới -->
         <div id="paneSchedule" role="tabpanel" aria-labelledby="tabScheduleBtn" class="space-y-6">
             @include('student.partials.overview-next-schedule', ['nextSchedule' => $nextSchedule ?? []])
-
-            @if ($hasLevels)
-                <div class="pt-4">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-lg font-bold text-slate-800">Các trình độ trong khóa học</h3>
-                        <button type="button" class="text-sm font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1" onclick="document.getElementById('tabLevelsBtn').click();">
-                            <span>Xem toàn bộ</span>
-                            <i class="fa-solid fa-arrow-right text-xs"></i>
-                        </button>
-                    </div>
-
-                    <div class="sn-levels-grid">
-                        @foreach (array_slice($levels, 0, 3) as $level)
-                            @php
-                                $indexLabel = str_pad((string) (int) ($level['display_index'] ?? 1), 2, '0', STR_PAD_LEFT);
-                                $progressPct = min(100, max(0, (int) ($level['progress_pct'] ?? 0)));
-                                $levelId = (int) ($level['id'] ?? 0);
-                                $isActiveLevel = $activeLevelId > 0 && $levelId === $activeLevelId;
-                            @endphp
-                            <a
-                                class="sn-level-card{{ $isActiveLevel ? ' is-active-level' : '' }}"
-                                href="{{ $level['url'] ?? '#' }}"
-                            >
-                                <div class="sn-level-card-head">
-                                    <span class="sn-level-index-badge">{{ $indexLabel }}</span>
-                                    <div class="sn-level-card-title-wrap">
-                                        <h4 class="sn-level-card-title">{{ $level['display_title'] ?? 'Trình độ' }}</h4>
-                                        @if ($isActiveLevel)
-                                            <span class="text-xs font-bold text-blue-600">Đang học</span>
-                                        @endif
-                                    </div>
-                                </div>
-
-                                <div class="sn-level-progress-wrap">
-                                    <div class="sn-level-progress-labels">
-                                        <span>Tiến độ</span>
-                                        <strong>{{ $progressPct }}%</strong>
-                                    </div>
-                                    <div class="sn-level-progress-track">
-                                        <div class="sn-level-progress-fill" style="width: {{ $progressPct }}%"></div>
-                                    </div>
-                                </div>
-
-                                <div class="sn-level-metrics-row">
-                                    <div class="sn-level-metric-item">
-                                        <strong>{{ (int) ($level['session_count'] ?? 0) }}</strong>
-                                        <small>Buổi</small>
-                                    </div>
-                                    <div class="sn-level-metric-item">
-                                        <strong>{{ (int) ($level['attended_count'] ?? 0) }}</strong>
-                                        <small>Điểm danh</small>
-                                    </div>
-                                    <div class="sn-level-metric-item">
-                                        <strong>{{ (int) ($level['completed_exercises_count'] ?? 0) }}</strong>
-                                        <small>Bài tập</small>
-                                    </div>
-                                </div>
-
-                                <div class="sn-level-card-foot">
-                                    <span>Vào học trình độ này</span>
-                                    <i class="fa-solid fa-arrow-right"></i>
-                                </div>
-                            </a>
-                        @endforeach
-                    </div>
-                </div>
-            @endif
         </div>
 
         <!-- 4. Nội dung Tab 2: Danh sách cấp độ đầy đủ (Figma Node #488:26450 / #488:26455) -->

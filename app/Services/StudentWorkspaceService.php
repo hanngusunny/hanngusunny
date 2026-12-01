@@ -258,6 +258,177 @@ class StudentWorkspaceService
     }
 
     /**
+     * Find the first viewable session + tab with an incomplete task across the given sessions
+     * using batched queries (no N+1).
+     *
+     * Priority per session: pre -> post (if ended) -> knowledge review (if ended).
+     *
+     * @param  list<array<string, mixed>>  $sessions
+     * @return array{session: array<string, mixed>, level_id: int, public_code: string, tab: string}|null
+     */
+    public function findFirstIncompleteTask(int $courseId, int $userId, array $sessions): ?array
+    {
+        if ($courseId <= 0 || $userId <= 0 || $sessions === []) {
+            return null;
+        }
+
+        $viewableSessions = array_values(array_filter(
+            $sessions,
+            static fn (array $row): bool => ! empty($row['is_viewable'])
+                && (string) ($row['phase'] ?? '') !== 'cancelled'
+                && (int) ($row['id'] ?? 0) > 0
+                && trim((string) ($row['public_code'] ?? '')) !== ''
+        ));
+
+        if ($viewableSessions === []) {
+            return null;
+        }
+
+        $sessionIds = array_values(array_unique(array_map(
+            static fn (array $row): int => (int) $row['id'],
+            $viewableSessions
+        )));
+
+        $questionsBySessionGroup = [];
+        $allSessionQuestions = CourseSessionQuestion::query()
+            ->whereIn('course_session_id', $sessionIds)
+            ->whereIn('question_group', ['pre', 'post_practice'])
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($allSessionQuestions as $question) {
+            $sId = (int) $question->course_session_id;
+            $grp = (string) $question->question_group;
+            $questionsBySessionGroup[$sId][$grp][] = $question;
+        }
+
+        $submittedSessionQMap = CourseSessionQuizAnswer::query()
+            ->where('user_id', $userId)
+            ->whereIn('course_session_id', $sessionIds)
+            ->pluck('question_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->flip()
+            ->all();
+
+        $programKrIds = [];
+        foreach ($viewableSessions as $row) {
+            if ((string) ($row['phase'] ?? '') !== 'ended') {
+                continue;
+            }
+            $krId = (int) ($row['program_knowledge_review_id'] ?? 0);
+            if ($krId > 0) {
+                $programKrIds[] = $krId;
+            }
+        }
+        $programKrIds = array_values(array_unique($programKrIds));
+
+        $courseKrByProgramId = [];
+        $krQuestionsByReviewId = [];
+        $submittedKrQMap = [];
+
+        if ($programKrIds !== []) {
+            $courseReviews = CourseKnowledgeReview::query()
+                ->where('course_id', $courseId)
+                ->whereIn('program_knowledge_review_id', $programKrIds)
+                ->get();
+
+            $courseKrIds = [];
+            foreach ($courseReviews as $kr) {
+                $courseKrByProgramId[(int) $kr->program_knowledge_review_id] = (int) $kr->id;
+                $courseKrIds[] = (int) $kr->id;
+            }
+
+            if ($courseKrIds !== []) {
+                $krQuestions = CourseKnowledgeReviewQuestion::query()
+                    ->whereIn('course_knowledge_review_id', $courseKrIds)
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->get();
+
+                foreach ($krQuestions as $krQ) {
+                    $krQuestionsByReviewId[(int) $krQ->course_knowledge_review_id][] = $krQ;
+                }
+
+                $submittedKrQMap = CourseKnowledgeReviewAnswer::query()
+                    ->where('user_id', $userId)
+                    ->whereIn('course_knowledge_review_id', $courseKrIds)
+                    ->pluck('question_id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->flip()
+                    ->all();
+            }
+        }
+
+        foreach ($viewableSessions as $row) {
+            $sessionId = (int) $row['id'];
+            $levelId = (int) ($row['level_id'] ?? 0);
+            $publicCode = (string) $row['public_code'];
+            $phase = (string) ($row['phase'] ?? 'upcoming');
+
+            $preReady = $this->grader->readyQuestions(collect($questionsBySessionGroup[$sessionId]['pre'] ?? []));
+            if ($this->hasUnansweredReadyQuestion($preReady, $submittedSessionQMap)) {
+                return [
+                    'session' => $row,
+                    'level_id' => $levelId,
+                    'public_code' => $publicCode,
+                    'tab' => StudentCourseNavService::TAB_PRE,
+                ];
+            }
+
+            if ($phase !== 'ended') {
+                continue;
+            }
+
+            $postReady = $this->grader->readyQuestions(collect($questionsBySessionGroup[$sessionId]['post_practice'] ?? []));
+            if ($this->hasUnansweredReadyQuestion($postReady, $submittedSessionQMap)) {
+                return [
+                    'session' => $row,
+                    'level_id' => $levelId,
+                    'public_code' => $publicCode,
+                    'tab' => StudentCourseNavService::TAB_POST,
+                ];
+            }
+
+            $programKrId = (int) ($row['program_knowledge_review_id'] ?? 0);
+            $courseKrId = $programKrId > 0 ? ($courseKrByProgramId[$programKrId] ?? 0) : 0;
+            if ($courseKrId > 0) {
+                $krReady = $this->grader->readyQuestions(collect($krQuestionsByReviewId[$courseKrId] ?? []));
+                if ($this->hasUnansweredReadyQuestion($krReady, $submittedKrQMap)) {
+                    return [
+                        'session' => $row,
+                        'level_id' => $levelId,
+                        'public_code' => $publicCode,
+                        'tab' => StudentCourseNavService::TAB_KNOWLEDGE_REVIEW,
+                    ];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $readyQuestions
+     * @param  array<int, int|bool>  $submittedMap
+     */
+    private function hasUnansweredReadyQuestion(array $readyQuestions, array $submittedMap): bool
+    {
+        if ($readyQuestions === []) {
+            return false;
+        }
+
+        foreach ($readyQuestions as $question) {
+            $qId = (int) ($question['id'] ?? 0);
+            if ($qId > 0 && ! isset($submittedMap[$qId])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param  array<string, mixed>|null  $sessionDetail
      */
     private function defaultTabFromSessionDetail(?array $sessionDetail): string
@@ -267,10 +438,32 @@ class StudentWorkspaceService
         }
 
         $phase = (string) ($sessionDetail['session']['phase'] ?? 'upcoming');
+        $preQuestions = is_array($sessionDetail['preQuestions'] ?? null) ? $sessionDetail['preQuestions'] : [];
+        $preSubmitted = ! empty($sessionDetail['preSubmitted']);
 
-        return $phase === 'ended'
-            ? StudentCourseNavService::TAB_POST
-            : StudentCourseNavService::TAB_PRE;
+        if ($preQuestions !== [] && ! $preSubmitted) {
+            return StudentCourseNavService::TAB_PRE;
+        }
+
+        if ($phase === 'ended') {
+            $quizQuestions = is_array($sessionDetail['quizQuestions'] ?? null) ? $sessionDetail['quizQuestions'] : [];
+            $quizSubmitted = ! empty($sessionDetail['quizSubmitted']);
+
+            if ($quizQuestions !== [] && ! $quizSubmitted) {
+                return StudentCourseNavService::TAB_POST;
+            }
+
+            $krQuestions = is_array($sessionDetail['knowledgeReviewQuestions'] ?? null) ? $sessionDetail['knowledgeReviewQuestions'] : [];
+            $krSubmitted = ! empty($sessionDetail['knowledgeReviewSubmitted']);
+
+            if ($krQuestions !== [] && ! $krSubmitted) {
+                return StudentCourseNavService::TAB_KNOWLEDGE_REVIEW;
+            }
+
+            return StudentCourseNavService::TAB_POST;
+        }
+
+        return StudentCourseNavService::TAB_PRE;
     }
 
     /**

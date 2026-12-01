@@ -46,6 +46,31 @@ class StudentCoursePageService
         }
 
         if ($requestedLevelId <= 0) {
+            $hasExplicitBuoi = $requestedBuoi !== null && trim($requestedBuoi) !== '';
+            $hasExplicitTab = is_string($tabParam) && trim($tabParam) !== '';
+
+            if (! $hasExplicitBuoi && ! $hasExplicitTab) {
+                $allSessions = $this->catalog->forStudentCourse((int) $page['course']->id, $userId);
+                $firstIncomplete = $this->workspace->findFirstIncompleteTask(
+                    (int) $page['course']->id,
+                    $userId,
+                    $allSessions
+                );
+
+                if ($firstIncomplete !== null) {
+                    $targetLevelId = $firstIncomplete['level_id'] > 0
+                        ? $firstIncomplete['level_id']
+                        : $page['activeLevelId'];
+                    $this->nav->rememberActiveContext((int) $page['course']->id, $targetLevelId);
+
+                    return redirect()->to($this->nav->dashboardSessionUrl(
+                        $targetLevelId,
+                        $firstIncomplete['public_code'],
+                        $firstIncomplete['tab']
+                    ));
+                }
+            }
+
             return redirect()->route('dashboard', ['trinh-do' => $page['activeLevelId']]);
         }
 
@@ -56,20 +81,27 @@ class StudentCoursePageService
             && ($workspace['selectedPublicCode'] ?? null) !== null
             && $workspace['selectedPublicCode'] !== ''
         ) {
-            $redirectTab = is_string($tabParam) && trim($tabParam) !== ''
-                ? trim($tabParam)
-                : StudentCourseNavService::TAB_PRE;
+            $hasExplicitTab = is_string($tabParam) && trim($tabParam) !== '';
 
-            if (! is_string($tabParam) || trim($tabParam) === '') {
-                foreach ($workspace['sessions'] as $row) {
-                    if ((string) ($row['public_code'] ?? '') !== (string) $workspace['selectedPublicCode']) {
-                        continue;
-                    }
+            if (! $hasExplicitTab) {
+                $firstIncompleteInLevel = $this->workspace->findFirstIncompleteTask(
+                    (int) $page['course']->id,
+                    $userId,
+                    $workspace['sessions']
+                );
 
-                    $redirectTab = $this->nav->defaultTabForSession($row);
-                    break;
+                if ($firstIncompleteInLevel !== null) {
+                    return redirect()->to($this->nav->dashboardSessionUrl(
+                        $page['activeLevelId'],
+                        $firstIncompleteInLevel['public_code'],
+                        $firstIncompleteInLevel['tab']
+                    ));
                 }
             }
+
+            $redirectTab = $hasExplicitTab
+                ? trim($tabParam)
+                : (string) ($workspace['contentTab'] ?? StudentCourseNavService::TAB_PRE);
 
             return redirect()->to($this->nav->dashboardSessionUrl(
                 $page['activeLevelId'],

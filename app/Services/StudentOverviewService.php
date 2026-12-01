@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Course;
 use App\Models\CourseMember;
+use App\Models\CourseSessionQuestion;
 use App\Models\CourseSessionQuizAnswer;
 use App\Models\StudyProgramLevel;
 use App\Support\HtmlContent;
@@ -18,6 +19,7 @@ class StudentOverviewService
     public function __construct(
         private StudentSessionCatalogService $catalog,
         private StudentCourseNavService $nav,
+        private StudentWorkspaceService $workspace,
     ) {
     }
 
@@ -51,7 +53,7 @@ class StudentOverviewService
                 'nextSchedule' => $this->emptyNextSchedule(),
                 'hasPendingHomework' => false,
                 'pendingHomeworkCount' => 0,
-                'homeworkUrl' => route('student.assessments'),
+                'homeworkUrl' => route('dashboard'),
             ];
 
             return self::$buildCache[$userId] = $data;
@@ -61,15 +63,29 @@ class StudentOverviewService
         $levelsData = $this->levelCards($course, $sessions, $userId);
         $totalSessions = array_sum(array_column($levelsData, 'session_count'));
         $completedExercises = array_sum(array_column($levelsData, 'completed_exercises_count'));
-        $hasPendingHomework = $totalSessions > $completedExercises;
+        $firstIncomplete = $this->workspace->findFirstIncompleteTask((int) $course->id, $userId, $sessions);
+        $hasPendingHomework = $firstIncomplete !== null || ($totalSessions > $completedExercises);
+
+        if ($firstIncomplete !== null) {
+            $targetLevelId = $firstIncomplete['level_id'] > 0
+                ? $firstIncomplete['level_id']
+                : $this->nav->resolveActiveLevelId($userId);
+            $homeworkUrl = $this->nav->dashboardSessionUrl(
+                $targetLevelId,
+                $firstIncomplete['public_code'],
+                $firstIncomplete['tab']
+            );
+        } else {
+            $homeworkUrl = $this->nav->dashboardUrlForStudent($userId);
+        }
 
         $data = [
             'course' => $course,
             'levels' => $levelsData,
             'nextSchedule' => $this->nextSchedule($sessions),
             'hasPendingHomework' => $hasPendingHomework,
-            'pendingHomeworkCount' => max(0, $totalSessions - $completedExercises),
-            'homeworkUrl' => route('student.assessments'),
+            'pendingHomeworkCount' => max($firstIncomplete !== null ? 1 : 0, $totalSessions - $completedExercises),
+            'homeworkUrl' => $homeworkUrl,
         ];
 
         return self::$buildCache[$userId] = $data;
@@ -173,6 +189,9 @@ class StudentOverviewService
             $sessionUrl = $publicCode !== ''
                 ? $this->nav->dashboardSessionUrl($levelId, $publicCode, $preTab)
                 : null;
+            $preStudyUrl = $publicCode !== ''
+                ? $this->nav->dashboardSessionUrl($levelId, $publicCode, StudentCourseNavService::TAB_PRE)
+                : null;
             $hasSchedule = ! empty($display['hasSchedule']);
             $timeLabel = trim((string) ($display['timeLabel'] ?? ''));
             $scheduleWhen = '';
@@ -185,7 +204,12 @@ class StudentOverviewService
             }
 
             $materials = (string) ($session['pre_session_materials'] ?? '');
-            $hasPreStudy = HtmlContent::has($materials);
+            $hasPreMaterials = HtmlContent::has($materials);
+            $hasPreQuestions = CourseSessionQuestion::query()
+                ->where('course_session_id', (int) ($session['id'] ?? 0))
+                ->where('question_group', 'pre')
+                ->exists();
+            $hasPreStudy = $hasPreMaterials || $hasPreQuestions;
             $levelTitle = trim((string) ($session['level_title'] ?? ''));
 
             if ($levelTitle === '' && $levelId > 0) {
@@ -196,13 +220,14 @@ class StudentOverviewService
                 'hasSession' => true,
                 'session' => $session,
                 'sessionUrl' => $sessionUrl,
+                'preStudyUrl' => $preStudyUrl,
                 'sessionTitle' => $title,
                 'title' => $title,
                 'scheduleWhen' => $scheduleWhen,
                 'timeLabel' => $timeLabel,
-                'preSessionPreview' => $hasPreStudy ? \Illuminate\Support\Str::limit(HtmlContent::plain($materials), 140) : '',
+                'preSessionPreview' => $hasPreMaterials ? \Illuminate\Support\Str::limit(HtmlContent::plain($materials), 140) : '',
                 'hasPreStudy' => $hasPreStudy,
-                'preSessionHtml' => $hasPreStudy ? HtmlContent::render($materials) : '',
+                'preSessionHtml' => $hasPreMaterials ? HtmlContent::render($materials) : '',
                 'levelTitle' => $levelTitle,
                 'levelId' => $levelId,
                 'levelUrl' => $levelId > 0 ? $this->nav->levelUrl($levelId) : null,
@@ -251,6 +276,7 @@ class StudentOverviewService
             'hasSession' => false,
             'session' => null,
             'sessionUrl' => null,
+            'preStudyUrl' => null,
             'sessionTitle' => '',
             'title' => '',
             'scheduleWhen' => '',

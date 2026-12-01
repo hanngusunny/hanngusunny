@@ -3,12 +3,17 @@
 @section('title', 'Hồ sơ cá nhân')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/profile.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/profile.css') }}?v=3">
 @endpush
 
 @section('content')
 @php
+    $errors = $errors ?? new \Illuminate\Support\ViewErrorBag();
     $avatarUrl = $user?->avatarUrl();
+    $generalErrors = collect($errors->getMessages())
+        ->except(['full_name', 'email', 'phone', 'avatar'])
+        ->flatten()
+        ->all();
 @endphp
 
 <div class="sn-profile-wrapper">
@@ -27,11 +32,11 @@
         </div>
     @endif
 
-    @if (isset($errors) && $errors->any())
+    @if ($generalErrors !== [])
         <div class="sn-profile-alert" role="alert">
             <div class="sn-profile-alert-icon"><i class="fa-solid fa-circle-exclamation"></i></div>
             <div class="sn-profile-alert-content">
-                @foreach ($errors->all() as $error)
+                @foreach ($generalErrors as $error)
                     <p>{{ $error }}</p>
                 @endforeach
             </div>
@@ -46,7 +51,7 @@
         </div>
 
         {{-- Container xám nhạt #F4F5F7 bo góc 20px chứa 2 cột --}}
-        <form method="post" action="{{ route('profile.update') }}" enctype="multipart/form-data" class="sn-profile-container" id="profileForm">
+        <form method="post" action="{{ route('profile.update') }}" enctype="multipart/form-data" class="sn-profile-container" id="profileForm" novalidate>
             @csrf
 
             <div class="sn-profile-grid">
@@ -88,6 +93,9 @@
                                 JPG, PNG · Tối đa 5 MB<br>
                                 Ảnh vuông sẽ hiển thị đẹp nhất.
                             </p>
+                            @error('avatar')
+                                <p class="sn-field-error sn-avatar-error">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 
@@ -116,7 +124,7 @@
                             <div class="sn-field-group">
                                 <label class="sn-field-label" for="full_name">Họ tên <span>*</span></label>
                                 <input
-                                    class="sn-field-input"
+                                    class="sn-field-input{{ $errors->has('full_name') ? ' is-invalid' : '' }}"
                                     type="text"
                                     id="full_name"
                                     name="full_name"
@@ -124,12 +132,15 @@
                                     value="{{ old('full_name', $user?->full_name) }}"
                                     placeholder="Nhập họ và tên"
                                 >
+                                @error('full_name')
+                                    <p class="sn-field-error">{{ $message }}</p>
+                                @enderror
                             </div>
 
                             <div class="sn-field-group">
                                 <label class="sn-field-label" for="email">Email <span>*</span></label>
                                 <input
-                                    class="sn-field-input"
+                                    class="sn-field-input{{ $errors->has('email') ? ' is-invalid' : '' }}"
                                     type="email"
                                     id="email"
                                     name="email"
@@ -137,18 +148,24 @@
                                     value="{{ old('email', $user?->email) }}"
                                     placeholder="Nhập địa chỉ email"
                                 >
+                                @error('email')
+                                    <p class="sn-field-error">{{ $message }}</p>
+                                @enderror
                             </div>
 
                             <div class="sn-field-group">
                                 <label class="sn-field-label" for="phone">Số điện thoại</label>
                                 <input
-                                    class="sn-field-input"
+                                    class="sn-field-input{{ $errors->has('phone') ? ' is-invalid' : '' }}"
                                     type="tel"
                                     id="phone"
                                     name="phone"
                                     value="{{ old('phone', $user?->phone) }}"
                                     placeholder="0912345678"
                                 >
+                                @error('phone')
+                                    <p class="sn-field-error">{{ $message }}</p>
+                                @enderror
                             </div>
 
                             {{-- 3 trường chỉ đọc chuẩn Figma --}}

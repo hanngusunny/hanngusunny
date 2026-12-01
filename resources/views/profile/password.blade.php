@@ -3,12 +3,24 @@
 @section('title', 'Đổi mật khẩu')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/profile.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/profile.css') }}?v=3">
 @endpush
 
 @section('content')
 @php
     $errors = $errors ?? new \Illuminate\Support\ViewErrorBag();
+    $currentPasswordError = $errors->first('current_password');
+    $rawPasswordError = $errors->first('password');
+    $rawConfirmError = $errors->first('password_confirmation');
+    $isConfirmMismatchFromServer = $rawConfirmError !== ''
+        || ($rawPasswordError !== '' && str_contains(mb_strtolower($rawPasswordError, 'UTF-8'), 'không khớp'));
+    $passwordError = ($isConfirmMismatchFromServer && $rawConfirmError === '') ? '' : $rawPasswordError;
+    $confirmError = $rawConfirmError !== '' ? $rawConfirmError : ($isConfirmMismatchFromServer ? $rawPasswordError : '');
+    $generalErrors = collect($errors->getMessages())
+        ->except(['current_password', 'password', 'password_confirmation'])
+        ->flatten()
+        ->all();
+    $startEditing = $errors->any();
 @endphp
 <div class="sn-profile-wrapper">
     {{-- Toast thông báo thành công chuẩn Figma --}}
@@ -26,12 +38,12 @@
         </div>
     @endif
 
-    {{-- Khung lỗi nếu có --}}
-    @if (isset($errors) && $errors->any())
+    {{-- Khung lỗi chung nếu có (ngoài các lỗi đã hiện đỏ trực tiếp dưới từng input) --}}
+    @if ($generalErrors !== [])
         <div class="sn-profile-alert" role="alert">
             <div class="sn-profile-alert-icon"><i class="fa-solid fa-circle-exclamation"></i></div>
             <div class="sn-profile-alert-content">
-                @foreach ($errors->all() as $error)
+                @foreach ($generalErrors as $error)
                     <p>{{ $error }}</p>
                 @endforeach
             </div>
@@ -47,7 +59,14 @@
 
         {{-- Container xám nhạt #F4F5F7 bo góc 20px chứa Card đổi mật khẩu --}}
         <div class="sn-security-container">
-            <form method="post" action="{{ route('profile.password.update') }}" class="sn-password-form-card" id="passwordForm">
+            <form
+                method="post"
+                action="{{ route('profile.password.update') }}"
+                class="sn-password-form-card{{ $startEditing ? '' : ' is-locked' }}"
+                id="passwordForm"
+                data-initial-editing="{{ $startEditing ? '1' : '0' }}"
+                novalidate
+            >
                 @csrf
 
                 <div class="sn-password-form-header">
@@ -55,13 +74,27 @@
                         <h3 class="sn-password-form-title">Thay đổi mật khẩu</h3>
                         <p class="sn-password-form-subtitle">Để bảo vệ tài khoản, hãy chọn mật khẩu khác với mật khẩu hiện tại và không chia sẻ với người khác.</p>
                     </div>
+                    <button
+                        type="button"
+                        class="sn-edit-circle-btn{{ $startEditing ? ' is-active' : '' }}"
+                        id="btnEditPassword"
+                        aria-label="{{ $startEditing ? 'Đóng chỉnh sửa mật khẩu' : 'Chỉnh sửa mật khẩu' }}"
+                        aria-pressed="{{ $startEditing ? 'true' : 'false' }}"
+                        title="Chỉnh sửa mật khẩu"
+                    >
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <path d="M13.26 3.59997L5.04997 12.29C4.73997 12.62 4.43997 13.27 4.37997 13.72L4.00997 16.96C3.87997 18.13 4.71997 18.93 5.87997 18.73L9.09997 18.18C9.54997 18.1 10.18 17.77 10.49 17.43L18.7 8.73997C20.12 7.23997 20.76 5.52997 18.55 3.43997C16.35 1.36997 14.68 2.09997 13.26 3.59997Z" stroke="currentColor" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M11.89 5.05005C12.32 7.81005 14.56 9.92005 17.34 10.2" stroke="currentColor" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M3 22H21" stroke="currentColor" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
                 </div>
 
                 <div class="sn-password-form-body">
                     {{-- 1. Mật khẩu hiện tại --}}
                     <div class="sn-field-group">
                         <label class="sn-field-label" for="current_password">Mật khẩu hiện tại</label>
-                        <div class="sn-input-wrap @error('current_password') is-invalid @enderror">
+                        <div class="sn-input-wrap{{ $currentPasswordError !== '' ? ' is-invalid' : '' }}" id="currentPasswordWrap">
                             <span class="sn-input-icon-left" aria-hidden="true">
                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <path d="M6 10V8C6 4.69 7 2 12 2C17 2 18 4.69 18 8V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -77,6 +110,7 @@
                                 required
                                 autocomplete="current-password"
                                 placeholder="Nhập mật khẩu hiện tại"
+                                @disabled(! $startEditing)
                             >
                             <button class="sn-toggle-pw" type="button" data-toggle-password="current_password" aria-label="Hiện mật khẩu" aria-pressed="false">
                                 <svg class="sn-eye-icon sn-eye-icon--hidden" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -93,15 +127,13 @@
                                 </svg>
                             </button>
                         </div>
-                        @error('current_password')
-                            <p class="sn-field-error">{{ $message }}</p>
-                        @enderror
+                        <p class="sn-field-error" id="currentPasswordError" @if ($currentPasswordError === '') hidden @endif>{{ $currentPasswordError }}</p>
                     </div>
 
                     {{-- 2. Mật khẩu mới --}}
                     <div class="sn-field-group">
                         <label class="sn-field-label" for="password">Mật khẩu mới</label>
-                        <div class="sn-input-wrap @error('password') is-invalid @enderror">
+                        <div class="sn-input-wrap{{ $passwordError !== '' ? ' is-invalid' : '' }}" id="newPasswordWrap">
                             <span class="sn-input-icon-left" aria-hidden="true">
                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <path d="M6 10V8C6 4.69 7 2 12 2C17 2 18 4.69 18 8V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -118,6 +150,7 @@
                                 minlength="8"
                                 autocomplete="new-password"
                                 placeholder="Nhập mật khẩu mới"
+                                @disabled(! $startEditing)
                             >
                             <button class="sn-toggle-pw" type="button" data-toggle-password="password" aria-label="Hiện mật khẩu" aria-pressed="false">
                                 <svg class="sn-eye-icon sn-eye-icon--hidden" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -134,12 +167,10 @@
                                 </svg>
                             </button>
                         </div>
-                        @error('password')
-                            <p class="sn-field-error">{{ $message }}</p>
-                        @enderror
+                        <p class="sn-field-error" id="newPasswordError" @if ($passwordError === '') hidden @endif>{{ $passwordError }}</p>
 
                         {{-- Cụm 4 tiêu chí bảo mật sống động chuẩn Figma Node #406:26819 --}}
-                        <div class="sn-password-rules" id="passwordRules" aria-live="polite">
+                        <div class="sn-password-rules" id="passwordRules" aria-live="polite" @if (! $startEditing) hidden @endif>
                             <div class="sn-rule-item" data-rule="length">
                                 <i class="fa-solid fa-circle-check sn-rule-icon"></i>
                                 <span class="sn-rule-text">Ít nhất 8 ký tự</span>
@@ -162,7 +193,7 @@
                     {{-- 3. Xác nhận mật khẩu mới --}}
                     <div class="sn-field-group">
                         <label class="sn-field-label" for="password_confirmation">Xác nhận mật khẩu mới</label>
-                        <div class="sn-input-wrap" id="confirmInputWrap">
+                        <div class="sn-input-wrap{{ $confirmError !== '' ? ' is-invalid' : '' }}" id="confirmInputWrap">
                             <span class="sn-input-icon-left" aria-hidden="true">
                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <path d="M6 10V8C6 4.69 7 2 12 2C17 2 18 4.69 18 8V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -179,6 +210,7 @@
                                 minlength="8"
                                 autocomplete="new-password"
                                 placeholder="Nhập lại mật khẩu mới"
+                                @disabled(! $startEditing)
                             >
                             <button class="sn-toggle-pw" type="button" data-toggle-password="password_confirmation" aria-label="Hiện mật khẩu" aria-pressed="false">
                                 <svg class="sn-eye-icon sn-eye-icon--hidden" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -195,17 +227,23 @@
                                 </svg>
                             </button>
                         </div>
-                        <p class="sn-field-error" id="confirmMismatchError" hidden>Mật khẩu xác nhận không khớp với mật khẩu mới.</p>
+                        <p class="sn-field-error" id="confirmMismatchError" @if ($confirmError === '') hidden @endif>{{ $confirmError !== '' ? $confirmError : 'Mật khẩu xác nhận không khớp với mật khẩu mới.' }}</p>
                         <p class="sn-field-match" id="confirmMatchSuccess" hidden>
                             <i class="fa-solid fa-circle-check"></i> Mật khẩu xác nhận khớp
                         </p>
                     </div>
 
+                    {{-- Trạng thái đang cập nhật chuẩn Figma (#406:26757) --}}
+                    <div class="sn-password-submitting" id="passwordSubmittingHint" role="status" aria-live="polite" hidden>
+                        <span class="sn-password-spinner" aria-hidden="true"></span>
+                        <span>Đang cập nhật mật khẩu, vui lòng chờ...</span>
+                    </div>
+
                     {{-- Thao tác bảo mật: Nút Hủy và Nút Cập nhật mật khẩu --}}
-                    <div class="sn-password-actions">
-                        <a href="{{ route('profile.show') }}" class="sn-btn-cancel">
+                    <div class="sn-password-actions" id="passwordActions" @if (! $startEditing) hidden @endif>
+                        <button type="button" class="sn-btn-cancel" id="btnCancelPassword">
                             Hủy
-                        </a>
+                        </button>
                         <button type="submit" class="sn-btn-submit-password" id="btnSubmitPassword">
                             Cập nhật mật khẩu
                         </button>
@@ -228,5 +266,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/profile-password.js') }}?v=2"></script>
+    <script src="{{ asset('assets/js/profile-password.js') }}?v=3"></script>
 @endpush
