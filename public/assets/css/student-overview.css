@@ -45,7 +45,11 @@ body.os-body {
     border: 1.5px solid #FFD2B1;
     border-radius: 16px;
     box-shadow: 0px 4px 0px 0px #E95308;
-    padding: 16px 24px;
+    padding: 18px 24px;
+    margin-top: 16px;
+    min-height: 96px;
+    position: relative;
+    overflow: visible;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -58,23 +62,31 @@ body.os-body {
     display: flex;
     align-items: center;
     gap: 20px;
+    min-width: 0;
 }
 
 .sn-reminder-mascot-box {
-    width: 130px;
-    height: 78px;
+    width: 236px;
+    height: 60px;
+    position: relative;
     flex-shrink: 0;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
     overflow: visible;
 }
 
 .sn-reminder-mascot-img {
-    max-width: 140px;
-    max-height: 85px;
+    position: absolute;
+    left: -6px;
+    bottom: -26px;
+    width: 248px;
+    max-width: none;
+    max-height: none;
+    height: auto;
     object-fit: contain;
-    filter: drop-shadow(0 4px 10px rgba(233, 83, 8, 0.15));
+    pointer-events: none;
+    filter: drop-shadow(0 4px 10px rgba(233, 83, 8, 0.14));
 }
 
 .sn-reminder-text {
@@ -83,9 +95,10 @@ body.os-body {
     gap: 4px;
 }
 
+.os-main.is-pad .so-page .sn-reminder-title,
 .sn-reminder-title {
-    font-size: 17px;
-    font-weight: 800;
+    font-size: 18px;
+    font-weight: 700;
     color: #313B47;
     margin: 0;
     line-height: 1.35;
@@ -114,6 +127,7 @@ body.os-body {
     text-align: center;
 }
 
+.os-main.is-pad .so-page .sn-overview-title,
 .sn-overview-title {
     font-size: 24px;
     font-weight: 800;
@@ -201,17 +215,38 @@ body.os-body {
 .sn-session-status-badge {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     padding: 6px 14px;
     border-radius: 9999px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.sn-session-status-badge .sn-status-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    display: block;
 }
 
 .sn-session-status-badge.is-live {
     background: #FCE9E9;
     color: #E01F1F;
     border: 1.5px solid #E01F1F;
+}
+
+.sn-session-status-badge.is-countdown {
+    background: #FFF9E6;
+    color: #F5A623;
+    border: 1.5px solid #F5A623;
+}
+
+.sn-session-status-badge.is-ended {
+    background: #E8FAF0;
+    color: #10B266;
+    border: 1.5px solid #10B266;
 }
 
 .sn-session-status-badge.is-upcoming {
@@ -320,15 +355,21 @@ body.os-body {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    max-width: 280px;
+    max-width: 320px;
 }
 
+.os-main.is-pad .so-page .sn-session-ready-title,
 .sn-session-ready-title {
-    font-size: 18px;
-    font-weight: 800;
+    font-size: 20px;
+    font-weight: 700;
     color: #313B47;
     line-height: 1.35;
     margin: 0;
+}
+
+.sn-session-ready-highlight {
+    color: #0D99FF;
+    font-weight: 700;
 }
 
 .sn-session-ready-desc {
@@ -405,12 +446,22 @@ body.os-body {
     margin: 4px 0 0;
 }
 
+.os-main.is-pad .so-page .sn-session-headline .sn-session-headline-title,
+.os-main.is-pad .so-page .sn-session-headline h3,
 .sn-session-headline h3 {
     font-size: 20px;
-    font-weight: 800;
+    font-weight: 700;
     color: #171C22;
     margin: 0;
-    line-height: 1.4;
+    line-height: 1.45;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.sn-session-headline-prefix,
+.sn-session-headline-topic {
+    display: block;
 }
 
 .sn-session-headline p {
@@ -626,6 +677,10 @@ body.os-body {
     box-shadow: 0px 6px 0px 0px rgba(204, 212, 220, 1);
 }
 
+.sn-course-card.is-locked:hover {
+    box-shadow: 0px 4px 0px 0px rgba(228, 232, 237, 1);
+}
+
 .sn-course-card-thumb-wrap {
     width: 222px;
     height: 182px;
@@ -638,11 +693,20 @@ body.os-body {
     justify-content: center;
 }
 
+.sn-course-card.is-locked .sn-course-card-thumb-wrap {
+    background-color: #F4F5F7;
+}
+
 .sn-course-card-thumb {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
+}
+
+.sn-course-card.is-locked .sn-course-card-thumb {
+    filter: grayscale(100%) contrast(0.95) brightness(1.03);
+    opacity: 0.88;
 }
 
 .sn-course-card-body {
@@ -668,6 +732,7 @@ body.os-body {
     gap: 16px;
 }
 
+.os-main.is-pad .so-page .sn-course-card-title,
 .sn-course-card-title {
     font-family: var(--sn-font-sans, 'Nunito', sans-serif);
     font-size: 24px;
@@ -731,6 +796,11 @@ body.os-body {
 .sn-course-card-stat-icon.is-locked {
     background-color: #F4F5F7;
     color: #8092A8;
+}
+
+.sn-course-card-stat-icon.is-locked img {
+    filter: grayscale(100%) contrast(0.75) brightness(1.15);
+    opacity: 0.72;
 }
 
 .sn-course-card-stat-text {
@@ -817,6 +887,26 @@ body.os-body {
         flex-direction: column;
         align-items: flex-start;
         padding: 16px;
+        margin-top: 8px;
+        min-height: auto;
+    }
+
+    .sn-reminder-content {
+        width: 100%;
+        gap: 14px;
+    }
+
+    .sn-reminder-mascot-box {
+        width: 136px;
+        height: 76px;
+        align-items: center;
+    }
+
+    .sn-reminder-mascot-img {
+        position: static;
+        width: 136px;
+        max-width: 100%;
+        height: auto;
     }
 
     .sn-reminder-action {

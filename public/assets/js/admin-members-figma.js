@@ -35,8 +35,13 @@
     }
 
     function showToast(type, message) {
+        if (!message) return;
+        if (window.TemplateUI && typeof window.TemplateUI.toast === 'function') {
+            window.TemplateUI.toast(type === 'error' ? 'error' : (type || 'success'), message);
+            return;
+        }
         const root = document.getElementById('mb-toast-root');
-        if (!root || !message) return;
+        if (!root) return;
 
         const el = document.createElement('div');
         el.className = 'mb-toast' + (type === 'error' ? ' mb-toast--error' : '');

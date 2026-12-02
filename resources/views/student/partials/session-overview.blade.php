@@ -39,14 +39,5 @@
                 <small>{{ (int) $sessionDetail['quizResult']['score'] }}% · {{ (int) $sessionDetail['quizResult']['correct'] }}/{{ (int) $sessionDetail['quizResult']['total'] }} câu</small>
             @endif
         </article>
-        <article class="sn-overview-stat-card">
-            <span>Ôn tập kiến thức</span>
-            <strong>{{ ! empty($sessionDetail['knowledgeReviewSubmitted']) ? 'Đã nộp' : 'Chưa nộp' }}</strong>
-            @if (! empty($sessionDetail['knowledgeReviewSubmitted']) && ($sessionDetail['knowledgeReviewResult'] ?? null))
-                <small>{{ (int) $sessionDetail['knowledgeReviewResult']['score'] }}% · {{ (int) $sessionDetail['knowledgeReviewResult']['correct'] }}/{{ (int) $sessionDetail['knowledgeReviewResult']['total'] }} câu</small>
-            @endif
-        </article>
     </div>
-
-    @include('student.partials.join-room', ['session' => $session, 'publicCode' => $publicCode])
 </section>

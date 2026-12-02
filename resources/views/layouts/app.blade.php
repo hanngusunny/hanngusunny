@@ -30,7 +30,7 @@
     <link rel="stylesheet" href="{{ asset('assets/css/office-page.css') }}?v=7">
     <link rel="stylesheet" href="{{ asset('assets/css/notifications.css') }}?v=1">
     <link rel="stylesheet" href="{{ asset('assets/css/dashboard.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/css/sunny-ds.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('assets/css/sunny-ds.css') }}?v=2">
     @stack('styles')
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
@@ -184,6 +184,8 @@
                 </div>
             </div>
 
+            <div id="toast-root" class="sn-topbar-toast-slot" aria-live="polite" aria-atomic="true"></div>
+
             <div class="os-tools sn-topbar-tools">
                 @if ($authUser && ! $authUser->isGuest())
                     @include('partials.notifications-bell')
@@ -231,7 +233,6 @@
         </main>
     </div>
 
-    <div id="toast-root" class="pointer-events-none fixed top-5 right-5 z-[90] flex w-[min(92vw,380px)] flex-col gap-3"></div>
     <div id="drawer" class="fixed inset-0 z-[80] hidden">
         <div id="drawer-backdrop" class="absolute inset-0 z-0 bg-slate-900/40"></div>
         <aside id="drawer-panel" class="absolute inset-y-0 right-0 z-10 flex w-full max-w-md translate-x-full flex-col overflow-hidden bg-white shadow-2xl transition-transform duration-200">
@@ -253,7 +254,7 @@
     @yield('drawer')
 
     <script src="{{ asset('assets/js/form-validation-vi.js') }}"></script>
-    <script src="{{ asset('assets/js/template-ui.js') }}"></script>
+    <script src="{{ asset('assets/js/template-ui.js') }}?v=2"></script>
     @auth
         <script>
             window.ACTIVITY_PULSE_URL = @json(route('activity.pulse'));

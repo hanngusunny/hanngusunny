@@ -291,7 +291,12 @@
   let pendingConfirmAction = null;
 
   const showToast = (msg, isError = false) => {
-    if (!toastEl || !toastMsgEl || !msg) return;
+    if (!msg) return;
+    if (window.TemplateUI && typeof window.TemplateUI.toast === "function") {
+      window.TemplateUI.toast(isError ? "error" : "success", msg);
+      return;
+    }
+    if (!toastEl || !toastMsgEl) return;
     toastMsgEl.textContent = msg;
     toastEl.classList.toggle("is-error", Boolean(isError));
     toastEl.hidden = false;

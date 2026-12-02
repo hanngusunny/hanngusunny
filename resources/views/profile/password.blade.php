@@ -2,8 +2,8 @@
 
 @section('title', 'Đổi mật khẩu')
 
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/profile.css') }}?v=3">
+@push('styles-late')
+    <link rel="stylesheet" href="{{ asset('assets/css/profile.css') }}?v=5">
 @endpush
 
 @section('content')
@@ -23,21 +23,6 @@
     $startEditing = $errors->any();
 @endphp
 <div class="sn-profile-wrapper">
-    {{-- Toast thông báo thành công chuẩn Figma --}}
-    @if (session('success'))
-        <div class="sn-profile-toast" role="alert" id="passwordToast">
-            <div class="sn-profile-toast-icon">
-                <i class="fa-solid fa-circle-check"></i>
-            </div>
-            <div class="sn-profile-toast-text">
-                {{ session('success') }}
-            </div>
-            <button type="button" class="sn-profile-toast-close" onclick="this.closest('.sn-profile-toast').remove()" aria-label="Đóng">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        </div>
-    @endif
-
     {{-- Khung lỗi chung nếu có (ngoài các lỗi đã hiện đỏ trực tiếp dưới từng input) --}}
     @if ($generalErrors !== [])
         <div class="sn-profile-alert" role="alert">

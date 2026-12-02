@@ -160,7 +160,12 @@
        ------------------------------------------------------------------------ */
     const toastEl = $('snPgToast');
     const showToast = (kind, msg) => {
-        if (!toastEl || !msg) return;
+        if (!msg) return;
+        if (window.TemplateUI && typeof window.TemplateUI.toast === 'function') {
+            window.TemplateUI.toast(kind === 'error' ? 'error' : (kind || 'success'), msg);
+            return;
+        }
+        if (!toastEl) return;
         const ico = toastEl.querySelector('[data-pg-toast-ico]');
         const txt = toastEl.querySelector('[data-pg-toast-msg]');
         toastEl.classList.toggle('is-error', kind === 'error');

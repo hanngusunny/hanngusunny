@@ -829,6 +829,7 @@ header.os-top.sn-topbar {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .sn-topbar-avatar-ring {
@@ -912,6 +913,138 @@ header.os-top.sn-topbar {
   display: flex;
   align-items: center;
   gap: 16px;
+  flex-shrink: 0;
+}
+
+/* Global Topbar Toast Slot & Pill (Figma Node #427:44383) */
+.sn-topbar-toast-slot {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 16px 0 28px;
+  pointer-events: none;
+}
+
+.sn-toast {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 300px;
+  max-width: min(100%, 480px);
+  min-height: 46px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1px solid #D1F5DF;
+  background: #E8FAF0;
+  color: #171C22;
+  font-family: var(--sn-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  box-sizing: border-box;
+  cursor: pointer;
+  animation: snTopbarToastIn 0.2s ease-out;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.sn-toast.is-leaving {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.sn-toast-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sn-toast-icon svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.sn-toast-message {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sn-toast--success {
+  background: #E8FAF0;
+  border-color: #D1F5DF;
+}
+
+.sn-toast--success .sn-toast-icon {
+  color: #10B266;
+}
+
+.sn-toast--error {
+  background: #FCE9E9;
+  border-color: #F8C9C9;
+}
+
+.sn-toast--error .sn-toast-icon {
+  color: #E01F1F;
+}
+
+.sn-toast--warning {
+  background: #FFF9E6;
+  border-color: #FCE2A6;
+}
+
+.sn-toast--warning .sn-toast-icon {
+  color: #F5A623;
+}
+
+.sn-toast--info {
+  background: #EFF5FD;
+  border-color: #CFE3FC;
+}
+
+.sn-toast--info .sn-toast-icon {
+  color: #0D99FF;
+}
+
+@keyframes snTopbarToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 900px) {
+  .sn-topbar-toast-slot {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 1600;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .sn-toast {
+    min-width: 0;
+    width: 100%;
+    max-width: 480px;
+    box-shadow: 0 10px 28px rgba(23, 28, 34, 0.14);
+  }
+
+  .sn-toast-message {
+    white-space: normal;
+  }
 }
 
 /* Circle Action Buttons: Notification & Setting */

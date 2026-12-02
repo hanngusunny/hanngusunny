@@ -3,21 +3,53 @@
     $scheduleLabel = trim((string) ($nextSchedule['label'] ?? ''));
     $session = is_array($nextSchedule['session'] ?? null) ? $nextSchedule['session'] : [];
     $schedulePhase = (string) ($nextSchedule['phase'] ?? '');
-    $scheduleUrl = $nextSchedule['sessionUrl'] ?? null;
     $sessionTitle = trim((string) ($nextSchedule['sessionTitle'] ?? ''));
+    $sessionPrefix = trim((string) ($nextSchedule['sessionPrefix'] ?? ''));
+    $sessionTopic = trim((string) ($nextSchedule['sessionTopic'] ?? ''));
+
+    if ($sessionPrefix === '' && $sessionTitle !== '') {
+        if (preg_match('/^(Buổi\s+\d+)\s*(?:[:\-·–]+\s*|\s+)(.+)$/iu', $sessionTitle, $titleMatches) === 1) {
+            $sessionPrefix = trim($titleMatches[1]);
+            $sessionTopic = trim($titleMatches[2]);
+        } else {
+            $sessionPrefix = $sessionTitle;
+            $sessionTopic = '';
+        }
+    }
+
     $scheduleWhen = trim((string) ($nextSchedule['scheduleWhen'] ?? ''));
     $timeLabel = trim((string) ($nextSchedule['timeLabel'] ?? ''));
     $levelTitle = trim((string) ($nextSchedule['levelTitle'] ?? ''));
-    $countdownLabel = trim((string) ($nextSchedule['countdownLabel'] ?? ''));
     $durationLabel = trim((string) ($nextSchedule['durationLabel'] ?? ''));
-    $opensAtLabel = trim((string) ($nextSchedule['opensAtLabel'] ?? ''));
-    $hasSchedule = ! empty($nextSchedule['hasSchedule']);
-    $hasSession = $session !== [];
-    $isLive = $schedulePhase === 'live';
-    $isUpcoming = $hasSession && ! $isLive;
-    $preStudyUrl = $nextSchedule['preStudyUrl'] ?? $scheduleUrl;
-    $showJoinActions = $isLive || ! empty($session['is_joinable']) || ! empty($session['waiting_teacher']);
-    $publicCode = (string) ($session['public_code'] ?? $nextSchedule['publicCode'] ?? '');
+    $hasSession = ! empty($nextSchedule['hasSession']) && $session !== [];
+    $publicCode = trim((string) ($session['public_code'] ?? $nextSchedule['publicCode'] ?? ''));
+
+    $overviewStatus = (string) ($nextSchedule['overviewStatus'] ?? '');
+    if ($overviewStatus === '') {
+        $overviewStatus = match ($schedulePhase) {
+            'live' => 'live',
+            'ended' => 'ended',
+            default => 'countdown',
+        };
+    }
+
+    $overviewStatusLabel = trim((string) ($nextSchedule['overviewStatusLabel'] ?? ''));
+    if ($overviewStatusLabel === '') {
+        $overviewStatusLabel = match ($overviewStatus) {
+            'live' => 'Đang live',
+            'ended' => 'Đã kết thúc',
+            default => 'Chưa lên lịch',
+        };
+    }
+
+    $canJoinClass = array_key_exists('canJoinClass', $nextSchedule)
+        ? ! empty($nextSchedule['canJoinClass'])
+        : ($overviewStatus === 'live' && $publicCode !== '');
+
+    $startTs = $nextSchedule['startTs'] ?? null;
+    $endTs = $nextSchedule['endTs'] ?? null;
+    $serverNowTs = (int) ($nextSchedule['serverNowTs'] ?? time());
+
     $scheduleDate = '';
     $scheduleTime = '';
     if ($scheduleWhen !== '' && str_contains($scheduleWhen, ' · ')) {
@@ -25,12 +57,27 @@
     } else {
         $scheduleDate = $scheduleWhen;
     }
+
+    $ariaLabel = match ($overviewStatus) {
+        'live' => 'Buổi học đang diễn ra',
+        'ended' => 'Buổi học đã kết thúc',
+        default => 'Buổi học sắp tới',
+    };
 @endphp
 
 @if ($scheduleLabel === '')
-@elseif ($isLive || $isUpcoming)
-    <article class="sn-next-session-box" aria-label="{{ $isLive ? 'Buổi học đang diễn ra' : 'Buổi học sắp tới' }}">
-        <!-- Top bar: Trình độ & Trạng thái live/sắp tới -->
+@elseif ($hasSession)
+    <article
+        class="sn-next-session-box"
+        aria-label="{{ $ariaLabel }}"
+        data-sn-schedule-box
+        data-status="{{ $overviewStatus }}"
+        data-can-join="{{ $canJoinClass ? '1' : '0' }}"
+        data-start-ts="{{ $startTs !== null ? (int) $startTs : '' }}"
+        data-end-ts="{{ $endTs !== null ? (int) $endTs : '' }}"
+        data-now-ts="{{ $serverNowTs }}"
+    >
+        {{-- Top bar: Trình độ & 3 trạng thái buổi học --}}
         <header class="sn-session-top-bar">
             <div class="sn-session-badges-left">
                 @if ($levelTitle !== '')
@@ -41,29 +88,47 @@
             </div>
 
             <div>
-                @if ($isLive)
+                @if ($overviewStatus === 'live')
                     <span class="sn-session-status-badge is-live">
-                        <span class="sn-live-pulse-dot" aria-hidden="true"></span>
-                        <span>Đang live</span>
+                        <svg class="sn-status-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="2.2" fill="currentColor"/>
+                            <path d="M8.5 8.5a5 5 0 0 0 0 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M15.5 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M5.7 5.7a9 9 0 0 0 0 12.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M18.3 5.7a9 9 0 0 1 0 12.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                        <span data-sn-status-label>Đang live</span>
+                    </span>
+                @elseif ($overviewStatus === 'ended')
+                    <span class="sn-session-status-badge is-ended">
+                        <svg class="sn-status-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.9"/>
+                            <path d="M8.5 12.3l2.3 2.3 4.8-4.9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span data-sn-status-label>Đã kết thúc</span>
                     </span>
                 @else
-                    <span class="sn-session-status-badge is-upcoming">
-                        <i class="fa-solid fa-calendar-day" aria-hidden="true"></i>
-                        <span>Buổi học sắp tới</span>
+                    <span class="sn-session-status-badge is-countdown">
+                        <svg class="sn-status-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="13" r="7.5" stroke="currentColor" stroke-width="1.9"/>
+                            <path d="M12 9.2V13l2.6 1.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M5.2 4.8L3.4 6.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M18.8 4.8l1.8 1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                        <span data-sn-status-label>{{ $overviewStatusLabel }}</span>
                     </span>
                 @endif
             </div>
         </header>
 
-        <!-- Tiêu đề buổi học -->
+        {{-- Tiêu đề buổi học (2 dòng: Buổi X / Tên bài) --}}
         <div class="sn-session-headline">
-            <h3>{{ $sessionTitle !== '' ? $sessionTitle : $scheduleLabel }}</h3>
-            @if ($isLive || $countdownLabel !== '')
-                <p>
-                    <i class="fa-solid {{ $isLive ? 'fa-tower-broadcast' : 'fa-clock' }} text-orange-500"></i>
-                    <strong>{{ $isLive ? ($countdownLabel !== '' ? $countdownLabel : 'Lớp học đang diễn ra') : $countdownLabel }}</strong>
-                </p>
-            @endif
+            <h3 class="sn-session-headline-title">
+                <span class="sn-session-headline-prefix">{{ $sessionPrefix !== '' ? $sessionPrefix : ($sessionTitle !== '' ? $sessionTitle : $scheduleLabel) }}</span>
+                @if ($sessionTopic !== '')
+                    <span class="sn-session-headline-topic">{{ $sessionTopic }}</span>
+                @endif
+            </h3>
         </div>
 
         <!-- White Cards Grid: Giờ học & Sẵn sàng buổi học (Figma Node #317:12132) -->
@@ -82,7 +147,7 @@
                     @elseif ($timeLabel !== '')
                         <div class="sn-session-time-highlight">{{ $timeLabel }}</div>
                     @else
-                        <div class="sn-session-time-highlight">19:30 – 22:00</div>
+                        <div class="sn-session-time-highlight">Chưa có giờ học</div>
                     @endif
 
                     @if ($scheduleDate !== '')
@@ -98,7 +163,7 @@
             <!-- Card 2: Sẵn sàng buổi học (Figma Node #317:12141) -->
             <div class="sn-session-white-card sn-session-ready-card">
                 <div class="sn-session-ready-content">
-                    <h4 class="sn-session-ready-title">Bạn đã <span class="text-[#0D99FF]">sẵn sàng</span> cho buổi học sắp tới chưa?</h4>
+                    <h4 class="sn-session-ready-title">Bạn đã <span class="sn-session-ready-highlight">sẵn sàng</span> cho buổi học sắp tới chưa?</h4>
                     <p class="sn-session-ready-desc">Ôn lại bài để tự tin hơn nhé!</p>
                 </div>
                 <div class="sn-session-ready-visual">
@@ -107,41 +172,89 @@
             </div>
         </div>
 
-        <!-- Action Bar: Vào lớp học / Ôn tập -->
-        <footer class="sn-session-action-bar">
-            @if ($preStudyUrl !== null)
-                <x-sunny.button variant="white" href="{{ $preStudyUrl }}" icon="fa-solid fa-book-open">
-                    Ôn tập trước buổi
-                </x-sunny.button>
-            @endif
+        {{-- Action Bar: Chỉ render khi Đang live hoặc Còn <= 15 phút --}}
+        @if ($canJoinClass && $publicCode !== '')
+            <footer class="sn-session-action-bar">
+                <form method="post" action="{{ route('student.session.join', $publicCode) }}" class="inline-block m-0">
+                    @csrf
+                    <x-sunny.button variant="secondary" type="submit" iconRight="fa-solid fa-video">
+                        {{ ! empty($session['has_attended']) ? 'Vào lại lớp học' : 'Vào lớp học' }}
+                    </x-sunny.button>
+                </form>
+            </footer>
+        @endif
 
-            @if ($showJoinActions && $publicCode !== '')
-                @if (! empty($session['is_joinable']))
-                    <form method="post" action="{{ route('student.session.join', $publicCode) }}" class="inline-block m-0">
-                        @csrf
-                        <x-sunny.button variant="secondary" type="submit" icon="fa-solid fa-video" iconRight="fa-solid fa-arrow-right">
-                            {{ ! empty($session['has_attended']) ? 'Vào lại lớp học' : 'Vào lớp học' }}
-                        </x-sunny.button>
-                    </form>
-                @endif
-            @elseif ($scheduleUrl)
-                <x-sunny.button variant="secondary" href="{{ $scheduleUrl }}" icon="fa-solid fa-video" iconRight="fa-solid fa-arrow-right">
-                    Vào lớp học
-                </x-sunny.button>
-            @else
-                <x-sunny.button variant="secondary" href="#" icon="fa-solid fa-video" iconRight="fa-solid fa-arrow-right">
-                    Vào lớp học
-                </x-sunny.button>
-            @endif
-        </footer>
-
-        @if (! empty($session['waiting_teacher']))
+        @if ($canJoinClass && ! empty($session['waiting_teacher']))
             <p class="text-xs text-amber-700 bg-amber-50 p-3 rounded-xl border border-amber-200 mt-2 flex items-center gap-2">
                 <i class="fa-solid fa-hourglass-half"></i>
                 <span>Giáo viên chưa vào lớp — bạn vẫn có thể vào phòng trước và chuẩn bị micro, tai nghe.</span>
             </p>
         @endif
     </article>
+
+    @if ($startTs !== null && $endTs !== null && $overviewStatus !== 'ended')
+        <script>
+            (function () {
+                var box = document.querySelector('[data-sn-schedule-box]');
+                if (!box) return;
+
+                var startTs = parseInt(box.getAttribute('data-start-ts') || '', 10);
+                var endTs = parseInt(box.getAttribute('data-end-ts') || '', 10);
+                var serverNow = parseInt(box.getAttribute('data-now-ts') || '', 10);
+                var initialStatus = box.getAttribute('data-status') || '';
+                var initialCanJoin = box.getAttribute('data-can-join') === '1';
+                if (!startTs || !endTs || !serverNow) return;
+
+                var clockOffset = serverNow - Math.floor(Date.now() / 1000);
+                var labelEl = box.querySelector('[data-sn-status-label]');
+                var earlyWindowSec = {{ \App\Services\StudentOverviewService::JOIN_BEFORE_START_MINUTES * 60 }};
+                var reloaded = false;
+
+                function formatCountdown(secLeft) {
+                    if (secLeft <= 0) return 'Còn 1p';
+                    if (secLeft < 3600) {
+                        return 'Còn ' + Math.max(1, Math.ceil(secLeft / 60)) + 'p';
+                    }
+                    if (secLeft < 86400) {
+                        var h = Math.floor(secLeft / 3600);
+                        var m = Math.floor((secLeft % 3600) / 60);
+                        return m > 0 ? ('Còn ' + h + 'h ' + m + 'p') : ('Còn ' + h + 'h');
+                    }
+                    return 'Còn ' + Math.floor(secLeft / 86400) + ' ngày';
+                }
+
+                function tick() {
+                    if (reloaded) return;
+                    var now = Math.floor(Date.now() / 1000) + clockOffset;
+
+                    if (initialStatus === 'live' && now > endTs) {
+                        reloaded = true;
+                        window.location.reload();
+                        return;
+                    }
+
+                    if (initialStatus === 'countdown') {
+                        var secLeft = startTs - now;
+                        if (secLeft <= 0) {
+                            reloaded = true;
+                            window.location.reload();
+                            return;
+                        }
+                        if (!initialCanJoin && secLeft <= earlyWindowSec) {
+                            reloaded = true;
+                            window.location.reload();
+                            return;
+                        }
+                        if (labelEl) {
+                            labelEl.textContent = formatCountdown(secLeft);
+                        }
+                    }
+                }
+
+                window.setInterval(tick, 15000);
+            })();
+        </script>
+    @endif
 @else
     <article class="sn-next-session-box text-center py-10" aria-label="Chưa có lịch học">
         <div class="w-16 h-16 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center text-2xl mx-auto mb-3">

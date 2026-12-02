@@ -141,7 +141,12 @@
         let toastTimer = null;
 
         function showToast(message, isError) {
-            if (!toastEl || !toastMsgEl || !message) return;
+            if (!message) return;
+            if (window.TemplateUI && typeof window.TemplateUI.toast === 'function') {
+                window.TemplateUI.toast(isError ? 'error' : 'success', message);
+                return;
+            }
+            if (!toastEl || !toastMsgEl) return;
             toastMsgEl.textContent = message;
             toastEl.classList.toggle('is-error', !!isError);
             toastEl.hidden = false;

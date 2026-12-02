@@ -84,7 +84,12 @@
     const getTypeMeta = (code) => cfg.types.find((t) => t.code === code) || cfg.types[0];
 
     const showToast = (kind, msg) => {
-        if (!toastEl || !msg) return;
+        if (!msg) return;
+        if (window.TemplateUI && typeof window.TemplateUI.toast === 'function') {
+            window.TemplateUI.toast(kind === 'error' ? 'error' : (kind || 'success'), msg);
+            return;
+        }
+        if (!toastEl) return;
         const ico = toastEl.querySelector('[data-toast-ico]');
         const txt = toastEl.querySelector('[data-toast-msg]');
         toastEl.classList.remove('is-error', 'is-success');

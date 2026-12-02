@@ -42,7 +42,8 @@ class StudentWorkspaceService
         int $nearestSessionId,
         ?string $requestedBuoi,
         int $userId,
-        mixed $tabParam
+        mixed $tabParam,
+        bool $allowKnowledgeReview = true
     ): array {
         $selectedCode = $this->catalog->resolveSelectedPublicCode(
             $sessions,
@@ -69,7 +70,7 @@ class StudentWorkspaceService
 
                     break;
                 }
-            } else {
+            } elseif ($allowKnowledgeReview) {
                 $hasLinkedKr = $this->sessionHasLinkedKnowledgeReview(
                     $sessionDetail['session'],
                     $sessionDetail['course']
@@ -77,8 +78,8 @@ class StudentWorkspaceService
             }
         }
 
-        $workspaceTab = $this->resolveWorkspaceTab($tabParam, $sessionDetail, $hasLinkedKr);
-        $contentTab = $this->resolveContentTabForDetail($workspaceTab, $sessionDetail, $hasLinkedKr);
+        $workspaceTab = $this->resolveWorkspaceTab($tabParam, $sessionDetail, $hasLinkedKr, $allowKnowledgeReview);
+        $contentTab = $this->resolveContentTabForDetail($workspaceTab, $sessionDetail, $hasLinkedKr, $allowKnowledgeReview);
 
         return [
             'selectedPublicCode' => $selectedCode !== '' ? $selectedCode : null,
@@ -230,8 +231,12 @@ class StudentWorkspaceService
     /**
      * @param  array<string, mixed>|null  $sessionDetail
      */
-    public function resolveWorkspaceTab(mixed $tabParam, ?array $sessionDetail, bool $hasLinkedKr): string
-    {
+    public function resolveWorkspaceTab(
+        mixed $tabParam,
+        ?array $sessionDetail,
+        bool $hasLinkedKr,
+        bool $allowKnowledgeReview = true
+    ): string {
         $tab = is_string($tabParam) ? trim($tabParam) : '';
 
         if ($tab === StudentCourseNavService::TAB_ASSESSMENTS) {
@@ -243,9 +248,9 @@ class StudentWorkspaceService
         }
 
         if ($tab === StudentCourseNavService::TAB_KNOWLEDGE_REVIEW) {
-            return $hasLinkedKr
+            return ($allowKnowledgeReview && $hasLinkedKr)
                 ? StudentCourseNavService::TAB_KNOWLEDGE_REVIEW
-                : $this->defaultTabFromSessionDetail($sessionDetail);
+                : $this->defaultTabFromSessionDetail($sessionDetail, $allowKnowledgeReview);
         }
 
         if ($this->nav->isSessionContentTab($tab)
@@ -254,7 +259,7 @@ class StudentWorkspaceService
             return $tab;
         }
 
-        return $this->defaultTabFromSessionDetail($sessionDetail);
+        return $this->defaultTabFromSessionDetail($sessionDetail, $allowKnowledgeReview);
     }
 
     /**
@@ -311,55 +316,6 @@ class StudentWorkspaceService
             ->flip()
             ->all();
 
-        $programKrIds = [];
-        foreach ($viewableSessions as $row) {
-            if ((string) ($row['phase'] ?? '') !== 'ended') {
-                continue;
-            }
-            $krId = (int) ($row['program_knowledge_review_id'] ?? 0);
-            if ($krId > 0) {
-                $programKrIds[] = $krId;
-            }
-        }
-        $programKrIds = array_values(array_unique($programKrIds));
-
-        $courseKrByProgramId = [];
-        $krQuestionsByReviewId = [];
-        $submittedKrQMap = [];
-
-        if ($programKrIds !== []) {
-            $courseReviews = CourseKnowledgeReview::query()
-                ->where('course_id', $courseId)
-                ->whereIn('program_knowledge_review_id', $programKrIds)
-                ->get();
-
-            $courseKrIds = [];
-            foreach ($courseReviews as $kr) {
-                $courseKrByProgramId[(int) $kr->program_knowledge_review_id] = (int) $kr->id;
-                $courseKrIds[] = (int) $kr->id;
-            }
-
-            if ($courseKrIds !== []) {
-                $krQuestions = CourseKnowledgeReviewQuestion::query()
-                    ->whereIn('course_knowledge_review_id', $courseKrIds)
-                    ->orderBy('sort_order')
-                    ->orderBy('id')
-                    ->get();
-
-                foreach ($krQuestions as $krQ) {
-                    $krQuestionsByReviewId[(int) $krQ->course_knowledge_review_id][] = $krQ;
-                }
-
-                $submittedKrQMap = CourseKnowledgeReviewAnswer::query()
-                    ->where('user_id', $userId)
-                    ->whereIn('course_knowledge_review_id', $courseKrIds)
-                    ->pluck('question_id')
-                    ->map(static fn ($id): int => (int) $id)
-                    ->flip()
-                    ->all();
-            }
-        }
-
         foreach ($viewableSessions as $row) {
             $sessionId = (int) $row['id'];
             $levelId = (int) ($row['level_id'] ?? 0);
@@ -389,20 +345,6 @@ class StudentWorkspaceService
                     'tab' => StudentCourseNavService::TAB_POST,
                 ];
             }
-
-            $programKrId = (int) ($row['program_knowledge_review_id'] ?? 0);
-            $courseKrId = $programKrId > 0 ? ($courseKrByProgramId[$programKrId] ?? 0) : 0;
-            if ($courseKrId > 0) {
-                $krReady = $this->grader->readyQuestions(collect($krQuestionsByReviewId[$courseKrId] ?? []));
-                if ($this->hasUnansweredReadyQuestion($krReady, $submittedKrQMap)) {
-                    return [
-                        'session' => $row,
-                        'level_id' => $levelId,
-                        'public_code' => $publicCode,
-                        'tab' => StudentCourseNavService::TAB_KNOWLEDGE_REVIEW,
-                    ];
-                }
-            }
         }
 
         return null;
@@ -431,7 +373,7 @@ class StudentWorkspaceService
     /**
      * @param  array<string, mixed>|null  $sessionDetail
      */
-    private function defaultTabFromSessionDetail(?array $sessionDetail): string
+    private function defaultTabFromSessionDetail(?array $sessionDetail, bool $allowKnowledgeReview = true): string
     {
         if ($sessionDetail === null) {
             return StudentCourseNavService::TAB_PRE;
@@ -453,11 +395,13 @@ class StudentWorkspaceService
                 return StudentCourseNavService::TAB_POST;
             }
 
-            $krQuestions = is_array($sessionDetail['knowledgeReviewQuestions'] ?? null) ? $sessionDetail['knowledgeReviewQuestions'] : [];
-            $krSubmitted = ! empty($sessionDetail['knowledgeReviewSubmitted']);
+            if ($allowKnowledgeReview) {
+                $krQuestions = is_array($sessionDetail['knowledgeReviewQuestions'] ?? null) ? $sessionDetail['knowledgeReviewQuestions'] : [];
+                $krSubmitted = ! empty($sessionDetail['knowledgeReviewSubmitted']);
 
-            if ($krQuestions !== [] && ! $krSubmitted) {
-                return StudentCourseNavService::TAB_KNOWLEDGE_REVIEW;
+                if ($krQuestions !== [] && ! $krSubmitted) {
+                    return StudentCourseNavService::TAB_KNOWLEDGE_REVIEW;
+                }
             }
 
             return StudentCourseNavService::TAB_POST;
@@ -469,21 +413,25 @@ class StudentWorkspaceService
     /**
      * @param  array<string, mixed>|null  $sessionDetail
      */
-    private function resolveContentTabForDetail(string $workspaceTab, ?array $sessionDetail, bool $hasLinkedKr): string
-    {
+    private function resolveContentTabForDetail(
+        string $workspaceTab,
+        ?array $sessionDetail,
+        bool $hasLinkedKr,
+        bool $allowKnowledgeReview = true
+    ): string {
         if ($workspaceTab === StudentCourseNavService::TAB_ASSESSMENTS) {
             return StudentCourseNavService::TAB_ASSESSMENTS;
         }
 
         if ($workspaceTab === StudentCourseNavService::TAB_OVERVIEW) {
-            return $this->defaultTabFromSessionDetail($sessionDetail);
+            return $this->defaultTabFromSessionDetail($sessionDetail, $allowKnowledgeReview);
         }
 
         if ($sessionDetail === null) {
             return StudentCourseNavService::TAB_PRE;
         }
 
-        if ($workspaceTab === StudentCourseNavService::TAB_KNOWLEDGE_REVIEW && ! $hasLinkedKr) {
+        if ($workspaceTab === StudentCourseNavService::TAB_KNOWLEDGE_REVIEW && (! $allowKnowledgeReview || ! $hasLinkedKr)) {
             return StudentCourseNavService::TAB_PRE;
         }
 

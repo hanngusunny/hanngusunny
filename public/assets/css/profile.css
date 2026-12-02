@@ -145,12 +145,15 @@
     box-shadow: 0 2px 0 0 #E4E8ED;
 }
 
+.sn-edit-circle-btn[hidden],
 .sn-profile-edit-btn[hidden],
 .sn-avatar-actions[hidden],
-.sn-form-actions[hidden] {
+.sn-form-actions[hidden],
+.sn-unsaved-modal-backdrop[hidden] {
     display: none !important;
 }
 
+.os-main.is-pad .sn-profile-title,
 .sn-profile-title {
     font-size: 24px;
     font-weight: 700;
@@ -240,6 +243,7 @@
     gap: 6px;
 }
 
+.os-main.is-pad .sn-avatar-user-name,
 .sn-avatar-user-name {
     font-size: 16px;
     font-weight: 700;
@@ -376,10 +380,17 @@
 
 .sn-account-form-header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
+    gap: 16px;
 }
 
+.sn-account-form-title-group {
+    min-width: 0;
+    flex: 1;
+}
+
+.os-main.is-pad .sn-account-form-title,
 .sn-account-form-title {
     font-size: 20px;
     font-weight: 700;
@@ -427,7 +438,7 @@
     padding: 12px 16px;
     border-radius: 12px;
     background: #FAFAFA;
-    border: 2px solid #E4E8ED;
+    border: 1.5px solid #E4E8ED;
     font-size: 16px;
     font-weight: 400;
     line-height: 24px;
@@ -437,9 +448,50 @@
     transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
+/* Ghi đè specificity & !important của office-page.css cho form Hồ sơ cá nhân */
+body.os-body .os-main #profileForm input.sn-field-input[data-profile-editable],
+body.os-body .os-main #profileForm input.sn-field-input[data-profile-editable]:hover,
+body.os-body .os-main #profileForm input.sn-field-input[data-profile-editable]:disabled {
+    height: 48px;
+    min-height: 48px;
+    padding: 12px 16px;
+    border-radius: 12px !important;
+    border: 1.5px solid #E4E8ED !important;
+    background: #FAFAFA !important;
+    background-color: #FAFAFA !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: #313B47 !important;
+    -webkit-text-fill-color: #313B47 !important;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 24px;
+    opacity: 1 !important;
+}
+
+body.os-body .os-main #profileForm input.sn-field-input[data-profile-editable]:disabled {
+    cursor: default;
+}
+
+body.os-body .os-main #profileForm input.sn-field-input[data-profile-editable]:focus,
 .sn-field-input:focus {
-    border-color: #FF7614;
-    background: #FFFFFF;
+    border: 2px solid #0D99FF !important;
+    background: #EFF5FD !important;
+    background-color: #EFF5FD !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: #171C22 !important;
+    -webkit-text-fill-color: #171C22 !important;
+}
+
+body.os-body .os-main #profileForm input.sn-field-input[data-profile-editable]:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px #FAFAFA inset !important;
+    -webkit-text-fill-color: #313B47 !important;
+}
+
+body.os-body .os-main #profileForm input.sn-field-input[data-profile-editable]:focus:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px #EFF5FD inset !important;
+    -webkit-text-fill-color: #171C22 !important;
 }
 
 body.os-body .os-main #profileForm input.sn-field-input.is-invalid,
@@ -450,6 +502,7 @@ body.os-body .os-main #profileForm input.sn-field-input.is-invalid:focus,
     border: 2px solid #FA553C !important;
     background: #FDF3F2 !important;
     background-color: #FDF3F2 !important;
+    background-image: none !important;
     box-shadow: none !important;
 }
 
@@ -458,12 +511,25 @@ body.os-body .os-main #profileForm input.sn-field-input.is-invalid:focus,
     margin-top: 2px;
 }
 
-.sn-field-input.is-disabled,
-.sn-field-input:disabled {
-    background: #F4F5F7;
-    border-color: #E4E8ED;
-    color: #9AA8BA;
-    cursor: not-allowed;
+/* 3 trường chỉ đọc (Tên đăng nhập, Vai trò, Mã học viên) luôn ở trạng thái disable xám chuẩn Figma */
+body.os-body .os-main #profileForm input.sn-field-input.is-disabled,
+body.os-body .os-main #profileForm input.sn-field-input.is-disabled:hover,
+body.os-body .os-main #profileForm input.sn-field-input.is-disabled:focus,
+body.os-body .os-main #profileForm input.sn-field-input.is-disabled:disabled,
+.sn-field-input.is-disabled {
+    height: 48px;
+    min-height: 48px;
+    padding: 12px 16px;
+    border-radius: 12px !important;
+    border: 1.5px solid #E4E8ED !important;
+    background: #EFF2F5 !important;
+    background-color: #EFF2F5 !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: #9AA8BA !important;
+    -webkit-text-fill-color: #9AA8BA !important;
+    cursor: not-allowed !important;
+    opacity: 1 !important;
 }
 
 .sn-field-hint {
@@ -494,11 +560,11 @@ body.os-body .os-main #profileForm input.sn-field-input.is-invalid:focus,
     gap: 16px;
 }
 
-/* Nút Lưu thay đổi & Hủy (Neo-brutalist Sunny) */
+/* Nút Hủy & Lưu thay đổi căn phải cuối form chuẩn Figma */
 .sn-form-actions {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: flex-end;
     gap: 12px;
     padding-top: 8px;
 }
@@ -560,6 +626,65 @@ body.os-body .os-main #profileForm input.sn-field-input.is-invalid:focus,
     box-shadow: 0 2px 0 0 #E95308;
 }
 
+/* Modal xác nhận thay đổi chưa lưu khi ấn Hủy lúc edit hồ sơ */
+.sn-unsaved-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: rgba(15, 23, 42, 0.42);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+    animation: snModalFadeIn 0.18s ease-out;
+}
+
+@keyframes snModalFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.sn-unsaved-modal-card {
+    width: 100%;
+    max-width: 440px;
+    background: #FFFFFF;
+    border-radius: 20px;
+    border: 1px solid #E4E8ED;
+    box-shadow: 0 4px 0 0 #E4E8ED, 0 20px 48px rgba(15, 23, 42, 0.2);
+    padding: 24px 28px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+}
+
+.os-main.is-pad .sn-unsaved-modal-title,
+.sn-unsaved-modal-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 28px;
+    color: #171C22;
+}
+
+.sn-unsaved-modal-desc {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 22px;
+    color: #313B47;
+}
+
+.sn-unsaved-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 8px;
+}
+
 /* ==========================================================================
    RESPONSIVE
    ========================================================================== */
@@ -581,14 +706,22 @@ body.os-body .os-main #profileForm input.sn-field-input.is-invalid:focus,
         gap: 8px;
     }
 
+    .sn-form-actions,
     .sn-password-actions {
         flex-direction: column-reverse;
         width: 100%;
     }
 
     .sn-btn-cancel,
+    .sn-btn-save,
     .sn-btn-submit-password {
         width: 100%;
+    }
+
+    .sn-unsaved-modal-actions .sn-btn-cancel,
+    .sn-unsaved-modal-actions .sn-btn-save {
+        width: auto;
+        flex: 1;
     }
 }
 
@@ -666,6 +799,7 @@ body.os-body .os-main #profileForm input.sn-field-input.is-invalid:focus,
     color: #0D99FF;
 }
 
+.os-main.is-pad .sn-password-form-title,
 .sn-password-form-title {
     font-size: 20px;
     font-weight: 700;

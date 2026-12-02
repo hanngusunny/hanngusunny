@@ -321,8 +321,6 @@
 @else
     {{-- Giao diện Web Chuẩn Figma Màn Khóa Học (#317:12150, #378:7827, #317:12428, #427:63474) --}}
     <section class="sn-course-surface-card sn-course-content-card sw-detail">
-        @include('student.partials.join-room', ['session' => $session, 'publicCode' => $publicCode])
-
         @if ($showPre)
             @php
                 $preQuestions = $sessionDetail['preQuestions'] ?? [];

@@ -27,52 +27,57 @@
     const body = () => document.getElementById('drawer-body');
     const title = () => document.getElementById('drawer-title');
 
-    const tones = {
-        success: 'border-emerald-200 bg-white text-emerald-800',
-        error: 'border-red-200 bg-white text-red-800',
-        warning: 'border-amber-200 bg-white text-amber-800',
-        info: 'border-sky-200 bg-white text-sky-800',
-    };
-    const icons = {
-        success: 'fa-circle-check',
-        error: 'fa-circle-xmark',
-        warning: 'fa-triangle-exclamation',
-        info: 'fa-circle-info',
-    };
-    const iconTones = {
-        success: 'bg-emerald-50 text-emerald-600',
-        error: 'bg-red-50 text-red-600',
-        warning: 'bg-amber-50 text-amber-600',
-        info: 'bg-sky-50 text-sky-600',
+    const toastIcons = {
+        success: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.8"/><path d="M8.3 12.2l2.5 2.5 5-5.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        error: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="16.2" r="1.1" fill="currentColor"/></svg>',
+        warning: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="16.2" r="1.1" fill="currentColor"/></svg>',
+        info: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="8" r="1.1" fill="currentColor"/></svg>',
     };
 
-    function toast(type, message, heading) {
-        if (!toastRoot()) {
+    let activeToastTimer = null;
+
+    function toast(type, message) {
+        const root = toastRoot();
+        const text = String(message ?? '').trim();
+        if (!root || !text) {
             return;
         }
-        const headings = {
-            success: heading || 'Thành công',
-            error: heading || 'Có lỗi xảy ra',
-            warning: heading || 'Cảnh báo',
-            info: heading || 'Thông báo',
-        };
+
+        const normalized = Object.prototype.hasOwnProperty.call(toastIcons, type) ? type : 'info';
+
+        if (activeToastTimer) {
+            window.clearTimeout(activeToastTimer);
+            activeToastTimer = null;
+        }
+        root.innerHTML = '';
+
         const item = document.createElement('div');
-        item.className = `pointer-events-auto flex gap-3 rounded-2xl border px-4 py-3 shadow-xl shadow-slate-900/10 ${tones[type] || tones.info}`;
-        item.innerHTML = `
-            <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${iconTones[type] || iconTones.info}">
-                <i class="fa-solid ${icons[type] || icons.info}"></i>
-            </span>
-            <div class="min-w-0 flex-1">
-                <p class="text-sm font-semibold">${headings[type]}</p>
-                <p class="mt-0.5 text-sm opacity-80">${message}</p>
-            </div>
-            <button type="button" class="text-slate-400 hover:text-slate-600" aria-label="Đóng">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        `;
-        item.querySelector('button').addEventListener('click', () => item.remove());
-        toastRoot().appendChild(item);
-        setTimeout(() => item.remove(), 4200);
+        item.className = `sn-toast sn-toast--${normalized}`;
+        item.setAttribute('role', 'status');
+        item.setAttribute('title', text);
+
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'sn-toast-icon';
+        iconWrap.setAttribute('aria-hidden', 'true');
+        iconWrap.innerHTML = toastIcons[normalized];
+
+        const msgWrap = document.createElement('span');
+        msgWrap.className = 'sn-toast-message';
+        msgWrap.textContent = text;
+
+        item.appendChild(iconWrap);
+        item.appendChild(msgWrap);
+
+        const dismiss = () => {
+            if (!item.parentNode) return;
+            item.classList.add('is-leaving');
+            window.setTimeout(() => item.remove(), 220);
+        };
+
+        item.addEventListener('click', dismiss);
+        root.appendChild(item);
+
+        activeToastTimer = window.setTimeout(dismiss, 4200);
     }
 
     function openDrawer(options) {

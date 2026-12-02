@@ -2,8 +2,8 @@
 
 @section('title', 'Tổng quan')
 
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/student-overview.css') }}?v=5">
+@push('styles-late')
+    <link rel="stylesheet" href="{{ asset('assets/css/student-overview.css') }}?v=6">
 @endpush
 
 @section('content')
@@ -33,8 +33,8 @@
                             src="{{ asset('assets/images/mascot-reminder.png') }}"
                             alt="Anh Cam nhắc bài"
                             class="sn-reminder-mascot-img"
-                            width="140"
-                            height="85"
+                            width="248"
+                            height="140"
                             loading="eager"
                         >
                     </div>
@@ -97,7 +97,7 @@
                         $isUnlocked = ! empty($level['is_unlocked']);
                         $thumbPath = $level['thumbnail_path'] ?? 'assets/images/figma-level-socap1.png';
                     @endphp
-                    <div class="sn-course-card">
+                    <div class="sn-course-card {{ $isUnlocked ? 'is-unlocked' : 'is-locked' }}">
                         <div class="sn-course-card-thumb-wrap">
                             <img
                                 src="{{ asset($thumbPath) }}"
@@ -131,12 +131,12 @@
                                 @if ($isUnlocked)
                                     <a href="{{ $level['url'] ?? '#' }}" class="sn-course-card-btn is-unlocked">
                                         <span>Xem khoá học</span>
-                                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                        <i class="fa-solid fa-circle-arrow-right" aria-hidden="true"></i>
                                     </a>
                                 @else
                                     <button type="button" class="sn-course-card-btn is-locked" disabled aria-disabled="true">
                                         <span>Xem khoá học</span>
-                                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                        <i class="fa-solid fa-circle-arrow-right" aria-hidden="true"></i>
                                     </button>
                                 @endif
                             </div>

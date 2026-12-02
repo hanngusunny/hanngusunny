@@ -99,8 +99,9 @@ class StudentCoursePageService
                 }
             }
 
-            $redirectTab = $hasExplicitTab
-                ? trim($tabParam)
+            $requestedTabStr = $hasExplicitTab ? trim($tabParam) : '';
+            $redirectTab = ($requestedTabStr !== '' && $requestedTabStr !== StudentCourseNavService::TAB_KNOWLEDGE_REVIEW)
+                ? $requestedTabStr
                 : (string) ($workspace['contentTab'] ?? StudentCourseNavService::TAB_PRE);
 
             return redirect()->to($this->nav->dashboardSessionUrl(
@@ -195,7 +196,8 @@ class StudentCoursePageService
             $nearestSessionId,
             $requestedBuoi !== null && $requestedBuoi !== '' ? $requestedBuoi : null,
             $userId,
-            $tabParam
+            $tabParam,
+            false
         );
 
         return [

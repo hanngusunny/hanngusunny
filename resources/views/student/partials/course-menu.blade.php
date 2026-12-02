@@ -5,7 +5,6 @@
     $assessmentsUrl = $activeLevelId > 0 ? $navService->dashboardSessionUrl($activeLevelId, $sessionCode, StudentCourseNavService::TAB_ASSESSMENTS) : '#';
     $preUrl = $sessionCode !== '' ? $navService->dashboardSessionUrl($activeLevelId, $sessionCode, StudentCourseNavService::TAB_PRE) : '#';
     $postUrl = $sessionCode !== '' ? $navService->dashboardSessionUrl($activeLevelId, $sessionCode, StudentCourseNavService::TAB_POST) : '#';
-    $reviewUrl = $sessionCode !== '' ? $navService->dashboardSessionUrl($activeLevelId, $sessionCode, StudentCourseNavService::TAB_KNOWLEDGE_REVIEW) : '#';
     $menuDisabled = $sessionCode === '';
 @endphp
 
@@ -52,21 +51,6 @@
             </span>
             <span class="sn-outline-label">Bài kiểm tra</span>
         </a>
-
-        @if ($hasSessionKnowledgeReview ?? false)
-            <a
-                class="sn-outline-item{{ $workspaceTab === StudentCourseNavService::TAB_KNOWLEDGE_REVIEW ? ' is-active' : '' }}{{ $menuDisabled ? ' is-disabled' : '' }}"
-                href="{{ $reviewUrl }}"
-            >
-                <span class="sn-outline-ico sn-outline-ico--kr" aria-hidden="true">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                        <path d="M12 2.5C7.86 2.5 4.5 5.86 4.5 10C4.5 12.68 5.91 15.04 8.03 16.36C8.51 16.66 8.85 17.16 8.92 17.73L9 18.4C9.08 19.03 9.61 19.5 10.24 19.5H13.76C14.39 19.5 14.92 19.03 15 18.4L15.08 17.73C15.15 17.16 15.49 16.66 15.97 16.36C18.09 15.04 19.5 12.68 19.5 10C19.5 5.86 16.14 2.5 12 2.5Z" fill="currentColor"/>
-                        <path d="M9.5 21.5H14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                    </svg>
-                </span>
-                <span class="sn-outline-label">Ôn tập kiến thức</span>
-            </a>
-        @endif
     </nav>
 
     {{-- Mục lục bài học tự động gắn dưới menu khi xem Tài liệu chuẩn bị (#317:12189) --}}
