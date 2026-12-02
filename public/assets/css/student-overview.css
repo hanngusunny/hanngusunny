@@ -408,10 +408,12 @@ body.os-body {
 }
 
 .sn-session-ready-img {
-    height: 124px;
-    max-width: 221px;
-    width: auto;
+    width: 240px;
+    max-width: 100%;
+    height: auto;
+    max-height: 148px;
     object-fit: contain;
+    display: block;
 }
 
 .sn-session-card-ico {
@@ -962,7 +964,8 @@ body.os-body {
     }
 
     .sn-session-ready-img {
-        height: 85px;
+        width: 150px;
+        max-height: 100px;
     }
 
     .sn-session-action-bar {

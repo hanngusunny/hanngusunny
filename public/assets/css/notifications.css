@@ -288,21 +288,24 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    width: 100%;
-    min-height: 38px;
-    padding: 0 14px;
+    width: auto;
+    height: 48px;
+    padding: 12px 24px;
     border: 0;
-    border-radius: 999px;
-    font-size: 13px;
+    border-radius: 12px;
+    font-size: 16px;
     font-weight: 700;
-    color: #fff;
-    background: linear-gradient(135deg, #ff641f, #f23f0e);
-    box-shadow: 0 8px 18px rgba(242, 107, 33, 0.2);
+    line-height: 24px;
+    color: #FFFFFF;
+    background-color: #FF7614;
+    background-image: none;
+    box-shadow: 0px 4px 0px 0px #E95308;
     cursor: pointer;
 }
 
-.notification-mark-all:hover {
-    box-shadow: 0 10px 22px rgba(242, 107, 33, 0.24);
+.notification-mark-all:hover:not(:disabled):not(.is-disabled) {
+    background-color: #FF8B38;
+    box-shadow: 0px 4px 0px 0px #E95308;
 }
 
 .notifications-page {
@@ -626,7 +629,8 @@
     color: #FFFFFF;
 }
 
-.sn-notif-mark-all-btn {
+.sn-notif-mark-all-btn,
+.sn-notif-toolbar .sn-notif-mark-all-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -635,8 +639,10 @@
     padding: 12px 24px;
     border-radius: 12px;
     background-color: #FF7614;
+    background-image: none;
     color: #FFFFFF;
     box-shadow: 0px 4px 0px 0px #E95308;
+    opacity: 1;
     font-family: var(--sn-font-sans, 'Nunito', sans-serif);
     font-size: 16px;
     font-weight: 700;
@@ -649,22 +655,34 @@
     will-change: transform;
 }
 
-.sn-notif-mark-all-btn:hover:not(:disabled):not(.is-disabled) {
+.sn-notif-mark-all-btn:hover:not(:disabled):not(.is-disabled),
+.sn-notif-toolbar .sn-notif-mark-all-btn:hover:not(:disabled):not(.is-disabled) {
     background-color: #FF8B38;
+    background-image: none;
+    box-shadow: 0px 4px 0px 0px #E95308;
+    color: #FFFFFF;
 }
 
-.sn-notif-mark-all-btn:active:not(:disabled):not(.is-disabled) {
-    transform: translateY(3px);
-    box-shadow: 0px 1px 0px 0px #E95308;
+.sn-notif-mark-all-btn:active:not(:disabled):not(.is-disabled),
+.sn-notif-toolbar .sn-notif-mark-all-btn:active:not(:disabled):not(.is-disabled) {
+    background-color: #F26500;
+    background-image: none;
+    transform: translateY(4px);
+    box-shadow: none;
+    color: #FFFFFF;
 }
 
 .sn-notif-mark-all-btn:disabled,
-.sn-notif-mark-all-btn.is-disabled {
+.sn-notif-mark-all-btn.is-disabled,
+.sn-notif-toolbar .sn-notif-mark-all-btn:disabled,
+.sn-notif-toolbar .sn-notif-mark-all-btn.is-disabled {
     background-color: #FFD2B1;
-    box-shadow: 0px 4px 0px 0px rgba(255, 195, 165, 1);
+    background-image: none;
+    box-shadow: 0px 4px 0px 0px #FFC3A5;
     color: #FFFFFF;
     cursor: not-allowed;
-    opacity: 0.85;
+    opacity: 1;
+    transform: none;
 }
 
 .sn-notif-container {

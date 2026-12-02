@@ -144,6 +144,7 @@
     form.classList.toggle("is-locked", !editing);
 
     if (editBtn) {
+      editBtn.hidden = editing;
       editBtn.classList.toggle("is-active", editing);
       editBtn.setAttribute("aria-pressed", editing ? "true" : "false");
       editBtn.setAttribute("aria-label", editing ? "Đóng chỉnh sửa mật khẩu" : "Chỉnh sửa mật khẩu");
@@ -287,6 +288,9 @@
   if (form) {
     const startEditing = form.getAttribute("data-initial-editing") === "1";
     if (startEditing) {
+      if (editBtn) {
+        editBtn.hidden = true;
+      }
       validateRules();
     }
   }

@@ -34,8 +34,8 @@
         ],
         'weekOptions' => $weekOptions,
         'activeCourses' => $activeCourses,
-        'initialToast' => session('member_toast') ?: session('success') ?: null,
-        'initialError' => session('error') ?: ($errors->any() ? $errors->first() : null),
+        'initialToast' => session('member_toast') ?: null,
+        'initialError' => ! session('error') && $errors->any() ? $errors->first() : null,
     ];
 @endphp
 

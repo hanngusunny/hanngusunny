@@ -208,24 +208,32 @@
 /* Primary */
 .sn-btn--primary {
   background-color: var(--sn-primary);
+  background-image: none;
   color: var(--sn-text-white);
   box-shadow: var(--sn-shadow-primary);
   border-color: transparent;
 }
-.sn-btn--primary:hover:not(:disabled) {
+.sn-btn--primary:hover:not(:disabled):not(.is-disabled) {
   background-color: var(--sn-primary-hover);
+  background-image: none;
   box-shadow: var(--sn-shadow-primary);
   color: var(--sn-text-white);
 }
-.sn-btn--primary:active:not(:disabled) {
+.sn-btn--primary:active:not(:disabled):not(.is-disabled) {
   background-color: var(--sn-primary-active);
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 0 var(--sn-primary-shadow);
+  background-image: none;
+  transform: translateY(4px);
+  box-shadow: none;
+  color: var(--sn-text-white);
 }
-.sn-btn--primary:disabled {
+.sn-btn--primary:disabled,
+.sn-btn--primary.is-disabled {
   background-color: var(--sn-primary-disabled);
+  background-image: none;
   box-shadow: 0 4px 0 0 var(--sn-primary-disabled-shadow);
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--sn-text-white);
+  opacity: 1;
+  transform: none;
   cursor: not-allowed;
 }
 
@@ -916,34 +924,39 @@ header.os-top.sn-topbar {
   flex-shrink: 0;
 }
 
-/* Global Topbar Toast Slot & Pill (Figma Node #427:44383) */
-.sn-topbar-toast-slot {
-  flex: 1;
-  min-width: 0;
+/* Global Feedback Toast (Figma Node #427:40169 / #427:44383) */
+.sn-toast-root {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  max-width: calc(100vw - 32px);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  padding: 0 16px 0 28px;
+  gap: 10px;
   pointer-events: none;
 }
 
 .sn-toast {
   pointer-events: auto;
   display: inline-flex;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 10px;
-  min-width: 300px;
-  max-width: min(100%, 480px);
-  min-height: 46px;
-  padding: 10px 18px;
+  gap: 12px;
+  min-width: min(420px, calc(100vw - 32px));
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 16px;
   border-radius: 12px;
-  border: 1px solid #D1F5DF;
-  background: #E8FAF0;
-  color: #171C22;
+  border: none;
+  background: #E8FBF2;
+  color: #313B47;
   font-family: var(--sn-font-sans);
   font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
+  font-weight: 700;
+  line-height: 21px;
   box-sizing: border-box;
   cursor: pointer;
   animation: snTopbarToastIn 0.2s ease-out;
@@ -952,12 +965,12 @@ header.os-top.sn-topbar {
 
 .sn-toast.is-leaving {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(-6px);
 }
 
 .sn-toast-icon {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -965,21 +978,25 @@ header.os-top.sn-topbar {
 }
 
 .sn-toast-icon svg {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   display: block;
 }
 
 .sn-toast-message {
+  flex: 1;
   min-width: 0;
+  color: #313B47;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 21px;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .sn-toast--success {
-  background: #E8FAF0;
-  border-color: #D1F5DF;
+  background: #E8FBF2;
 }
 
 .sn-toast--success .sn-toast-icon {
@@ -988,7 +1005,6 @@ header.os-top.sn-topbar {
 
 .sn-toast--error {
   background: #FCE9E9;
-  border-color: #F8C9C9;
 }
 
 .sn-toast--error .sn-toast-icon {
@@ -997,7 +1013,6 @@ header.os-top.sn-topbar {
 
 .sn-toast--warning {
   background: #FFF9E6;
-  border-color: #FCE2A6;
 }
 
 .sn-toast--warning .sn-toast-icon {
@@ -1006,7 +1021,6 @@ header.os-top.sn-topbar {
 
 .sn-toast--info {
   background: #EFF5FD;
-  border-color: #CFE3FC;
 }
 
 .sn-toast--info .sn-toast-icon {
@@ -1016,7 +1030,7 @@ header.os-top.sn-topbar {
 @keyframes snTopbarToastIn {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(-8px);
   }
   to {
     opacity: 1;
@@ -1025,25 +1039,15 @@ header.os-top.sn-topbar {
 }
 
 @media (max-width: 900px) {
-  .sn-topbar-toast-slot {
-    position: fixed;
+  .sn-toast-root {
     top: 12px;
-    left: 12px;
-    right: 12px;
-    z-index: 1600;
-    padding: 0;
-    justify-content: center;
+    max-width: calc(100vw - 24px);
   }
 
   .sn-toast {
     min-width: 0;
-    width: 100%;
-    max-width: 480px;
-    box-shadow: 0 10px 28px rgba(23, 28, 34, 0.14);
-  }
-
-  .sn-toast-message {
-    white-space: normal;
+    max-width: calc(100vw - 24px);
+    box-shadow: 0 8px 24px rgba(23, 28, 34, 0.12);
   }
 }
 
@@ -1444,13 +1448,16 @@ header.os-top.sn-topbar {
 
 .sn-notify-actions .notification-mark-all,
 .sn-notify-actions .sn-btn--primary {
+  width: auto !important;
   height: 48px !important;
   padding: 12px 24px !important;
   border-radius: 12px !important;
   background-color: #FF7614 !important;
+  background-image: none !important;
   border: none !important;
   box-shadow: 0px 4px 0px 0px #E95308 !important;
   color: #FFFFFF !important;
+  opacity: 1 !important;
   font-family: var(--sn-font-sans) !important;
   font-size: 16px !important;
   font-weight: 700 !important;
@@ -1467,12 +1474,18 @@ header.os-top.sn-topbar {
 .sn-notify-actions .notification-mark-all:hover:not(:disabled):not(.is-disabled),
 .sn-notify-actions .sn-btn--primary:hover:not(:disabled):not(.is-disabled) {
   background-color: #FF8B38 !important;
+  background-image: none !important;
+  box-shadow: 0px 4px 0px 0px #E95308 !important;
+  color: #FFFFFF !important;
 }
 
 .sn-notify-actions .notification-mark-all:active:not(:disabled):not(.is-disabled),
 .sn-notify-actions .sn-btn--primary:active:not(:disabled):not(.is-disabled) {
-  transform: translateY(3px) !important;
-  box-shadow: 0px 1px 0px 0px #E95308 !important;
+  background-color: #F26500 !important;
+  background-image: none !important;
+  transform: translateY(4px) !important;
+  box-shadow: none !important;
+  color: #FFFFFF !important;
 }
 
 .sn-notify-actions .notification-mark-all:disabled,
@@ -1480,8 +1493,10 @@ header.os-top.sn-topbar {
 .sn-notify-actions .sn-btn--primary:disabled,
 .sn-notify-actions .sn-btn--primary.is-disabled {
   background-color: #FFD2B1 !important;
-  box-shadow: 0px 4px 0px 0px rgba(255, 195, 165, 1) !important;
+  background-image: none !important;
+  box-shadow: 0px 4px 0px 0px #FFC3A5 !important;
   color: #FFFFFF !important;
   cursor: not-allowed !important;
-  opacity: 0.8 !important;
+  opacity: 1 !important;
+  transform: none !important;
 }

@@ -167,7 +167,7 @@
                     <p class="sn-session-ready-desc">Ôn lại bài để tự tin hơn nhé!</p>
                 </div>
                 <div class="sn-session-ready-visual">
-                    <img src="{{ asset('assets/images/figma-ready-mascot.png') }}" alt="Sẵn sàng" class="sn-session-ready-img" loading="lazy">
+                    <img src="{{ asset('assets/images/figma-ready-mascot.png') }}?v=2" alt="Sẵn sàng" class="sn-session-ready-img" width="240" height="140" loading="lazy">
                 </div>
             </div>
         </div>

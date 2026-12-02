@@ -18,19 +18,6 @@
             <h1 class="sn-exam-heading" id="snExamListHeading">Bài thi</h1>
         </header>
 
-        @if (session('error'))
-            <div class="sn-exam-flash sn-exam-flash--error" role="alert">
-                <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
-                <span>{{ session('error') }}</span>
-            </div>
-        @endif
-        @if (session('success') || session('info'))
-            <div class="sn-exam-flash sn-exam-flash--info" role="status">
-                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                <span>{{ session('success') ?: session('info') }}</span>
-            </div>
-        @endif
-
         <div class="sn-exam-list-well">
             @if ($assessments === [])
                 <div class="sn-exam-empty-card">

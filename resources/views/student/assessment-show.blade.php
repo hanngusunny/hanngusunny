@@ -79,19 +79,6 @@
                 </a>
             </div>
 
-            @if (session('error'))
-                <div class="sn-exam-flash sn-exam-flash--error" role="alert">
-                    <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
-                    <span>{{ session('error') }}</span>
-                </div>
-            @endif
-            @if (session('success') || session('info'))
-                <div class="sn-exam-flash sn-exam-flash--info" role="status">
-                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                    <span>{{ session('success') ?: session('info') }}</span>
-                </div>
-            @endif
-
             <div class="sn-exam-waiting-body">
                 <div class="sn-exam-waiting-header">
                     <h1 class="sn-exam-heading">{{ $title }}</h1>
@@ -215,19 +202,6 @@
                     @endif
                 </div>
             </header>
-
-            @if (session('error'))
-                <div class="sn-exam-flash sn-exam-flash--error" role="alert">
-                    <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
-                    <span>{{ session('error') }}</span>
-                </div>
-            @endif
-            @if (session('success') || session('info'))
-                <div class="sn-exam-flash sn-exam-flash--info" role="status">
-                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                    <span>{{ session('success') ?: session('info') }}</span>
-                </div>
-            @endif
 
             <div class="sn-exam-take-layout sw-quiz">
                 <div class="sn-exam-take-main sunny-app page-session-show page-assessment-show sw-quiz-sunny sn-quiz-sunny-clean">
@@ -477,19 +451,6 @@
                     </div>
                 @endif
             </div>
-
-            @if (session('error'))
-                <div class="sn-exam-flash sn-exam-flash--error" role="alert">
-                    <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
-                    <span>{{ session('error') }}</span>
-                </div>
-            @endif
-            @if (session('success') || session('info'))
-                <div class="sn-exam-flash sn-exam-flash--info" role="status">
-                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                    <span>{{ session('success') ?: session('info') }}</span>
-                </div>
-            @endif
 
             <div class="sn-exam-result-body">
                 @include('student.partials.quiz-result', [

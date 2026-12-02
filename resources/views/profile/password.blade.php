@@ -66,6 +66,7 @@
                         aria-label="{{ $startEditing ? 'Đóng chỉnh sửa mật khẩu' : 'Chỉnh sửa mật khẩu' }}"
                         aria-pressed="{{ $startEditing ? 'true' : 'false' }}"
                         title="Chỉnh sửa mật khẩu"
+                        @if ($startEditing) hidden @endif
                     >
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                             <path d="M13.26 3.59997L5.04997 12.29C4.73997 12.62 4.43997 13.27 4.37997 13.72L4.00997 16.96C3.87997 18.13 4.71997 18.93 5.87997 18.73L9.09997 18.18C9.54997 18.1 10.18 17.77 10.49 17.43L18.7 8.73997C20.12 7.23997 20.76 5.52997 18.55 3.43997C16.35 1.36997 14.68 2.09997 13.26 3.59997Z" stroke="currentColor" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
@@ -251,5 +252,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/profile-password.js') }}?v=3"></script>
+    <script src="{{ asset('assets/js/profile-password.js') }}?v=4"></script>
 @endpush
