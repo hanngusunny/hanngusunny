@@ -189,7 +189,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/{code}/on-tap-kien-thuc/luu-cau', [SessionActionController::class, 'autosaveKnowledgeReview'])->name('kr.autosave');
         Route::post('/{code}/on-tap-kien-thuc/lam-lai', [SessionActionController::class, 'resetKnowledgeReview'])->name('kr.practice');
         Route::post('/{code}/on-tap-kien-thuc/ket-qua-da-nop', [SessionActionController::class, 'exitKnowledgeReviewPractice'])->name('kr.exit');
-        Route::post('/{code}/nhan-xet', [SessionActionController::class, 'saveReflection'])->name('reflection');
     });
 
     Route::middleware('admin')->prefix('quan-ly-lop-hoc')->name('admin.classrooms.')->group(function () {

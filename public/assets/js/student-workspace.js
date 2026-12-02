@@ -393,7 +393,7 @@
         // Nếu backend redirect về #session-pre-quiz hoặc #session-quiz sau khi nộp bài / bấm Làm lại
         if (quizHash && window.location.hash === quizHash) {
             activateSubtab('quiz');
-        } else if (window.location.hash === '#session-reflection' || window.location.hash === '#session-record-video') {
+        } else if (window.location.hash === '#session-record-video') {
             activateSubtab('video');
         } else {
             syncTocVisibility();

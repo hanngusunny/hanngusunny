@@ -122,13 +122,10 @@
                         $hasRecord = $record && $record['type'] === 'youtube';
                         $hasMaterials = HtmlContent::has($session['materials'] ?? '') || HtmlContent::has($session['session_summary'] ?? '');
                         $hasQuiz = ($sessionDetail['quizQuestions'] ?? []) !== [];
-                        $hasReflection = (int) ($sessionDetail['reflection']['session_rating'] ?? 0) > 0
-                            || trim((string) ($sessionDetail['reflection']['student_comment'] ?? '')) !== '';
                         $steps = [];
                         if ($hasRecord) { $steps[] = ['id' => 'session-record-video', 'label' => 'Xem lại', 'icon' => 'bi-play-btn', 'done' => true]; }
                         if ($hasMaterials) { $steps[] = ['id' => 'session-materials', 'label' => 'Tài liệu', 'icon' => 'bi-file-earmark-richtext', 'done' => true]; }
                         if ($hasQuiz) { $steps[] = ['id' => 'session-quiz', 'label' => 'Ôn tập', 'icon' => 'bi-ui-checks', 'done' => $postDisplay['quizSubmitted']]; }
-                        $steps[] = ['id' => 'session-reflection', 'label' => 'Đánh giá', 'icon' => 'bi-star', 'done' => $hasReflection];
                         $doneCount = count(array_filter($steps, fn ($s) => $s['done']));
                         $progressPct = $steps !== [] ? (int) round(($doneCount / count($steps)) * 100) : 0;
                     @endphp
@@ -226,11 +223,6 @@
                                         'requireStart' => false,
                                     ])
                                 @endif
-
-                                @include('student.partials.reflection', [
-                                    'reflection' => $sessionDetail['reflection'] ?? null,
-                                    'publicCode' => $publicCode,
-                                ])
 
                                 @if (($sessionDetail['reviewQuestions'] ?? []) !== [])
                                     <article class="session-post-card" id="session-review-quiz">
@@ -595,19 +587,6 @@
                                 </div>
                             </div>
                         @endif
-
-                        <div class="sn-material-group sn-reflection-group">
-                            <div class="sn-material-group-head">
-                                <span class="sn-material-num">{{ $postSectionIdx++ }}</span>
-                                <h3 class="sn-material-group-title">Đánh giá &amp; cảm nhận buổi học</h3>
-                            </div>
-                            <div class="sunny-app page-session-show page-student-home sw-quiz-sunny sn-reflection-embedded">
-                                @include('student.partials.reflection', [
-                                    'reflection' => $sessionDetail['reflection'] ?? null,
-                                    'publicCode' => $publicCode,
-                                ])
-                            </div>
-                        </div>
 
                         @if (($sessionDetail['reviewQuestions'] ?? []) !== [])
                             <div class="sn-material-group" id="session-review-quiz">

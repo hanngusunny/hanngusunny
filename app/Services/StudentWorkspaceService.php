@@ -10,7 +10,6 @@ use App\Models\CourseSession;
 use App\Models\CourseSessionAttendance;
 use App\Models\CourseSessionQuestion;
 use App\Models\CourseSessionQuizAnswer;
-use App\Models\CourseSessionReflection;
 use App\Models\StudyProgramKnowledgeReview;
 use App\Support\StudentQuizGrader;
 
@@ -153,7 +152,6 @@ class StudentWorkspaceService
         );
         $quizResult = $this->scoreFromMap($quizQuestions, $preAnswerMap, $quizSubmitted);
 
-        $reflection = null;
         $knowledgeReview = null;
         $knowledgeReviewQuestions = [];
         $knowledgeReviewAnswerMap = [];
@@ -161,9 +159,6 @@ class StudentWorkspaceService
         $knowledgeReviewResult = null;
 
         if ($row['phase'] === 'ended') {
-            $reflectionModel = CourseSessionReflection::getForUser($sessionId, $userId);
-            $reflection = $reflectionModel?->toArray();
-
             $programKrId = (int) ($session->program_knowledge_review_id ?? 0);
 
             if ($programKrId > 0) {
@@ -218,7 +213,6 @@ class StudentWorkspaceService
             'preAnswerMap' => $preAnswerMap,
             'preSubmitted' => $preSubmitted,
             'preResult' => $preResult,
-            'reflection' => $reflection,
             'knowledgeReview' => $knowledgeReview,
             'knowledgeReviewQuestions' => $knowledgeReviewQuestions,
             'knowledgeReviewAnswerMap' => $knowledgeReviewAnswerMap,

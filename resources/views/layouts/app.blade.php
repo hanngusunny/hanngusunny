@@ -26,7 +26,7 @@
         tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Inter Tight"', 'ui-sans-serif', 'system-ui', 'sans-serif'] } } } };
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link rel="stylesheet" href="{{ asset('assets/css/office-shell.css') }}?v=5">
+    <link rel="stylesheet" href="{{ asset('assets/css/office-shell.css') }}?v=6">
     <link rel="stylesheet" href="{{ asset('assets/css/office-page.css') }}?v=7">
     <link rel="stylesheet" href="{{ asset('assets/css/notifications.css') }}?v=1">
     <link rel="stylesheet" href="{{ asset('assets/css/dashboard.css') }}">

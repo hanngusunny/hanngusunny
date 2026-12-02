@@ -9,7 +9,6 @@ use App\Models\CourseSession;
 use App\Models\CourseSessionAttendance;
 use App\Models\CourseSessionQuestion;
 use App\Models\CourseSessionQuizAnswer;
-use App\Models\CourseSessionReflection;
 use App\Models\StudyProgramKnowledgeReview;
 use App\Services\KnowledgeReviewAttemptService;
 use App\Services\KnowledgeReviewFlowService;
@@ -76,7 +75,6 @@ class ZaloSessionQuizApiService
         $postBlock = $this->buildPostQuizBlock($session, $userId, $phase);
         $krBlock = $this->buildKnowledgeReviewBlock($session, $row, $courseId, $userId, $phase);
         $reviewBlock = $this->buildReviewQuizBlock($session, $row, $userId);
-        $reflectionBlock = $this->buildReflectionBlock($sessionId, $userId, $phase);
         $publicCode = (string) $session->public_code;
         $basePath = 'hoc-vien/buoi-hoc/'.$publicCode;
 
@@ -120,7 +118,7 @@ class ZaloSessionQuizApiService
                     'joined_at' => $attendance?->joined_at?->format('Y-m-d H:i:s'),
                 ],
                 'active_tab' => $activeTab,
-                'available_tabs' => $this->buildAvailableTabs($phase, $preBlock, $postBlock, $krBlock, $reviewBlock, $reflectionBlock, $row),
+                'available_tabs' => $this->buildAvailableTabs($phase, $preBlock, $postBlock, $krBlock, $reviewBlock, $row),
                 'content' => [
                     'pre_study' => $this->buildPreStudyContent($row),
                     'post_study' => $phase === 'ended' ? $this->buildPostStudyContent($row) : null,
@@ -130,14 +128,12 @@ class ZaloSessionQuizApiService
                     'post' => $postBlock,
                     'knowledge_review' => $krBlock,
                     'review_quiz' => $reviewBlock,
-                    'reflection' => $reflectionBlock,
                 ],
                 'urls' => [
                     'detail' => $this->api->apiPath($basePath),
                     'quiz_status' => $this->api->apiPath($basePath.'/trang-thai-bai-tap'),
                     'join_status' => $this->api->apiPath($basePath.'/trang-thai'),
                     'join' => $this->api->apiPath($basePath.'/vao'),
-                    'reflection' => $this->api->apiPath($basePath.'/nhan-xet'),
                     'online_room' => $roomId > 0 ? $this->api->apiPath('lop-hoc-online/'.$roomId) : null,
                     'upload_answer_image' => $this->api->apiPath('hoc-vien/upload-anh-cau-tra-loi'),
                     'upload_recording' => $this->api->apiPath('hoc-vien/upload-ghi-am'),
@@ -212,7 +208,6 @@ class ZaloSessionQuizApiService
             StudentCourseNavService::TAB_POST,
             StudentCourseNavService::TAB_KNOWLEDGE_REVIEW,
             'review_quiz',
-            'reflection',
         ];
 
         $availableTabs = array_values(array_filter(
@@ -233,7 +228,6 @@ class ZaloSessionQuizApiService
                     'post' => $payload['tabs']['post'] ?? [],
                     'knowledge_review' => $payload['tabs']['knowledge_review'] ?? [],
                     'review_quiz' => $payload['tabs']['review_quiz'] ?? [],
-                    'reflection' => $payload['tabs']['reflection'] ?? [],
                 ],
                 'urls' => $payload['urls'] ?? [],
             ],
@@ -491,49 +485,6 @@ class ZaloSessionQuizApiService
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    private function buildReflectionBlock(int $sessionId, int $userId, string $phase): array
-    {
-        $ratingLabels = [
-            1 => 'Chưa hài lòng',
-            2 => 'Tạm được',
-            3 => 'Bình thường',
-            4 => 'Hài lòng',
-            5 => 'Rất hài lòng',
-        ];
-
-        if ($phase !== 'ended') {
-            return [
-                'available' => false,
-                'can_submit' => false,
-                'has_reflection' => false,
-                'student_comment' => '',
-                'session_rating' => null,
-                'rating_label' => null,
-                'rating_labels' => $ratingLabels,
-                'urls' => [],
-            ];
-        }
-
-        $reflection = CourseSessionReflection::getForUser($sessionId, $userId);
-        $studentComment = trim((string) ($reflection?->student_comment ?? ''));
-        $sessionRating = (int) ($reflection?->session_rating ?? 0);
-        $sessionRating = $sessionRating >= 1 && $sessionRating <= 5 ? $sessionRating : null;
-
-        return [
-            'available' => true,
-            'can_submit' => true,
-            'has_reflection' => $sessionRating !== null || $studentComment !== '',
-            'student_comment' => $studentComment,
-            'session_rating' => $sessionRating,
-            'rating_label' => $sessionRating !== null ? ($ratingLabels[$sessionRating] ?? null) : null,
-            'rating_labels' => $ratingLabels,
-            'urls' => [],
-        ];
-    }
-
-    /**
      * @param  array<string, mixed>  $session
      * @return array<string, mixed>
      */
@@ -585,7 +536,6 @@ class ZaloSessionQuizApiService
      * @param  array<string, mixed>  $postBlock
      * @param  array<string, mixed>  $krBlock
      * @param  array<string, mixed>  $reviewBlock
-     * @param  array<string, mixed>  $reflectionBlock
      * @param  array<string, mixed>  $session
      * @return list<array<string, mixed>>
      */
@@ -595,7 +545,6 @@ class ZaloSessionQuizApiService
         array $postBlock,
         array $krBlock,
         array $reviewBlock,
-        array $reflectionBlock,
         array $session
     ): array {
         $tabs = [];
@@ -615,10 +564,6 @@ class ZaloSessionQuizApiService
 
             if (! empty($reviewBlock['available'])) {
                 $tabs[] = ['id' => 'review_quiz', 'label' => 'Kiểm tra bài cũ', 'icon' => 'bi-patch-check'];
-            }
-
-            if (! empty($reflectionBlock['available'])) {
-                $tabs[] = ['id' => 'reflection', 'label' => 'Đánh giá buổi học', 'icon' => 'bi-star'];
             }
         }
 

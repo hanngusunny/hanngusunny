@@ -88,14 +88,4 @@ class SessionActionController extends Controller
     {
         return $this->actions->exitKnowledgeReviewPractice($code, (int) $request->user()->id);
     }
-
-    public function saveReflection(Request $request, string $code): RedirectResponse
-    {
-        return $this->actions->saveReflection(
-            $code,
-            (int) $request->user()->id,
-            (string) $request->input('student_comment', ''),
-            $request->input('session_rating')
-        );
-    }
 }

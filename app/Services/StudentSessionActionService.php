@@ -10,7 +10,6 @@ use App\Models\CourseSession;
 use App\Models\CourseSessionAttendance;
 use App\Models\CourseSessionQuestion;
 use App\Models\CourseSessionQuizAnswer;
-use App\Models\CourseSessionReflection;
 use App\Support\PwaClient;
 use App\Support\StudentQuizGrader;
 use Illuminate\Http\JsonResponse;
@@ -191,33 +190,6 @@ class StudentSessionActionService
     public function exitPostPractice(string $publicCode, int $userId): RedirectResponse
     {
         return $this->exitSessionPractice($publicCode, $userId, 'post');
-    }
-
-    public function saveReflection(string $publicCode, int $userId, string $comment, mixed $ratingRaw): RedirectResponse
-    {
-        $context = $this->resolveContext($publicCode, $userId);
-
-        if ($context instanceof RedirectResponse) {
-            return $context;
-        }
-
-        ['session' => $session, 'row' => $row] = $context;
-
-        if (($row['phase'] ?? '') !== 'ended') {
-            return redirect()->to($this->dashboardReturn($session, StudentCourseNavService::TAB_POST))
-                ->with('error', 'Chỉ ghi nhận xét sau khi buổi học đã kết thúc.');
-        }
-
-        $rating = is_numeric($ratingRaw) ? (int) $ratingRaw : null;
-
-        if ($rating !== null && ($rating < 1 || $rating > 5)) {
-            $rating = null;
-        }
-
-        CourseSessionReflection::upsertComment((int) $session->id, $userId, $comment, $rating);
-
-        return redirect()->to($this->dashboardReturn($session, StudentCourseNavService::TAB_POST, '#session-reflection'))
-            ->with('success', ($comment !== '' || $rating !== null) ? 'Đã lưu đánh giá buổi học.' : 'Đã cập nhật đánh giá buổi học.');
     }
 
     public function startKnowledgeReview(string $publicCode, int $userId): RedirectResponse
