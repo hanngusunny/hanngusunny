@@ -639,6 +639,18 @@ body.os-body .os-main .sn-exam-focus-sub {
   color: var(--sn-ex-body);
 }
 
+body.os-body .os-main .sn-exam-focus-mode form.sn-exam-quiz-form {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 24px !important;
+  flex: 1 1 auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
 body.os-body .os-main .sn-exam-take-layout {
   display: flex;
   align-items: flex-start;
@@ -735,9 +747,9 @@ body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny label.session-quiz-opti
   gap: 12px !important;
   padding: 12px 14px !important;
   background: #FFFFFF !important;
-  border: 2px solid var(--sn-ex-border) !important;
+  border: 1.5px solid var(--sn-ex-border) !important;
   border-radius: 12px !important;
-  box-shadow: 0 3px 0 0 var(--sn-ex-border) !important;
+  box-shadow: 0 4px 0 0 var(--sn-ex-border) !important;
   cursor: pointer !important;
   transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease !important;
 }
@@ -750,7 +762,7 @@ body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny label.session-quiz-opti
 body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny label.session-quiz-option:has(input:checked) {
   background: var(--sn-ex-blue-soft) !important;
   border-color: var(--sn-ex-blue) !important;
-  box-shadow: 0 3px 0 0 var(--sn-ex-blue-dark) !important;
+  box-shadow: 0 4px 0 0 var(--sn-ex-blue-dark) !important;
 }
 
 body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny label.session-quiz-option input[type="radio"],
@@ -761,12 +773,13 @@ body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny label.session-quiz-opti
 }
 
 body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-quiz-option-key {
-  width: 30px !important;
-  height: 30px !important;
-  border-radius: 8px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 9999px !important;
   background: var(--sn-ex-well) !important;
   color: var(--sn-ex-body) !important;
-  font-size: 14px !important;
+  font-size: 16px !important;
+  line-height: 1 !important;
   font-weight: 700 !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -869,33 +882,39 @@ body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-listening-bar-
   box-shadow: 0 4px 0 0 var(--sn-ex-orange-dark) !important;
 }
 
-/* Chân trang: phân trang ở giữa + nút Nộp bài bên phải (#708:58876 & #708:58878) */
+/* Chân trang full-width: phân trang luôn giữa khung trắng + nút Nộp bài bên phải ở trang cuối (#708:58850 vs #708:58864) */
 body.os-body .os-main .sn-exam-take-footer {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
   gap: 16px;
-  margin-top: 28px;
-  padding-top: 0;
+  width: 100%;
+  min-height: 48px;
+  margin-top: auto;
+  padding-top: 8px;
   border-top: 0;
 }
 
 body.os-body .os-main .sn-exam-pagination {
+  grid-column: 2;
+  justify-self: center;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
   gap: 8px;
-  flex: 1;
+}
+
+body.os-body .os-main .sn-exam-pagination[hidden] {
+  display: none !important;
 }
 
 body.os-body .os-main .sn-exam-page-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 38px;
-  height: 38px;
+  min-width: 40px;
+  height: 40px;
   padding: 0 10px;
   border-radius: 12px;
   background: #FFFFFF;
@@ -928,8 +947,8 @@ body.os-body .os-main .sn-exam-page-ellipsis {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 36px;
-  height: 38px;
+  min-width: 40px;
+  height: 40px;
   border-radius: 12px;
   background: #FFFFFF;
   border: 1px solid var(--sn-ex-border);
@@ -940,12 +959,17 @@ body.os-body .os-main .sn-exam-page-ellipsis {
 }
 
 body.os-body .os-main .sn-exam-footer-actions {
+  grid-column: 3;
+  justify-self: end;
   display: flex;
   justify-content: flex-end;
-  margin-left: auto;
 }
 
-/* Cột phải sticky: Câu trả lời + Tiến độ + Thời gian còn lại (#708:58874) */
+body.os-body .os-main .sn-exam-footer-actions[hidden] {
+  display: none !important;
+}
+
+/* Cột phải sticky: Câu trả lời + Tiến độ + Thời gian còn lại (#708:58861) */
 body.os-body .os-main .sn-exam-take-aside {
   width: 232px;
   flex-shrink: 0;
@@ -970,18 +994,18 @@ body.os-body .os-main .sn-exam-palette-head {
 
 body.os-body .os-main .sn-exam-palette-title {
   margin: 0;
-  font-size: 16px;
-  line-height: 22px;
+  font-size: 18px;
+  line-height: 27px;
   font-weight: 700;
   color: var(--sn-ex-body);
 }
 
 body.os-body .os-main .sn-exam-palette-sub {
   margin: 0;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 21px;
   font-weight: 500;
-  color: var(--sn-ex-subtitle);
+  color: var(--sn-ex-body);
 }
 
 body.os-body .os-main .sn-exam-palette-grid {
@@ -998,9 +1022,9 @@ body.os-body .os-main .sn-exam-q-num {
   width: 32px;
   height: 32px;
   border-radius: 9999px;
-  background: #E4E8ED;
+  background: #FFFFFF;
   border: 2px solid transparent;
-  color: #62758D;
+  color: var(--sn-ex-body);
   font-size: 14px;
   line-height: 1;
   font-weight: 700;
@@ -1023,7 +1047,7 @@ body.os-body .os-main .sn-exam-q-num.is-done {
 body.os-body .os-main .sn-exam-q-num.is-current {
   background: #FFFFFF;
   border: 2px solid var(--sn-ex-orange);
-  color: var(--sn-ex-orange);
+  color: var(--sn-ex-body);
 }
 
 body.os-body .os-main .sn-exam-q-num.is-done.is-current {
@@ -1048,9 +1072,9 @@ body.os-body .os-main .sn-exam-progress-label {
 
 body.os-body .os-main .sn-exam-progress-track {
   width: 100%;
-  height: 8px;
+  height: 10px;
   border-radius: 9999px;
-  background: var(--sn-ex-border);
+  background: #FFFFFF;
   overflow: hidden;
 }
 
@@ -1065,10 +1089,10 @@ body.os-body .os-main .sn-exam-timer-card {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 14px;
-  border-radius: 14px;
+  padding: 12px;
+  border-radius: 16px;
   background: #FFFFFF;
-  border: 2px solid var(--sn-ex-orange);
+  border: 4px solid var(--sn-ex-orange);
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
@@ -1189,6 +1213,42 @@ body.os-body .os-main .sn-exam-modal-desc {
   line-height: 24px;
   font-weight: 500;
   color: var(--sn-ex-subtitle);
+}
+
+body.os-body .os-main .sn-exam-modal-desc--wide {
+  max-width: 360px;
+}
+
+body.os-body .os-main .sn-exam-fs-backdrop {
+  z-index: 1070;
+  background: rgba(15, 23, 42, 0.62);
+}
+
+body.os-body .os-main .sn-exam-fs-warn-backdrop {
+  z-index: 1090;
+  background: rgba(15, 23, 42, 0.72);
+}
+
+body.os-body .os-main .sn-exam-fs-countdown {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0 4px;
+  padding: 6px 16px;
+  border-radius: 9999px;
+  background: #FEF2F2;
+  border: 1.5px solid #FECACA;
+  color: var(--sn-ex-red);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 700;
+}
+
+body.os-body .os-main .sn-exam-fs-countdown strong {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 body.os-body .os-main .sn-exam-modal-bullets {
@@ -1574,15 +1634,45 @@ body.os-body .os-main .sn-exam-state-center {
   }
 
   body.os-body .os-main .sn-exam-take-footer {
+    display: flex;
     flex-direction: column;
     align-items: stretch;
   }
 
   body.os-body .os-main .sn-exam-footer-actions {
-    margin-left: 0;
+    width: 100%;
+    justify-content: center;
   }
 
   body.os-body .os-main .sn-exam-footer-actions .sn-exam-btn {
     width: 100%;
   }
+}
+
+/* ==========================================================================
+   Embedded Bài kiểm tra panel inside Student Course workspace (Khóa học)
+   ========================================================================== */
+body.os-body .os-main .sn-course-assessments-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+body.os-body .os-main .sn-course-assessments-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+body.os-body .os-main .sn-course-assessments-sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 500;
+  color: var(--sn-ex-subtitle);
+}
+
+body.os-body .os-main .sn-course-assessments-panel .sn-exam-list-well {
+  min-height: 280px;
 }

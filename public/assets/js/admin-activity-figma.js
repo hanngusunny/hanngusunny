@@ -239,6 +239,10 @@
                 </section>
             `;
         } else if (type === 'feedback') {
+            const highlights = Array.isArray(data.highlights) ? data.highlights : [];
+            const highlightsHtml = highlights.length > 0
+                ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px;">${highlights.map((tag) => `<span style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:12px;background:#EFF5FD;color:#3E71C8;font-size:12px;font-weight:700;line-height:16px;">${esc(tag)}</span>`).join('')}</div>`
+                : '';
             secondCardHtml = `
                 <section class="act-detail-card">
                     <h3 class="act-detail-heading">Nội dung phản hồi</h3>
@@ -247,6 +251,7 @@
                             <span class="act-sub-item-title">${esc(data.heading || 'Buổi học')}</span>
                             <span class="act-sub-item-right">${esc(data.rating_badge || '')}</span>
                         </div>
+                        ${highlightsHtml}
                         <p class="act-sub-item-desc">${esc(data.comment || '')}</p>
                     </div>
                 </section>

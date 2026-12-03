@@ -189,6 +189,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{code}/on-tap-kien-thuc/luu-cau', [SessionActionController::class, 'autosaveKnowledgeReview'])->name('kr.autosave');
         Route::post('/{code}/on-tap-kien-thuc/lam-lai', [SessionActionController::class, 'resetKnowledgeReview'])->name('kr.practice');
         Route::post('/{code}/on-tap-kien-thuc/ket-qua-da-nop', [SessionActionController::class, 'exitKnowledgeReviewPractice'])->name('kr.exit');
+        Route::post('/{code}/nhan-xet', [SessionActionController::class, 'storeReview'])->name('review.store');
     });
 
     Route::middleware('admin')->prefix('quan-ly-lop-hoc')->name('admin.classrooms.')->group(function () {
@@ -241,6 +242,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/thoi-gian-hoc/bai-kiem-tra/{assessmentId}/khung-gio', [CourseScheduleController::class, 'storeAssessmentSlot'])->name('schedule.assessmentSlots.store');
         Route::post('/{id}/thoi-gian-hoc/bai-kiem-tra/{assessmentId}/khung-gio/{slotId}/luu', [CourseScheduleController::class, 'updateAssessmentSlot'])->name('schedule.assessmentSlots.update');
         Route::post('/{id}/thoi-gian-hoc/bai-kiem-tra/{assessmentId}/khung-gio/{slotId}/xoa', [CourseScheduleController::class, 'destroyAssessmentSlot'])->name('schedule.assessmentSlots.destroy');
+        Route::post('/{id}/thoi-gian-hoc/chon-bai-thi', [CourseScheduleController::class, 'updateExamSelection'])->whereNumber('id')->name('schedule.exams.selection');
     });
 
     Route::middleware('admin')->prefix('chuong-trinh-hoc')->name('admin.programs.')->group(function () {
@@ -313,6 +315,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('admin')->prefix('nhap-bai-tap')->name('admin.exercises.')->group(function () {
         Route::get('/', [ExerciseStudioController::class, 'index'])->name('index');
+        Route::post('/bai-danh-gia/luu', [ExerciseStudioController::class, 'saveAssessment'])->name('assessments.save');
         Route::get('/danh-sach', [ExerciseStudioController::class, 'listQuestions'])->name('questions.list');
         Route::get('/cau-hoi/{scope}/{targetId}/{questionId}', [ExerciseStudioController::class, 'showQuestion'])
             ->whereIn('scope', ['session', 'assessment', 'review'])

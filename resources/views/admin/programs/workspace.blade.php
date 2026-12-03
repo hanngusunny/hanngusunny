@@ -35,6 +35,7 @@
         'selectedDetail' => $selectedDetail,
         'exams' => $exams,
         'maxExams' => (int) $maxExams,
+        'assessmentKinds' => $assessmentKinds ?? \App\Models\StudyProgramAssessment::ASSESSMENT_KINDS,
         'examTypes' => $examTypes,
         'defaultPrepNotes' => $defaultPrepNotes,
         'defaultImportantNotes' => $defaultImportantNotes,
@@ -47,7 +48,7 @@
 @section('title', 'Chương trình · ' . $program->title)
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=2">
     <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=1">
 @endpush
 
@@ -83,7 +84,7 @@
 
             <div class="sn-pg-head-actions" id="snPgTopActions" @if ($totalSessions === 0 && count($exams) === 0) hidden @endif>
                 <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-open-exams>
-                    <span>Thêm bài thi</span>
+                    <span>Bài kiểm tra / Bài thi</span>
                     <svg class="sn-pg-ico-24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <circle cx="12" cy="12" r="9.25" fill="#0D99FF"/>
                         <path d="M12 8.25V15.75M8.25 12H15.75" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
@@ -265,6 +266,6 @@
     <script>
         window.SN_PROGRAM_WORKSPACE = @json($workspacePayload);
     </script>
-    <script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=2"></script>
-    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=3"></script>
+    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=2"></script>
 @endpush

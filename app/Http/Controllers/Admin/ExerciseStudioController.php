@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\SaveProgramAssessmentDrawerRequest;
 use App\Models\StudyProgram;
 use App\Models\StudyProgramAssessment;
 use App\Models\StudyProgramAssessmentQuestion;
@@ -11,6 +12,7 @@ use App\Models\StudyProgramKnowledgeReviewQuestion;
 use App\Models\StudyProgramSession;
 use App\Models\StudyProgramSessionQuestion;
 use App\Services\AdminExerciseStudioService;
+use App\Services\AdminProgramWorkspaceService;
 use App\Services\ProgramCourseSyncService;
 use App\Support\Questions\QuestionParser;
 use App\Support\Questions\QuestionUploader;
@@ -35,6 +37,38 @@ class ExerciseStudioController extends Controller
         $group = $request->query('group') ? (string) $request->query('group') : null;
 
         return view('admin.exercises.index', $this->studio->buildWorkspace($programId, $mode, $targetId, $group));
+    }
+
+    public function saveAssessment(
+        SaveProgramAssessmentDrawerRequest $request,
+        AdminProgramWorkspaceService $programWorkspace
+    ): JsonResponse {
+        $programId = (int) $request->input('program_id', 0);
+        $program = $programId > 0 ? StudyProgram::query()->find($programId) : null;
+
+        if (! $program) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy chương trình học.'], 404);
+        }
+
+        if ($program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Chương trình đã lưu trữ — không thể chỉnh sửa.'], 422);
+        }
+
+        $result = $programWorkspace->saveExam($program, $request->validated());
+
+        if (! $result['ok']) {
+            return response()->json($result, 422);
+        }
+
+        $savedId = (int) ($result['exam']['id'] ?? 0);
+        $savedKind = (string) ($result['exam']['assessment_kind'] ?? StudyProgramAssessment::KIND_TEST);
+        $result['redirect_url'] = route('admin.exercises.index', [
+            'program' => $program->id,
+            'mode' => $savedKind === StudyProgramAssessment::KIND_EXAM ? 'exam' : 'assessment',
+            'target' => $savedId > 0 ? $savedId : null,
+        ]);
+
+        return response()->json($result);
     }
 
     public function listQuestions(Request $request): JsonResponse
@@ -194,7 +228,7 @@ class ExerciseStudioController extends Controller
         }
 
         $groupLabel = match ($scope) {
-            'assessment' => 'Bài kiểm tra',
+            'assessment' => $target instanceof StudyProgramAssessment ? $target->assessmentKindLabel() : 'Bài kiểm tra',
             'review' => 'Ôn tập kiến thức',
             default => 'Bài tập · '.(AdminExerciseStudioService::SESSION_GROUPS[$group]['label'] ?? 'Sau buổi học'),
         };

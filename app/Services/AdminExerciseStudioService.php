@@ -76,12 +76,14 @@ class AdminExerciseStudioService
         $selectedProgram = ($programId ? $programs->firstWhere('id', $programId) : null)
             ?? $programs->first();
 
-        $mode = in_array($mode, ['session', 'assessment', 'review'], true) ? $mode : 'session';
+        $mode = in_array($mode, ['session', 'assessment', 'exam', 'review'], true) ? $mode : 'session';
         $group = array_key_exists((string) $group, self::SESSION_GROUPS) ? (string) $group : 'post_practice';
 
         $courseCount = 0;
         $sessions = collect();
         $assessments = collect();
+        $tests = collect();
+        $exams = collect();
         $reviews = collect();
         $selectedSession = null;
         $selectedAssessment = null;
@@ -118,22 +120,44 @@ class AdminExerciseStudioService
                 }
             }
 
-            $assessments = $selectedProgram->assessments;
+            $allAssessments = $selectedProgram->assessments;
+            $tests = $allAssessments
+                ->filter(static fn (StudyProgramAssessment $item): bool => $item->isTest())
+                ->values();
+            $exams = $allAssessments
+                ->filter(static fn (StudyProgramAssessment $item): bool => $item->isExam())
+                ->values();
             $reviews = $selectedProgram->knowledgeReviews;
 
+            if ($mode === 'assessment' && $targetId && ! $tests->firstWhere('id', $targetId) && $exams->firstWhere('id', $targetId)) {
+                $mode = 'exam';
+            } elseif ($mode === 'exam' && $targetId && ! $exams->firstWhere('id', $targetId) && $tests->firstWhere('id', $targetId)) {
+                $mode = 'assessment';
+            }
+
             if ($mode === 'assessment') {
-                $selectedAssessment = ($targetId ? $assessments->firstWhere('id', $targetId) : null)
-                    ?? $assessments->first();
+                $assessments = $tests;
+                $selectedAssessment = ($targetId ? $tests->firstWhere('id', $targetId) : null)
+                    ?? $tests->first();
+                if ($selectedAssessment) {
+                    $activeQuestions = $this->listAssessmentQuestions($selectedProgram, $selectedAssessment);
+                }
+            } elseif ($mode === 'exam') {
+                $assessments = $exams;
+                $selectedAssessment = ($targetId ? $exams->firstWhere('id', $targetId) : null)
+                    ?? $exams->first();
                 if ($selectedAssessment) {
                     $activeQuestions = $this->listAssessmentQuestions($selectedProgram, $selectedAssessment);
                 }
             } elseif ($mode === 'review') {
+                $assessments = $allAssessments;
                 $selectedReview = ($targetId ? $reviews->firstWhere('id', $targetId) : null)
                     ?? $reviews->first();
                 if ($selectedReview) {
                     $activeQuestions = $this->listReviewQuestions($selectedProgram, $selectedReview);
                 }
             } else {
+                $assessments = $allAssessments;
                 $selectedSession = ($targetId ? $sessions->firstWhere('id', $targetId) : null)
                     ?? $sessions->first();
                 if ($selectedSession) {
@@ -157,6 +181,8 @@ class AdminExerciseStudioService
             'sessionGroups' => self::SESSION_GROUPS,
             'sessions' => $sessions,
             'assessments' => $assessments,
+            'tests' => $tests,
+            'exams' => $exams,
             'reviews' => $reviews,
             'selectedSession' => $selectedSession,
             'selectedAssessment' => $selectedAssessment,
@@ -164,6 +190,11 @@ class AdminExerciseStudioService
             'sessionGroupCounts' => $sessionGroupCounts,
             'activeQuestions' => $activeQuestions,
             'figmaTypes' => QuestionParser::figmaQuestionTypes(),
+            'assessmentKinds' => StudyProgramAssessment::ASSESSMENT_KINDS,
+            'examTypes' => StudyProgramAssessment::EXAM_TYPES,
+            'maxExams' => AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM,
+            'testCount' => $tests->count(),
+            'examCount' => $exams->count(),
         ];
     }
 

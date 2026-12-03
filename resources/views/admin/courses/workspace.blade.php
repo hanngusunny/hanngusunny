@@ -229,7 +229,68 @@
             form.record_video_url.value = btn.dataset.record || '';
         };
 
+        const saveExamSelection = async (container) => {
+            const url = container?.dataset.examSelectionUrl;
+            if (!url) return;
+            const toggles = [...container.querySelectorAll('.js-course-exam-toggle')];
+            const selectedIds = [];
+            toggles.forEach((cb) => {
+                const row = cb.closest('.js-course-exam-row');
+                const pill = row?.querySelector('.js-exam-state-pill');
+                if (row) {
+                    row.classList.toggle('opacity-60', !cb.checked);
+                    row.classList.toggle('bg-slate-50/70', !cb.checked);
+                }
+                if (pill) {
+                    pill.textContent = cb.checked ? 'Đang áp dụng' : 'Đã tắt';
+                    pill.classList.toggle('bg-emerald-100', cb.checked);
+                    pill.classList.toggle('text-emerald-700', cb.checked);
+                    pill.classList.toggle('bg-slate-200', !cb.checked);
+                    pill.classList.toggle('text-slate-600', !cb.checked);
+                }
+                if (cb.checked) selectedIds.push(cb.value);
+            });
+
+            const badge = container.querySelector('.js-course-exam-selected-badge');
+            if (badge) {
+                badge.textContent = selectedIds.length + '/' + toggles.length + ' đang áp dụng';
+            }
+
+            const body = new URLSearchParams();
+            body.set('_token', csrf);
+            selectedIds.forEach((id) => body.append('selected_exam_ids[]', id));
+
+            showStatus('Đang lưu chọn bài thi…', false);
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body,
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || data.ok === false) {
+                    showStatus(data.message || 'Không lưu được chọn bài thi.', true);
+                    if (window.TemplateUI) TemplateUI.toast('error', data.message || 'Không lưu được chọn bài thi.');
+                    return;
+                }
+                showStatus(data.message || 'Đã cập nhật chọn bài thi.', false);
+            } catch (e) {
+                showStatus('Không lưu được chọn bài thi.', true);
+            }
+        };
+
         document.addEventListener('change', (event) => {
+            const examToggle = event.target.closest('.js-course-exam-toggle');
+            if (examToggle) {
+                const container = examToggle.closest('.js-course-exam-selector');
+                if (container) saveExamSelection(container);
+                return;
+            }
             const input = event.target.closest('.js-schedule-autosave input[data-field]');
             if (!input) return;
             const row = input.closest('.js-schedule-autosave');

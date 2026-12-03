@@ -69,6 +69,21 @@ class StudentCourseNavService
         return route('student.assessments', $params);
     }
 
+    public function courseAssessmentsUrl(int $levelId, ?string $publicCode = null): string
+    {
+        $params = ['tab' => self::TAB_ASSESSMENTS];
+
+        if ($levelId > 0) {
+            $params['trinh-do'] = (string) $levelId;
+        }
+
+        if ($publicCode !== null && $publicCode !== '') {
+            $params['buoi'] = $publicCode;
+        }
+
+        return route('dashboard', $params);
+    }
+
     public function assessmentsUrlForStudent(int $userId): string
     {
         return $this->assessmentsPageUrl($this->resolveActiveLevelId($userId));
@@ -142,11 +157,16 @@ class StudentCourseNavService
     {
         $params = [
             'trinh-do' => (string) $levelId,
-            'buoi' => $publicCode,
         ];
 
+        if ($publicCode !== '') {
+            $params['buoi'] = $publicCode;
+        }
+
         if ($tab === self::TAB_ASSESSMENTS) {
-            return $this->assessmentsPageUrl($levelId, $publicCode);
+            $params['tab'] = self::TAB_ASSESSMENTS;
+
+            return route('dashboard', $params);
         }
 
         if ($tab === self::TAB_OVERVIEW) {

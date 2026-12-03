@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\ManagesCourses;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UpdateCourseExamSelectionRequest;
 use App\Models\Course;
 use App\Models\CourseAssessment;
 use App\Models\CourseAssessmentSlot;
 use App\Models\CourseSession;
 use App\Services\CourseScheduleService;
 use App\Services\OnlineRoomService;
+use App\Services\ProgramCourseSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +23,7 @@ class CourseScheduleController extends Controller
     public function __construct(
         private CourseScheduleService $schedule,
         private OnlineRoomService $rooms,
+        private ProgramCourseSyncService $sync,
     ) {
     }
 
@@ -33,11 +36,47 @@ class CourseScheduleController extends Controller
 
         $this->saveSessions($course, $request->input('sessions'));
         $this->saveAssessments($course, $request->input('assessments'));
+        if ($request->boolean('has_exam_selection')) {
+            $this->sync->syncCourseExamSelectionByCourseIds(
+                (int) $course->id,
+                array_map('intval', (array) $request->input('selected_exam_ids', []))
+            );
+        }
         $this->rooms->ensure($course->fresh() ?? $course);
 
         return redirect()
             ->route('admin.courses.show', ['id' => $id, 'tab' => 'schedule'])
-            ->with('success', 'Đã lưu thời gian học và bài kiểm tra.');
+            ->with('success', 'Đã lưu thời gian học, bài kiểm tra và bài thi.');
+    }
+
+    public function updateExamSelection(UpdateCourseExamSelectionRequest $request, int $id): JsonResponse|RedirectResponse
+    {
+        $course = $this->guardActiveCourse($id);
+        if ($course instanceof RedirectResponse || $course instanceof JsonResponse) {
+            return $course;
+        }
+
+        $stats = $this->sync->syncCourseExamSelectionByCourseIds(
+            (int) $course->id,
+            array_map('intval', (array) $request->validated('selected_exam_ids', []))
+        );
+
+        $message = $stats['total'] > 0
+            ? 'Đã cập nhật chọn bài thi ('.$stats['selected'].'/'.$stats['total'].' bài đang áp dụng).'
+            : 'Khóa học chưa có bài thi nào để chọn.';
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'ok' => true,
+                'message' => $message,
+                'selected' => $stats['selected'],
+                'total' => $stats['total'],
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.courses.show', ['id' => $id, 'tab' => 'schedule'])
+            ->with('success', $message);
     }
 
     public function sessionRows(Request $request, int $id): JsonResponse

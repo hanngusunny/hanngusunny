@@ -120,6 +120,7 @@
         detail: wsCfg.selectedDetail || null,
         exams: wsCfg.exams || [],
         maxExams: Number(wsCfg.maxExams || 3),
+        assessmentKinds: wsCfg.assessmentKinds || { test: 'Bài kiểm tra', exam: 'Bài thi' },
         examTypes: wsCfg.examTypes || {},
         defaultPrepNotes: wsCfg.defaultPrepNotes || '',
         defaultImportantNotes: wsCfg.defaultImportantNotes || '',
@@ -781,11 +782,24 @@
         }
         card.hidden = false;
 
+        const examOnlyCount = exams.filter((ex) => (ex.assessment_kind || 'test') === 'exam').length;
+        const testOnlyCount = exams.length - examOnlyCount;
+
         const rowsHtml = exams
-            .map((ex) => `
+            .map((ex) => {
+                const isExam = (ex.assessment_kind || 'test') === 'exam';
+                const kindLabel = ex.assessment_kind_label || (isExam ? 'Bài thi' : 'Bài kiểm tra');
+                const badgeStyle = isExam
+                    ? 'background:#FFF1E5;color:#E95308;'
+                    : 'background:#EFF5FD;color:#0D99FF;';
+
+                return `
                 <div class="sn-pg-exam-row">
                     <div class="sn-pg-exam-row-info">
-                        <span class="sn-pg-exam-row-title">${esc(ex.title)}</span>
+                        <span class="sn-pg-exam-row-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <span>${esc(ex.title)}</span>
+                            <span class="sn-pg-pill" style="${badgeStyle}font-size:11.5px;padding:2px 8px;">${esc(kindLabel)}</span>
+                        </span>
                         <span class="sn-pg-exam-row-meta">${ex.questions_count} câu · ${esc(ex.duration_label)} · Giờ tổ chức đặt riêng ở từng khóa học</span>
                     </div>
                     <button type="button" class="sn-pg-icon-circle sn-pg-icon-circle--white" data-pg-open-exam-sections="${ex.id}" title="Soạn phần thi & câu hỏi">
@@ -795,7 +809,8 @@
                         </svg>
                     </button>
                 </div>
-            `)
+            `;
+            })
             .join('');
 
         card.innerHTML = `
@@ -807,9 +822,9 @@
                             <path d="M8 8.5H16M8 12.5H16M8 16.5H12.5" stroke="#FF7614" stroke-width="1.8" stroke-linecap="round"/>
                         </svg>
                     </span>
-                    <h3 class="sn-pg-block-title">Bài thi</h3>
+                    <h3 class="sn-pg-block-title">Bài kiểm tra &amp; Bài thi</h3>
                 </div>
-                <span class="sn-pg-block-count">${exams.length}/${st.maxExams}</span>
+                <span class="sn-pg-block-count">${testOnlyCount} KT · ${examOnlyCount}/${st.maxExams} thi</span>
             </div>
             <div class="sn-pg-stack-sm">${rowsHtml}</div>
         `;
@@ -1757,10 +1772,13 @@
     };
 
     const startExamForm = (exam = null) => {
+        const examOnlyCount = st.exams.filter((x) => (x.assessment_kind || 'test') === 'exam').length;
+        const defaultKind = examOnlyCount >= st.maxExams ? 'test' : 'test';
         st.examFormDraft = exam
             ? {
                 assessment_id: exam.id,
                 title: exam.title || '',
+                assessment_kind: exam.assessment_kind || 'test',
                 exam_type: exam.exam_type || 'midterm',
                 duration_minutes: exam.duration_minutes ?? 60,
                 pass_score: exam.pass_score ?? 50,
@@ -1772,6 +1790,7 @@
             : {
                 assessment_id: null,
                 title: '',
+                assessment_kind: defaultKind,
                 exam_type: 'midterm',
                 duration_minutes: 60,
                 pass_score: 50,
@@ -1796,67 +1815,78 @@
         if (!bodyEl || !footEl) return;
 
         const count = st.exams.length;
-        const isFull = count >= st.maxExams;
+        const examOnlyCount = st.exams.filter((x) => (x.assessment_kind || 'test') === 'exam').length;
+        const testOnlyCount = count - examOnlyCount;
 
         if (st.examStage === 'list') {
-            if (titleEl) titleEl.textContent = 'Bài thi của chương trình';
-            if (subEl) subEl.textContent = `${st.program.title} · Bài thi dùng chung cho mọi khóa của chương trình`;
+            if (titleEl) titleEl.textContent = 'Bài kiểm tra & Bài thi';
+            if (subEl) subEl.textContent = `${st.program.title} · Dùng chung cho mọi khóa của chương trình`;
 
             const listHtml = count === 0
                 ? `
                     <div class="sn-pg-exam-row">
                         <div class="sn-pg-exam-row-info">
-                            <span class="sn-pg-exam-row-title">Chưa có bài thi</span>
+                            <span class="sn-pg-exam-row-title">Chưa có bài kiểm tra hoặc bài thi</span>
                             <span class="sn-pg-exam-row-meta">0 câu · Chưa đặt thời lượng · Giờ tổ chức đặt riêng ở từng khóa học</span>
                         </div>
                         ${st.archived ? '' : `
-                            <button type="button" class="sn-pg-icon-circle sn-pg-icon-circle--white" data-pg-exam-new title="Tạo bài thi">
+                            <button type="button" class="sn-pg-icon-circle sn-pg-icon-circle--white" data-pg-exam-new title="Tạo bài mới">
                                 <i class="fa-solid fa-plus"></i>
                             </button>
                         `}
                     </div>
                 `
                 : st.exams
-                    .map((ex) => `
+                    .map((ex) => {
+                        const isExam = (ex.assessment_kind || 'test') === 'exam';
+                        const kindLabel = ex.assessment_kind_label || (isExam ? 'Bài thi' : 'Bài kiểm tra');
+                        const badgeStyle = isExam
+                            ? 'background:#FFF1E5;color:#E95308;'
+                            : 'background:#EFF5FD;color:#0D99FF;';
+
+                        return `
                         <div class="sn-pg-exam-row">
                             <div class="sn-pg-exam-row-info" style="cursor:pointer;" data-pg-exam-goto-sec="${ex.id}">
-                                <span class="sn-pg-exam-row-title">${esc(ex.title)}</span>
+                                <span class="sn-pg-exam-row-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                    <span>${esc(ex.title)}</span>
+                                    <span class="sn-pg-pill" style="${badgeStyle}font-size:11.5px;padding:2px 8px;">${esc(kindLabel)}</span>
+                                </span>
                                 <span class="sn-pg-exam-row-meta">${ex.questions_count} câu · ${esc(ex.duration_label)} · Giờ tổ chức đặt riêng ở từng khóa học</span>
                             </div>
                             <div style="display:flex;align-items:center;gap:6px;">
-                                <button type="button" class="sn-pg-icon-circle sn-pg-icon-circle--white" data-pg-exam-goto-sec="${ex.id}" title="Soạn phần thi & câu hỏi">
+                                <button type="button" class="sn-pg-icon-circle sn-pg-icon-circle--white" data-pg-exam-goto-sec="${ex.id}" title="Soạn phần & câu hỏi">
                                     <i class="fa-regular fa-pen-to-square"></i>
                                 </button>
                                 ${st.archived ? '' : `
-                                    <button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--danger" data-pg-exam-del="${ex.id}" data-pg-exam-del-title="${esc(ex.title)}" title="Xóa bài thi">
+                                    <button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--danger" data-pg-exam-del="${ex.id}" data-pg-exam-del-title="${esc(ex.title)}" title="Xóa bài">
                                         <i class="fa-regular fa-trash-can"></i>
                                     </button>
                                 `}
                             </div>
                         </div>
-                    `)
+                    `;
+                    })
                     .join('');
 
             bodyEl.innerHTML = `
                 <div class="sn-pg-info-banner">
-                    <span>Mỗi chương trình tối đa ${st.maxExams} bài thi (${count}/${st.maxExams}). Giờ thi đặt riêng ở từng khóa học.</span>
+                    <span><strong>Bài kiểm tra</strong> (hiện trong màn Khóa học): không giới hạn (${testOnlyCount} bài). <strong>Bài thi</strong> (hiện ở trang Bài thi): tối đa ${st.maxExams} bài (${examOnlyCount}/${st.maxExams}).</span>
                 </div>
                 <div class="sn-pg-block" style="padding:14px;border:1px solid #E4E8ED;">
                     <div class="sn-pg-block-head">
                         <div class="sn-pg-block-head-left">
                             <span class="sn-pg-block-ico" aria-hidden="true"><i class="fa-regular fa-file-lines"></i></span>
-                            <h3 class="sn-pg-block-title">Danh sách bài thi · ${count}/${st.maxExams}</h3>
+                            <h3 class="sn-pg-block-title">Danh sách · ${count} bài</h3>
                         </div>
                     </div>
                     <div class="sn-pg-stack-sm">${listHtml}</div>
                 </div>
-                ${isFull ? `<p class="sn-pg-exam-limit-warn">Đã đủ ${st.maxExams} bài thi. Xóa một bài thi để tạo mới.</p>` : ''}
             `;
 
             footEl.innerHTML = `
                 <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-drawer="exam">Đóng</button>
                 ${st.archived ? '' : `
-                    <button type="button" class="sn-pg-btn sn-pg-btn--orange" data-pg-exam-new ${isFull ? 'disabled' : ''}>Tạo bài thi</button>
+                    <button type="button" class="sn-pg-btn sn-pg-btn--orange" data-pg-exam-new>Tạo bài mới</button>
                 `}
             `;
             footEl.querySelector('[data-pg-close-drawer="exam"]')?.addEventListener('click', () => closeDrawer('exam'));
@@ -1866,12 +1896,14 @@
         if (st.examStage === 'form' && st.examFormDraft) {
             const f = st.examFormDraft;
             const isEdit = Boolean(f.assessment_id);
-            const nextIdx = isEdit
-                ? (st.exams.find((x) => x.id === f.assessment_id)?.order_number || 1)
-                : count + 1;
+            const currentKind = (f.assessment_kind || 'test') === 'exam' ? 'exam' : 'test';
+            const otherExamCount = st.exams.filter(
+                (x) => (x.assessment_kind || 'test') === 'exam' && Number(x.id) !== Number(f.assessment_id || 0)
+            ).length;
+            const examLimitBlocked = currentKind === 'exam' && otherExamCount >= st.maxExams;
 
-            if (titleEl) titleEl.textContent = isEdit ? `Chỉnh sửa · ${f.title}` : `Tạo bài thi · ${st.program.title}`;
-            if (subEl) subEl.textContent = 'Bài thi dùng chung cho cả chương trình; giờ thi đặt ở từng khóa học';
+            if (titleEl) titleEl.textContent = isEdit ? `Chỉnh sửa · ${f.title}` : `Tạo bài mới · ${st.program.title}`;
+            if (subEl) subEl.textContent = 'Bài kiểm tra hiển thị trong màn Khóa học · Bài thi hiển thị ở trang Bài thi';
 
             const typeOptions = Object.entries(st.examTypes)
                 .map(([k, lbl]) => `<option value="${esc(k)}"${f.exam_type === k ? ' selected' : ''}>${esc(lbl)}</option>`)
@@ -1901,16 +1933,25 @@
 
             bodyEl.innerHTML = `
                 <div class="sn-pg-info-banner">
-                    <span>Mỗi chương trình tối đa ${st.maxExams} bài thi · Đây là bài thi ${nextIdx}/${st.maxExams} của ${esc(st.program.title)}.</span>
+                    <span><strong>Bài kiểm tra</strong> hiển thị trong tab Bài kiểm tra của màn Khóa học (không giới hạn). <strong>Bài thi</strong> hiển thị ở trang Bài thi (tối đa ${st.maxExams} bài · hiện ${otherExamCount}/${st.maxExams}).</span>
                 </div>
 
                 <div class="sn-pg-field">
-                    <label class="sn-pg-label" for="snPgExTitle">Tên bài thi *</label>
+                    <label class="sn-pg-label" for="snPgExKind">Phân loại hiển thị *</label>
+                    <select id="snPgExKind" class="sn-pg-select">
+                        <option value="test"${currentKind === 'test' ? ' selected' : ''}>Bài kiểm tra (trong màn Khóa học · không giới hạn)</option>
+                        <option value="exam"${currentKind === 'exam' ? ' selected' : ''}>Bài thi (trang Bài thi · tối đa ${st.maxExams} bài)</option>
+                    </select>
+                    ${examLimitBlocked ? `<p class="sn-pg-exam-limit-warn" style="margin:6px 0 0;">Đã đủ ${st.maxExams} bài thi. Hãy chuyển sang Bài kiểm tra hoặc xóa bớt bài thi cũ.</p>` : ''}
+                </div>
+
+                <div class="sn-pg-field">
+                    <label class="sn-pg-label" for="snPgExTitle">Tên bài *</label>
                     <input id="snPgExTitle" type="text" maxlength="255" class="sn-pg-input" value="${esc(f.title)}" placeholder="Ví dụ: Kiểm tra giữa kỳ ${esc(st.program.title)}">
                 </div>
 
                 <div class="sn-pg-field">
-                    <label class="sn-pg-label" for="snPgExType">Loại bài thi *</label>
+                    <label class="sn-pg-label" for="snPgExType">Kỳ đánh giá *</label>
                     <select id="snPgExType" class="sn-pg-select">${typeOptions}</select>
                 </div>
 
@@ -1955,8 +1996,8 @@
 
             footEl.innerHTML = `
                 <button type="button" class="sn-pg-btn sn-pg-btn--white" id="snPgExFormCancelBtn">Hủy</button>
-                <button type="button" class="sn-pg-btn sn-pg-btn--orange" id="snPgExFormSaveBtn" ${st.examSaving || !f.title.trim() ? 'disabled' : ''}>
-                    ${st.examSaving ? 'Đang lưu...' : (isEdit ? 'Lưu thay đổi' : 'Tạo bài thi')}
+                <button type="button" class="sn-pg-btn sn-pg-btn--orange" id="snPgExFormSaveBtn" ${st.examSaving || !f.title.trim() || examLimitBlocked ? 'disabled' : ''}>
+                    ${st.examSaving ? 'Đang lưu...' : (isEdit ? 'Lưu thay đổi' : (currentKind === 'exam' ? 'Tạo bài thi' : 'Tạo bài kiểm tra'))}
                 </button>
             `;
 
@@ -1965,7 +2006,11 @@
                 const saveBtn = $('snPgExFormSaveBtn');
                 tEl?.addEventListener('input', () => {
                     f.title = tEl.value;
-                    if (saveBtn) saveBtn.disabled = st.examSaving || !f.title.trim();
+                    if (saveBtn) saveBtn.disabled = st.examSaving || !f.title.trim() || examLimitBlocked;
+                });
+                $('snPgExKind')?.addEventListener('change', (e) => {
+                    f.assessment_kind = e.target.value === 'exam' ? 'exam' : 'test';
+                    renderExamDrawer();
                 });
                 $('snPgExType')?.addEventListener('change', (e) => (f.exam_type = e.target.value));
                 $('snPgExDur')?.addEventListener('input', (e) => (f.duration_minutes = Number(e.target.value || 60)));
@@ -2014,8 +2059,9 @@
                 renderExamDrawer();
                 return;
             }
+            const kindLabel = ex.assessment_kind_label || ((ex.assessment_kind || 'test') === 'exam' ? 'Bài thi' : 'Bài kiểm tra');
             if (titleEl) titleEl.textContent = ex.title;
-            if (subEl) subEl.textContent = `${ex.duration_label} · ${ex.max_attempts_label} · Bài thi ${ex.order_number}/${st.maxExams}`;
+            if (subEl) subEl.textContent = `${kindLabel} · ${ex.duration_label} · ${ex.max_attempts_label}`;
 
             const secHtml = (ex.sections || [])
                 .map((sec) => {
@@ -2064,10 +2110,10 @@
                     <button type="button" class="sn-pg-btn sn-pg-btn--blue sn-pg-btn--full" id="snPgExamAddSecBtn">+ Thêm phần</button>
                     <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px;">
                         <button type="button" class="sn-pg-ghost-blue" id="snPgExamEditMetaBtn">
-                            <i class="fa-regular fa-pen-to-square"></i> Sửa thông tin bài thi
+                            <i class="fa-regular fa-pen-to-square"></i> Sửa thông tin &amp; phân loại
                         </button>
                         <button type="button" class="sn-pg-ghost-blue" style="color:#FA553C;" data-pg-exam-del="${ex.id}" data-pg-exam-del-title="${esc(ex.title)}">
-                            <i class="fa-regular fa-trash-can"></i> Xóa bài thi
+                            <i class="fa-regular fa-trash-can"></i> Xóa bài
                         </button>
                     </div>
                 `}
@@ -2114,6 +2160,7 @@
                 body: {
                     assessment_id: f.assessment_id,
                     title: f.title.trim(),
+                    assessment_kind: f.assessment_kind || 'test',
                     exam_type: f.exam_type,
                     duration_minutes: f.duration_minutes,
                     pass_score: f.pass_score,

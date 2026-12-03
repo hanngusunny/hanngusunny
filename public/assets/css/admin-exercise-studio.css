@@ -2060,3 +2060,127 @@
     text-align: center;
     background: #ffffff;
 }
+
+/* Assessment Kind Badges (Bài kiểm tra / Bài thi) & Inline Creation Modal */
+.sn-ex-kind-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.sn-ex-kind-badge--test {
+    background: #eff5fd;
+    color: #0d99ff;
+}
+
+.sn-ex-kind-badge--exam {
+    background: #fff1e5;
+    color: #e95308;
+}
+
+.sn-ex-nav-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
+.sn-ex-badge-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.sn-ex-head-btn-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sn-ex-nav-add-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1px solid #bfdbfe;
+    background: #eff5fd;
+    color: #0d99ff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.sn-ex-nav-add-btn:hover {
+    background: #0d99ff;
+    border-color: #0d99ff;
+    color: #ffffff;
+}
+
+.sn-ex-modal--assessment {
+    max-width: 500px;
+}
+
+.sn-ex-assess-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sn-ex-assess-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sn-ex-assess-field label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #334155;
+}
+
+.sn-ex-assess-field input,
+.sn-ex-assess-field select {
+    height: 42px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1.5px solid #e2e8f0;
+    background: #fafafa;
+    font-size: 14px;
+    color: #0f172a;
+    font-family: inherit;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.sn-ex-assess-field input:focus,
+.sn-ex-assess-field select:focus {
+    outline: none;
+    border-color: #0d99ff;
+    background: #eff5fd;
+}
+
+.sn-ex-assess-row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.sn-ex-assess-warn {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #e01f1f;
+}

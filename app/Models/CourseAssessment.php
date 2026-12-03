@@ -15,6 +15,7 @@ class CourseAssessment extends Model
         'description',
         'duration_minutes',
         'exam_type',
+        'assessment_kind',
         'pass_score',
         'max_attempts',
         'sections_json',
@@ -25,10 +26,12 @@ class CourseAssessment extends Model
         'end_time',
         'sort_order',
         'status',
+        'is_selected',
     ];
 
     protected $casts = [
         'assessment_date' => 'date',
+        'is_selected' => 'boolean',
     ];
 
     public function dateForInput(): string
@@ -242,6 +245,37 @@ class CourseAssessment extends Model
         return $timePhase;
     }
 
+    public function assessmentKind(): string
+    {
+        return (string) ($this->assessment_kind ?? '') === StudyProgramAssessment::KIND_EXAM
+            ? StudyProgramAssessment::KIND_EXAM
+            : StudyProgramAssessment::KIND_TEST;
+    }
+
+    public function isExam(): bool
+    {
+        return $this->assessmentKind() === StudyProgramAssessment::KIND_EXAM;
+    }
+
+    public function isTest(): bool
+    {
+        return $this->assessmentKind() === StudyProgramAssessment::KIND_TEST;
+    }
+
+    public function assessmentKindLabel(): string
+    {
+        return StudyProgramAssessment::ASSESSMENT_KINDS[$this->assessmentKind()] ?? 'Bài kiểm tra';
+    }
+
+    public function isSelected(): bool
+    {
+        if (! array_key_exists('is_selected', $this->attributes)) {
+            return true;
+        }
+
+        return (bool) $this->attributes['is_selected'];
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -253,6 +287,13 @@ class CourseAssessment extends Model
             'title' => (string) $this->title,
             'description' => (string) ($this->description ?? ''),
             'duration_minutes' => (int) ($this->duration_minutes ?? 0),
+            'assessment_kind' => $this->assessmentKind(),
+            'assessment_kind_label' => $this->assessmentKindLabel(),
+            'pass_score' => $this->pass_score !== null ? (int) $this->pass_score : null,
+            'max_attempts' => (int) ($this->max_attempts ?? 1),
+            'preparation_notes' => trim((string) ($this->preparation_notes ?? '')),
+            'important_notes' => trim((string) ($this->important_notes ?? '')),
+            'is_selected' => $this->isSelected(),
             'assessment_date' => $this->dateForInput(),
             'start_time' => (string) ($this->start_time ?? ''),
             'end_time' => (string) ($this->end_time ?? ''),

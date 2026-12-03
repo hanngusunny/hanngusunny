@@ -451,6 +451,7 @@ class ProgramCourseSyncService
                 'description' => $assessment->description,
                 'duration_minutes' => $assessment->duration_minutes,
                 'exam_type' => $assessment->exam_type,
+                'assessment_kind' => $assessment->assessmentKind(),
                 'pass_score' => $assessment->pass_score,
                 'max_attempts' => $assessment->max_attempts ?? 1,
                 'sections_json' => $assessment->sections_json,
@@ -488,6 +489,7 @@ class ProgramCourseSyncService
                         'description' => $item->description,
                         'duration_minutes' => $item->duration_minutes,
                         'exam_type' => $item->exam_type,
+                        'assessment_kind' => $item->assessmentKind(),
                         'pass_score' => $item->pass_score,
                         'max_attempts' => $item->max_attempts ?? 1,
                         'sections_json' => $item->sections_json,
@@ -499,13 +501,14 @@ class ProgramCourseSyncService
                     continue;
                 }
 
-                $created = CourseAssessment::query()->create([
+                $createPayload = [
                     'course_id' => $course->id,
                     'program_assessment_id' => $item->id,
                     'title' => $item->title,
                     'description' => $item->description,
                     'duration_minutes' => $item->duration_minutes,
                     'exam_type' => $item->exam_type,
+                    'assessment_kind' => $item->assessmentKind(),
                     'pass_score' => $item->pass_score,
                     'max_attempts' => $item->max_attempts ?? 1,
                     'sections_json' => $item->sections_json,
@@ -513,11 +516,154 @@ class ProgramCourseSyncService
                     'important_notes' => $item->important_notes,
                     'sort_order' => $index,
                     'status' => 'active',
-                ]);
+                ];
+                if (Schema::hasColumn('course_assessments', 'is_selected')) {
+                    $createPayload['is_selected'] = true;
+                }
+
+                $created = CourseAssessment::query()->create($createPayload);
 
                 $this->replaceAssessmentQuestions($item->id, $created->id);
             }
         }
+    }
+
+    public function ensureMissingAssessmentsForCourse(int $courseId, int $programId): int
+    {
+        if ($courseId <= 0 || $programId <= 0) {
+            return 0;
+        }
+
+        $items = StudyProgramAssessment::query()
+            ->where('program_id', $programId)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $createdCount = 0;
+        $hasSelectedCol = Schema::hasColumn('course_assessments', 'is_selected');
+
+        foreach ($items as $index => $item) {
+            $existing = CourseAssessment::query()
+                ->where('course_id', $courseId)
+                ->where('program_assessment_id', $item->id)
+                ->where('status', '!=', 'cancelled')
+                ->first();
+
+            if ($existing) {
+                $existing->update([
+                    'title' => $item->title,
+                    'description' => $item->description,
+                    'duration_minutes' => $item->duration_minutes,
+                    'exam_type' => $item->exam_type,
+                    'assessment_kind' => $item->assessmentKind(),
+                    'pass_score' => $item->pass_score,
+                    'max_attempts' => $item->max_attempts ?? 1,
+                    'sections_json' => $item->sections_json,
+                    'preparation_notes' => $item->preparation_notes,
+                    'important_notes' => $item->important_notes,
+                    'sort_order' => $index,
+                ]);
+                continue;
+            }
+
+            $payload = [
+                'course_id' => $courseId,
+                'program_assessment_id' => $item->id,
+                'title' => $item->title,
+                'description' => $item->description,
+                'duration_minutes' => $item->duration_minutes,
+                'exam_type' => $item->exam_type,
+                'assessment_kind' => $item->assessmentKind(),
+                'pass_score' => $item->pass_score,
+                'max_attempts' => $item->max_attempts ?? 1,
+                'sections_json' => $item->sections_json,
+                'preparation_notes' => $item->preparation_notes,
+                'important_notes' => $item->important_notes,
+                'sort_order' => $index,
+                'status' => 'active',
+            ];
+            if ($hasSelectedCol) {
+                $payload['is_selected'] = true;
+            }
+
+            $created = CourseAssessment::query()->create($payload);
+            $this->replaceAssessmentQuestions($item->id, $created->id);
+            $createdCount++;
+        }
+
+        return $createdCount;
+    }
+
+    /**
+     * Apply Admin's selected program exam IDs (`study_program_assessments.id`) for a course.
+     *
+     * @param  list<int>  $selectedProgramExamIds
+     */
+    public function syncCourseExamSelectionByProgramIds(int $courseId, array $selectedProgramExamIds): void
+    {
+        if ($courseId <= 0 || ! Schema::hasColumn('course_assessments', 'is_selected')) {
+            return;
+        }
+
+        $selectedMap = array_fill_keys(
+            array_values(array_unique(array_filter(array_map('intval', $selectedProgramExamIds), static fn (int $v): bool => $v > 0))),
+            true
+        );
+
+        $exams = CourseAssessment::query()
+            ->where('course_id', $courseId)
+            ->where('status', '!=', 'cancelled')
+            ->where('assessment_kind', StudyProgramAssessment::KIND_EXAM)
+            ->get();
+
+        foreach ($exams as $exam) {
+            $progId = (int) ($exam->program_assessment_id ?? 0);
+            $shouldSelect = $progId > 0 && isset($selectedMap[$progId]);
+            if ($exam->isSelected() !== $shouldSelect) {
+                $exam->update(['is_selected' => $shouldSelect]);
+            }
+        }
+    }
+
+    /**
+     * Apply Admin's selected course exam IDs (`course_assessments.id`) in Schedule tab.
+     *
+     * @param  list<int>  $selectedCourseAssessmentIds
+     * @return array{total: int, selected: int}
+     */
+    public function syncCourseExamSelectionByCourseIds(int $courseId, array $selectedCourseAssessmentIds): array
+    {
+        if ($courseId <= 0 || ! Schema::hasColumn('course_assessments', 'is_selected')) {
+            return ['total' => 0, 'selected' => 0];
+        }
+
+        $selectedMap = array_fill_keys(
+            array_values(array_unique(array_filter(array_map('intval', $selectedCourseAssessmentIds), static fn (int $v): bool => $v > 0))),
+            true
+        );
+
+        $exams = CourseAssessment::query()
+            ->where('course_id', $courseId)
+            ->where('status', '!=', 'cancelled')
+            ->where('assessment_kind', StudyProgramAssessment::KIND_EXAM)
+            ->get();
+
+        $selectedCount = 0;
+        foreach ($exams as $exam) {
+            $shouldSelect = isset($selectedMap[(int) $exam->id]);
+            if ($shouldSelect) {
+                $selectedCount++;
+            }
+            if ($exam->isSelected() !== $shouldSelect) {
+                $exam->update(['is_selected' => $shouldSelect]);
+            }
+        }
+
+        return [
+            'total' => $exams->count(),
+            'selected' => $selectedCount,
+        ];
     }
 
     public function syncAssessmentQuestions(int $programAssessmentId, int $courseAssessmentId): void

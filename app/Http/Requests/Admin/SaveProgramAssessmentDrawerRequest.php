@@ -17,8 +17,10 @@ class SaveProgramAssessmentDrawerRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'program_id' => ['nullable', 'integer'],
             'assessment_id' => ['nullable', 'integer'],
             'title' => ['required', 'string', 'max:255'],
+            'assessment_kind' => ['nullable', 'string', 'in:test,exam'],
             'exam_type' => ['nullable', 'string', 'in:midterm,final,periodic,placement'],
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:600'],
             'pass_score' => ['nullable', 'integer', 'min:0', 'max:100'],

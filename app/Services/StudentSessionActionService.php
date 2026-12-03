@@ -10,6 +10,7 @@ use App\Models\CourseSession;
 use App\Models\CourseSessionAttendance;
 use App\Models\CourseSessionQuestion;
 use App\Models\CourseSessionQuizAnswer;
+use App\Models\CourseSessionReflection;
 use App\Support\PwaClient;
 use App\Support\StudentQuizGrader;
 use Illuminate\Http\JsonResponse;
@@ -190,6 +191,93 @@ class StudentSessionActionService
     public function exitPostPractice(string $publicCode, int $userId): RedirectResponse
     {
         return $this->exitSessionPractice($publicCode, $userId, 'post');
+    }
+
+    /**
+     * @param  array<int, mixed>  $highlightsRaw
+     */
+    public function storeTeacherReview(
+        string $publicCode,
+        int $userId,
+        int $rating,
+        array $highlightsRaw,
+        string $commentRaw,
+        bool $expectsJson
+    ): JsonResponse|RedirectResponse {
+        $context = $this->resolveContext($publicCode, $userId);
+
+        if ($context instanceof RedirectResponse) {
+            if ($expectsJson) {
+                $errorMsg = (string) ($context->getSession()?->get('error') ?? 'Không thể gửi nhận xét cho buổi học này.');
+
+                return response()->json(['ok' => false, 'message' => $errorMsg], 403);
+            }
+
+            return $context;
+        }
+
+        ['session' => $session, 'row' => $row] = $context;
+        $returnUrl = $this->dashboardReturn($session);
+
+        if (empty($row['is_viewable']) || ($row['phase'] ?? '') === 'cancelled') {
+            $msg = 'Buổi học này chưa mở nhận xét.';
+
+            return $expectsJson
+                ? response()->json(['ok' => false, 'message' => $msg], 403)
+                : redirect()->to($returnUrl)->with('error', $msg);
+        }
+
+        $sessionId = (int) $session->id;
+        $sessionShortLabel = CourseSessionReflection::sessionShortLabel(
+            (string) ($row['title'] ?? $session->title ?? ''),
+            (int) ($session->sort_order ?? 0)
+        );
+        $existing = CourseSessionReflection::getForUser($sessionId, $userId);
+
+        if ($existing !== null && $existing->hasReview()) {
+            $msg = 'Bạn đã nhận xét buổi học này rồi. Mỗi buổi chỉ được nhận xét 1 lần.';
+
+            return $expectsJson
+                ? response()->json([
+                    'ok' => false,
+                    'message' => $msg,
+                    'already_reviewed' => true,
+                    'review' => $existing->toStudentPayload($sessionShortLabel),
+                ], 409)
+                : redirect()->to($returnUrl)->with('error', $msg);
+        }
+
+        $highlights = CourseSessionReflection::normalizeHighlights($highlightsRaw);
+        $comment = trim($commentRaw);
+
+        if ($existing !== null) {
+            $existing->session_rating = $rating;
+            $existing->highlights = $highlights;
+            $existing->student_comment = $comment;
+            $existing->save();
+            $reflection = $existing->fresh();
+        } else {
+            $reflection = CourseSessionReflection::query()->create([
+                'course_session_id' => $sessionId,
+                'user_id' => $userId,
+                'session_rating' => $rating,
+                'highlights' => $highlights,
+                'student_comment' => $comment,
+            ]);
+        }
+
+        $payload = $reflection->toStudentPayload($sessionShortLabel);
+        $successMsg = 'Cảm ơn bạn đã gửi nhận xét buổi học!';
+
+        if ($expectsJson) {
+            return response()->json([
+                'ok' => true,
+                'message' => $successMsg,
+                'review' => $payload,
+            ]);
+        }
+
+        return redirect()->to($returnUrl)->with('success', $successMsg);
     }
 
     public function startKnowledgeReview(string $publicCode, int $userId): RedirectResponse

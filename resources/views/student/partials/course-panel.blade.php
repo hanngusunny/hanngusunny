@@ -4,7 +4,28 @@
     $contentTab = (string) ($contentTab ?? StudentCourseNavService::TAB_PRE);
 @endphp
 
-@if ($sessionLockedMessage ?? null)
+@if ($workspaceTab === StudentCourseNavService::TAB_ASSESSMENTS)
+    <section class="sn-course-surface-card sn-course-assessments-panel sn-exam-page" aria-labelledby="snCourseAssessmentsHeading">
+        <header class="sn-course-assessments-head">
+            <div>
+                <h2 class="sn-exam-heading" id="snCourseAssessmentsHeading">Bài kiểm tra</h2>
+                <p class="sn-course-assessments-sub">Hoàn thành các bài kiểm tra trong khóa học theo lịch giáo viên đã mở.</p>
+            </div>
+        </header>
+
+        @include('student.partials.assessment-cards', [
+            'assessments' => $courseAssessments ?? [],
+            'emptyTitle' => 'Chưa có bài kiểm tra nào',
+            'emptyDesc' => 'Bài kiểm tra sẽ hiển thị tại đây khi giáo viên lên lịch trong khóa học của bạn.',
+            'defaultItemTitle' => 'Bài kiểm tra',
+            'closedFallbackText' => 'Bài kiểm tra đã kết thúc',
+            'takeQuery' => [
+                'trinh-do' => $activeLevelId ?? 0,
+                'buoi' => $selectedPublicCode ?? '',
+            ],
+        ])
+    </section>
+@elseif ($sessionLockedMessage ?? null)
     <div class="sn-course-surface-card">
         <div class="sn-course-empty">
             <span class="sn-course-empty-ico"><i class="fa-solid fa-lock"></i></span>

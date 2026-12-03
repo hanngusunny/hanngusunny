@@ -7,9 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreCourseRequest;
 use App\Http\Requests\Admin\UpdateCourseRequest;
 use App\Models\Course;
+use App\Models\CourseAssessment;
 use App\Models\CourseMember;
 use App\Models\CourseSession;
 use App\Models\CourseMonthlyEvaluation;
+use App\Models\StudyProgramAssessment;
 use App\Services\CourseAdminExtrasService;
 use App\Services\CourseMemberService;
 use App\Services\CourseScheduleService;
@@ -18,6 +20,7 @@ use App\Services\ProgramCourseSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class CourseController extends Controller
@@ -70,9 +73,15 @@ class CourseController extends Controller
 
     public function create(): View
     {
+        $programs = $this->programOptions();
+
         return view('admin.courses.create', [
             'teachers' => $this->teacherOptions(),
-            'programs' => $this->programOptions(),
+            'programs' => $programs,
+            'programExamsMap' => $this->programExamsMap($programs),
+            'selectedProgramExamIds' => old('has_exam_selection')
+                ? array_map('intval', (array) old('selected_exam_ids', []))
+                : null,
             'weekdayOptions' => $this->schedule->weekdayOptions(),
             'selectedDays' => old('weekly_days', []),
             'scheduleService' => $this->schedule,
@@ -94,6 +103,12 @@ class CourseController extends Controller
 
         if ($programId > 0) {
             $this->sync->syncProgramToCourse($programId);
+            if ($request->boolean('has_exam_selection')) {
+                $this->sync->syncCourseExamSelectionByProgramIds(
+                    (int) $course->id,
+                    array_map('intval', (array) $request->validated('selected_exam_ids', []))
+                );
+            }
         }
 
         $applied = $this->schedule->applyIfConfigured($course->fresh() ?? $course, $scheduleFields);
@@ -136,11 +151,16 @@ class CourseController extends Controller
         $course->load(['teacher', 'program', 'room']);
         $course->loadCount(['activeMembers as active_members_count', 'sessions', 'assessments']);
 
+        $programs = $this->programOptions($course->program_id ? (int) $course->program_id : null);
         $data = [
             'course' => $course,
             'tab' => $tab,
             'teachers' => $this->teacherOptions(),
-            'programs' => $this->programOptions($course->program_id ? (int) $course->program_id : null),
+            'programs' => $programs,
+            'programExamsMap' => $this->programExamsMap($programs),
+            'selectedProgramExamIds' => old('has_exam_selection')
+                ? array_map('intval', (array) old('selected_exam_ids', []))
+                : $this->selectedProgramExamIdsForCourse($course),
             'weekdayOptions' => $this->schedule->weekdayOptions(),
             'selectedDays' => old('weekly_days', $this->schedule->decodeWeekdaysForForm($course->weekly_schedule_days)),
             'scheduleService' => $this->schedule,
@@ -162,6 +182,7 @@ class CourseController extends Controller
 
         if ($tab === 'schedule') {
             $this->sync->ensureMissingSessionsForCourse((int) $course->id, (int) $course->program_id);
+            $this->sync->ensureMissingAssessmentsForCourse((int) $course->id, (int) $course->program_id);
             $course->unsetRelation('sessions');
             $course->unsetRelation('assessments');
             $sessionChunk = 30;
@@ -185,6 +206,8 @@ class CourseController extends Controller
             $data['sessionChunk'] = $sessionChunk;
             $data['sessionRowsUrl'] = route('admin.courses.schedule.sessions', $course->id);
             $data['assessments'] = $assessments;
+            $data['examAssessments'] = $assessments->filter(static fn (CourseAssessment $a): bool => $a->isExam())->values();
+            $data['testAssessments'] = $assessments->filter(static fn (CourseAssessment $a): bool => ! $a->isExam())->values();
             $data['onlineRoom'] = $course->room;
             $data['weekdayLabels'] = $weekdays !== [] ? $this->schedule->formatWeekdayLabels($weekdays) : '';
         }
@@ -245,8 +268,19 @@ class CourseController extends Controller
         ], $scheduleFields));
         $course->save();
 
-        if ($programId > 0 && $programId !== $oldProgramId) {
-            $this->sync->syncProgramToCourse($programId);
+        if ($programId > 0) {
+            if ($programId !== $oldProgramId) {
+                $this->sync->syncProgramToCourse($programId);
+            } else {
+                $this->sync->ensureMissingAssessmentsForCourse((int) $course->id, $programId);
+            }
+
+            if ($request->boolean('has_exam_selection')) {
+                $this->sync->syncCourseExamSelectionByProgramIds(
+                    (int) $course->id,
+                    array_map('intval', (array) $request->validated('selected_exam_ids', []))
+                );
+            }
         }
 
         $scheduleChanged = $oldSchedule !== [
@@ -331,5 +365,81 @@ class CourseController extends Controller
         $roomId = $course->online_room_id ? (int) $course->online_room_id : null;
         $course->delete();
         $this->rooms->deleteIfUnused($roomId);
+    }
+
+    /**
+     * @param  iterable<int, mixed>  $programs
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private function programExamsMap(iterable $programs): array
+    {
+        $programIds = [];
+        foreach ($programs as $program) {
+            $pid = (int) ($program->id ?? 0);
+            if ($pid > 0) {
+                $programIds[] = $pid;
+            }
+        }
+
+        if ($programIds === []) {
+            return [];
+        }
+
+        $query = StudyProgramAssessment::query()
+            ->whereIn('program_id', $programIds)
+            ->withCount('questions')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+
+        if (Schema::hasColumn('study_program_assessments', 'assessment_kind')) {
+            $query->where('assessment_kind', StudyProgramAssessment::KIND_EXAM);
+        }
+
+        $map = [];
+        foreach ($query->get() as $item) {
+            $pid = (string) $item->program_id;
+            $map[$pid][] = [
+                'id' => (int) $item->id,
+                'title' => (string) $item->title,
+                'exam_type_label' => $item->examTypeLabel(),
+                'duration_label' => $item->durationLabel(),
+                'questions_count' => (int) ($item->questions_count ?? 0),
+            ];
+        }
+
+        return $map;
+    }
+
+    /**
+     * @return list<int>|null
+     */
+    private function selectedProgramExamIdsForCourse(Course $course): ?array
+    {
+        if (! $course->program_id) {
+            return null;
+        }
+
+        $query = CourseAssessment::query()
+            ->where('course_id', $course->id)
+            ->where('status', '!=', 'cancelled');
+
+        if (Schema::hasColumn('course_assessments', 'assessment_kind')) {
+            $query->where('assessment_kind', StudyProgramAssessment::KIND_EXAM);
+        }
+
+        $rows = $query->get();
+        if ($rows->isEmpty()) {
+            return null;
+        }
+
+        $selected = [];
+        foreach ($rows as $row) {
+            $progId = (int) ($row->program_assessment_id ?? 0);
+            if ($progId > 0 && $row->isSelected()) {
+                $selected[] = $progId;
+            }
+        }
+
+        return array_values(array_unique($selected));
     }
 }

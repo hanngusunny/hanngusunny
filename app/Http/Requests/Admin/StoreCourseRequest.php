@@ -40,6 +40,9 @@ class StoreCourseRequest extends FormRequest
             'default_end_time' => ['nullable', 'date_format:H:i'],
             'weekly_days' => ['nullable', 'array'],
             'weekly_days.*' => ['integer', 'between:1,7'],
+            'has_exam_selection' => ['nullable', 'boolean'],
+            'selected_exam_ids' => ['nullable', 'array'],
+            'selected_exam_ids.*' => ['integer', 'min:1'],
         ];
     }
 

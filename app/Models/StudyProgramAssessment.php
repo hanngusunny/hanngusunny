@@ -8,6 +8,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StudyProgramAssessment extends Model
 {
+    public const KIND_TEST = 'test';
+
+    public const KIND_EXAM = 'exam';
+
+    public const ASSESSMENT_KINDS = [
+        self::KIND_TEST => 'Bài kiểm tra',
+        self::KIND_EXAM => 'Bài thi',
+    ];
+
     public const EXAM_TYPES = [
         'midterm' => 'Giữa kỳ',
         'final' => 'Cuối kỳ',
@@ -21,6 +30,7 @@ class StudyProgramAssessment extends Model
         'description',
         'duration_minutes',
         'exam_type',
+        'assessment_kind',
         'pass_score',
         'max_attempts',
         'sections_json',
@@ -51,6 +61,28 @@ class StudyProgramAssessment extends Model
         $key = (string) ($this->exam_type ?? '');
 
         return self::EXAM_TYPES[$key] ?? 'Giữa kỳ';
+    }
+
+    public function assessmentKind(): string
+    {
+        return (string) ($this->assessment_kind ?? '') === self::KIND_EXAM
+            ? self::KIND_EXAM
+            : self::KIND_TEST;
+    }
+
+    public function isExam(): bool
+    {
+        return $this->assessmentKind() === self::KIND_EXAM;
+    }
+
+    public function isTest(): bool
+    {
+        return $this->assessmentKind() === self::KIND_TEST;
+    }
+
+    public function assessmentKindLabel(): string
+    {
+        return self::ASSESSMENT_KINDS[$this->assessmentKind()] ?? 'Bài kiểm tra';
     }
 
     public function maxAttemptsLabel(): string

@@ -3,19 +3,20 @@
 @section('title', 'Nhập bài tập')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=2">
 @endpush
 
 @php
     $isArchived = (bool) ($selectedProgram?->isArchived() ?? false);
-    $activeScope = $mode;
+    $isAssessmentMode = in_array($mode, ['assessment', 'exam'], true);
+    $activeScope = $isAssessmentMode ? 'assessment' : $mode;
     $activeTargetId = match ($mode) {
-        'assessment' => (int) ($selectedAssessment?->id ?? 0),
+        'assessment', 'exam' => (int) ($selectedAssessment?->id ?? 0),
         'review' => (int) ($selectedReview?->id ?? 0),
         default => (int) ($selectedSession?->id ?? 0),
     };
     $activeTargetTitle = match ($mode) {
-        'assessment' => (string) ($selectedAssessment?->title ?? ''),
+        'assessment', 'exam' => (string) ($selectedAssessment?->title ?? ''),
         'review' => (string) ($selectedReview?->title ?? ''),
         default => $selectedSession
             ? 'Buổi '.($selectedSession->display_number ?? 1).' · '.$selectedSession->title
@@ -95,15 +96,19 @@
             </a>
         </section>
     @else
-        {{-- Mode Tabs (Buổi học / Bài thi / Ôn tập KT) --}}
+        {{-- Mode Tabs (Buổi học / Bài kiểm tra / Bài thi / Ôn tập KT) --}}
         <nav class="sn-ex-scope-bar" aria-label="Phạm vi nhập bài tập">
             <a href="{{ route('admin.exercises.index', ['program' => $selectedProgram->id, 'mode' => 'session']) }}" class="sn-ex-scope-pill{{ $mode === 'session' ? ' is-active' : '' }}">
                 <i class="fa-solid fa-chalkboard"></i> Bài tập buổi học
                 <span class="sn-ex-scope-count">{{ $sessions->count() }}</span>
             </a>
             <a href="{{ route('admin.exercises.index', ['program' => $selectedProgram->id, 'mode' => 'assessment']) }}" class="sn-ex-scope-pill{{ $mode === 'assessment' ? ' is-active' : '' }}">
-                <i class="fa-solid fa-file-pen"></i> Bài thi chương trình
-                <span class="sn-ex-scope-count">{{ $assessments->count() }}</span>
+                <i class="fa-solid fa-file-pen"></i> Bài kiểm tra
+                <span class="sn-ex-scope-count">{{ (int) ($testCount ?? 0) }}</span>
+            </a>
+            <a href="{{ route('admin.exercises.index', ['program' => $selectedProgram->id, 'mode' => 'exam']) }}" class="sn-ex-scope-pill{{ $mode === 'exam' ? ' is-active' : '' }}">
+                <i class="fa-solid fa-award"></i> Bài thi
+                <span class="sn-ex-scope-count">{{ (int) ($examCount ?? 0) }}</span>
             </a>
             <a href="{{ route('admin.exercises.index', ['program' => $selectedProgram->id, 'mode' => 'review']) }}" class="sn-ex-scope-pill{{ $mode === 'review' ? ' is-active' : '' }}">
                 <i class="fa-solid fa-book-open"></i> Ôn tập kiến thức
@@ -123,21 +128,33 @@
                         type="search"
                         id="snExNavSearch"
                         class="sn-ex-search-input"
-                        placeholder="{{ $mode === 'session' ? 'Tìm buổi hoặc tên bài...' : ($mode === 'assessment' ? 'Tìm bài thi...' : 'Tìm bài ôn tập...') }}"
+                        placeholder="{{ $mode === 'session' ? 'Tìm buổi hoặc tên bài...' : ($mode === 'exam' ? 'Tìm bài thi...' : ($mode === 'assessment' ? 'Tìm bài kiểm tra...' : 'Tìm bài ôn tập...')) }}"
                     >
                 </div>
 
                 <div class="sn-ex-nav-head">
                     <strong>{{ $selectedProgram->title }}</strong>
-                    <span>
-                        @if ($mode === 'session')
-                            {{ $sessions->count() }} buổi
-                        @elseif ($mode === 'assessment')
-                            {{ $assessments->count() }} bài thi
-                        @else
-                            {{ $reviews->count() }} bài ôn
-                        @endif
-                    </span>
+                    @if ($mode === 'exam' && ! $isArchived)
+                        <button type="button" class="sn-ex-nav-add-btn" data-ex-assessment-new data-default-kind="exam">
+                            <i class="fa-solid fa-plus"></i> Tạo bài thi
+                        </button>
+                    @elseif ($mode === 'assessment' && ! $isArchived)
+                        <button type="button" class="sn-ex-nav-add-btn" data-ex-assessment-new data-default-kind="test">
+                            <i class="fa-solid fa-plus"></i> Tạo bài KT
+                        </button>
+                    @else
+                        <span>
+                            @if ($mode === 'session')
+                                {{ $sessions->count() }} buổi
+                            @elseif ($mode === 'exam')
+                                {{ (int) ($examCount ?? 0) }} bài thi
+                            @elseif ($mode === 'assessment')
+                                {{ (int) ($testCount ?? 0) }} bài KT
+                            @else
+                                {{ $reviews->count() }} bài ôn
+                            @endif
+                        </span>
+                    @endif
                 </div>
 
                 <div class="sn-ex-nav-list" id="snExNavList">
@@ -158,22 +175,30 @@
                         @empty
                             <div class="sn-ex-nav-empty">Chương trình chưa có buổi học nào.</div>
                         @endforelse
-                    @elseif ($mode === 'assessment')
+                    @elseif ($isAssessmentMode)
                         @forelse ($assessments as $idx => $a)
-                            @php $isOn = $selectedAssessment && (int) $selectedAssessment->id === (int) $a->id; @endphp
+                            @php
+                                $isOn = $selectedAssessment && (int) $selectedAssessment->id === (int) $a->id;
+                                $isExamKind = $a->isExam();
+                            @endphp
                             <a
-                                href="{{ route('admin.exercises.index', ['program' => $selectedProgram->id, 'mode' => 'assessment', 'target' => $a->id]) }}"
+                                href="{{ route('admin.exercises.index', ['program' => $selectedProgram->id, 'mode' => $mode, 'target' => $a->id]) }}"
                                 class="sn-ex-nav-item{{ $isOn ? ' is-active' : '' }}"
-                                data-nav-search="{{ mb_strtolower($a->title) }}"
+                                data-nav-search="{{ mb_strtolower($a->title.' '.$a->assessmentKindLabel()) }}"
                             >
                                 <span class="sn-ex-nav-num">{{ $idx + 1 }}</span>
                                 <span class="sn-ex-nav-text">
                                     <strong>{{ $a->title }}</strong>
-                                    <small>{{ (int) ($a->questions_count ?? 0) }} câu · {{ $a->durationLabel() }}</small>
+                                    <small class="sn-ex-nav-meta-row">
+                                        <span class="sn-ex-kind-badge sn-ex-kind-badge--{{ $isExamKind ? 'exam' : 'test' }}">{{ $a->assessmentKindLabel() }}</span>
+                                        <span>{{ (int) ($a->questions_count ?? 0) }} câu · {{ $a->durationLabel() }}</span>
+                                    </small>
                                 </span>
                             </a>
                         @empty
-                            <div class="sn-ex-nav-empty">Chưa có bài thi nào trong chương trình.</div>
+                            <div class="sn-ex-nav-empty">
+                                {{ $mode === 'exam' ? 'Chưa có bài thi nào trong chương trình.' : 'Chưa có bài kiểm tra nào trong chương trình.' }}
+                            </div>
                         @endforelse
                     @else
                         @forelse ($reviews as $idx => $r)
@@ -308,16 +333,41 @@
 
                         <div id="snExInlineList" class="sn-ex-qlist" data-inline-scope="session" data-inline-target="{{ $selectedSession->id }}" data-inline-group="{{ $group }}"></div>
                     </section>
-                @elseif ($mode === 'assessment' && $selectedAssessment)
+                @elseif ($isAssessmentMode && $selectedAssessment)
+                    @php
+                        $selIsExam = $selectedAssessment->isExam();
+                        $selKindLabel = $selectedAssessment->assessmentKindLabel();
+                    @endphp
                     <section class="sn-ex-card sn-ex-session-head-card">
                         <div>
-                            <span class="sn-ex-session-badge">Bài thi chương trình</span>
+                            <div class="sn-ex-badge-row">
+                                <span class="sn-ex-kind-badge sn-ex-kind-badge--{{ $selIsExam ? 'exam' : 'test' }}">{{ $selKindLabel }}</span>
+                                <span class="sn-ex-session-badge">{{ $selIsExam ? 'Hiển thị ở trang Bài thi' : 'Hiển thị trong màn Khóa học' }}</span>
+                            </div>
                             <h2 class="sn-ex-session-title">{{ $selectedAssessment->title }}</h2>
-                            <p class="sn-ex-session-obj">Thời lượng: {{ $selectedAssessment->durationLabel() }} · Hỗ trợ chấm điểm riêng từng câu</p>
+                            <p class="sn-ex-session-obj">Thời lượng: {{ $selectedAssessment->durationLabel() }} · Kỳ: {{ $selectedAssessment->examTypeLabel() }} · Hỗ trợ chấm điểm riêng từng câu</p>
                         </div>
-                        <a class="sn-ex-link-soft" href="{{ route('admin.programs.assessments.show', [$selectedProgram->id, $selectedAssessment->id]) }}">
-                            <i class="fa-solid fa-arrow-up-right-from-square"></i> Mở chi tiết bài thi
-                        </a>
+                        <div class="sn-ex-head-btn-group">
+                            @unless ($isArchived)
+                                <button
+                                    type="button"
+                                    class="sn-ex-btn sn-ex-btn-outline"
+                                    data-ex-assessment-edit
+                                    data-assessment-id="{{ $selectedAssessment->id }}"
+                                    data-title="{{ $selectedAssessment->title }}"
+                                    data-assessment-kind="{{ $selectedAssessment->assessmentKind() }}"
+                                    data-exam-type="{{ $selectedAssessment->exam_type ?: 'midterm' }}"
+                                    data-duration="{{ (int) ($selectedAssessment->duration_minutes ?? 60) }}"
+                                    data-pass-score="{{ (int) ($selectedAssessment->pass_score ?? 50) }}"
+                                    data-max-attempts="{{ (int) ($selectedAssessment->max_attempts ?? 1) }}"
+                                >
+                                    <i class="fa-regular fa-pen-to-square"></i> Sửa / Đổi phân loại
+                                </button>
+                            @endunless
+                            <a class="sn-ex-link-soft" href="{{ route('admin.programs.assessments.show', [$selectedProgram->id, $selectedAssessment->id]) }}">
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i> Mở chi tiết
+                            </a>
+                        </div>
                     </section>
 
                     <section class="sn-ex-card" id="snExInlineListCard">
@@ -334,7 +384,7 @@
                                     data-scope="assessment"
                                     data-target-id="{{ $selectedAssessment->id }}"
                                     data-group="post_practice"
-                                    data-group-label="Bài thi"
+                                    data-group-label="{{ $selKindLabel }}"
                                     data-target-title="{{ $selectedAssessment->title }}"
                                     data-allow-all="1"
                                     data-show-points="1"
@@ -385,24 +435,107 @@
                     <section class="sn-ex-card sn-ex-empty-card">
                         <div class="sn-ex-empty-ico"><i class="fa-solid fa-layer-group"></i></div>
                         <h3>
-                            @if ($mode === 'assessment')
+                            @if ($mode === 'exam')
                                 Chương trình chưa có bài thi nào
+                            @elseif ($mode === 'assessment')
+                                Chương trình chưa có bài kiểm tra nào
                             @elseif ($mode === 'review')
                                 Chương trình chưa có bài ôn tập nào
                             @else
                                 Chương trình chưa có buổi học nào
                             @endif
                         </h3>
-                        <p>Mở trang Chương trình để tạo {{ $mode === 'assessment' ? 'bài thi' : ($mode === 'review' ? 'bài ôn tập' : 'buổi học') }} đầu tiên.</p>
-                        <a class="sn-ex-btn sn-ex-btn-primary" href="{{ route('admin.programs.show', ['id' => $selectedProgram->id, 'tab' => $mode === 'assessment' ? 'assessments' : ($mode === 'review' ? 'reviews' : 'levels')]) }}">
-                            <i class="fa-solid fa-plus"></i> Tạo trong Chương trình
-                        </a>
+                        <p>
+                            @if ($mode === 'exam')
+                                Tạo mới bài thi (hiển thị tại trang Bài thi của học viên, tối đa {{ (int) ($maxExams ?? 3) }} bài/chương trình) ngay tại đây.
+                            @elseif ($mode === 'assessment')
+                                Tạo mới bài kiểm tra (hiển thị trong màn Khóa học của học viên) ngay tại đây.
+                            @else
+                                Mở trang Chương trình để tạo {{ $mode === 'review' ? 'bài ôn tập' : 'buổi học' }} đầu tiên.
+                            @endif
+                        </p>
+                        @if ($mode === 'exam' && ! $isArchived)
+                            <button type="button" class="sn-ex-btn sn-ex-btn-primary" data-ex-assessment-new data-default-kind="exam">
+                                <i class="fa-solid fa-plus"></i> Tạo bài thi
+                            </button>
+                        @elseif ($mode === 'assessment' && ! $isArchived)
+                            <button type="button" class="sn-ex-btn sn-ex-btn-primary" data-ex-assessment-new data-default-kind="test">
+                                <i class="fa-solid fa-plus"></i> Tạo bài kiểm tra
+                            </button>
+                        @else
+                            <a class="sn-ex-btn sn-ex-btn-primary" href="{{ route('admin.programs.show', ['id' => $selectedProgram->id, 'tab' => $isAssessmentMode ? 'assessments' : ($mode === 'review' ? 'reviews' : 'levels')]) }}">
+                                <i class="fa-solid fa-plus"></i> Tạo trong Chương trình
+                            </a>
+                        @endif
                     </section>
                 @endif
             </div>
         </div>
     @endif
 </div>
+
+@if ($selectedProgram && ! $isArchived)
+    <div id="snExAssessmentModal" class="sn-ex-modal-overlay" hidden aria-hidden="true">
+        <div class="sn-ex-modal-backdrop" data-ex-assess-close></div>
+        <div class="sn-ex-modal sn-ex-modal--assessment" role="dialog" aria-modal="true" aria-labelledby="snExAssessModalTitle">
+            <h3 id="snExAssessModalTitle" class="sn-ex-modal-title">Tạo bài kiểm tra / bài thi</h3>
+            <p class="sn-ex-modal-desc">Chọn phân loại để quyết định bài hiển thị trong tab <strong>Bài kiểm tra</strong> (màn Khóa học) hay trang <strong>Bài thi</strong> (tối đa {{ (int) ($maxExams ?? 3) }} bài/chương trình).</p>
+
+            <form id="snExAssessmentForm" class="sn-ex-assess-form">
+                <input type="hidden" id="snExAssessId" value="">
+                <div class="sn-ex-assess-field">
+                    <label for="snExAssessKind">Phân loại hiển thị *</label>
+                    <select id="snExAssessKind">
+                        <option value="test">Bài kiểm tra (trong màn Khóa học · không giới hạn)</option>
+                        <option value="exam">Bài thi (trang Bài thi · tối đa {{ (int) ($maxExams ?? 3) }} bài)</option>
+                    </select>
+                    <p id="snExAssessLimitWarn" class="sn-ex-assess-warn" hidden></p>
+                </div>
+
+                <div class="sn-ex-assess-field">
+                    <label for="snExAssessTitle">Tên bài *</label>
+                    <input type="text" id="snExAssessTitle" maxlength="255" placeholder="VD: Bài kiểm tra giữa kỳ" required>
+                </div>
+
+                <div class="sn-ex-assess-row2">
+                    <div class="sn-ex-assess-field">
+                        <label for="snExAssessType">Kỳ đánh giá</label>
+                        <select id="snExAssessType">
+                            @foreach (($examTypes ?? \App\Models\StudyProgramAssessment::EXAM_TYPES) as $tKey => $tLabel)
+                                <option value="{{ $tKey }}">{{ $tLabel }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="sn-ex-assess-field">
+                        <label for="snExAssessDuration">Thời lượng (phút) *</label>
+                        <input type="number" id="snExAssessDuration" min="1" max="600" value="60" required>
+                    </div>
+                </div>
+
+                <div class="sn-ex-assess-row2">
+                    <div class="sn-ex-assess-field">
+                        <label for="snExAssessPass">Điểm đạt (/100)</label>
+                        <input type="number" id="snExAssessPass" min="0" max="100" value="50">
+                    </div>
+                    <div class="sn-ex-assess-field">
+                        <label for="snExAssessAttempts">Số lần làm tối đa</label>
+                        <select id="snExAssessAttempts">
+                            <option value="1">1 lần</option>
+                            <option value="2">2 lần</option>
+                            <option value="3">3 lần</option>
+                            <option value="0">Không giới hạn</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="sn-ex-modal-actions">
+                    <button type="button" class="sn-ex-btn sn-ex-btn-outline" data-ex-assess-close>Hủy</button>
+                    <button type="submit" class="sn-ex-btn sn-ex-btn-primary" id="snExAssessSaveBtn">Tạo bài</button>
+                </div>
+            </form>
+        </div>
+    </div>
+@endif
 
 @include('admin.exercises.partials.studio-drawer')
 @endsection
@@ -414,12 +547,20 @@
         scope: @json($activeScope),
         targetId: {{ (int) $activeTargetId }},
         group: @json($group),
-        groupLabel: @json($mode === 'assessment' ? 'Bài thi' : ($mode === 'review' ? 'Ôn tập kiến thức' : $activeGroupMeta['label'])),
+        groupLabel: @json($isAssessmentMode ? ($selectedAssessment?->assessmentKindLabel() ?? ($mode === 'exam' ? 'Bài thi' : 'Bài kiểm tra')) : ($mode === 'review' ? 'Ôn tập kiến thức' : $activeGroupMeta['label'])),
         targetTitle: @json($activeTargetTitle),
         archived: @json($isArchived),
         allowAll: @json($mode !== 'session' || $activeGroupMeta['allow_all_types']),
-        showPoints: @json($mode === 'assessment'),
+        showPoints: @json($isAssessmentMode),
+    };
+    window.SN_EXERCISE_ASSESSMENT_CONFIG = {
+        programId: {{ (int) ($selectedProgram?->id ?? 0) }},
+        saveUrl: @json(route('admin.exercises.assessments.save')),
+        defaultKind: @json($mode === 'exam' ? 'exam' : 'test'),
+        examCount: {{ (int) ($examCount ?? 0) }},
+        maxExams: {{ (int) ($maxExams ?? 3) }},
+        csrf: @json(csrf_token()),
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=1"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=4"></script>
 @endpush

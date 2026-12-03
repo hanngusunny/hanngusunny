@@ -351,7 +351,516 @@ body.os-body .os-main .sn-course-session-title,
 }
 
 .sn-course-header-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
     flex-shrink: 0;
+}
+
+/* 1b. Teacher Review CTA, Submitted Chip, Hover Popover & Dialog (#1799:8838, #1799:8839, #1799:8780) */
+.sn-review-widget {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.sn-review-trigger-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 48px;
+    padding: 12px 24px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid #E4E8ED;
+    border-bottom-width: 0;
+    box-shadow: 0px 4px 0px 0px #E4E8ED;
+    font-family: 'Nunito', system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 24px;
+    color: #0D99FF;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.sn-review-trigger-btn[hidden] {
+    display: none !important;
+}
+
+.sn-review-trigger-btn:hover {
+    background: #F8FBFF;
+    border-color: #CCD4DC;
+}
+
+.sn-review-trigger-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0px 2px 0px 0px #E4E8ED;
+}
+
+.sn-review-trigger-star {
+    flex-shrink: 0;
+}
+
+.sn-review-done-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.sn-review-done-wrap[hidden] {
+    display: none !important;
+}
+
+.sn-review-done-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 48px;
+    padding: 0 16px;
+    border-radius: 9999px;
+    background: #E6F6EC;
+    border: 1px solid #10B266;
+    font-family: 'Nunito', system-ui, sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 20px;
+    color: #1A7F42;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sn-review-done-chip:hover,
+.sn-review-done-wrap.is-popover-open .sn-review-done-chip {
+    background: #DCF3E5;
+}
+
+.sn-review-done-tick {
+    flex-shrink: 0;
+}
+
+.sn-review-done-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.sn-review-mini-star {
+    flex-shrink: 0;
+    color: #D2E5D9;
+}
+
+.sn-review-mini-star.is-filled {
+    color: #FCB102;
+}
+
+.sn-review-popover {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 10px);
+    z-index: 65;
+    width: 360px;
+    max-width: calc(100vw - 32px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    background: #FFFFFF;
+    border: 1px solid #E4E8ED;
+    border-radius: 16px;
+    box-shadow: 0px 8px 24px 0px rgba(15, 23, 41, 0.14);
+    text-align: left;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-4px);
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+}
+
+.sn-review-popover::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -12px;
+    height: 12px;
+}
+
+.sn-review-done-wrap:hover .sn-review-popover,
+.sn-review-done-wrap:focus-within .sn-review-popover,
+.sn-review-done-wrap.is-popover-open .sn-review-popover {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+}
+
+.sn-review-popover-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 21px;
+    color: #313B47;
+}
+
+.sn-review-popover-rating {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sn-review-popover-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.sn-review-popover-stars .sn-review-mini-star {
+    color: #E4E8ED;
+}
+
+.sn-review-popover-stars .sn-review-mini-star.is-filled {
+    color: #FCB102;
+}
+
+.sn-review-popover-rating-label {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 18px;
+    color: #8A5A00;
+}
+
+.sn-review-popover-highlights {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.sn-review-popover-highlights[hidden] {
+    display: none !important;
+}
+
+.sn-review-popover-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: #EFF5FD;
+    color: #3E71C8;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 16px;
+}
+
+.sn-review-popover-comment {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 21px;
+    color: #313B47;
+    overflow-wrap: anywhere;
+}
+
+.sn-review-popover-comment[hidden] {
+    display: none !important;
+}
+
+.sn-review-popover-time {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 18px;
+    color: #8092A8;
+}
+
+/* Teacher Review Modal Dialog (#1799:8780) */
+.sn-review-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 210;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 41, 0.45);
+    backdrop-filter: blur(2px);
+}
+
+.sn-review-modal-backdrop[hidden] {
+    display: none !important;
+}
+
+.sn-review-modal-dialog {
+    width: 100%;
+    max-width: 520px;
+    padding: 24px;
+    border-radius: 20px;
+    background: #FFFFFF;
+    box-shadow: 0px 12px 32px 0px rgba(15, 23, 41, 0.16);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+    text-align: left;
+    animation: snCourseModalPop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sn-review-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+body.os-body .os-main .sn-review-modal-title,
+.sn-review-modal-title {
+    margin: 0;
+    font-family: 'Nunito', system-ui, sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #313B47;
+}
+
+.sn-review-modal-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease;
+}
+
+.sn-review-modal-close:hover {
+    background: #F4F5F7;
+}
+
+.sn-review-field {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.sn-review-label {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 20px;
+    color: #313B47;
+}
+
+.sn-review-stars-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.sn-review-stars-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sn-review-star-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    transition: transform 0.12s ease;
+}
+
+.sn-review-star-btn:hover {
+    transform: scale(1.08);
+}
+
+.sn-review-star-path {
+    fill: transparent;
+    stroke: #8092A8;
+    transition: fill 0.12s ease, stroke 0.12s ease;
+}
+
+.sn-review-star-btn.is-active .sn-review-star-path,
+.sn-review-star-btn.is-preview .sn-review-star-path {
+    fill: #FCB102;
+    stroke: #FCB102;
+}
+
+.sn-review-rating-caption {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    color: #8092A8;
+}
+
+.sn-review-rating-caption.is-selected {
+    color: #8A5A00;
+}
+
+.sn-review-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.sn-review-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border-radius: 9999px;
+    background: #FFFFFF;
+    border: 1px solid #E4E8ED;
+    font-family: 'Nunito', system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 18px;
+    color: #313B47;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sn-review-chip:hover {
+    border-color: #0D99FF;
+    color: #0D99FF;
+}
+
+.sn-review-chip.is-selected {
+    background: #0D99FF;
+    border-color: #0D99FF;
+    color: #FFFFFF;
+}
+
+.sn-review-chip.is-selected:hover {
+    background: #0B8AE6;
+    border-color: #0B8AE6;
+    color: #FFFFFF;
+}
+
+.sn-review-textarea {
+    width: 100%;
+    height: 96px;
+    min-height: 96px;
+    resize: vertical;
+    padding: 12px 16px;
+    background: #FAFAFA;
+    border: 2px solid #E4E8ED;
+    border-radius: 12px;
+    font-family: 'Nunito', system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 24px;
+    color: #313B47;
+    outline: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.sn-review-textarea::placeholder {
+    color: #8092A8;
+}
+
+.sn-review-textarea:focus {
+    background: #FFFFFF;
+    border-color: #0D99FF;
+}
+
+.sn-review-error {
+    margin: -8px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    color: #D92D20;
+}
+
+.sn-review-error[hidden] {
+    display: none !important;
+}
+
+.sn-review-helper {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 18px;
+    color: #8092A8;
+}
+
+.sn-review-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.sn-review-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 48px;
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-family: 'Nunito', system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 24px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.sn-review-btn--secondary {
+    background: #FFFFFF;
+    border: 1px solid #E4E8ED;
+    border-bottom-width: 0;
+    box-shadow: 0px 4px 0px 0px #E4E8ED;
+    color: #0D99FF;
+}
+
+.sn-review-btn--secondary:hover {
+    background: #F8FBFF;
+    border-color: #CCD4DC;
+}
+
+.sn-review-btn--secondary:active {
+    transform: translateY(2px);
+    box-shadow: 0px 2px 0px 0px #E4E8ED;
+}
+
+.sn-review-btn--primary {
+    background: #FF7614;
+    border: 0;
+    box-shadow: 0px 4px 0px 0px #E95308;
+    color: #FFFFFF;
+}
+
+.sn-review-btn--primary:hover:not(:disabled) {
+    background: #F26B0A;
+}
+
+.sn-review-btn--primary:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0px 2px 0px 0px #E95308;
+}
+
+.sn-review-btn--primary:disabled {
+    background: #FFD2B1;
+    box-shadow: 0px 4px 0px 0px #FFC3A5;
+    color: #FFFFFF;
+    cursor: not-allowed;
+    opacity: 1;
 }
 
 /* 2. Session Dropdown Trigger & Popover (#317:12186 / #317:12408) */
@@ -369,11 +878,12 @@ body.os-body .os-main .sn-course-session-title,
     height: 48px;
     padding: 0;
     border-radius: 9999px;
-    background: #F4F5F7;
-    border: 1px solid transparent;
-    color: #313B47;
+    background: #FFFFFF;
+    border: 1px solid #0D99FF;
+    box-shadow: 0px 4px 0px 0px #088AE9;
+    color: #141B34;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.12s ease, transform 0.12s ease, color 0.15s ease;
 }
 
 .sn-session-dd > summary.sn-session-dd-trigger::-webkit-details-marker {
@@ -382,13 +892,20 @@ body.os-body .os-main .sn-course-session-title,
 
 .sn-session-dd > summary.sn-session-dd-trigger:hover {
     background: #EFF5FD;
-    color: #0D99FF;
+    border-color: #0D99FF;
+    color: #141B34;
+}
+
+.sn-session-dd > summary.sn-session-dd-trigger:active {
+    background: #E1F0FF;
+    transform: translateY(2px);
+    box-shadow: 0px 2px 0px 0px #088AE9;
 }
 
 .sn-session-dd[open] > summary.sn-session-dd-trigger {
-    background: #FFFFFF;
+    background: #EFF5FD;
     border-color: #0D99FF;
-    color: #0D99FF;
+    color: #141B34;
     box-shadow: 0px 4px 0px 0px #088AE9;
 }
 
@@ -1874,7 +2391,41 @@ body.os-body .os-main .sn-quiz-modal-title,
 
 @media (max-width: 640px) {
     .sn-course-header-card {
+        flex-wrap: wrap;
         padding: 14px 16px;
+    }
+
+    .sn-course-header-action {
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .sn-review-trigger-btn {
+        height: 44px;
+        padding: 10px 18px;
+        font-size: 15px;
+    }
+
+    .sn-review-done-chip {
+        height: 44px;
+        padding: 0 12px;
+        gap: 6px;
+        font-size: 13px;
+    }
+
+    .sn-review-modal-dialog {
+        padding: 20px 16px;
+        gap: 16px;
+    }
+
+    .sn-review-modal-actions {
+        justify-content: stretch;
+    }
+
+    .sn-review-modal-actions .sn-review-btn {
+        flex: 1;
+        padding: 12px 16px;
+        font-size: 15px;
     }
 
     body.os-body .os-main .sn-course-session-title,

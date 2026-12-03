@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CourseMember;
 use App\Models\CourseSession;
+use App\Models\StudyProgramAssessment;
 use App\Support\PwaClient;
 use Illuminate\Http\RedirectResponse;
 
@@ -28,13 +29,6 @@ class StudentCoursePageService
 
         if ($page instanceof RedirectResponse) {
             return $page;
-        }
-
-        if ($this->nav->isAssessmentsTab($tabParam)) {
-            return redirect()->to($this->nav->assessmentsPageUrl(
-                $page['activeLevelId'],
-                $requestedBuoi !== null && $requestedBuoi !== '' ? $requestedBuoi : null
-            ));
         }
 
         if ($this->nav->isVideoLibraryTab($tabParam)) {
@@ -71,7 +65,15 @@ class StudentCoursePageService
                 }
             }
 
-            return redirect()->route('dashboard', ['trinh-do' => $page['activeLevelId']]);
+            $redirectParams = ['trinh-do' => $page['activeLevelId']];
+            if ($hasExplicitBuoi) {
+                $redirectParams['buoi'] = trim((string) $requestedBuoi);
+            }
+            if ($hasExplicitTab) {
+                $redirectParams['tab'] = trim((string) $tabParam);
+            }
+
+            return redirect()->route('dashboard', $redirectParams);
         }
 
         $workspace = $this->buildWorkspace($page, $requestedBuoi, $tabParam, $userId);
@@ -144,7 +146,11 @@ class StudentCoursePageService
             'course' => $page['course'],
             'activeLevelId' => $page['activeLevelId'],
             'activeLevel' => $page['activeLevel'],
-            'assessments' => $this->assessments->listForStudentCourse((int) $page['course']->id, $userId),
+            'assessments' => $this->assessments->listForStudentCourse(
+                (int) $page['course']->id,
+                $userId,
+                StudyProgramAssessment::KIND_EXAM
+            ),
         ];
     }
 
@@ -200,6 +206,14 @@ class StudentCoursePageService
             false
         );
 
+        $courseAssessments = $panel['workspaceTab'] === StudentCourseNavService::TAB_ASSESSMENTS
+            ? $this->assessments->listForStudentCourse(
+                (int) $course->id,
+                $userId,
+                StudyProgramAssessment::KIND_TEST
+            )
+            : [];
+
         return [
             'course' => $course,
             'sessions' => $sessions,
@@ -214,6 +228,7 @@ class StudentCoursePageService
             'workspaceTab' => $panel['workspaceTab'],
             'contentTab' => $panel['contentTab'],
             'hasSessionKnowledgeReview' => $panel['hasSessionKnowledgeReview'],
+            'courseAssessments' => $courseAssessments,
         ];
     }
 

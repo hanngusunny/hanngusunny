@@ -159,6 +159,7 @@ class AdminProgramWorkspaceService
             'selectedDetail' => $selectedDetail,
             'exams' => $exams,
             'maxExams' => self::MAX_EXAMS_PER_PROGRAM,
+            'assessmentKinds' => StudyProgramAssessment::ASSESSMENT_KINDS,
             'examTypes' => StudyProgramAssessment::EXAM_TYPES,
             'defaultPrepNotes' => self::DEFAULT_PREPARATION_NOTES,
             'defaultImportantNotes' => self::DEFAULT_IMPORTANT_NOTES,
@@ -667,6 +668,8 @@ class AdminProgramWorkspaceService
                 'id' => (int) $assessment->id,
                 'order_number' => $idx + 1,
                 'title' => (string) $assessment->title,
+                'assessment_kind' => $assessment->assessmentKind(),
+                'assessment_kind_label' => $assessment->assessmentKindLabel(),
                 'exam_type' => (string) ($assessment->exam_type ?: 'midterm'),
                 'exam_type_label' => $assessment->examTypeLabel(),
                 'duration_minutes' => $assessment->duration_minutes !== null ? (int) $assessment->duration_minutes : 60,
@@ -694,14 +697,38 @@ class AdminProgramWorkspaceService
         $assessmentId = (int) ($data['assessment_id'] ?? 0);
         $isNew = $assessmentId <= 0;
 
-        if ($isNew && $program->assessments()->count() >= self::MAX_EXAMS_PER_PROGRAM) {
-            return [
-                'ok' => false,
-                'message' => 'Đã đủ 3 bài thi. Xóa một bài thi để tạo mới.',
-            ];
+        $existingAssessment = $isNew
+            ? null
+            : $program->assessments()->whereKey($assessmentId)->first();
+
+        if (! $isNew && ! $existingAssessment) {
+            return ['ok' => false, 'message' => 'Không tìm thấy bài cần cập nhật.'];
         }
 
-        $sectionsRaw = is_array($data['sections'] ?? null) ? $data['sections'] : [];
+        $rawKind = isset($data['assessment_kind']) && trim((string) $data['assessment_kind']) !== ''
+            ? trim((string) $data['assessment_kind'])
+            : ($existingAssessment?->assessmentKind() ?? StudyProgramAssessment::KIND_TEST);
+
+        $assessmentKind = $rawKind === StudyProgramAssessment::KIND_EXAM
+            ? StudyProgramAssessment::KIND_EXAM
+            : StudyProgramAssessment::KIND_TEST;
+
+        if ($assessmentKind === StudyProgramAssessment::KIND_EXAM) {
+            $otherExamCount = $program->assessments()
+                ->where('assessment_kind', StudyProgramAssessment::KIND_EXAM)
+                ->when(! $isNew, static fn ($q) => $q->where('id', '!=', $assessmentId))
+                ->count();
+
+            if ($otherExamCount >= self::MAX_EXAMS_PER_PROGRAM) {
+                return [
+                    'ok' => false,
+                    'message' => 'Đã đủ 3 bài thi trong chương trình. Hãy xóa một bài thi hoặc chọn phân loại Bài kiểm tra.',
+                ];
+            }
+        }
+
+        $hasSectionsInput = array_key_exists('sections', $data);
+        $sectionsRaw = $hasSectionsInput && is_array($data['sections']) ? $data['sections'] : [];
         $sections = [];
         foreach (array_values($sectionsRaw) as $idx => $sec) {
             $title = is_array($sec) ? trim((string) ($sec['title'] ?? '')) : trim((string) $sec);
@@ -717,18 +744,25 @@ class AdminProgramWorkspaceService
             ];
         }
 
-        if ($sections === []) {
+        if ($sections === [] && ($isNew || $hasSectionsInput)) {
             $sections = [
                 ['id' => 'sec_1', 'title' => 'Phần 1 · Nghe'],
                 ['id' => 'sec_2', 'title' => 'Phần 2 · Đọc'],
             ];
         }
 
-        $prepNotes = trim((string) ($data['preparation_notes'] ?? ''));
-        $importantNotes = trim((string) ($data['important_notes'] ?? ''));
+        $hasPrepInput = array_key_exists('preparation_notes', $data);
+        $hasImportantInput = array_key_exists('important_notes', $data);
+        $prepNotes = $hasPrepInput
+            ? trim((string) ($data['preparation_notes'] ?? ''))
+            : ($isNew ? self::DEFAULT_PREPARATION_NOTES : (string) ($existingAssessment->preparation_notes ?? ''));
+        $importantNotes = $hasImportantInput
+            ? trim((string) ($data['important_notes'] ?? ''))
+            : ($isNew ? self::DEFAULT_IMPORTANT_NOTES : (string) ($existingAssessment->important_notes ?? ''));
 
         $payload = [
             'title' => trim((string) $data['title']),
+            'assessment_kind' => $assessmentKind,
             'exam_type' => (string) ($data['exam_type'] ?? 'midterm'),
             'duration_minutes' => isset($data['duration_minutes']) && $data['duration_minutes'] !== ''
                 ? (int) $data['duration_minutes']
@@ -739,12 +773,14 @@ class AdminProgramWorkspaceService
             'max_attempts' => isset($data['max_attempts']) && $data['max_attempts'] !== ''
                 ? (int) $data['max_attempts']
                 : 1,
-            'sections_json' => json_encode($sections, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'sections_json' => ($sections !== [])
+                ? json_encode($sections, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                : $existingAssessment->sections_json,
             'preparation_notes' => $prepNotes !== '' ? $prepNotes : null,
             'important_notes' => $importantNotes !== '' ? $importantNotes : null,
         ];
 
-        if ($prepNotes !== '') {
+        if ($prepNotes !== '' && ($isNew || $hasPrepInput)) {
             $payload['description'] = nl2br(e($prepNotes));
         }
 
@@ -752,10 +788,7 @@ class AdminProgramWorkspaceService
             $payload['sort_order'] = ((int) $program->assessments()->max('sort_order')) + 1;
             $assessment = $program->assessments()->create($payload);
         } else {
-            $assessment = $program->assessments()->whereKey($assessmentId)->first();
-            if (! $assessment) {
-                return ['ok' => false, 'message' => 'Không tìm thấy bài thi cần cập nhật.'];
-            }
+            $assessment = $existingAssessment;
             $assessment->update($payload);
         }
 
@@ -771,11 +804,13 @@ class AdminProgramWorkspaceService
             }
         }
 
+        $kindText = $assessmentKind === StudyProgramAssessment::KIND_EXAM ? 'bài thi' : 'bài kiểm tra';
+
         return [
             'ok' => true,
             'message' => $isNew
-                ? "Đã tạo bài thi {$assessment->title}."
-                : "Đã lưu thay đổi bài thi {$assessment->title}.",
+                ? "Đã tạo {$kindText} {$assessment->title}."
+                : "Đã lưu thay đổi {$kindText} {$assessment->title}.",
             'exam' => $savedExam,
             'exams' => $exams,
         ];
@@ -827,12 +862,13 @@ class AdminProgramWorkspaceService
         }
 
         $title = $assessment->title;
+        $kindText = $assessment->isExam() ? 'bài thi' : 'bài kiểm tra';
         $assessment->delete();
         $program->touch();
 
         return [
             'ok' => true,
-            'message' => "Đã xóa bài thi {$title}.",
+            'message' => "Đã xóa {$kindText} {$title}.",
             'exams' => $this->buildExamListPayload($program),
         ];
     }

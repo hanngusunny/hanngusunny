@@ -2533,4 +2533,175 @@
     if (document.getElementById('snExInlineList') && state.inlineMeta) {
         renderInlineList();
     }
+
+    /* ------------------------------------------------------------------
+     * Create / Edit Assessment (Bài kiểm tra / Bài thi) Modal (/nhap-bai-tap)
+     * ------------------------------------------------------------------ */
+    const assessCfg = window.SN_EXERCISE_ASSESSMENT_CONFIG;
+    const assessModal = document.getElementById('snExAssessmentModal');
+    const assessForm = document.getElementById('snExAssessmentForm');
+    if (assessCfg && assessModal && assessForm) {
+        const titleHeading = document.getElementById('snExAssessModalTitle');
+        const idInp = document.getElementById('snExAssessId');
+        const kindSel = document.getElementById('snExAssessKind');
+        const titleInp = document.getElementById('snExAssessTitle');
+        const typeSel = document.getElementById('snExAssessType');
+        const durInp = document.getElementById('snExAssessDuration');
+        const passInp = document.getElementById('snExAssessPass');
+        const attemptsSel = document.getElementById('snExAssessAttempts');
+        const warnEl = document.getElementById('snExAssessLimitWarn');
+        const saveBtn = document.getElementById('snExAssessSaveBtn');
+        let originalKind = 'test';
+        let assessSaving = false;
+
+        const syncAssessLimit = () => {
+            const chosenKind = kindSel?.value === 'exam' ? 'exam' : 'test';
+            const isEdit = Boolean(idInp?.value);
+            const otherExams = Number(assessCfg.examCount || 0) - (isEdit && originalKind === 'exam' ? 1 : 0);
+            const maxExams = Number(assessCfg.maxExams || 3);
+            const blocked = chosenKind === 'exam' && otherExams >= maxExams;
+
+            if (titleInp && !isEdit) {
+                titleInp.placeholder = chosenKind === 'exam'
+                    ? 'VD: Bài thi giữa kỳ / cuối khóa'
+                    : 'VD: Bài kiểm tra bài 3';
+            }
+
+            if (warnEl) {
+                warnEl.hidden = !blocked;
+                warnEl.textContent = blocked
+                    ? `Chương trình đã đủ ${maxExams} bài thi. Hãy chọn Bài kiểm tra hoặc xóa bớt bài thi cũ.`
+                    : '';
+            }
+            if (saveBtn) {
+                saveBtn.disabled = assessSaving || blocked || !(titleInp?.value || '').trim();
+                if (!assessSaving) {
+                    saveBtn.textContent = isEdit
+                        ? 'Lưu thay đổi'
+                        : (chosenKind === 'exam' ? 'Tạo bài thi' : 'Tạo bài kiểm tra');
+                }
+            }
+        };
+
+        const openAssessModal = (editData = null, defaultKind = null) => {
+            const isEdit = Boolean(editData && editData.id);
+            const fallbackKind = defaultKind === 'exam' || (!defaultKind && assessCfg.defaultKind === 'exam')
+                ? 'exam'
+                : 'test';
+            originalKind = isEdit ? (editData.kind === 'exam' ? 'exam' : 'test') : fallbackKind;
+            if (titleHeading) {
+                titleHeading.textContent = isEdit
+                    ? 'Chỉnh sửa & đổi phân loại'
+                    : (fallbackKind === 'exam' ? 'Tạo bài thi mới' : 'Tạo bài kiểm tra mới');
+            }
+            if (idInp) idInp.value = isEdit ? String(editData.id) : '';
+            if (kindSel) kindSel.value = originalKind;
+            if (titleInp) titleInp.value = isEdit ? String(editData.title || '') : '';
+            if (typeSel) typeSel.value = isEdit ? String(editData.examType || 'midterm') : 'midterm';
+            if (durInp) durInp.value = isEdit ? String(editData.duration || 60) : '60';
+            if (passInp) passInp.value = isEdit ? String(editData.passScore ?? 50) : '50';
+            if (attemptsSel) attemptsSel.value = isEdit ? String(editData.maxAttempts ?? 1) : '1';
+
+            assessModal.hidden = false;
+            assessModal.setAttribute('aria-hidden', 'false');
+            syncAssessLimit();
+            window.setTimeout(() => titleInp?.focus(), 40);
+        };
+
+        const closeAssessModal = () => {
+            if (assessSaving) return;
+            assessModal.hidden = true;
+            assessModal.setAttribute('aria-hidden', 'true');
+        };
+
+        kindSel?.addEventListener('change', syncAssessLimit);
+        titleInp?.addEventListener('input', syncAssessLimit);
+
+        document.addEventListener('click', (e) => {
+            const newBtn = e.target.closest('[data-ex-assessment-new]');
+            if (newBtn) {
+                e.preventDefault();
+                openAssessModal(null, newBtn.dataset.defaultKind || assessCfg.defaultKind || 'test');
+                return;
+            }
+            const editBtn = e.target.closest('[data-ex-assessment-edit]');
+            if (editBtn) {
+                e.preventDefault();
+                openAssessModal({
+                    id: editBtn.dataset.assessmentId,
+                    title: editBtn.dataset.title,
+                    kind: editBtn.dataset.assessmentKind,
+                    examType: editBtn.dataset.examType,
+                    duration: editBtn.dataset.duration,
+                    passScore: editBtn.dataset.passScore,
+                    maxAttempts: editBtn.dataset.maxAttempts,
+                });
+                return;
+            }
+            if (e.target.closest('[data-ex-assess-close]')) {
+                e.preventDefault();
+                closeAssessModal();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !assessModal.hidden) {
+                closeAssessModal();
+            }
+        });
+
+        assessForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (assessSaving) return;
+            const titleVal = (titleInp?.value || '').trim();
+            if (!titleVal) {
+                showToast('error', 'Vui lòng nhập tên bài.');
+                titleInp?.focus();
+                return;
+            }
+
+            assessSaving = true;
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.textContent = 'Đang lưu...';
+            }
+
+            try {
+                const resp = await fetch(assessCfg.saveUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': assessCfg.csrf || cfg.csrf || '',
+                    },
+                    body: JSON.stringify({
+                        program_id: assessCfg.programId,
+                        assessment_id: idInp?.value ? Number(idInp.value) : null,
+                        title: titleVal,
+                        assessment_kind: kindSel?.value === 'exam' ? 'exam' : 'test',
+                        exam_type: typeSel?.value || 'midterm',
+                        duration_minutes: Math.max(1, Number(durInp?.value || 60)),
+                        pass_score: Math.max(0, Math.min(100, Number(passInp?.value || 50))),
+                        max_attempts: Math.max(0, Number(attemptsSel?.value ?? 1)),
+                    }),
+                });
+                const json = await resp.json().catch(() => ({}));
+                if (!resp.ok || !json.ok) {
+                    const firstErr = json.errors ? Object.values(json.errors).flat()[0] : null;
+                    showToast('error', firstErr || json.message || 'Không thể lưu bài.');
+                    assessSaving = false;
+                    syncAssessLimit();
+                    return;
+                }
+
+                showToast('success', json.message || 'Đã lưu thành công.');
+                window.location.href = json.redirect_url || window.location.href;
+            } catch {
+                showToast('error', 'Lỗi kết nối khi lưu bài.');
+                assessSaving = false;
+                syncAssessLimit();
+            }
+        });
+    }
 })();

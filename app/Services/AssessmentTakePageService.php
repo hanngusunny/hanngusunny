@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CourseAssessment;
 use App\Models\CourseAssessmentAnswer;
 use App\Models\CourseAssessmentSubmission;
+use App\Models\StudyProgramLevel;
 
 class AssessmentTakePageService
 {
@@ -13,6 +14,7 @@ class AssessmentTakePageService
         private AssessmentDraftService $drafts,
         private AssessmentSubmissionService $submissions,
         private AssessmentFlowService $flow,
+        private StudentCourseNavService $nav,
     ) {
     }
 
@@ -30,9 +32,13 @@ class AssessmentTakePageService
         if ($context === null) {
             return [
                 'status' => 'missing',
-                'message' => 'Không tìm thấy bài kiểm tra hoặc bạn không thuộc khóa học này.',
+                'message' => 'Không tìm thấy bài thi / bài kiểm tra hoặc bạn không thuộc khóa học này.',
             ];
         }
+
+        $isExam = $context['assessment']->isExam();
+        $kindLower = $isExam ? 'bài thi' : 'bài kiểm tra';
+        $kindUpper = $isExam ? 'Bài thi' : 'Bài kiểm tra';
 
         $questions = $this->assessments->readyQuestions($id);
         $assessment = $this->assessments->enrichForStudent($context['assessment'], $userId, $questions);
@@ -40,12 +46,12 @@ class AssessmentTakePageService
 
         if (! $this->assessments->canStudentOpenPage($assessment)) {
             $timeHint = ! empty($display['hasSchedule']) && ! empty($display['timeLabel'])
-                ? ' Bài kiểm tra mở lúc '.$display['timeLabel'].'.'
+                ? ' '.$kindUpper.' mở lúc '.$display['timeLabel'].'.'
                 : '';
 
             return [
                 'status' => 'closed',
-                'message' => 'Bài kiểm tra chưa mở.'.$timeHint,
+                'message' => $kindUpper.' chưa mở.'.$timeHint,
             ];
         }
 
@@ -57,7 +63,7 @@ class AssessmentTakePageService
         ) {
             return [
                 'status' => 'autosubmit',
-                'message' => 'Đã hết thời gian làm bài — hệ thống đã tự nộp bài. Giáo viên sẽ chấm và công bố kết quả.',
+                'message' => 'Đã hết thời gian làm bài — hệ thống đã tự nộp '.$kindLower.'. Giáo viên sẽ chấm và công bố kết quả.',
             ];
         }
 
@@ -66,6 +72,7 @@ class AssessmentTakePageService
         $pendingReview = $submitted && ! $showResults && empty($assessment['is_takeable']);
         $answerMap = ($submitted && $showResults) ? CourseAssessmentAnswer::mapForUser($id, $userId) : [];
         $result = $showResults ? $this->submissions->buildResult($questions, $answerMap) : null;
+        $levelTitle = $this->resolveLevelTitle($userId, (int) ($context['course']->program_id ?? 0));
 
         return [
             'status' => 'ok',
@@ -84,8 +91,35 @@ class AssessmentTakePageService
                 'result' => $result,
                 'submissionMeta' => CourseAssessmentSubmission::getForStudent($id, $userId),
                 'teacherName' => trim((string) ($context['course']->teacher?->name ?? '')),
+                'levelTitle' => $levelTitle,
                 'draftAnswers' => $this->drafts->answersForTakeForm($id, $userId, $questions, $submitted, $allowRetake),
             ],
         ];
+    }
+
+    private function resolveLevelTitle(int $userId, int $programId): string
+    {
+        $levelId = $this->nav->resolveActiveLevelId($userId);
+
+        if ($levelId > 0) {
+            $level = StudyProgramLevel::query()->find($levelId);
+            if ($level !== null && ($programId <= 0 || (int) $level->program_id === $programId)) {
+                return trim((string) $level->title);
+            }
+        }
+
+        if ($programId > 0) {
+            $firstLevel = StudyProgramLevel::query()
+                ->where('program_id', $programId)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->first();
+
+            if ($firstLevel !== null) {
+                return trim((string) $firstLevel->title);
+            }
+        }
+
+        return '';
     }
 }

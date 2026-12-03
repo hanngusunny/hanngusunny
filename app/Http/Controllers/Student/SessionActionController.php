@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Student\StoreSessionReviewRequest;
 use App\Services\StudentSessionActionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -87,5 +88,19 @@ class SessionActionController extends Controller
     public function exitKnowledgeReviewPractice(Request $request, string $code): RedirectResponse
     {
         return $this->actions->exitKnowledgeReviewPractice($code, (int) $request->user()->id);
+    }
+
+    public function storeReview(StoreSessionReviewRequest $request, string $code): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validated();
+
+        return $this->actions->storeTeacherReview(
+            $code,
+            (int) $request->user()->id,
+            (int) $validated['rating'],
+            is_array($validated['highlights'] ?? null) ? $validated['highlights'] : [],
+            (string) ($validated['comment'] ?? ''),
+            $request->expectsJson()
+        );
     }
 }

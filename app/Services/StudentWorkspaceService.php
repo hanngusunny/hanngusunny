@@ -10,6 +10,7 @@ use App\Models\CourseSession;
 use App\Models\CourseSessionAttendance;
 use App\Models\CourseSessionQuestion;
 use App\Models\CourseSessionQuizAnswer;
+use App\Models\CourseSessionReflection;
 use App\Models\StudyProgramKnowledgeReview;
 use App\Support\StudentQuizGrader;
 
@@ -187,6 +188,15 @@ class StudentWorkspaceService
             }
         }
 
+        $reflection = CourseSessionReflection::getForUser($sessionId, $userId);
+        $sessionShortLabel = CourseSessionReflection::sessionShortLabel(
+            (string) ($row['title'] ?? $session->title ?? ''),
+            (int) ($session->sort_order ?? 0)
+        );
+        $teacherReview = ($reflection !== null && $reflection->hasReview())
+            ? $reflection->toStudentPayload($sessionShortLabel)
+            : null;
+
         return [
             'session' => $row,
             'course' => [
@@ -199,6 +209,8 @@ class StudentWorkspaceService
             'sessionId' => $sessionId,
             'phaseLabels' => CourseSession::phaseLabels(),
             'teacherName' => (string) ($course->teacher?->name ?? ''),
+            'teacherReview' => $teacherReview,
+            'sessionShortLabel' => $sessionShortLabel,
             'attendance' => $attendance?->toArray(),
             'attendeeCount' => CourseSessionAttendance::countBySession($sessionId),
             'quizQuestions' => $quizQuestions,

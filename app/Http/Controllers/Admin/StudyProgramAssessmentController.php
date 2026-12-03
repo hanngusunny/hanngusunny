@@ -39,6 +39,7 @@ class StudyProgramAssessmentController extends Controller
             'title' => $data['title'],
             'description' => $data['description'] ?? null,
             'duration_minutes' => $data['duration_minutes'] ?? null,
+            'assessment_kind' => $data['assessment_kind'] ?? StudyProgramAssessment::KIND_TEST,
             'sort_order' => ((int) $program->assessments()->max('sort_order')) + 1,
         ]);
 
@@ -273,7 +274,7 @@ class StudyProgramAssessmentController extends Controller
     }
 
     /**
-     * @return array{title: string, description: ?string, duration_minutes: ?int}
+     * @return array{title: string, description: ?string, duration_minutes: ?int, assessment_kind?: string}
      */
     private function validateMeta(Request $request): array
     {
@@ -281,9 +282,14 @@ class StudyProgramAssessmentController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'duration_minutes' => ['nullable', 'integer', 'min:1', 'max:600'],
+            'assessment_kind' => ['nullable', 'string', 'in:test,exam'],
         ], [
             'title.required' => 'Vui lòng nhập tên bài kiểm tra.',
         ]);
+
+        if (empty($data['assessment_kind'])) {
+            unset($data['assessment_kind']);
+        }
 
         $description = trim((string) ($data['description'] ?? ''));
         $data['description'] = $description !== ''

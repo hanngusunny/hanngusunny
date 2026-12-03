@@ -4,6 +4,9 @@
     $sessionTotal = (int) ($sessionTotal ?? $sessions->count());
     $sessionChunk = (int) ($sessionChunk ?? $sessions->count());
     $sessionRowsUrl = (string) ($sessionRowsUrl ?? '');
+    $examAssessments = $examAssessments ?? $assessments->filter(static fn ($a) => $a->isExam())->values();
+    $testAssessments = $testAssessments ?? $assessments->filter(static fn ($a) => ! $a->isExam())->values();
+    $selectedExamCount = $examAssessments->filter(static fn ($a) => $a->isSelected())->count();
 @endphp
 <section class="op-panel">
     <div class="op-panel-head is-static">
@@ -81,22 +84,114 @@
                 Đang tải thêm buổi học… <span class="js-schedule-more-count">{{ $sessions->count() }}</span>/{{ $sessionTotal }}
             </p>
 
-            <h3 class="mb-2 mt-6 text-sm font-semibold text-slate-900">Bài kiểm tra</h3>
+            {{-- Mục 1: Chọn Bài thi áp dụng cho khóa học & khung giờ thi --}}
+            <div class="mt-6 js-course-exam-selector" data-exam-selection-url="{{ route('admin.courses.schedule.exams.selection', $course->id) }}">
+                <input type="hidden" name="has_exam_selection" value="1">
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="text-sm font-semibold text-slate-900">Bài thi áp dụng cho khóa học</h3>
+                        <span class="inline-flex items-center rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-semibold text-orange-700 js-course-exam-selected-badge">
+                            {{ $selectedExamCount }}/{{ $examAssessments->count() }} đang áp dụng
+                        </span>
+                    </div>
+                    <a
+                        href="{{ route('admin.exercises.index', ['program' => $course->program_id, 'mode' => 'exam']) }}"
+                        class="text-xs font-semibold text-orange-600 hover:underline"
+                    >
+                        + Quản lý bài thi chương trình
+                    </a>
+                </div>
+                <p class="mb-2 text-xs text-slate-500">Tích chọn để bật/tắt bài thi hiển thị tại trang <strong>Bài thi</strong> của học viên. Thay đổi được lưu tự động.</p>
+                <div class="overflow-x-auto rounded-xl border border-slate-100">
+                    <table class="min-w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                            <tr>
+                                <th class="w-16 px-3 py-3 text-center font-medium">Chọn</th>
+                                <th class="px-3 py-3 font-medium">Bài thi</th>
+                                <th class="px-3 py-3 font-medium">Khung giờ thi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @forelse ($examAssessments as $index => $assessment)
+                                @php $isOn = $assessment->isSelected(); @endphp
+                                <tr class="js-course-exam-row {{ $isOn ? '' : 'bg-slate-50/70 opacity-60' }}">
+                                    <td class="px-3 py-3 text-center align-top">
+                                        <input
+                                            type="checkbox"
+                                            name="selected_exam_ids[]"
+                                            value="{{ $assessment->id }}"
+                                            class="js-course-exam-toggle mt-1 h-4 w-4 cursor-pointer rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+                                            aria-label="Áp dụng bài thi {{ $assessment->title }}"
+                                            @checked($isOn)
+                                        >
+                                    </td>
+                                    <td class="px-3 py-2 align-top">
+                                        <input type="hidden" name="assessments[exam_{{ $index }}][id]" value="{{ $assessment->id }}">
+                                        <p class="font-medium text-slate-900">
+                                            {{ $assessment->title }}
+                                            <span class="ml-1 inline-flex items-center rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">
+                                                Bài thi
+                                            </span>
+                                            <span class="js-exam-state-pill ml-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold {{ $isOn ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">
+                                                {{ $isOn ? 'Đang áp dụng' : 'Đã tắt' }}
+                                            </span>
+                                        </p>
+                                        <p class="mt-1 text-xs text-slate-500">
+                                            {{ $assessment->duration_minutes ? $assessment->duration_minutes.' phút · ' : '' }}Học viên vào thi toàn màn hình trong khung giờ mở.
+                                        </p>
+                                    </td>
+                                    <td class="px-3 py-2">
+                                        <div class="js-assessment-slots space-y-2">
+                                            @foreach ($assessment->slotModels() as $slot)
+                                                @include('admin.courses.partials.schedule-assessment-slot-row', [
+                                                    'course' => $course,
+                                                    'assessment' => $assessment,
+                                                    'slot' => $slot,
+                                                ])
+                                            @endforeach
+                                        </div>
+                                        <button type="button"
+                                            class="js-assessment-slot-add mt-2 text-sm font-medium text-orange-700"
+                                            data-url="{{ route('admin.courses.schedule.assessmentSlots.store', [$course->id, $assessment->id]) }}">
+                                            + Thêm khung giờ
+                                        </button>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="3" class="px-4 py-6 text-center text-slate-500">
+                                        Chương trình chưa có bài thi nào.
+                                        <a href="{{ route('admin.exercises.index', ['program' => $course->program_id, 'mode' => 'exam']) }}" class="font-medium text-orange-600 hover:underline">Tạo bài thi ngay →</a>
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {{-- Mục 2: Bài kiểm tra trong khóa học --}}
+            <h3 class="mb-2 mt-6 text-sm font-semibold text-slate-900">Bài kiểm tra trong khóa học</h3>
             <div class="overflow-x-auto rounded-xl border border-slate-100">
                 <table class="min-w-full text-left text-sm">
                     <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
-                            <th class="px-3 py-3 font-medium">Bài</th>
+                            <th class="px-3 py-3 font-medium">Bài kiểm tra</th>
                             <th class="px-3 py-3 font-medium">Khung giờ làm bài</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                        @forelse ($assessments as $index => $assessment)
+                        @forelse ($testAssessments as $index => $assessment)
                             <tr>
                                 <td class="px-3 py-2 align-top">
-                                    <input type="hidden" name="assessments[{{ $index }}][id]" value="{{ $assessment->id }}">
-                                    <p class="font-medium">{{ $assessment->title }}</p>
-                                    <p class="mt-1 text-xs text-slate-500">Học viên làm bài khi đang trong một khung giờ.</p>
+                                    <input type="hidden" name="assessments[test_{{ $index }}][id]" value="{{ $assessment->id }}">
+                                    <p class="font-medium">
+                                        {{ $assessment->title }}
+                                        <span class="ml-1 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700">
+                                            {{ $assessment->assessmentKindLabel() }}
+                                        </span>
+                                    </p>
+                                    <p class="mt-1 text-xs text-slate-500">Hiển thị trong màn Khóa học của học viên khi đang trong khung giờ.</p>
                                 </td>
                                 <td class="px-3 py-2">
                                     <div class="js-assessment-slots space-y-2">
@@ -117,7 +212,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="2" class="px-4 py-8 text-center text-slate-500">Chưa có bài kiểm tra trong khóa.</td>
+                                <td colspan="2" class="px-4 py-6 text-center text-slate-500">Chưa có bài kiểm tra trong khóa.</td>
                             </tr>
                         @endforelse
                     </tbody>

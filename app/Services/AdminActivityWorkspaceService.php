@@ -1035,9 +1035,14 @@ class AdminActivityWorkspaceService
             $uid = (int) ($stu?->id ?? $ref->user_id);
             $stuName = (string) ($stu?->name ?: 'Học sinh #'.$uid);
             $rating = (int) ($ref->session_rating ?? 0);
+            $highlights = $ref->normalizedHighlights();
             $text = $this->cleanText((string) ($ref->student_comment ?? ''));
             if ($text === '') {
-                $text = $rating > 0 ? "Đánh giá buổi học {$rating}/5 sao." : 'Đã gửi phản hồi buổi học.';
+                if ($highlights !== []) {
+                    $text = implode(' · ', $highlights);
+                } else {
+                    $text = $rating > 0 ? "Đánh giá buổi học {$rating}/5 sao." : 'Đã gửi phản hồi buổi học.';
+                }
             }
             $dt = $ref->updated_at ?? $ref->created_at ?? now();
 
@@ -1098,13 +1103,8 @@ class AdminActivityWorkspaceService
         $session = $ref->session;
         $course = $session?->course;
         $rating = (int) ($ref->session_rating ?? 0);
-        $ratingLabels = [
-            1 => 'Cần cải thiện (1/5)',
-            2 => 'Chưa tốt (2/5)',
-            3 => 'Bình thường (3/5)',
-            4 => 'Tốt (4/5)',
-            5 => 'Rất tốt (5/5)',
-        ];
+        $highlights = $ref->normalizedHighlights();
+        $ratingLabel = CourseSessionReflection::ratingLabel($rating);
         $dt = $ref->updated_at ?? $ref->created_at;
         $sessionOrder = max(1, (int) ($session?->sort_order ?? 1));
         $sessionTitle = trim((string) ($session?->title ?? ''));
@@ -1129,7 +1129,10 @@ class AdminActivityWorkspaceService
                 ['label' => 'Trạng thái', 'value' => 'Đã xem', 'pill' => false],
             ],
             'heading' => $heading,
-            'rating_badge' => $rating > 0 ? 'Đánh giá: '.($ratingLabels[$rating] ?? "{$rating}/5") : 'Chưa chấm sao',
+            'rating_badge' => $rating > 0
+                ? 'Đánh giá: '.($ratingLabel !== '' ? "{$ratingLabel} ({$rating}/5)" : "{$rating}/5")
+                : 'Chưa chấm sao',
+            'highlights' => $highlights,
             'comment' => $comment,
         ];
     }

@@ -48,7 +48,10 @@
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/session-quiz.css') }}?v=4">
     <link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('assets/css/student-workspace.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-workspace.css') }}?v=5">
+    @if (($workspaceTab ?? '') === \App\Services\StudentCourseNavService::TAB_ASSESSMENTS)
+        <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=4">
+    @endif
 @endpush
 
 @section('content')
@@ -69,9 +72,14 @@
                 @endif
             </div>
         </div>
-        @if (($sessions ?? []) !== [])
+        @if (($sessions ?? []) !== [] || $sessionDetail !== null)
             <div class="sn-course-header-action">
-                @include('student.partials.session-dropdown')
+                @if ($sessionDetail !== null)
+                    @include('student.partials.teacher-review', ['part' => 'header'])
+                @endif
+                @if (($sessions ?? []) !== [])
+                    @include('student.partials.session-dropdown')
+                @endif
             </div>
         @endif
     </header>
@@ -116,10 +124,13 @@
             </div>
         </div>
     </div>
+    @if ($sessionDetail !== null)
+        @include('student.partials.teacher-review', ['part' => 'modal'])
+    @endif
 </div>
 @endsection
 
 @push('scripts')
     @include('student.partials.quiz-scripts')
-    <script src="{{ asset('assets/js/student-workspace.js') }}?v=3"></script>
+    <script src="{{ asset('assets/js/student-workspace.js') }}?v=4"></script>
 @endpush

@@ -658,4 +658,331 @@
             window.setTimeout(refreshProgress, 900);
         }
     });
+
+    // 6. Nhận xét giáo viên theo buổi (#1799:8838, #1799:8780, #1799:8839)
+    (function initTeacherReview() {
+        const widget = document.getElementById('snReviewWidget');
+        const openBtn = document.getElementById('snReviewOpenBtn');
+        const doneWrap = document.getElementById('snReviewDoneWrap');
+        const doneChip = document.getElementById('snReviewDoneChip');
+        const doneStars = document.getElementById('snReviewDoneStars');
+        const popoverTitle = document.getElementById('snReviewPopoverTitle');
+        const popoverStars = document.getElementById('snReviewPopoverStars');
+        const popoverRatingLabel = document.getElementById('snReviewPopoverRatingLabel');
+        const popoverHighlights = document.getElementById('snReviewPopoverHighlights');
+        const popoverComment = document.getElementById('snReviewPopoverComment');
+        const popoverTime = document.getElementById('snReviewPopoverTime');
+
+        const backdrop = document.getElementById('snReviewModalBackdrop');
+        const form = document.getElementById('snReviewForm');
+        const closeBtn = document.getElementById('snReviewModalCloseBtn');
+        const cancelBtn = document.getElementById('snReviewCancelBtn');
+        const submitBtn = document.getElementById('snReviewSubmitBtn');
+        const ratingInput = document.getElementById('snReviewRatingInput');
+        const starsGroup = document.getElementById('snReviewStarsGroup');
+        const ratingCaption = document.getElementById('snReviewRatingCaption');
+        const commentInput = document.getElementById('snReviewCommentInput');
+        const errorBox = document.getElementById('snReviewError');
+
+        if (!widget || !backdrop || !form) {
+            return;
+        }
+
+        let ratingLabels = {
+            1: 'Chưa hài lòng',
+            2: 'Cần cải thiện',
+            3: 'Bình thường',
+            4: 'Hài lòng',
+            5: 'Rất hài lòng',
+        };
+        try {
+            const parsed = JSON.parse(form.getAttribute('data-rating-labels') || '{}');
+            if (parsed && typeof parsed === 'object') {
+                ratingLabels = Object.assign(ratingLabels, parsed);
+            }
+        } catch (err) {}
+
+        const starBtns = Array.from(form.querySelectorAll('.sn-review-star-btn'));
+        const chipBtns = Array.from(form.querySelectorAll('.sn-review-chip'));
+        let selectedRating = 0;
+        let hoverRating = 0;
+        let isSubmitting = false;
+
+        function showError(msg) {
+            if (!errorBox) return;
+            const text = String(msg || '').trim();
+            errorBox.textContent = text;
+            errorBox.hidden = text === '';
+        }
+
+        function renderStarsState() {
+            const displayRating = hoverRating > 0 ? hoverRating : selectedRating;
+            starBtns.forEach(function (btn) {
+                const val = parseInt(btn.getAttribute('data-star-value') || '0', 10);
+                btn.classList.toggle('is-active', selectedRating > 0 && val <= selectedRating);
+                btn.classList.toggle('is-preview', hoverRating > 0 && val <= hoverRating);
+                btn.setAttribute('aria-checked', selectedRating === val ? 'true' : 'false');
+            });
+
+            if (ratingCaption) {
+                if (displayRating > 0) {
+                    ratingCaption.textContent = ratingLabels[displayRating] || (displayRating + '/5 sao');
+                    ratingCaption.classList.add('is-selected');
+                } else {
+                    ratingCaption.textContent = 'Chọn số sao';
+                    ratingCaption.classList.remove('is-selected');
+                }
+            }
+
+            if (ratingInput) {
+                ratingInput.value = String(selectedRating);
+            }
+            if (submitBtn && !isSubmitting) {
+                submitBtn.disabled = selectedRating < 1;
+            }
+        }
+
+        function setPopoverOpen(open) {
+            if (!doneWrap || !doneChip) return;
+            doneWrap.classList.toggle('is-popover-open', Boolean(open));
+            doneChip.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        function openModal() {
+            if (widget.getAttribute('data-has-review') === '1') {
+                return;
+            }
+            if (sessionDd && sessionDd.open) {
+                sessionDd.removeAttribute('open');
+            }
+            showError('');
+            renderStarsState();
+            backdrop.hidden = false;
+            document.body.style.overflow = 'hidden';
+            if (starBtns[0]) {
+                window.requestAnimationFrame(function () {
+                    starBtns[0].focus();
+                });
+            }
+        }
+
+        function closeModal() {
+            if (backdrop.hidden) return;
+            backdrop.hidden = true;
+            document.body.style.overflow = '';
+            hoverRating = 0;
+            renderStarsState();
+        }
+
+        function syncMiniStars(container, rating) {
+            if (!container) return;
+            const stars = container.querySelectorAll('.sn-review-mini-star');
+            stars.forEach(function (svg, idx) {
+                svg.classList.toggle('is-filled', idx + 1 <= rating);
+            });
+            container.setAttribute('aria-label', rating + '/5 sao');
+        }
+
+        function applySubmittedReview(review) {
+            if (!review || typeof review !== 'object') return;
+            const rating = Math.max(1, Math.min(5, parseInt(review.rating || 0, 10) || 5));
+            const shortLabel = String(review.sessionShortLabel || form.getAttribute('data-session-short-label') || 'Buổi học');
+            const labelText = String(review.ratingLabel || ratingLabels[rating] || '');
+            const highlights = Array.isArray(review.highlights) ? review.highlights : [];
+            const comment = String(review.comment || '').trim();
+            const submittedAtLabel = String(review.submittedAtLabel || '');
+
+            syncMiniStars(doneStars, rating);
+            syncMiniStars(popoverStars, rating);
+
+            if (popoverTitle) {
+                popoverTitle.textContent = 'Nhận xét của bạn · ' + shortLabel;
+            }
+            if (popoverRatingLabel) {
+                popoverRatingLabel.textContent = labelText;
+            }
+            if (popoverHighlights) {
+                popoverHighlights.innerHTML = '';
+                highlights.forEach(function (tag) {
+                    const pill = document.createElement('span');
+                    pill.className = 'sn-review-popover-pill';
+                    pill.textContent = String(tag);
+                    popoverHighlights.appendChild(pill);
+                });
+                popoverHighlights.hidden = highlights.length === 0;
+            }
+            if (popoverComment) {
+                if (comment !== '') {
+                    popoverComment.textContent = '“' + comment + '”';
+                    popoverComment.hidden = false;
+                } else {
+                    popoverComment.textContent = '';
+                    popoverComment.hidden = true;
+                }
+            }
+            if (popoverTime && submittedAtLabel !== '') {
+                popoverTime.textContent = submittedAtLabel;
+            }
+
+            widget.setAttribute('data-has-review', '1');
+            if (openBtn) {
+                openBtn.hidden = true;
+            }
+            if (doneWrap) {
+                doneWrap.hidden = false;
+            }
+        }
+
+        if (openBtn) {
+            openBtn.addEventListener('click', openModal);
+        }
+        if (closeBtn) {
+            closeBtn.addEventListener('click', closeModal);
+        }
+        if (cancelBtn) {
+            cancelBtn.addEventListener('click', closeModal);
+        }
+        backdrop.addEventListener('click', function (e) {
+            if (e.target === backdrop) {
+                closeModal();
+            }
+        });
+
+        starBtns.forEach(function (btn) {
+            const val = parseInt(btn.getAttribute('data-star-value') || '0', 10);
+            btn.addEventListener('mouseenter', function () {
+                hoverRating = val;
+                renderStarsState();
+            });
+            btn.addEventListener('click', function () {
+                selectedRating = val;
+                showError('');
+                renderStarsState();
+            });
+        });
+
+        if (starsGroup) {
+            starsGroup.addEventListener('mouseleave', function () {
+                hoverRating = 0;
+                renderStarsState();
+            });
+        }
+
+        chipBtns.forEach(function (chip) {
+            chip.addEventListener('click', function () {
+                const next = !chip.classList.contains('is-selected');
+                chip.classList.toggle('is-selected', next);
+                chip.setAttribute('aria-pressed', next ? 'true' : 'false');
+            });
+        });
+
+        if (doneChip && doneWrap) {
+            doneChip.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (sessionDd && sessionDd.open) {
+                    sessionDd.removeAttribute('open');
+                }
+                setPopoverOpen(!doneWrap.classList.contains('is-popover-open'));
+            });
+            document.addEventListener('click', function (e) {
+                if (doneWrap.classList.contains('is-popover-open') && !doneWrap.contains(e.target)) {
+                    setPopoverOpen(false);
+                }
+            });
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                if (!backdrop.hidden) {
+                    closeModal();
+                } else if (doneWrap && doneWrap.classList.contains('is-popover-open')) {
+                    setPopoverOpen(false);
+                }
+            }
+        });
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (isSubmitting) {
+                return;
+            }
+            if (selectedRating < 1 || selectedRating > 5) {
+                showError('Vui lòng chọn số sao đánh giá buổi học.');
+                return;
+            }
+
+            const selectedHighlights = chipBtns
+                .filter(function (c) { return c.classList.contains('is-selected'); })
+                .map(function (c) { return c.getAttribute('data-highlight') || ''; })
+                .filter(Boolean);
+            const commentText = commentInput ? commentInput.value.trim() : '';
+            const csrfInput = form.querySelector('input[name="_token"]');
+            const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            const csrfToken = (csrfInput && csrfInput.value) || (csrfMeta && csrfMeta.getAttribute('content')) || '';
+
+            isSubmitting = true;
+            showError('');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Đang gửi...';
+            }
+
+            fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({
+                    rating: selectedRating,
+                    highlights: selectedHighlights,
+                    comment: commentText,
+                }),
+            })
+                .then(function (res) {
+                    return res.json().catch(function () { return {}; }).then(function (data) {
+                        return { status: res.status, ok: res.ok, data: data };
+                    });
+                })
+                .then(function (result) {
+                    if (result.ok && result.data && result.data.ok) {
+                        applySubmittedReview(result.data.review);
+                        closeModal();
+                        if (window.TemplateUI && typeof window.TemplateUI.toast === 'function') {
+                            window.TemplateUI.toast('success', result.data.message || 'Cảm ơn bạn đã gửi nhận xét buổi học!');
+                        }
+                        return;
+                    }
+
+                    if (result.status === 409 && result.data && result.data.already_reviewed && result.data.review) {
+                        applySubmittedReview(result.data.review);
+                        closeModal();
+                        if (window.TemplateUI && typeof window.TemplateUI.toast === 'function') {
+                            window.TemplateUI.toast('info', result.data.message || 'Bạn đã nhận xét buổi học này rồi.');
+                        }
+                        return;
+                    }
+
+                    const firstFieldErr = result.data && result.data.errors
+                        ? Object.values(result.data.errors)[0]
+                        : null;
+                    const errMsg = Array.isArray(firstFieldErr) && firstFieldErr[0]
+                        ? firstFieldErr[0]
+                        : (result.data && result.data.message) || 'Không thể gửi nhận xét lúc này. Vui lòng thử lại.';
+                    showError(errMsg);
+                })
+                .catch(function () {
+                    showError('Không thể kết nối máy chủ. Vui lòng thử lại.');
+                })
+                .finally(function () {
+                    isSubmitting = false;
+                    if (submitBtn) {
+                        submitBtn.textContent = 'Gửi nhận xét';
+                        submitBtn.disabled = selectedRating < 1;
+                    }
+                });
+        });
+    })();
 })();

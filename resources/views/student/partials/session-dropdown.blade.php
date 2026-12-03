@@ -7,7 +7,7 @@
 <details class="sn-session-dd sw-dd" id="studentCourseSessionDropdown">
     <summary class="sn-session-dd-trigger" aria-label="Danh sách buổi học" title="Danh sách buổi học">
         <svg class="sn-session-dd-chevron" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M6 9L12 15L18 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6 9L11.2929 14.2929C11.6262 14.6262 11.7929 14.7929 12 14.7929C12.2071 14.7929 12.3738 14.6262 12.7071 14.2929L18 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
     </summary>
     <div class="sn-session-dd-popover sw-dd-card" role="region" aria-label="Danh sách buổi học">

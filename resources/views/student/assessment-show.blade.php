@@ -1,6 +1,11 @@
-@extends('layouts.app', ['active' => 'assessments'])
+@extends('layouts.app', ['active' => $activeNav ?? 'assessments'])
 
 @php
+    $isExamKind = (bool) ($isExamKind ?? (($assessment['assessment_kind'] ?? 'test') === 'exam'));
+    $kindLabel = $isExamKind ? 'Bài thi' : 'Bài kiểm tra';
+    $kindLabelLower = $isExamKind ? 'bài thi' : 'bài kiểm tra';
+    $backListLabel = $isExamKind ? 'Quay lại danh sách bài thi' : 'Quay lại danh sách bài kiểm tra';
+    $levelTitle = trim((string) ($levelTitle ?? ''));
     $phase = (string) ($assessment['phase'] ?? 'upcoming');
     $hasSchedule = ! empty($display['hasSchedule']);
     $isClosed = $phase === 'closed';
@@ -15,6 +20,18 @@
     $canShowQuizForm = $canTakeQuiz && $quizAttemptStarted && (! $quizHasTimeLimit || ! $quizIsExpired);
     $enableQuizTimer = $canShowQuizForm && $quizHasTimeLimit;
     $totalQuestions = count($questions ?? []);
+    $maxAttempts = (int) ($assessment['max_attempts'] ?? 1);
+    $prepNotesRaw = trim((string) ($assessment['preparation_notes'] ?? ''));
+    $prepNoteLines = $prepNotesRaw !== ''
+        ? array_values(array_filter(
+            array_map(
+                static fn ($line): string => trim(ltrim((string) $line, "•-* \t")),
+                preg_split('/\r\n|\r|\n/', $prepNotesRaw) ?: []
+            ),
+            static fn (string $line): bool => $line !== ''
+        ))
+        : [];
+    $importantNotesRaw = trim((string) ($assessment['important_notes'] ?? ''));
     $choiceQCount = 0;
     $essayQCount = 0;
     $submissionService = app(\App\Services\AssessmentSubmissionService::class);
@@ -39,22 +56,27 @@
     $scorePct = ($submitted && $result !== null) ? (int) $result['score'] : 0;
     $pointsEarned = ($submitted && $result !== null) ? (float) ($result['points_earned'] ?? 0) : 0;
     $pointsPossible = ($submitted && $result !== null) ? (float) ($result['points_possible'] ?? 0) : 0;
-    $title = trim((string) ($assessment['title'] ?? 'Bài kiểm tra'));
+    $title = trim((string) ($assessment['title'] ?? $kindLabel));
     $description = trim((string) ($assessment['description'] ?? ''));
     $courseTitle = trim((string) ($course->title ?? ''));
     $isRetake = ! empty($allowRetake) && ! empty($hasSubmitted);
+    $attemptBadgeLabel = $isRetake
+        ? 'Được phép làm lại'
+        : ($maxAttempts <= 0
+            ? 'Không giới hạn số lần'
+            : ($maxAttempts === 1 ? 'Chỉ 1 lần làm bài' : 'Tối đa '.$maxAttempts.' lần làm'));
     $courseUrl = isset($navService) && auth()->check()
         ? $navService->dashboardUrlForStudent((int) auth()->id())
         : route('dashboard');
 
-    $attemptLabel = $isRetake ? 'Làm lại' : 'Lần làm 1/1';
+    $attemptLabel = $isRetake ? 'Làm lại' : ($maxAttempts > 0 ? 'Lần làm 1/'.$maxAttempts : 'Lần làm 1');
     $scheduleShort = $hasSchedule
         ? trim(implode(' · ', array_filter([$display['dateLabel'] ?? '', $display['timeLabel'] ?? ''])))
         : '';
     $focusSubtitle = implode(' · ', array_filter([$courseTitle, $scheduleShort, $attemptLabel]));
 @endphp
 
-@section('title', $title.' · Bài thi')
+@section('title', $title.' · '.$kindLabel)
 
 @push('styles')
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -63,7 +85,7 @@
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/session-quiz.css') }}?v=4">
     <link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=4">
 @endpush
 
 @section('content')
@@ -72,7 +94,7 @@
     <div class="sn-exam-page sn-exam-waiting-page" id="assessment-quiz">
         <section class="sn-exam-surface sn-exam-waiting-surface">
             <div class="sn-exam-waiting-top">
-                <a class="sn-exam-back-btn" href="{{ $hubUrl }}" aria-label="Quay lại danh sách bài thi" title="Quay lại danh sách bài thi">
+                <a class="sn-exam-back-btn" href="{{ $hubUrl }}" aria-label="{{ $backListLabel }}" title="{{ $backListLabel }}">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <path d="M14.5 6.5L9 12L14.5 17.5" stroke="#313B47" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
@@ -90,7 +112,7 @@
                             {{ $totalQuestions }} câu hỏi
                         </span>
                         <span class="sn-exam-pill sn-exam-pill--orange">
-                            {{ $isRetake ? 'Được phép làm lại' : 'Chỉ 1 lần làm bài' }}
+                            {{ $attemptBadgeLabel }}
                         </span>
                     </div>
                 </div>
@@ -99,23 +121,33 @@
                     <div class="sn-exam-rule-card sn-exam-rule-card--prep">
                         <div class="sn-exam-float-pill sn-exam-float-pill--blue">Chuẩn bị trước khi bắt đầu</div>
                         <ul class="sn-exam-rule-list">
-                            <li>Chuẩn bị thiết bị có kết nối Internet ổn định và tai nghe. Kiểm tra âm thanh trước khi vào bài.</li>
-                            <li>Không sử dụng từ điển hoặc công cụ dịch trong suốt thời gian làm bài.</li>
-                            <li>Câu trả lời được tự động lưu. Theo dõi trạng thái lưu và kiểm tra lại khi mất kết nối.</li>
-                            @if ($isRetake)
-                                <li>Giáo viên cho phép làm lại. Câu đã điền ở bản nháp hoặc bài nộp trước sẽ được điền sẵn và kết quả mới sẽ thay thế bài cũ.</li>
-                            @elseif ($quizHasTimeLimit)
-                                <li>Em có {{ $quizDurationMinutes }} phút cho bài thi này và chỉ được làm 1 lần. Không thể làm lại sau khi nộp.</li>
+                            @if ($prepNoteLines !== [])
+                                @foreach ($prepNoteLines as $noteLine)
+                                    <li>{{ $noteLine }}</li>
+                                @endforeach
                             @else
-                                <li>Bài thi này chỉ được làm 1 lần. Không thể chỉnh sửa hoặc làm lại sau khi nộp.</li>
-                            @endif
-                            <li>
-                                Kiểm tra đủ {{ $totalQuestions }} câu hỏi trước khi nộp bài.
-                                @if ($quizHasTimeLimit)
-                                    Khi hết giờ, hệ thống sẽ tự động nộp kể cả khi còn câu trống.
+                                <li>Chuẩn bị thiết bị có kết nối Internet ổn định và tai nghe. Kiểm tra âm thanh trước khi vào bài.</li>
+                                <li>Không sử dụng từ điển hoặc công cụ dịch trong suốt thời gian làm bài.</li>
+                                <li>Câu trả lời được tự động lưu. Theo dõi trạng thái lưu và kiểm tra lại khi mất kết nối.</li>
+                                @if ($isRetake)
+                                    <li>Giáo viên cho phép làm lại. Câu đã điền ở bản nháp hoặc bài nộp trước sẽ được điền sẵn và kết quả mới sẽ thay thế bài cũ.</li>
+                                @elseif ($quizHasTimeLimit)
+                                    <li>Em có {{ $quizDurationMinutes }} phút cho {{ $kindLabelLower }} này và {{ $maxAttempts <= 0 ? 'không giới hạn số lần làm' : ($maxAttempts === 1 ? 'chỉ được làm 1 lần. Không thể làm lại sau khi nộp' : 'tối đa '.$maxAttempts.' lần làm') }}.</li>
+                                @else
+                                    <li>{{ $kindLabel }} này {{ $maxAttempts <= 0 ? 'không giới hạn số lần làm' : ($maxAttempts === 1 ? 'chỉ được làm 1 lần. Không thể chỉnh sửa hoặc làm lại sau khi nộp' : 'tối đa '.$maxAttempts.' lần làm') }}.</li>
                                 @endif
-                            </li>
-                            <li>Đáp án và điểm chỉ hiển thị sau khi giáo viên chấm xong và công bố kết quả.</li>
+                                @if ($isExamKind)
+                                    <li>Nộp bài thủ công chỉ khi đã trả lời đủ {{ $totalQuestions }} câu. Hết giờ hoặc vi phạm toàn màn hình sẽ tự động nộp, kể cả khi còn câu trống.</li>
+                                @else
+                                    <li>
+                                        Kiểm tra đủ {{ $totalQuestions }} câu hỏi trước khi nộp bài.
+                                        @if ($quizHasTimeLimit)
+                                            Khi hết giờ, hệ thống sẽ tự động nộp kể cả khi còn câu trống.
+                                        @endif
+                                    </li>
+                                @endif
+                                <li>Đáp án và điểm chỉ hiển thị sau khi giáo viên chấm xong và công bố kết quả.</li>
+                            @endif
                         </ul>
 
                         @if ($description !== '')
@@ -131,7 +163,13 @@
 
                     <div class="sn-exam-rule-card sn-exam-rule-card--notice">
                         <div class="sn-exam-float-pill sn-exam-float-pill--red">Lưu ý</div>
-                        @if ($quizHasTimeLimit)
+                        @if ($importantNotesRaw !== '')
+                            <p class="sn-exam-notice-text">{!! nl2br(e($importantNotesRaw)) !!}</p>
+                        @elseif ($isExamKind)
+                            <p class="sn-exam-notice-text">
+                                Hệ thống sẽ chuyển sang chế độ toàn màn hình khi bắt đầu. Nếu thoát khỏi toàn màn hình quá 10 giây, bài thi sẽ tự động nộp!
+                            </p>
+                        @elseif ($quizHasTimeLimit)
                             <p class="sn-exam-notice-text">
                                 Đồng hồ bắt đầu đếm ngay khi bạn bấm bắt đầu. Không rời khỏi hoặc tải lại trang trong khi làm bài; khi hết {{ $quizDurationMinutes }} phút, hệ thống sẽ tự động nộp bài của bạn!
                             </p>
@@ -162,7 +200,7 @@
         >
             <div class="sn-exam-modal-dialog sn-exam-modal-dialog--start">
                 <div class="sn-exam-modal-head-start">
-                    <h2 class="sn-exam-modal-title" id="snExamStartModalTitle">Xác nhận bắt đầu bài thi</h2>
+                    <h2 class="sn-exam-modal-title" id="snExamStartModalTitle">Xác nhận bắt đầu {{ $kindLabelLower }}</h2>
                     <ul class="sn-exam-modal-bullets">
                         <li>Chuẩn bị thiết bị, tai nghe sẵn sàng.</li>
                         <li>Thời gian làm bài: {{ $quizHasTimeLimit ? $quizDurationMinutes.' phút' : 'Không giới hạn' }}.</li>
@@ -174,7 +212,7 @@
                     <img src="{{ asset('assets/images/figma-mascot-fighting.png') }}" alt="Sẵn sàng bắt đầu" width="160" height="160" loading="eager">
                 </div>
 
-                <form method="post" action="{{ $startAction }}" class="sn-exam-modal-actions" id="snExamStartForm">
+                <form method="post" action="{{ $startAction }}" class="sn-exam-modal-actions" id="snExamStartForm" data-exam-kind="{{ $isExamKind ? 'exam' : 'test' }}">
                     @csrf
                     <button type="submit" class="sn-exam-btn sn-exam-btn--primary sn-exam-btn--full" id="snExamStartSubmitBtn">
                         Đồng ý, bắt đầu
@@ -188,12 +226,12 @@
     </div>
 
 @elseif ($canShowQuizForm)
-    {{-- Màn 2: Làm bài tập trung chuẩn Figma (#708:58850, #708:58863, #468:39410) --}}
+    {{-- Màn 2: Làm bài tập trung chuẩn Figma (#708:58850, #708:58864, #468:39410) --}}
     <div class="sn-exam-focus-mode" id="assessment-quiz">
         <div class="sn-exam-focus-surface">
             <header class="sn-exam-focus-header">
                 <span class="sn-exam-pill sn-exam-pill--blue">
-                    {{ $isRetake ? 'Làm lại bài thi' : 'Bài kiểm tra' }}
+                    {{ $isRetake ? 'Làm lại '.$kindLabelLower : ($levelTitle !== '' ? $levelTitle : $kindLabel) }}
                 </span>
                 <div class="sn-exam-focus-titles">
                     <h1 class="sn-exam-focus-title">{{ $title }}</h1>
@@ -203,103 +241,165 @@
                 </div>
             </header>
 
-            <div class="sn-exam-take-layout sw-quiz">
-                <div class="sn-exam-take-main sunny-app page-session-show page-assessment-show sw-quiz-sunny sn-quiz-sunny-clean">
-                    <form
-                        method="post"
-                        action="{{ $submitAction }}"
-                        class="js-student-quiz session-quiz-form sn-exam-quiz-form"
-                        id="snExamQuizForm"
-                        novalidate
-                        data-timed="{{ $enableQuizTimer ? '1' : '0' }}"
-                        data-quiz-autosave
-                        data-autosave-url="{{ $autosaveUrl }}"
-                        data-assessment-leave-guard
-                        data-assessment-answer-autosave
-                        data-assessment-id="{{ $assessmentId }}"
-                        data-user-id="{{ (int) auth()->id() }}"
-                        data-attempt-key="{{ $assessment['offline_attempt_key'] ?? '' }}"
-                        data-image-upload-url="{{ route('student.media.image') }}"
-                        data-recording-upload-url="{{ route('student.media.recording') }}"
-                        data-sn-figma-quiz-form
-                        data-exam-total="{{ $totalQuestions }}"
-                        data-exam-per-page="5"
-                    >
-                        @csrf
-                        <input type="hidden" name="timed_out" value="0" class="js-timed-out">
+            <form
+                method="post"
+                action="{{ $submitAction }}"
+                class="js-student-quiz session-quiz-form sn-exam-quiz-form sw-quiz"
+                id="snExamQuizForm"
+                novalidate
+                data-timed="{{ $enableQuizTimer ? '1' : '0' }}"
+                data-quiz-autosave
+                data-autosave-url="{{ $autosaveUrl }}"
+                data-assessment-leave-guard
+                data-assessment-answer-autosave
+                data-assessment-id="{{ $assessmentId }}"
+                data-user-id="{{ (int) auth()->id() }}"
+                data-attempt-key="{{ $assessment['offline_attempt_key'] ?? '' }}"
+                data-image-upload-url="{{ route('student.media.image') }}"
+                data-recording-upload-url="{{ route('student.media.recording') }}"
+                data-sn-figma-quiz-form
+                data-exam-total="{{ $totalQuestions }}"
+                data-exam-per-page="5"
+                data-exam-fullscreen="{{ $isExamKind ? '1' : '0' }}"
+                data-exam-kind="{{ $isExamKind ? 'exam' : 'test' }}"
+            >
+                @csrf
+                <input type="hidden" name="timed_out" value="0" class="js-timed-out">
+                <input type="hidden" name="fullscreen_violated" value="0" class="js-fullscreen-violated">
 
+                <div class="sn-exam-take-layout">
+                    <div class="sn-exam-take-main sunny-app page-session-show page-assessment-show sw-quiz-sunny sn-quiz-sunny-clean">
                         @include('student.partials.quiz-form', [
                             'quizQuestions' => $questions,
                             'savedAnswers' => $draftAnswers ?? [],
                             'showPoints' => true,
                         ])
+                    </div>
 
-                        <div class="sn-exam-take-footer">
-                            <nav class="sn-exam-pagination" id="snExamPagination" aria-label="Chuyển trang câu hỏi" hidden></nav>
-                            <div class="sn-exam-footer-actions">
-                                <button type="submit" class="sn-exam-btn sn-exam-btn--primary sn-exam-submit-cta">
-                                    <span>{{ $isRetake ? 'Nộp bài làm lại' : 'Nộp bài' }}</span>
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                        <circle cx="12" cy="12" r="10" fill="#FFFFFF"/>
-                                        <path d="M10.2 8.4L14 12L10.2 15.6" stroke="#FF7614" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-                                    </svg>
-                                </button>
+                    <aside class="sn-exam-take-aside" aria-label="Điều hướng câu hỏi và thời gian">
+                        <div class="sn-exam-palette-card">
+                            <div class="sn-exam-palette-head">
+                                <h2 class="sn-exam-palette-title">Câu trả lời</h2>
+                                <p class="sn-exam-palette-sub">Chọn số câu để chuyển nhanh</p>
                             </div>
-                        </div>
-                    </form>
-                </div>
 
-                <aside class="sn-exam-take-aside" aria-label="Điều hướng câu hỏi và thời gian">
-                    <div class="sn-exam-palette-card">
-                        <div class="sn-exam-palette-head">
-                            <h2 class="sn-exam-palette-title">Câu trả lời</h2>
-                            <p class="sn-exam-palette-sub">Chọn số câu để chuyển nhanh</p>
-                        </div>
-
-                        <div class="sn-exam-palette-grid" id="snExamPaletteGrid">
-                            @for ($qIndex = 1; $qIndex <= $totalQuestions; $qIndex++)
-                                <button
-                                    type="button"
-                                    class="sn-exam-q-num{{ $qIndex === 1 ? ' is-current' : '' }}"
-                                    data-exam-jump="{{ $qIndex }}"
-                                    aria-label="Đi đến câu {{ $qIndex }}"
-                                >{{ $qIndex }}</button>
-                            @endfor
-                        </div>
-
-                        <div class="sn-exam-progress-box">
-                            <div class="sn-exam-progress-label">
-                                Tiến độ · <strong id="snExamProgressText">0/{{ $totalQuestions }}</strong> câu
+                            <div class="sn-exam-palette-grid" id="snExamPaletteGrid">
+                                @for ($qIndex = 1; $qIndex <= $totalQuestions; $qIndex++)
+                                    <button
+                                        type="button"
+                                        class="sn-exam-q-num{{ $qIndex === 1 ? ' is-current' : '' }}"
+                                        data-exam-jump="{{ $qIndex }}"
+                                        aria-label="Đi đến câu {{ $qIndex }}"
+                                    >{{ $qIndex }}</button>
+                                @endfor
                             </div>
-                            <div class="sn-exam-progress-track" aria-hidden="true">
-                                <div class="sn-exam-progress-fill" id="snExamProgressFill" style="width: 0%"></div>
-                            </div>
-                        </div>
 
-                        @if ($enableQuizTimer)
-                            <div
-                                class="sn-exam-timer-card"
-                                data-quiz-timer
-                                data-expires-ts="{{ (int) ($assessment['expires_ts'] ?? 0) }}"
-                                data-remaining="{{ (int) ($assessment['remaining_seconds'] ?? 0) }}"
-                            >
-                                <span class="sn-exam-timer-ico" aria-hidden="true">
-                                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-                                        <path d="M4.5 11.5H9.5M3 16H8M5 20.5H9.5" stroke="#FF7614" stroke-width="2" stroke-linecap="round"/>
-                                        <circle cx="19" cy="16" r="9" fill="#FFF1E6" stroke="#E05A2B" stroke-width="2.2"/>
-                                        <path d="M19 11.5V16.2L22.2 18" stroke="#E05A2B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-                                    </svg>
-                                </span>
-                                <div class="sn-exam-timer-copy">
-                                    <span class="sn-exam-timer-title">Thời gian còn lại</span>
-                                    <strong class="sn-exam-timer-value" data-timer-label>—</strong>
+                            <div class="sn-exam-progress-box">
+                                <div class="sn-exam-progress-label">
+                                    Tiến độ · <strong id="snExamProgressText">0/{{ $totalQuestions }}</strong> câu
+                                </div>
+                                <div class="sn-exam-progress-track" aria-hidden="true">
+                                    <div class="sn-exam-progress-fill" id="snExamProgressFill" style="width: 0%"></div>
                                 </div>
                             </div>
-                        @endif
+
+                            @if ($enableQuizTimer)
+                                <div
+                                    class="sn-exam-timer-card"
+                                    data-quiz-timer
+                                    data-expires-ts="{{ (int) ($assessment['expires_ts'] ?? 0) }}"
+                                    data-remaining="{{ (int) ($assessment['remaining_seconds'] ?? 0) }}"
+                                >
+                                    <span class="sn-exam-timer-ico" aria-hidden="true">
+                                        <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                                            <path d="M5 13H10.5M3.5 18H9M5.5 23H10.5" stroke="#FF7614" stroke-width="2.2" stroke-linecap="round"/>
+                                            <circle cx="21.5" cy="18" r="10" fill="#FFF1E6" stroke="#E05A2B" stroke-width="2.4"/>
+                                            <path d="M21.5 12.8V18.2L25 20.2" stroke="#E05A2B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                                        </svg>
+                                    </span>
+                                    <div class="sn-exam-timer-copy">
+                                        <span class="sn-exam-timer-title">Thời gian còn lại</span>
+                                        <strong class="sn-exam-timer-value" data-timer-label>—</strong>
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+                    </aside>
+                </div>
+
+                <div class="sn-exam-take-footer" id="snExamTakeFooter">
+                    <nav class="sn-exam-pagination" id="snExamPagination" aria-label="Chuyển trang câu hỏi" hidden></nav>
+                    <div class="sn-exam-footer-actions" id="snExamFooterActions">
+                        <button type="submit" class="sn-exam-btn sn-exam-btn--primary sn-exam-submit-cta">
+                            <span>{{ $isRetake ? 'Nộp bài làm lại' : 'Nộp bài' }}</span>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10" fill="#FFFFFF"/>
+                                <path d="M10.2 8.4L14 12L10.2 15.6" stroke="#FF7614" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
                     </div>
-                </aside>
-            </div>
+                </div>
+            </form>
         </div>
+
+        @if ($isExamKind)
+            {{-- Cổng kích hoạt Toàn màn hình cho Bài thi --}}
+            <div
+                class="sn-exam-modal-backdrop sn-exam-fs-backdrop"
+                id="snExamFullscreenGate"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="snExamFsGateTitle"
+                hidden
+            >
+                <div class="sn-exam-modal-dialog sn-exam-modal-dialog--start">
+                    <div class="sn-exam-modal-copy">
+                        <h2 class="sn-exam-modal-title" id="snExamFsGateTitle">Chế độ toàn màn hình</h2>
+                        <p class="sn-exam-modal-desc sn-exam-modal-desc--wide">
+                            Bài thi yêu cầu làm bài ở chế độ toàn màn hình. Nếu thoát khỏi toàn màn hình quá 10 giây, hệ thống sẽ tự động nộp bài.
+                        </p>
+                    </div>
+                    <div class="sn-exam-modal-mascot">
+                        <img src="{{ asset('assets/images/figma-mascot-fighting.png') }}" alt="Vào chế độ toàn màn hình" width="160" height="160">
+                    </div>
+                    <div class="sn-exam-modal-actions">
+                        <button type="button" class="sn-exam-btn sn-exam-btn--primary sn-exam-btn--full" id="snExamFsEnterBtn">
+                            Vào toàn màn hình &amp; làm bài
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Cảnh báo thoát toàn màn hình — đếm ngược 10 giây tự động nộp --}}
+            <div
+                class="sn-exam-modal-backdrop sn-exam-fs-warn-backdrop"
+                id="snExamFullscreenWarnModal"
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="snExamFsWarnTitle"
+                hidden
+            >
+                <div class="sn-exam-modal-dialog sn-exam-modal-dialog--start">
+                    <div class="sn-exam-modal-copy">
+                        <h2 class="sn-exam-modal-title is-danger" id="snExamFsWarnTitle">Bạn vừa thoát toàn màn hình!</h2>
+                        <div class="sn-exam-fs-countdown" aria-live="assertive">
+                            Tự động nộp bài sau <strong id="snExamFsCountdown">10</strong> giây
+                        </div>
+                        <p class="sn-exam-modal-desc sn-exam-modal-desc--wide">
+                            Vui lòng quay lại chế độ toàn màn hình ngay để tiếp tục làm bài thi.
+                        </p>
+                    </div>
+                    <div class="sn-exam-modal-mascot is-wide">
+                        <img src="{{ asset('assets/images/figma-mascot-timeout.png') }}" alt="Cảnh báo thoát toàn màn hình" width="240" height="160">
+                    </div>
+                    <div class="sn-exam-modal-actions">
+                        <button type="button" class="sn-exam-btn sn-exam-btn--primary sn-exam-btn--full" id="snExamFsReturnBtn">
+                            Quay lại toàn màn hình
+                        </button>
+                    </div>
+                </div>
+            </div>
+        @endif
 
         {{-- Modal Làm Bài Chuẩn Figma: Xác nhận nộp bài (#468:39488), Còn câu trống (#468:39470), Hết thời gian (#468:39427) --}}
         <div
@@ -390,9 +490,9 @@
             </div>
 
             <div class="sn-exam-done-copy">
-                <h1 class="sn-exam-done-title">Bạn đã hoàn thành bài thi</h1>
+                <h1 class="sn-exam-done-title">Bạn đã hoàn thành {{ $kindLabelLower }}</h1>
                 <p class="sn-exam-done-desc">
-                    Hệ thống đã nhận bài thi của bạn. Kết quả sẽ có sau khi giáo viên hoàn tất việc chấm điểm
+                    Hệ thống đã nhận {{ $kindLabelLower }} của bạn. Kết quả sẽ có sau khi giáo viên hoàn tất việc chấm điểm
                 </p>
 
                 <div class="sn-exam-done-pill">
@@ -413,7 +513,7 @@
 
             <div class="sn-exam-done-actions">
                 <a class="sn-exam-btn sn-exam-btn--primary" href="{{ $courseUrl }}">Quay về khoá học</a>
-                <a class="sn-exam-done-secondary-link" href="{{ $hubUrl }}">Về danh sách bài thi</a>
+                <a class="sn-exam-done-secondary-link" href="{{ $hubUrl }}">{{ $isExamKind ? 'Về danh sách bài thi' : 'Về danh sách bài kiểm tra' }}</a>
             </div>
         </section>
     </div>
@@ -424,7 +524,7 @@
         <section class="sn-exam-surface sn-exam-result-surface">
             <div class="sn-exam-result-top">
                 <div class="sn-exam-result-head-left">
-                    <a class="sn-exam-back-btn" href="{{ $hubUrl }}" aria-label="Quay lại danh sách bài thi" title="Quay lại danh sách bài thi">
+                    <a class="sn-exam-back-btn" href="{{ $hubUrl }}" aria-label="{{ $backListLabel }}" title="{{ $backListLabel }}">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                             <path d="M14.5 6.5L9 12L14.5 17.5" stroke="#313B47" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
@@ -454,7 +554,7 @@
 
             <div class="sn-exam-result-body">
                 @include('student.partials.quiz-result', [
-                    'title' => 'Kết quả bài kiểm tra',
+                    'title' => 'Kết quả '.$kindLabelLower,
                     'questions' => $questions,
                     'answerMap' => $answerMap,
                     'result' => $result,
@@ -470,7 +570,7 @@
     <div class="sn-exam-page sn-exam-state-page" id="assessment-quiz">
         <section class="sn-exam-surface sn-exam-state-surface">
             <div class="sn-exam-waiting-top">
-                <a class="sn-exam-back-btn" href="{{ $hubUrl }}" aria-label="Quay lại danh sách bài thi" title="Quay lại danh sách bài thi">
+                <a class="sn-exam-back-btn" href="{{ $hubUrl }}" aria-label="{{ $backListLabel }}" title="{{ $backListLabel }}">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <path d="M14.5 6.5L9 12L14.5 17.5" stroke="#313B47" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
@@ -481,7 +581,7 @@
                 @if (($questions ?? []) === [])
                     <img src="{{ asset('assets/images/figma-mascot-fighting.png') }}" alt="" width="160" height="160">
                     <h1 class="sn-exam-done-title">{{ $title }}</h1>
-                    <p class="sn-exam-done-desc">Giáo viên chưa thêm câu hỏi cho bài kiểm tra này.</p>
+                    <p class="sn-exam-done-desc">Giáo viên chưa thêm câu hỏi cho {{ $kindLabelLower }} này.</p>
                 @elseif ($quizHasTimeLimit && $quizIsExpired && empty($hasSubmitted) && $quizAttemptStarted)
                     <img src="{{ asset('assets/images/figma-mascot-timeout.png') }}" alt="" width="240" height="160">
                     <h1 class="sn-exam-done-title sn-exam-done-title--danger">Đã hết thời gian làm bài</h1>
@@ -491,11 +591,11 @@
                 @elseif ($isClosed)
                     <img src="{{ asset('assets/images/figma-mascot-pause.png') }}" alt="" width="160" height="160">
                     <h1 class="sn-exam-done-title">{{ $title }}</h1>
-                    <p class="sn-exam-done-desc">Bài kiểm tra đã kết thúc. Bạn không thể nộp bài.</p>
+                    <p class="sn-exam-done-desc">{{ $kindLabel }} đã kết thúc. Bạn không thể nộp bài.</p>
                 @else
                     <img src="{{ asset('assets/images/figma-mascot-fighting.png') }}" alt="" width="160" height="160">
                     <h1 class="sn-exam-done-title">{{ $title }}</h1>
-                    <p class="sn-exam-done-desc">Bài kiểm tra chưa mở. Vui lòng quay lại đúng giờ theo lịch khóa học.</p>
+                    <p class="sn-exam-done-desc">{{ $kindLabel }} chưa mở. Vui lòng quay lại đúng giờ theo lịch khóa học.</p>
                 @endif
 
                 <div class="sn-exam-pills sn-exam-pills--center">
@@ -509,7 +609,7 @@
                 </div>
 
                 <div class="sn-exam-done-actions">
-                    <a class="sn-exam-btn sn-exam-btn--primary" href="{{ $hubUrl }}">Quay lại danh sách bài thi</a>
+                    <a class="sn-exam-btn sn-exam-btn--primary" href="{{ $hubUrl }}">{{ $backListLabel }}</a>
                 </div>
             </div>
         </section>
@@ -522,12 +622,11 @@
         <script src="{{ asset('assets/js/assessment-offline-queue.js') }}?v=2"></script>
     @endif
     @include('student.partials.quiz-scripts')
-    <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=2">
     @if ($canShowQuizForm)
         <script src="{{ asset('assets/js/assessment-leave-guard.js') }}?v=1"></script>
         <script src="{{ asset('assets/js/network-offline-banner.js') }}?v=1"></script>
     @endif
     @if ($showQuizStart || $canShowQuizForm)
-        <script src="{{ asset('assets/js/student-assessment.js') }}?v=1"></script>
+        <script src="{{ asset('assets/js/student-assessment.js') }}?v=2"></script>
     @endif
 @endpush

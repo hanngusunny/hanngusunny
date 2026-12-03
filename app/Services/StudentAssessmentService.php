@@ -9,6 +9,8 @@ use App\Models\CourseAssessmentQuestion;
 use App\Models\CourseAssessmentRetake;
 use App\Models\CourseAssessmentSubmission;
 use App\Models\CourseMember;
+use App\Models\StudyProgramAssessment;
+use Illuminate\Support\Facades\Schema;
 
 class StudentAssessmentService
 {
@@ -25,6 +27,10 @@ class StudentAssessmentService
         $assessment = CourseAssessment::query()->with(['course.teacher'])->find($assessmentId);
 
         if ($assessment === null) {
+            return null;
+        }
+
+        if (Schema::hasColumn('course_assessments', 'is_selected') && ! $assessment->isSelected()) {
             return null;
         }
 
@@ -49,7 +55,7 @@ class StudentAssessmentService
     /**
      * @return list<array<string, mixed>>
      */
-    public function listForStudentCourse(int $courseId, int $userId): array
+    public function listForStudentCourse(int $courseId, int $userId, ?string $kind = null): array
     {
         if ($courseId <= 0 || $userId <= 0) {
             return [];
@@ -59,10 +65,28 @@ class StudentAssessmentService
 
         $rows = [];
 
-        $assessments = CourseAssessment::query()
+        $query = CourseAssessment::query()
             ->with('slots')
             ->where('course_id', $courseId)
-            ->where('status', '!=', 'cancelled')
+            ->where('status', '!=', 'cancelled');
+
+        if (Schema::hasColumn('course_assessments', 'is_selected')) {
+            $query->where('is_selected', true);
+        }
+
+        if ($kind !== null && Schema::hasColumn('course_assessments', 'assessment_kind')) {
+            if ($kind === StudyProgramAssessment::KIND_EXAM) {
+                $query->where('assessment_kind', StudyProgramAssessment::KIND_EXAM);
+            } else {
+                $query->where(static function ($sub): void {
+                    $sub->whereNull('assessment_kind')
+                        ->orWhere('assessment_kind', '')
+                        ->orWhere('assessment_kind', StudyProgramAssessment::KIND_TEST);
+                });
+            }
+        }
+
+        $assessments = $query
             ->orderBy('sort_order')
             ->orderBy('assessment_date')
             ->orderBy('start_time')
