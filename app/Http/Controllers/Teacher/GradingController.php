@@ -115,7 +115,8 @@ class GradingController extends Controller
                 : redirect()->to($redirectUrl)->with('error', $autoError);
         }
 
-        $isCompositeFill = $gradeMode === 'composite_fill' || $parser->hasCompositeFillItems($question);
+        $reviewIndexes = $parser->compositeReviewItemIndexes($question);
+        $isCompositeFill = $reviewIndexes !== [] || ($gradeMode === 'composite_fill' && $parser->hasCompositeFillItems($question));
         $isPhatAm = ! $isCompositeFill && $itemType === 'phat_am';
         $recordingPath = trim((string) $request->input('teacher_recording', ''));
 
@@ -123,11 +124,11 @@ class GradingController extends Controller
         $saved = false;
 
         if ($isCompositeFill) {
-            $fillIndexes = $parser->compositeFillItemIndexes($question);
-            $itemGrades = $grading->parseCompositeFillItemGrades($request->input('item_grades'), $fillIndexes);
+            $targetIndexes = $reviewIndexes !== [] ? $reviewIndexes : $parser->compositeFillItemIndexes($question);
+            $itemGrades = $grading->parseCompositeFillItemGrades($request->input('item_grades'), $targetIndexes);
 
             if ($itemGrades === null) {
-                $errorMessage = 'Vui lòng chấm Đúng/Sai cho từng câu tự luận.';
+                $errorMessage = 'Vui lòng chấm Đúng/Sai cho từng câu hỏi nhỏ.';
             } else {
                 $saved = $grading->saveCompositeFillGrade($item, $itemGrades, $comment, $recordingPath);
             }
@@ -158,8 +159,8 @@ class GradingController extends Controller
         }
 
         $message = $wasGraded
-            ? ($isCompositeFill ? 'Đã cập nhật chấm từng câu tự luận.' : ($isPhatAm ? 'Đã cập nhật chấm bài phát âm.' : 'Đã cập nhật chấm bài tự luận.'))
-            : ($isCompositeFill ? 'Đã lưu chấm từng câu tự luận.' : ($isPhatAm ? 'Đã lưu chấm bài phát âm.' : 'Đã lưu chấm bài tự luận.'));
+            ? ($isCompositeFill ? 'Đã cập nhật chấm từng câu hỏi nhỏ.' : ($isPhatAm ? 'Đã cập nhật chấm bài phát âm.' : ($itemType === 'listening' ? 'Đã cập nhật chấm bài nghe hiểu.' : 'Đã cập nhật chấm bài tự luận.')))
+            : ($isCompositeFill ? 'Đã lưu chấm từng câu hỏi nhỏ.' : ($isPhatAm ? 'Đã lưu chấm bài phát âm.' : ($itemType === 'listening' ? 'Đã lưu chấm bài nghe hiểu.' : 'Đã lưu chấm bài tự luận.')));
 
         if ($wantsJson) {
             $detail = $grading->buildSubmissionDetail(

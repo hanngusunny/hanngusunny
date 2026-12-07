@@ -2730,7 +2730,7 @@ body.os-body .os-main .sn-tg-choice-pill.is-wrong .sn-tg-check-box.is-checked {
     border-color: #FF5436;
 }
 
-/* Fill-blanks & Word-select inline pairs */
+/* Fill-blanks inline pairs */
 body.os-body .os-main .sn-tg-blanks-lines {
     display: flex;
     flex-direction: column;

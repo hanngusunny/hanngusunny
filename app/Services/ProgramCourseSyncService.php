@@ -425,11 +425,7 @@ class ProgramCourseSyncService
     private function syncedQuestionType(QuestionParser $parser, array $row): string
     {
         $normalized = $parser->normalizeQuestionRowForEdit($row);
-        $type = strtolower(trim((string) ($normalized['question_type'] ?? '')));
-
-        if ($type === 'text') {
-            $type = 'fill';
-        }
+        $type = QuestionParser::normalizeDbType((string) ($normalized['question_type'] ?? ''));
 
         if ($type === '' || ! in_array($type, QuestionParser::TYPES, true)) {
             return 'choice';

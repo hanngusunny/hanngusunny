@@ -245,7 +245,7 @@
     }
 
     const named = item.querySelector(
-      "[data-session-phat-am-answer-output], [data-session-listening-answer-output], [data-word-translate-complete-input], [data-fill-blanks-complete-input], [data-word-select-complete-input], [data-memory-complete-input], [data-word-link-complete-input], [data-word-order-complete-input], [data-category-sort-complete-input], [data-image-hotspot-complete-input], [data-image-label-drop-complete-input], [data-multi-select-complete-input], [data-listening-true-false-complete-input], [data-listening-multi-choice-complete-input], input[name^='answers['], textarea[name^='answers[']"
+      "[data-session-phat-am-answer-output], [data-session-listening-answer-output], [data-word-translate-complete-input], [data-fill-blanks-complete-input], [data-memory-complete-input], [data-word-link-complete-input], [data-word-order-complete-input], [data-category-sort-complete-input], [data-multi-select-complete-input], [data-listening-true-false-complete-input], [data-listening-multi-choice-complete-input], input[name^='answers['], textarea[name^='answers[']"
     );
 
     if (named) {

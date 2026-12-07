@@ -121,8 +121,6 @@
 .pwa-session-work .sw-quiz-sunny:has(.session-category-sort-board),
 .pwa-session-work .sw-quiz-sunny:has(.session-word-link-board),
 .pwa-session-work .sw-quiz-sunny:has(.session-word-order-board),
-.pwa-session-work .sw-quiz-sunny:has(.session-image-label-drop-board),
-.pwa-session-work .sw-quiz-sunny:has(.session-word-select-board),
 .pwa-session-work .sw-quiz-sunny:has(.tox-tinymce) {
   overflow-x: visible;
 }

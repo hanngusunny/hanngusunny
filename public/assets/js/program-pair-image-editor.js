@@ -239,7 +239,7 @@
   };
 
   const IMAGE_INPUT_SELECTOR =
-    ".session-pair-image-url, [data-session-memory-pair-image], [data-session-pair-slot-image-value], [data-session-image-hotspot-image], [data-session-image-label-drop-image]";
+    ".session-pair-image-url, [data-session-memory-pair-image], [data-session-pair-slot-image-value]";
 
   const bindWrap = (wrap, onChange) => {
     if (!wrap || wrap.dataset.pairImageInputReady === "1") return;
@@ -289,9 +289,7 @@
         : target?.closest?.("[data-session-pair-image-wrap]") ||
           (target?.classList?.contains("session-pair-image-url") ||
           target?.hasAttribute?.("data-session-memory-pair-image") ||
-          target?.hasAttribute?.("data-session-pair-slot-image-value") ||
-          target?.hasAttribute?.("data-session-image-hotspot-image") ||
-          target?.hasAttribute?.("data-session-image-label-drop-image")
+          target?.hasAttribute?.("data-session-pair-slot-image-value")
             ? (() => {
                 const existing = target.closest("[data-session-pair-image-wrap]");
                 if (existing) return existing;
@@ -357,7 +355,7 @@
 
     (root || document)
       .querySelectorAll(
-        "[data-session-memory-pair-image]:not([data-session-pair-image-wrap] *), [data-session-pair-slot-image-value]:not([data-session-pair-image-wrap] *), [data-session-image-hotspot-image]:not([data-session-pair-image-wrap] *), [data-session-image-label-drop-image]:not([data-session-pair-image-wrap] *)"
+        "[data-session-memory-pair-image]:not([data-session-pair-image-wrap] *), [data-session-pair-slot-image-value]:not([data-session-pair-image-wrap] *)"
       )
       .forEach((input) => init(input, onChange));
   };

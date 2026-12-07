@@ -57,7 +57,6 @@
                 $editUrl = $editRoute
                     ? $editRoute($question)
                     : route('admin.programs.sessions.questions.edit', [$program->id, $session->id, $question->id]);
-                $isLegacyType = in_array((string) $question->question_type, ['word_select', 'image_hotspot', 'image_label_drop'], true);
                 $figmaLabel = $questionParser->resolveFigmaTypeLabel($question->toArray());
             @endphp
             <article class="pw-item" data-id="{{ $question->id }}" draggable="{{ $program->isActive() ? 'true' : 'false' }}">
@@ -73,7 +72,7 @@
                 <a
                     href="{{ $editUrl }}"
                     class="pw-item-body"
-                    @if ($studioTargetId > 0 && ! $isLegacyType && ! $program->isArchived())
+                    @if ($studioTargetId > 0 && ! $program->isArchived())
                         data-ex-open-edit="{{ $question->id }}"
                         data-scope="{{ $studioScope }}"
                         data-target-id="{{ $studioTargetId }}"
@@ -89,7 +88,7 @@
                     </div>
                 </a>
                 <div class="pw-actions">
-                    @if ($studioTargetId > 0 && ! $isLegacyType && ! $program->isArchived())
+                    @if ($studioTargetId > 0 && ! $program->isArchived())
                         <button
                             type="button"
                             class="pw-link-btn"

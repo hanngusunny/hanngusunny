@@ -291,9 +291,8 @@ class AdminExerciseStudioService
         string $legacyEditUrl = ''
     ): array {
         $raw = $question->toArray();
-        $dbType = (string) ($raw['question_type'] ?? 'choice');
-        $isLegacy = in_array($dbType, ['word_select', 'image_hotspot', 'image_label_drop'], true);
-        $figmaCode = $isLegacy ? 'legacy' : $this->parser->resolveFigmaTypeCode($raw);
+        $dbType = QuestionParser::normalizeDbType((string) ($raw['question_type'] ?? 'choice'));
+        $figmaCode = $this->parser->resolveFigmaTypeCode($raw);
         $figmaLabel = $this->parser->resolveFigmaTypeLabel($raw);
         $promptPlain = QuestionParser::plainTextFromHtml((string) ($raw['question_text'] ?? ''));
 
@@ -312,7 +311,7 @@ class AdminExerciseStudioService
             'db_type' => $dbType,
             'preview' => $preview,
             'points' => isset($raw['points']) ? (float) $raw['points'] : null,
-            'is_legacy' => $isLegacy,
+            'is_legacy' => false,
             'legacy_edit_url' => $legacyEditUrl,
             'data' => $data,
         ];

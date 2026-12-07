@@ -48,7 +48,7 @@
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/session-quiz.css') }}?v=4">
     <link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('assets/css/student-workspace.css') }}?v=5">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-workspace.css') }}?v=7">
     @if (($workspaceTab ?? '') === \App\Services\StudentCourseNavService::TAB_ASSESSMENTS)
         <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=4">
     @endif
@@ -74,11 +74,11 @@
         </div>
         @if (($sessions ?? []) !== [] || $sessionDetail !== null)
             <div class="sn-course-header-action">
-                @if ($sessionDetail !== null)
-                    @include('student.partials.teacher-review', ['part' => 'header'])
-                @endif
                 @if (($sessions ?? []) !== [])
                     @include('student.partials.session-dropdown')
+                @endif
+                @if ($sessionDetail !== null)
+                    @include('student.partials.teacher-review', ['part' => 'header'])
                 @endif
             </div>
         @endif

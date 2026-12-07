@@ -32,9 +32,9 @@
             $qid = (int) ($question['id'] ?? 0);
             $type = (string) ($question['question_type'] ?? '');
             $row = $answerMap[$qid] ?? null;
-            $selectedStr = is_array($row) ? (string) ($row['selected_answer'] ?? '') : '';
-            $needsGrade = $parser->requiresTeacherGrading($question)
-                || ($type === 'phat_am' && $parser->hasPhatAmRecordingInSubmission($selectedStr));
+            $needsGrade = $parser->requiresTeacherGrading($question);
+            $reviewIndexes = $parser->compositeReviewItemIndexes($question);
+            $useCompositeReview = $reviewIndexes !== [];
         @endphp
         @if ($needsGrade && $row)
             <article class="op-panel tc-grade">
@@ -49,20 +49,20 @@
                         @csrf
                         <input type="hidden" name="muc" value="{{ $tab }}">
                         <input type="hidden" name="question_id" value="{{ $qid }}">
-                        @if ($parser->hasCompositeFillItems($question))
+                        @if ($useCompositeReview)
                             @php
-                                $fillItems = $parser->compositeFillItemsForReview($question);
+                                $subItems = array_values($parser->compositeItemsForRow($question));
                                 $fillReviews = $parser->decodeCompositeFillItemReviews((string) ($row['teacher_comment'] ?? ''));
                             @endphp
                             <input type="hidden" name="grade_mode" value="composite_fill">
-                            @foreach ($fillItems as $index => $fillItem)
+                            @foreach ($reviewIndexes as $index)
                                 @php
                                     $savedFill = $fillReviews[(int) $index] ?? null;
                                     $savedFillCorrect = is_array($savedFill) && array_key_exists('is_correct', $savedFill)
                                         ? (! empty($savedFill['is_correct']) ? '1' : '0')
                                         : '';
                                 @endphp
-                                <label>Câu tự luận {{ (int) $index + 1 }}
+                                <label>Câu nhỏ {{ (int) $index + 1 }}
                                     <select name="item_grades[{{ $index }}][is_correct]" required>
                                         <option value="">—</option>
                                         <option value="1" @selected($savedFillCorrect === '1')>Đúng</option>
@@ -80,12 +80,12 @@
                             <label>Kết quả
                                 <select name="is_correct" required>
                                     <option value="">— Chọn —</option>
-                                    <option value="1" @selected((string) ($row['is_correct'] ?? '') === '1')>Đúng</option>
-                                    <option value="0" @selected((string) ($row['is_correct'] ?? '') === '0')>Sai</option>
+                                    <option value="1" @selected(! empty($row['teacher_graded_at']) && (string) ($row['is_correct'] ?? '') === '1')>Đúng</option>
+                                    <option value="0" @selected(! empty($row['teacher_graded_at']) && (string) ($row['is_correct'] ?? '') === '0')>Sai</option>
                                 </select>
                             </label>
                             <label>Nhận xét
-                                <textarea name="teacher_comment" rows="3">{{ $row['teacher_comment'] ?? '' }}</textarea>
+                                <textarea name="teacher_comment" rows="3">{{ $parser->decodeCompositeFillReviewComment((string) ($row['teacher_comment'] ?? '')) }}</textarea>
                             </label>
                         @endif
                         <button type="submit" class="op-btn">Lưu chấm</button>

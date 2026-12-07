@@ -50,18 +50,12 @@ class AssessmentSubmissionService
 
     public function needsManualGrading(string $questionType): bool
     {
-        return in_array($this->normalizeType($questionType), ['essay', 'fill'], true);
+        return QuestionParser::isTeacherGradedType($questionType);
     }
 
     public function isPendingTeacherGrade(string $questionType, string $rawSelected = ''): bool
     {
-        $questionType = $this->normalizeType($questionType);
-
-        if ($questionType !== 'phat_am' || trim($rawSelected) === '') {
-            return false;
-        }
-
-        return $this->parser->hasPhatAmRecordingInSubmission($rawSelected);
+        return QuestionParser::isTeacherGradedType($questionType);
     }
 
     /**
@@ -69,34 +63,12 @@ class AssessmentSubmissionService
      */
     public function questionNeedsTeacherReview(array $question, string $rawSelected = ''): bool
     {
-        $questionType = $this->normalizeType((string) ($question['question_type'] ?? ''));
-
-        if ($this->needsManualGrading($questionType)) {
-            return true;
-        }
-
-        if ($questionType === 'phat_am') {
-            if ($this->parser->phatAmRequiresRecording($question) || $this->isPendingTeacherGrade($questionType, $rawSelected)) {
-                return true;
-            }
-        }
-
-        return $this->parser->hasCompositeFillItems($question);
+        return $this->parser->requiresTeacherGrading($question);
     }
 
     public function isAutoScoredType(string $questionType, string $rawSelected = ''): bool
     {
-        $questionType = $this->normalizeType($questionType);
-
-        if ($this->needsManualGrading($questionType)) {
-            return false;
-        }
-
-        if ($this->isPendingTeacherGrade($questionType, $rawSelected)) {
-            return false;
-        }
-
-        return true;
+        return QuestionParser::isAutoGradedType($questionType);
     }
 
     /**
@@ -304,10 +276,6 @@ class AssessmentSubmissionService
             return null;
         }
 
-        if (in_array($questionType, ['listening', 'phat_am'], true)) {
-            return round(max(0, min($maxPoints, $this->autoEarnedPoints($question, $answerRow))), 2);
-        }
-
         return ! empty($answerRow['is_correct']) ? $maxPoints : 0.0;
     }
 
@@ -320,10 +288,6 @@ class AssessmentSubmissionService
         $questionType = $this->normalizeType((string) ($question['question_type'] ?? 'choice'));
         $maxPoints = $this->questionPoints($question);
         $raw = trim((string) ($answerRow['selected_answer'] ?? $answerRow['answer_text'] ?? ''));
-
-        if (in_array($questionType, ['listening', 'phat_am'], true)) {
-            return (float) ($this->parser->scoreCompositeSubmission($question, $raw)['earned'] ?? 0);
-        }
 
         if ($questionType === 'fill_blanks') {
             return (float) ($this->parser->scoreFillBlanksSubmission($question, $raw, $maxPoints)['earned'] ?? 0);
@@ -414,7 +378,7 @@ class AssessmentSubmissionService
         $questionType = $this->normalizeType((string) ($question['question_type'] ?? 'choice'));
         $graded = $this->grader->gradeAnswerRow($question, $rawSelected);
 
-        if ($this->needsManualGrading($questionType)) {
+        if ($questionType === 'fill') {
             return [
                 'question_id' => $questionId,
                 'selected_answer' => null,
@@ -431,18 +395,6 @@ class AssessmentSubmissionService
                 'answer_text' => null,
                 'is_correct' => 0,
                 'points_earned' => null,
-            ];
-        }
-
-        if (in_array($questionType, ['listening', 'phat_am'], true)) {
-            $score = $this->parser->scoreCompositeSubmission($question, $rawSelected);
-
-            return [
-                'question_id' => $questionId,
-                'selected_answer' => $graded['selected_answer'],
-                'answer_text' => null,
-                'is_correct' => ! empty($score['all_correct']) ? 1 : 0,
-                'points_earned' => $score['earned'],
             ];
         }
 
@@ -689,6 +641,6 @@ class AssessmentSubmissionService
 
     private function normalizeType(string $questionType): string
     {
-        return $questionType === 'text' ? 'fill' : $questionType;
+        return QuestionParser::normalizeDbType($questionType);
     }
 }

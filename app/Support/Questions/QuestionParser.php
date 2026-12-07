@@ -7,22 +7,44 @@ use App\Support\MediaUrl;
 
 class QuestionParser
 {
-    public const TYPES = [
-        'fill',
+    /**
+     * Canonical DB question types for Auto-Graded set (Figma 01–09).
+     */
+    public const AUTO_GRADED_TYPES = [
         'choice',
-        'essay',
         'multi_select',
-        'memory_match',
-        'word_link',
-        'word_order',
-        'listening',
-        'category_sort',
         'fill_blanks',
-        'word_select',
         'word_translate',
+        'word_order',
+        'word_link',
+        'category_sort',
+        'memory_match',
+    ];
+
+    /**
+     * Canonical DB question types for Teacher-Graded set (Figma 10–13, 100% manual).
+     */
+    public const TEACHER_GRADED_TYPES = [
+        'fill',
         'phat_am',
-        'image_hotspot',
-        'image_label_drop',
+        'listening',
+    ];
+
+    /**
+     * All 11 official DB question types representing the 13 canonical Figma types.
+     */
+    public const TYPES = [
+        'choice',
+        'multi_select',
+        'fill_blanks',
+        'word_translate',
+        'word_order',
+        'word_link',
+        'category_sort',
+        'memory_match',
+        'fill',
+        'phat_am',
+        'listening',
     ];
 
     public const GROUPS = [
@@ -40,22 +62,39 @@ class QuestionParser
     ];
 
     public const TYPE_LABELS = [
-        'fill' => 'Tự luận',
         'choice' => 'Trắc nghiệm (1 đáp án)',
-        'essay' => 'Tự luận',
         'multi_select' => 'Trắc nghiệm (Nhiều đáp án)',
-        'memory_match' => 'Lật thẻ ghép từ – ảnh',
-        'word_link' => 'Nối từ – từ',
-        'word_order' => 'Sắp xếp câu',
-        'listening' => 'Nghe và trả lời',
-        'category_sort' => 'Phân loại từ',
         'fill_blanks' => 'Điền chỗ trống',
-        'word_select' => 'Chọn từ',
         'word_translate' => 'Dịch từ',
+        'word_order' => 'Sắp xếp câu',
+        'word_link' => 'Nối từ – từ',
+        'category_sort' => 'Phân loại từ',
+        'memory_match' => 'Lật thẻ ghép từ – ảnh',
+        'fill' => 'Tự luận',
         'phat_am' => 'Đọc và ghi âm',
-        'image_hotspot' => 'Click ảnh',
-        'image_label_drop' => 'Kéo nhãn ảnh',
+        'listening' => 'Nghe và trả lời',
     ];
+
+    public static function normalizeDbType(string $type): string
+    {
+        $type = strtolower(trim($type));
+
+        if ($type === 'text' || $type === 'essay') {
+            return 'fill';
+        }
+
+        return $type;
+    }
+
+    public static function isAutoGradedType(string $type): bool
+    {
+        return in_array(self::normalizeDbType($type), self::AUTO_GRADED_TYPES, true);
+    }
+
+    public static function isTeacherGradedType(string $type): bool
+    {
+        return in_array(self::normalizeDbType($type), self::TEACHER_GRADED_TYPES, true);
+    }
 
     /**
      * Canonical 13 Figma question types split into auto-graded (01–09) and teacher-graded (10–13).
@@ -144,12 +183,7 @@ class QuestionParser
 
     public function resolveFigmaTypeLabel(array $row): string
     {
-        $type = (string) ($row['question_type'] ?? 'choice');
-
-        if (in_array($type, ['word_select', 'image_hotspot', 'image_label_drop'], true)) {
-            return self::TYPE_LABELS[$type] ?? $type;
-        }
-
+        $type = self::normalizeDbType((string) ($row['question_type'] ?? 'choice'));
         $code = $this->resolveFigmaTypeCode($row);
         $meta = self::figmaTypeMeta($code);
 
@@ -199,21 +233,17 @@ public function resolveQuestionFromPost(array $item, string $group, ?array $exis
 
 private function buildPartialQuestionData(array $item, string $group, ?array $existingRow = null): array
     {
-        $type = (string) ($item['question_type'] ?? 'choice');
+        $type = self::normalizeDbType((string) ($item['question_type'] ?? 'choice'));
 
         if ($group === 'quiz') {
             $type = 'choice';
         }
 
-        if ($type === 'text') {
-            $type = 'fill';
-        }
-
-        if (! in_array($type, ['fill', 'choice', 'multi_select', 'memory_match', 'word_link', 'word_order', 'listening', 'category_sort', 'fill_blanks', 'word_select', 'word_translate', 'phat_am', 'image_hotspot', 'image_label_drop'], true)) {
+        if (! in_array($type, self::TYPES, true)) {
             $type = 'choice';
         }
 
-        if ($group === 'quiz' && ($this->isPairMatchType($type) || $this->isWordOrderType($type) || $this->isListeningType($type) || $this->isCategorySortType($type) || $this->isFillBlanksType($type) || $this->isWordSelectType($type) || $this->isWordTranslateType($type) || $this->isPhatAmType($type) || $this->isImageHotspotType($type) || $this->isImageLabelDropType($type))) {
+        if ($group === 'quiz' && ($this->isPairMatchType($type) || $this->isWordOrderType($type) || $this->isListeningType($type) || $this->isCategorySortType($type) || $this->isFillBlanksType($type) || $this->isWordTranslateType($type) || $this->isPhatAmType($type))) {
             $type = 'choice';
         }
 
@@ -339,10 +369,6 @@ private function groupedHasQuestionPayload(array $groupedQuestions): bool
                     return true;
                 }
 
-                if (trim((string) ($item['word_select_json'] ?? '')) !== '') {
-                    return true;
-                }
-
                 if (trim((string) ($item['word_translate_json'] ?? '')) !== '') {
                     return true;
                 }
@@ -356,14 +382,6 @@ private function groupedHasQuestionPayload(array $groupedQuestions): bool
                 }
 
                 if (trim((string) ($item['phat_am_choice_question'] ?? '')) !== '') {
-                    return true;
-                }
-
-                if (trim((string) ($item['image_hotspot_json'] ?? '')) !== '') {
-                    return true;
-                }
-
-                if (trim((string) ($item['image_label_drop_json'] ?? '')) !== '') {
                     return true;
                 }
 
@@ -399,21 +417,17 @@ public function parseQuestionRow(array $item, string $group, ?array $existingRow
         $answerExplanation = trim((string) ($item['answer_explanation'] ?? ''));
         $correctAnswer     = trim((string) ($item['correct_answer'] ?? ''));
         $options           = $this->collectOptions($item);
-        $type              = (string) ($item['question_type'] ?? 'choice');
+        $type              = self::normalizeDbType((string) ($item['question_type'] ?? 'choice'));
 
         if ($group === 'quiz') {
             $type = 'choice';
         }
 
-        if ($type === 'text') {
-            $type = 'fill';
-        }
-
-        if (! in_array($type, ['fill', 'choice', 'multi_select', 'memory_match', 'word_link', 'word_order', 'listening', 'category_sort', 'fill_blanks', 'word_select', 'word_translate', 'phat_am', 'image_hotspot', 'image_label_drop'], true)) {
+        if (! in_array($type, self::TYPES, true)) {
             $type = 'choice';
         }
 
-        if ($group === 'quiz' && ($this->isPairMatchType($type) || $this->isWordOrderType($type) || $this->isListeningType($type) || $this->isCategorySortType($type) || $this->isFillBlanksType($type) || $this->isWordSelectType($type) || $this->isWordTranslateType($type) || $this->isPhatAmType($type) || $this->isImageHotspotType($type) || $this->isImageLabelDropType($type))) {
+        if ($group === 'quiz' && ($this->isPairMatchType($type) || $this->isWordOrderType($type) || $this->isListeningType($type) || $this->isCategorySortType($type) || $this->isFillBlanksType($type) || $this->isWordTranslateType($type) || $this->isPhatAmType($type))) {
             $type = 'choice';
         }
 
@@ -433,15 +447,10 @@ public function parseQuestionRow(array $item, string $group, ?array $existingRow
             || $this->hasPlayableMultiChoiceItems($pairBundle['multi_choice_items'])
             || $this->hasPlayableCategorySort($pairBundle['category_sort'])
             || $this->hasPlayableFillBlanks($pairBundle['fill_blanks'])
-            || $this->hasPlayableWordSelect($pairBundle['word_select'])
-            || $this->hasWordSelectDraftContent($pairBundle['word_select'])
             || $this->hasPlayableWordTranslate($pairBundle['word_translate'])
             || $this->hasWordTranslateDraftContent($pairBundle['word_translate'])
             || $this->hasPhatAmBundleDraftContent($pairBundle, $options)
             || $this->isPhatAmType($type)
-            || $this->hasPlayableImageHotspot($pairBundle['image_hotspot'])
-            || $this->hasPlayableImageLabelDrop($pairBundle['image_label_drop'])
-            || $this->hasImageLabelDropDraftContent($pairBundle['image_label_drop'])
             || $this->hasEssayTranslateDraftContent($pairBundle['essay_translate']);
 
         if (! $hasContent) {
@@ -565,11 +574,8 @@ public function decodePairOptionsBundle(array $row): array
             'multi_choice_items'=> [],
             'category_sort'     => $this->defaultCategorySortData(),
             'fill_blanks'       => $this->defaultFillBlanksData(),
-            'word_select'       => $this->defaultWordSelectData(),
             'word_translate'    => $this->defaultWordTranslateData(),
             'phat_am'           => $this->defaultPhatAmData(),
-            'image_hotspot'     => $this->defaultImageHotspotData(),
-            'image_label_drop'  => $this->defaultImageLabelDropData(),
             'essay_translate'   => $this->defaultEssayTranslateData(),
         ];
 
@@ -615,10 +621,6 @@ public function decodePairOptionsBundle(array $row): array
             $bundle['fill_blanks'] = $this->normalizeFillBlanksData($decoded['fill_blanks']);
         }
 
-        if (isset($decoded['word_select']) && is_array($decoded['word_select'])) {
-            $bundle['word_select'] = $this->normalizeWordSelectData($decoded['word_select']);
-        }
-
         if (isset($decoded['word_translate']) && is_array($decoded['word_translate'])) {
             $bundle['word_translate'] = $this->normalizeWordTranslateData($decoded['word_translate']);
         }
@@ -627,19 +629,11 @@ public function decodePairOptionsBundle(array $row): array
             $bundle['phat_am'] = $this->normalizePhatAmData($decoded['phat_am']);
         }
 
-        if (isset($decoded['image_hotspot']) && is_array($decoded['image_hotspot'])) {
-            $bundle['image_hotspot'] = $this->normalizeImageHotspotData($decoded['image_hotspot']);
-        }
-
-        if (isset($decoded['image_label_drop']) && is_array($decoded['image_label_drop'])) {
-            $bundle['image_label_drop'] = $this->normalizeImageLabelDropData($decoded['image_label_drop']);
-        }
-
         if (isset($decoded['essay_translate']) && is_array($decoded['essay_translate'])) {
             $bundle['essay_translate'] = $this->normalizeEssayTranslateData($decoded['essay_translate']);
         }
 
-        if ($bundle['memory_pairs'] === [] && $bundle['word_link_pairs'] === [] && $bundle['word_order'] === [] && $bundle['listening']['text'] === '' && trim((string) ($bundle['listening']['audio'] ?? '')) === '' && ! $this->hasPlayableCategorySort($bundle['category_sort']) && ! $this->hasPlayableFillBlanks($bundle['fill_blanks']) && ! $this->hasPlayableWordSelect($bundle['word_select']) && ! $this->hasPlayableImageHotspot($bundle['image_hotspot']) && ! $this->hasPlayableImageLabelDrop($bundle['image_label_drop']) && isset($decoded['pairs']) && is_array($decoded['pairs'])) {
+        if ($bundle['memory_pairs'] === [] && $bundle['word_link_pairs'] === [] && $bundle['word_order'] === [] && $bundle['listening']['text'] === '' && trim((string) ($bundle['listening']['audio'] ?? '')) === '' && ! $this->hasPlayableCategorySort($bundle['category_sort']) && ! $this->hasPlayableFillBlanks($bundle['fill_blanks']) && isset($decoded['pairs']) && is_array($decoded['pairs'])) {
             foreach ($decoded['pairs'] as $pair) {
                 if (! is_array($pair)) {
                     continue;
@@ -669,7 +663,7 @@ private function mergePairBundleFromPost(array $item, ?array $existingRow = null
     {
         $bundle = $existingRow !== null
             ? $this->decodePairOptionsBundle($existingRow)
-            : ['memory_pairs' => [], 'word_link_pairs' => [], 'word_order' => [], 'listening' => $this->defaultListeningData(), 'true_false_items' => [], 'multi_choice_items' => [], 'category_sort' => $this->defaultCategorySortData(), 'fill_blanks' => $this->defaultFillBlanksData(), 'word_select' => $this->defaultWordSelectData(), 'word_translate' => $this->defaultWordTranslateData(), 'phat_am' => $this->defaultPhatAmData(), 'image_hotspot' => $this->defaultImageHotspotData(), 'image_label_drop' => $this->defaultImageLabelDropData(), 'essay_translate' => $this->defaultEssayTranslateData()];
+            : ['memory_pairs' => [], 'word_link_pairs' => [], 'word_order' => [], 'listening' => $this->defaultListeningData(), 'true_false_items' => [], 'multi_choice_items' => [], 'category_sort' => $this->defaultCategorySortData(), 'fill_blanks' => $this->defaultFillBlanksData(), 'word_translate' => $this->defaultWordTranslateData(), 'phat_am' => $this->defaultPhatAmData(), 'essay_translate' => $this->defaultEssayTranslateData()];
 
         $memoryJson = trim((string) ($item['memory_pairs_json'] ?? ''));
 
@@ -771,16 +765,6 @@ private function mergePairBundleFromPost(array $item, ?array $existingRow = null
             }
         }
 
-        $wordSelectJson = trim((string) ($item['word_select_json'] ?? ''));
-
-        if ($wordSelectJson !== '') {
-            $decoded = json_decode($wordSelectJson, true);
-
-            if (is_array($decoded)) {
-                $bundle['word_select'] = $this->normalizeWordSelectData($decoded);
-            }
-        }
-
         $wordTranslateJson = trim((string) ($item['word_translate_json'] ?? ''));
 
         if ($wordTranslateJson !== '') {
@@ -826,26 +810,6 @@ private function mergePairBundleFromPost(array $item, ?array $existingRow = null
             ));
         }
 
-        $imageHotspotJson = trim((string) ($item['image_hotspot_json'] ?? ''));
-
-        if ($imageHotspotJson !== '') {
-            $decoded = json_decode($imageHotspotJson, true);
-
-            if (is_array($decoded)) {
-                $bundle['image_hotspot'] = $this->normalizeImageHotspotData($decoded);
-            }
-        }
-
-        $imageLabelDropJson = trim((string) ($item['image_label_drop_json'] ?? ''));
-
-        if ($imageLabelDropJson !== '') {
-            $decoded = json_decode($imageLabelDropJson, true);
-
-            if (is_array($decoded)) {
-                $bundle['image_label_drop'] = $this->normalizeImageLabelDropData($decoded);
-            }
-        }
-
         if (array_key_exists('essay_translate_json', $item)) {
             $essayTranslateJson = trim((string) ($item['essay_translate_json'] ?? ''));
 
@@ -870,40 +834,6 @@ private function hasListeningDraftContent(array $pairBundle, array $options): bo
 
 private function resolveOptionsJson(string $type, array $options, array $pairBundle, ?array $existingRow = null): ?string
     {
-        if ($this->isImageLabelDropType($type)) {
-            $normalized = $this->normalizeImageLabelDropData($pairBundle['image_label_drop']);
-
-            if ($this->hasPlayableImageLabelDrop($normalized) || $this->hasImageLabelDropDraftContent($normalized)) {
-                return json_encode([
-                    'image_label_drop' => $normalized,
-                ], JSON_UNESCAPED_UNICODE);
-            }
-
-            return null;
-        }
-
-        if ($this->isImageHotspotType($type)) {
-            if (! $this->hasPlayableImageHotspot($pairBundle['image_hotspot'])) {
-                return null;
-            }
-
-            return json_encode([
-                'image_hotspot' => $pairBundle['image_hotspot'],
-            ], JSON_UNESCAPED_UNICODE);
-        }
-
-        if ($this->isWordSelectType($type)) {
-            $normalized = $this->normalizeWordSelectData($pairBundle['word_select']);
-
-            if ($this->hasPlayableWordSelect($normalized) || $this->hasWordSelectDraftContent($normalized)) {
-                return json_encode([
-                    'word_select' => $normalized,
-                ], JSON_UNESCAPED_UNICODE);
-            }
-
-            return null;
-        }
-
         if ($this->isWordTranslateType($type)) {
             $normalized = $this->normalizeWordTranslateData($pairBundle['word_translate']);
 
@@ -1232,7 +1162,11 @@ public function decodePlayableMemoryPairs(array $row): array
 
 public function isReadyForUse(array $row): bool
     {
-        $type = (string) ($row['question_type'] ?? 'choice');
+        $type = self::normalizeDbType((string) ($row['question_type'] ?? 'choice'));
+
+        if (! in_array($type, self::TYPES, true)) {
+            return false;
+        }
 
         if ($this->isListeningType($type)) {
             $bundle = $this->decodeListeningBundle($row);
@@ -1313,20 +1247,8 @@ public function isReadyForUse(array $row): bool
             return $this->hasPlayableFillBlanks($this->decodeFillBlanksData($row));
         }
 
-        if ($type === 'word_select') {
-            return $this->hasPlayableWordSelect($this->decodeWordSelectData($row));
-        }
-
         if ($type === 'word_translate') {
             return $this->hasPlayableWordTranslate($this->decodeWordTranslateData($row));
-        }
-
-        if ($type === 'image_hotspot') {
-            return $this->hasPlayableImageHotspot($this->decodeImageHotspotData($row));
-        }
-
-        if ($type === 'image_label_drop') {
-            return $this->hasPlayableImageLabelDrop($this->decodeImageLabelDropData($row));
         }
 
         if ($type === 'multi_select') {
@@ -1426,11 +1348,6 @@ private function isFillBlanksType(string $type): bool
         return $type === 'fill_blanks';
     }
 
-private function isWordSelectType(string $type): bool
-    {
-        return $type === 'word_select';
-    }
-
 private function isWordTranslateType(string $type): bool
     {
         return $type === 'word_translate';
@@ -1472,24 +1389,12 @@ private function inferQuestionTypeFromOptionsJson(array $row): ?string
             return null;
         }
 
-        if (isset($decoded['image_label_drop'])) {
-            return 'image_label_drop';
-        }
-
-        if (isset($decoded['image_hotspot'])) {
-            return 'image_hotspot';
-        }
-
         if (isset($decoded['word_translate'])) {
             return 'word_translate';
         }
 
         if (isset($decoded['phat_am'])) {
             return 'phat_am';
-        }
-
-        if (isset($decoded['word_select'])) {
-            return 'word_select';
         }
 
         if (isset($decoded['fill_blanks'])) {
@@ -1517,16 +1422,6 @@ private function inferQuestionTypeFromOptionsJson(array $row): ?string
         }
 
         return null;
-    }
-
-private function isImageHotspotType(string $type): bool
-    {
-        return $type === 'image_hotspot';
-    }
-
-private function isImageLabelDropType(string $type): bool
-    {
-        return $type === 'image_label_drop';
     }
 
 public function isMultiSelectType(string $type): bool
@@ -1976,125 +1871,6 @@ private function normalizeFillBlankAnswer(string $value): string
         $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
 
         return $value;
-    }
-
-public function defaultWordSelectData(): array
-    {
-        return [
-            'template'  => '',
-            'answers'   => [],
-            'word_bank' => [],
-        ];
-    }
-
-public function normalizeWordSelectData(array $data): array
-    {
-        $base = $this->normalizeFillBlanksData($data);
-        $wordBank = [];
-
-        if (isset($data['word_bank']) && is_array($data['word_bank'])) {
-            foreach ($data['word_bank'] as $word) {
-                $word = trim((string) $word);
-
-                if ($word !== '') {
-                    $wordBank[] = $word;
-                }
-            }
-        }
-
-        $wordBank = array_values(array_unique($wordBank));
-
-        return [
-            'template'  => $base['template'],
-            'answers'   => $base['answers'],
-            'word_bank' => $wordBank,
-        ];
-    }
-
-public function hasPlayableWordSelect(array $data): bool
-    {
-        if (! $this->hasPlayableFillBlanks($data)) {
-            return false;
-        }
-
-        $wordBank = $data['word_bank'] ?? [];
-
-        if (! is_array($wordBank) || count($wordBank) < count($data['answers'])) {
-            return false;
-        }
-
-        $normalizedBank = array_map(fn (string $word): string => $this->normalizeFillBlankAnswer($word), $wordBank);
-
-        foreach ($data['answers'] as $answer) {
-            $normalizedAnswer = $this->normalizeFillBlankAnswer((string) $answer);
-
-            if ($normalizedAnswer === '' || ! in_array($normalizedAnswer, $normalizedBank, true)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-public function hasWordSelectDraftContent(array $data): bool
-    {
-        if (trim((string) ($data['template'] ?? '')) !== '') {
-            return true;
-        }
-
-        foreach ($data['answers'] ?? [] as $answer) {
-            if (trim((string) $answer) !== '') {
-                return true;
-            }
-        }
-
-        foreach ($data['word_bank'] ?? [] as $word) {
-            if (trim((string) $word) !== '') {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-public function decodeWordSelectData(array $row): array
-    {
-        return $this->decodePairOptionsBundle($row)['word_select'];
-    }
-
-public function gradeWordSelectSubmission(array $row, string $rawSelected): bool
-    {
-        $payload = json_decode($rawSelected, true);
-
-        if (! is_array($payload)) {
-            return false;
-        }
-
-        $submitted = $payload['blanks'] ?? [];
-
-        if (! is_array($submitted)) {
-            return false;
-        }
-
-        $expected = $this->decodeWordSelectData($row)['answers'];
-
-        if (count($expected) < 1 || count($submitted) !== count($expected)) {
-            return false;
-        }
-
-        foreach ($expected as $index => $answer) {
-            $student = trim((string) ($submitted[$index] ?? ''));
-
-            if ($student === '') {
-                return false;
-            }
-
-            if ($this->normalizeFillBlankAnswer($student) !== $this->normalizeFillBlankAnswer((string) $answer)) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
 public function defaultWordTranslateData(): array
@@ -2805,22 +2581,41 @@ private function mergeWordTranslateBundleFromPost(array $existing, array $incomi
 public function requiresTeacherGrading(array $question): bool
     {
         $question = $this->normalizeQuestionRowForEdit($question);
-        $type = strtolower(trim((string) ($question['question_type'] ?? '')));
-        $type = $type === 'text' || $type === 'essay' ? 'fill' : $type;
 
-        if ($type === 'fill') {
-            return true;
+        return self::isTeacherGradedType((string) ($question['question_type'] ?? ''));
+    }
+
+    /**
+     * All sub-question indexes requiring manual teacher Đúng/Sai verdicts in Session/KR grading.
+     * Applies to multi-item listening & phat_am (100% teacher-graded, no auto-grading of choice sub-items).
+     *
+     * @param  array<string, mixed>  $question
+     * @return list<int>
+     */
+    public function compositeReviewItemIndexes(array $question): array
+    {
+        $question = $this->normalizeQuestionRowForEdit($question);
+        $type = self::normalizeDbType((string) ($question['question_type'] ?? ''));
+
+        if (! in_array($type, ['listening', 'phat_am'], true)) {
+            return [];
         }
 
-        if ($type === 'phat_am') {
-            return $this->phatAmRequiresRecording($question) || $this->hasCompositeFillItems($question);
+        $items = array_values($this->compositeItemsForRow($question));
+
+        if (count($items) <= 1) {
+            return [];
         }
 
-        if ($type === 'listening') {
-            return $this->hasCompositeFillItems($question);
-        }
+        return array_keys($items);
+    }
 
-        return false;
+    /**
+     * @param  array<string, mixed>  $question
+     */
+    public function hasCompositeReviewItems(array $question): bool
+    {
+        return $this->compositeReviewItemIndexes($question) !== [];
     }
 
     /**
@@ -2983,12 +2778,15 @@ public function requiresTeacherGrading(array $question): bool
     public function mergeCompositeFillCorrectFlags(array $question, string $rawSelected, array $fillGrades): array
     {
         $question = $this->normalizeQuestionRowForEdit($question);
-        $type = strtolower(trim((string) ($question['question_type'] ?? '')));
-        $flags = $type === 'phat_am'
-            ? $this->evaluatePhatAmItems($question, $rawSelected)
-            : $this->evaluateListeningItems($question, $rawSelected);
+        $reviewIndexes = $this->compositeReviewItemIndexes($question);
 
-        foreach ($this->compositeFillItemIndexes($question) as $index) {
+        if ($reviewIndexes === []) {
+            $reviewIndexes = $this->compositeFillItemIndexes($question);
+        }
+
+        $flags = [];
+
+        foreach ($reviewIndexes as $index) {
             $grade = $fillGrades[$index] ?? $fillGrades[(string) $index] ?? null;
             $flags[$index] = is_array($grade) && ! empty($grade['is_correct']);
         }
@@ -3179,11 +2977,9 @@ public function resolveCompositeItemGradeState(
     ): array {
         $items   = $this->compositeItemsForRow($row);
         $weights = $this->distributeItemPoints($items, $parentPoints > 0 ? $parentPoints : 1.0);
-        $type    = (string) ($row['question_type'] ?? '');
-        $flags   = $type === 'phat_am'
-            ? $this->evaluatePhatAmItems($row, $rawSelected)
-            : $this->evaluateListeningItems($row, $rawSelected);
         $saved   = $this->decodeCompositeItemPointGrades($teacherComment);
+        $savedParts = $this->decodeCompositeItemPartGrades($teacherComment);
+        $hasSaved = $saved !== [] || $savedParts !== [];
         $earned  = [];
 
         foreach ($weights as $index => $max) {
@@ -3191,15 +2987,12 @@ public function resolveCompositeItemGradeState(
 
             if (array_key_exists($index, $saved)) {
                 $earned[$index] = round(max(0, min($max, $saved[$index])), 2);
-            } elseif ((string) (($items[$index] ?? [])['answer_mode'] ?? 'choice') === 'fill') {
-                $earned[$index] = 0.0;
             } else {
-                $earned[$index] = ! empty($flags[$index]) ? $max : 0.0;
+                // Nhóm 10–13 (phat_am / listening): 100% giáo viên chấm tay, không tự động cộng điểm câu con.
+                $earned[$index] = null;
             }
         }
 
-        $subPayloads = $this->compositeSubPayloads($row, $rawSelected);
-        $savedParts = $this->decodeCompositeItemPartGrades($teacherComment);
         $partWeights = [];
         $parts = [];
 
@@ -3212,11 +3005,6 @@ public function resolveCompositeItemGradeState(
             $partCount = $this->compositeItemPartCount($item);
             $itemPartWeights = $this->distributeEqualPoints($itemMax, $partCount);
             $partWeights[$index] = $itemPartWeights;
-            $flags = $this->compositeItemPartFlags(
-                $item,
-                is_array($subPayloads[$index] ?? null) ? $subPayloads[$index] : [],
-                $type
-            );
 
             if (isset($savedParts[$index]) && $savedParts[$index] !== []) {
                 $parts[$index] = [];
@@ -3225,7 +3013,7 @@ public function resolveCompositeItemGradeState(
                     $savedPart = $savedParts[$index][$partIndex] ?? $savedParts[$index][(string) $partIndex] ?? null;
                     $parts[$index][$partIndex] = $savedPart !== null
                         ? round(max(0, min($partMax, (float) $savedPart)), 2)
-                        : (! empty($flags[$partIndex]) ? $partMax : 0.0);
+                        : 0.0;
                 }
 
                 if (! array_key_exists($index, $saved)) {
@@ -3236,38 +3024,17 @@ public function resolveCompositeItemGradeState(
             }
 
             if ($partCount > 1) {
-                $autoParts = [];
+                $emptyParts = [];
 
                 foreach ($itemPartWeights as $partIndex => $partMax) {
-                    $autoParts[$partIndex] = ! empty($flags[$partIndex]) ? $partMax : 0.0;
+                    $emptyParts[$partIndex] = 0.0;
                 }
 
-                if (array_key_exists($index, $saved)) {
-                    $autoSum = array_sum($autoParts);
-                    $target = $earned[$index];
-
-                    if ($autoSum > 0.001) {
-                        $scaled = [];
-                        $scaledSum = 0.0;
-                        $last = array_key_last($autoParts);
-
-                        foreach ($autoParts as $partIndex => $autoValue) {
-                            if ($partIndex === $last) {
-                                $scaled[$partIndex] = round(max(0, $target - $scaledSum), 2);
-                            } else {
-                                $scaled[$partIndex] = round($autoValue * ($target / $autoSum), 2);
-                                $scaledSum += $scaled[$partIndex];
-                            }
-                        }
-
-                        $parts[$index] = $scaled;
-                    } else {
-                        $parts[$index] = $autoParts;
-                        $parts[$index][0] = round(max(0, min($itemMax, $target)), 2);
-                    }
-                } else {
-                    $parts[$index] = $autoParts;
+                if (array_key_exists($index, $saved) && $earned[$index] !== null) {
+                    $emptyParts[0] = round(max(0, min($itemMax, (float) $earned[$index])), 2);
                 }
+
+                $parts[$index] = $emptyParts;
             }
         }
 
@@ -3276,7 +3043,7 @@ public function resolveCompositeItemGradeState(
             'earned'       => $earned,
             'parts'        => $parts,
             'part_weights' => $partWeights,
-            'has_saved'    => $saved !== [] || $savedParts !== [],
+            'has_saved'    => $hasSaved,
         ];
     }
 
@@ -3810,350 +3577,6 @@ public function scoreWordTranslateSubmission(array $row, string $rawSelected, fl
 public function gradeWordTranslateSubmission(array $row, string $rawSelected): bool
     {
         return ! empty($this->scoreWordTranslateSubmission($row, $rawSelected, 1.0)['all_correct']);
-    }
-
-public function defaultImageHotspotData(): array
-    {
-        return [
-            'image'      => '',
-            'tolerance'  => 8.0,
-            'targets'    => [],
-        ];
-    }
-
-public function normalizeImageHotspotData(array $data): array
-    {
-        $image = trim((string) ($data['image'] ?? ''));
-        $tolerance = (float) ($data['tolerance'] ?? 8.0);
-        $tolerance = max(3.0, min(25.0, round($tolerance, 1)));
-
-        $targets = [];
-
-        if (isset($data['targets']) && is_array($data['targets'])) {
-            foreach ($data['targets'] as $index => $target) {
-                if (! is_array($target)) {
-                    continue;
-                }
-
-                $x = round(max(0.0, min(100.0, (float) ($target['x'] ?? 0))), 1);
-                $y = round(max(0.0, min(100.0, (float) ($target['y'] ?? 0))), 1);
-                $label = trim((string) ($target['label'] ?? ''));
-
-                $targets[] = [
-                    'id'    => trim((string) ($target['id'] ?? ('t' . ($index + 1)))) ?: ('t' . ($index + 1)),
-                    'label' => $label !== '' ? $label : ('Vị trí ' . ($index + 1)),
-                    'x'     => $x,
-                    'y'     => $y,
-                ];
-            }
-        }
-
-        return [
-            'image'     => $image,
-            'tolerance' => $tolerance,
-            'targets'   => array_values($targets),
-        ];
-    }
-
-public function hasPlayableImageHotspot(array $data): bool
-    {
-        $image = trim((string) ($data['image'] ?? ''));
-
-        if ($image === '') {
-            return false;
-        }
-
-        $targets = $data['targets'] ?? [];
-
-        return is_array($targets) && count($targets) >= 1;
-    }
-
-public function decodeImageHotspotData(array $row): array
-    {
-        return $this->decodePairOptionsBundle($row)['image_hotspot'];
-    }
-
-public function resolveImageHotspotUrl(string $image): string
-    {
-        return MediaUrl::to(trim($image));
-    }
-
-public function gradeImageHotspotSubmission(array $row, string $rawSelected): bool
-    {
-        $payload = json_decode($rawSelected, true);
-
-        if (! is_array($payload)) {
-            return false;
-        }
-
-        $clicks = $payload['clicks'] ?? [];
-
-        if (! is_array($clicks)) {
-            return false;
-        }
-
-        $config   = $this->decodeImageHotspotData($row);
-        $targets  = $config['targets'];
-        $tolerance = (float) ($config['tolerance'] ?? 8.0);
-
-        if ($targets === [] || count($clicks) !== count($targets)) {
-            return false;
-        }
-
-        $used = [];
-
-        foreach ($targets as $target) {
-            $matched = false;
-
-            foreach ($clicks as $index => $click) {
-                if (! is_array($click) || in_array($index, $used, true)) {
-                    continue;
-                }
-
-                if ($this->imageHotspotDistance($target, $click) <= $tolerance) {
-                    $used[]  = $index;
-                    $matched = true;
-                    break;
-                }
-            }
-
-            if (! $matched) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-private function imageHotspotDistance(array $a, array $b): float
-    {
-        $dx = (float) ($a['x'] ?? 0) - (float) ($b['x'] ?? 0);
-        $dy = (float) ($a['y'] ?? 0) - (float) ($b['y'] ?? 0);
-
-        return sqrt(($dx * $dx) + ($dy * $dy));
-    }
-
-public function defaultImageLabelDropData(): array
-    {
-        return [
-            'image'       => '',
-            'zone_radius' => 10.0,
-            'zones'       => [],
-            'labels'      => [],
-        ];
-    }
-
-public function normalizeImageLabelDropData(array $data): array
-    {
-        $image = trim((string) ($data['image'] ?? ''));
-        $zoneRadius = (float) ($data['zone_radius'] ?? ($data['tolerance'] ?? 10.0));
-        $zoneRadius = max(5.0, min(25.0, round($zoneRadius, 1)));
-
-        $zones = [];
-
-        if (isset($data['zones']) && is_array($data['zones'])) {
-            foreach ($data['zones'] as $index => $zone) {
-                if (! is_array($zone)) {
-                    continue;
-                }
-
-                $zones[] = [
-                    'id'    => trim((string) ($zone['id'] ?? ('z' . ($index + 1)))) ?: ('z' . ($index + 1)),
-                    'label' => trim((string) ($zone['label'] ?? '')) !== '' ? trim((string) ($zone['label'] ?? '')) : ('Vùng ' . ($index + 1)),
-                    'x'     => round(max(0.0, min(100.0, (float) ($zone['x'] ?? 0))), 1),
-                    'y'     => round(max(0.0, min(100.0, (float) ($zone['y'] ?? 0))), 1),
-                ];
-            }
-        }
-
-        $zoneIds = array_map(static fn (array $zone): string => (string) ($zone['id'] ?? ''), $zones);
-        $labels  = [];
-
-        if (isset($data['labels']) && is_array($data['labels'])) {
-            foreach ($data['labels'] as $index => $labelRow) {
-                if (! is_array($labelRow)) {
-                    continue;
-                }
-
-                $text = trim((string) ($labelRow['text'] ?? ''));
-
-                $zoneId = trim((string) ($labelRow['zone_id'] ?? ''));
-
-                if ($zoneId === '' || ! in_array($zoneId, $zoneIds, true)) {
-                    $zoneId = (string) ($zones[0]['id'] ?? '');
-                }
-
-                if ($zoneId === '') {
-                    continue;
-                }
-
-                $labels[] = [
-                    'id'      => trim((string) ($labelRow['id'] ?? ('l' . ($index + 1)))) ?: ('l' . ($index + 1)),
-                    'text'    => $text,
-                    'zone_id' => $zoneId,
-                ];
-            }
-        }
-
-        return [
-            'image'       => $image,
-            'zone_radius' => $zoneRadius,
-            'zones'       => array_values($zones),
-            'labels'      => array_values($labels),
-        ];
-    }
-
-public function hasPlayableImageLabelDrop(array $data): bool
-    {
-        $image = trim((string) ($data['image'] ?? ''));
-
-        if ($image === '') {
-            return false;
-        }
-
-        $zones  = $data['zones'] ?? [];
-        $labels = $data['labels'] ?? [];
-
-        if (! is_array($zones) || count($zones) < 1) {
-            return false;
-        }
-
-        if (! is_array($labels) || count($labels) < 1) {
-            return false;
-        }
-
-        $zoneIds = array_map(static fn (array $zone): string => (string) ($zone['id'] ?? ''), $zones);
-
-        foreach ($labels as $labelRow) {
-            if (! is_array($labelRow)) {
-                continue;
-            }
-
-            if (trim((string) ($labelRow['text'] ?? '')) === '') {
-                return false;
-            }
-
-            if (! in_array((string) ($labelRow['zone_id'] ?? ''), $zoneIds, true)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-public function hasImageLabelDropDraftContent(array $data): bool
-    {
-        if (trim((string) ($data['image'] ?? '')) !== '') {
-            return true;
-        }
-
-        $zones = $data['zones'] ?? [];
-
-        if (is_array($zones) && count($zones) > 0) {
-            return true;
-        }
-
-        $labels = $data['labels'] ?? [];
-
-        if (! is_array($labels)) {
-            return false;
-        }
-
-        foreach ($labels as $labelRow) {
-            if (! is_array($labelRow)) {
-                continue;
-            }
-
-            if (trim((string) ($labelRow['text'] ?? '')) !== '') {
-                return true;
-            }
-
-            if (trim((string) ($labelRow['zone_id'] ?? '')) !== '') {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-public function decodeImageLabelDropData(array $row): array
-    {
-        return $this->decodePairOptionsBundle($row)['image_label_drop'];
-    }
-
-public function resolveImageLabelDropUrl(string $image): string
-    {
-        return $this->resolveImageHotspotUrl($image);
-    }
-
-public function gradeImageLabelDropSubmission(array $row, string $rawSelected): bool
-    {
-        $payload = json_decode($rawSelected, true);
-
-        if (! is_array($payload) || ($payload['status'] ?? '') !== 'completed') {
-            return false;
-        }
-
-        $assignments = $payload['assignments'] ?? [];
-
-        if (! is_array($assignments)) {
-            return false;
-        }
-
-        $config = $this->decodeImageLabelDropData($row);
-        $labels = $config['labels'] ?? [];
-
-        if ($labels === []) {
-            return false;
-        }
-
-        $expected = [];
-
-        foreach ($labels as $labelRow) {
-            if (! is_array($labelRow)) {
-                continue;
-            }
-
-            $labelId = trim((string) ($labelRow['id'] ?? ''));
-
-            if ($labelId === '') {
-                continue;
-            }
-
-            $expected[$labelId] = trim((string) ($labelRow['zone_id'] ?? ''));
-        }
-
-        if ($expected === [] || count($assignments) !== count($expected)) {
-            return false;
-        }
-
-        $submitted = [];
-
-        foreach ($assignments as $assignment) {
-            if (! is_array($assignment)) {
-                return false;
-            }
-
-            $labelId = trim((string) ($assignment['label_id'] ?? ''));
-
-            if ($labelId === '' || ! isset($expected[$labelId])) {
-                return false;
-            }
-
-            if (isset($submitted[$labelId])) {
-                return false;
-            }
-
-            $submitted[$labelId] = trim((string) ($assignment['zone_id'] ?? ''));
-        }
-
-        foreach ($expected as $labelId => $zoneId) {
-            if (! isset($submitted[$labelId]) || $submitted[$labelId] !== $zoneId) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
 public function defaultCategorySortData(): array
@@ -4997,7 +4420,7 @@ public function decodeChoiceOptions(array $row): array
             return array_values(array_filter(array_map('strval', $decoded['options']), static fn ($v) => $v !== ''));
         }
 
-        if (isset($decoded['pairs']) || isset($decoded['memory_pairs']) || isset($decoded['word_link_pairs']) || isset($decoded['word_order']) || isset($decoded['listening']) || isset($decoded['category_sort']) || isset($decoded['fill_blanks']) || isset($decoded['word_select']) || isset($decoded['word_translate']) || isset($decoded['phat_am']) || isset($decoded['image_hotspot']) || isset($decoded['image_label_drop']) || isset($decoded['essay_translate'])) {
+        if (isset($decoded['pairs']) || isset($decoded['memory_pairs']) || isset($decoded['word_link_pairs']) || isset($decoded['word_order']) || isset($decoded['listening']) || isset($decoded['category_sort']) || isset($decoded['fill_blanks']) || isset($decoded['word_translate']) || isset($decoded['phat_am']) || isset($decoded['essay_translate'])) {
             return [];
         }
 

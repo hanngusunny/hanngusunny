@@ -1136,10 +1136,10 @@ body.os-body .os-main .sn-session-dd-title,
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     padding: 16px;
     background: #FFFFFF;
-    border: 1px solid #E4E8ED;
+    border: 0;
     border-radius: 20px;
     box-shadow: 0px 4px 0px 0px #E4E8ED;
 }
@@ -1212,17 +1212,17 @@ body.os-body .os-main .sn-session-dd-title,
 .sn-course-toc-card {
     position: relative;
     z-index: 1;
-    width: calc(100% - 20px);
-    margin-top: -6px;
-    padding: 20px 14px 16px;
+    width: calc(100% - 18px);
+    margin-top: -4px;
+    padding: 20px 16px 16px;
     background: #FFFFFF;
     border: 1px solid #E4E8ED;
     border-top: none;
     border-radius: 0 0 20px 20px;
-    box-shadow: 0px 4px 0px 0px #E4E8ED;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
 }
 
 .sn-course-toc-card[hidden] {
@@ -2372,7 +2372,7 @@ body.os-body .os-main .sn-quiz-modal-title,
         width: 100%;
         margin-top: 8px;
         border-top: 1px solid #E4E8ED;
-        border-radius: 16px;
+        border-radius: 20px;
     }
 
     .sn-quiz-focus-grid {
@@ -2396,8 +2396,13 @@ body.os-body .os-main .sn-quiz-modal-title,
     }
 
     .sn-course-header-action {
+        position: relative;
         width: 100%;
         justify-content: flex-end;
+    }
+
+    .sn-session-dd {
+        position: static;
     }
 
     .sn-review-trigger-btn {

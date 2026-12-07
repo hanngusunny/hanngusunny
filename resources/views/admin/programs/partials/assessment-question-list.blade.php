@@ -57,7 +57,6 @@
                 $type = (string) $question->question_type;
                 $typeLabel = $questionParser->resolveFigmaTypeLabel($question->toArray());
                 $typeIcon = $typeIcons[$type] ?? 'fa-circle-question';
-                $isLegacyType = in_array($type, ['word_select', 'image_hotspot', 'image_label_drop'], true);
                 $editUrl = route('admin.programs.assessments.questions.edit', [$program->id, $assessment->id, $question->id]);
                 $pointsLabel = $formatPoints((float) ($question->points ?? 1));
             @endphp
@@ -78,7 +77,7 @@
                 <a
                     href="{{ $editUrl }}"
                     class="pw-qrow-body"
-                    @if (! $isLegacyType && ! $program->isArchived())
+                    @if (! $program->isArchived())
                         data-ex-open-edit="{{ $question->id }}"
                         data-scope="assessment"
                         data-target-id="{{ $assessment->id }}"
@@ -103,7 +102,7 @@
                         <strong>{{ $pointsLabel }}</strong>
                         <span>điểm</span>
                     </div>
-                    @if (! $isLegacyType && ! $program->isArchived())
+                    @if (! $program->isArchived())
                         <button
                             type="button"
                             class="pw-link-btn"

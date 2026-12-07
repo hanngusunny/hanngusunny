@@ -75,7 +75,7 @@
                 {{ $teacherEdited ? 'Chỉnh sửa điểm' : ($isAutoScored || ($embedFieldsOnly && ! $needsTeacherReview) ? 'Điểm chấm sẵn' : 'Chấm điểm') }}
             </h4>
             @if ($isCompositeItemGrade && $needsTeacherReview)
-                <p class="teacher-essay-grade-edit-hint">Điểm câu = tổng điểm các câu hỏi nhỏ. Câu tự luận cần bạn chấm — hệ thống lưu khi bạn nhập điểm.</p>
+                <p class="teacher-essay-grade-edit-hint">Điểm câu = tổng điểm các câu hỏi nhỏ. Giáo viên chấm điểm từng câu — hệ thống lưu khi bạn nhập điểm.</p>
             @elseif ($isCompositeItemGrade)
                 <p class="teacher-essay-grade-edit-hint">Điểm câu = tổng điểm các câu hỏi nhỏ. Hệ thống lưu tự động khi bạn nhập điểm từng câu.</p>
             @elseif ($blankCountLabel > 0)

@@ -43,8 +43,11 @@
             $ansRow = $quizAnswerMap[$qid] ?? null;
             $rawSel = trim((string) ($ansRow['selected_answer'] ?? ''));
             $rawTxt = trim((string) ($ansRow['answer_text'] ?? ''));
+            $isPendingTeacher = $parser->requiresTeacherGrading($q) && trim((string) ($ansRow['teacher_graded_at'] ?? '')) === '';
             if ($ansRow === null || ($rawSel === '' && $rawTxt === '')) {
                 $skippedCount++;
+            } elseif ($isPendingTeacher) {
+                // Câu thuộc nhóm 10–13 đang chờ giáo viên chấm — không tính là sai.
             } elseif (empty($ansRow['is_correct'])) {
                 $wrongCount++;
             }

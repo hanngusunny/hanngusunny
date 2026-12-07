@@ -857,7 +857,7 @@ body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-category-sort-
   margin-bottom: 12px !important;
 }
 
-body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny :is(.session-word-order-reset, .session-category-sort-reset, .session-word-link-reset, .session-memory-reset, .session-image-label-drop-reset) {
+body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny :is(.session-word-order-reset, .session-category-sort-reset, .session-word-link-reset, .session-memory-reset) {
   background: var(--sn-ex-blue) !important;
   color: #FFFFFF !important;
   border: 0 !important;

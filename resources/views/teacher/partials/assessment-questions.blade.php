@@ -14,17 +14,14 @@
     $typeLabel = static function (string $type): string {
         return match ($type) {
             'fill' => 'Tự luận',
-            'memory_match' => 'Lật ảnh',
+            'memory_match' => 'Lật thẻ ghép từ – ảnh',
             'word_link' => 'Nối từ',
             'word_order' => 'Sắp xếp câu',
-            'listening' => 'Nghe đáp',
-            'category_sort' => 'Phân loại',
+            'listening' => 'Nghe và trả lời',
+            'category_sort' => 'Phân loại từ',
             'fill_blanks' => 'Điền chỗ trống',
-            'word_select' => 'Chọn từ',
             'word_translate' => 'Dịch từ',
-            'phat_am' => 'Phát âm',
-            'image_hotspot' => 'Click ảnh',
-            'image_label_drop' => 'Kéo nhãn ảnh',
+            'phat_am' => 'Đọc và ghi âm',
             'multi_select' => 'Nhiều đáp án',
             default => '',
         };
@@ -69,10 +66,8 @@
         $correctMulti = $questionType === 'multi_select' ? $parser->parseMultiSelectLetters($correct) : [];
         $gameCompleted = is_array($memoryStats) && ($memoryStats['status'] ?? '') === 'completed';
 
-        if (in_array($questionType, ['fill_blanks', 'word_select'], true)) {
-            $blankQuestionData = $questionType === 'word_select'
-                ? $parser->decodeWordSelectData($question)
-                : $parser->decodeFillBlanksData($question);
+        if ($questionType === 'fill_blanks') {
+            $blankQuestionData = $parser->decodeFillBlanksData($question);
             $fillBlanksExpectedCount = count($blankQuestionData['answers'] ?? []);
             $submittedBlanks = is_array($memoryStats) ? ($memoryStats['blanks'] ?? []) : [];
             $filledBlankCount = 0;
@@ -114,32 +109,6 @@
             $gameCompleted = $parser->listeningStudentSubmissionIsComplete($question, $selected);
         }
 
-        if ($questionType === 'image_hotspot') {
-            $imageHotspotExpectedCount = count($parser->decodeImageHotspotData($question)['targets'] ?? []);
-            $submittedClicks = is_array($memoryStats) ? ($memoryStats['clicks'] ?? []) : [];
-            $filledClickCount = 0;
-            if (is_array($submittedClicks)) {
-                foreach ($submittedClicks as $clickRow) {
-                    if (is_array($clickRow) && isset($clickRow['x'], $clickRow['y'])) {
-                        $filledClickCount++;
-                    }
-                }
-            }
-            $gameCompleted = $imageHotspotExpectedCount > 0
-                && is_array($submittedClicks)
-                && count($submittedClicks) === $imageHotspotExpectedCount
-                && $filledClickCount === $imageHotspotExpectedCount;
-        }
-
-        if ($questionType === 'image_label_drop') {
-            $imageLabelDropConfig = $parser->decodeImageLabelDropData($question);
-            $imageLabelDropExpectedCount = count($imageLabelDropConfig['labels'] ?? []);
-            $submittedAssignments = is_array($memoryStats) ? ($memoryStats['assignments'] ?? []) : [];
-            $gameCompleted = ($memoryStats['status'] ?? '') === 'completed'
-                && is_array($submittedAssignments)
-                && count($submittedAssignments) === $imageLabelDropExpectedCount;
-        }
-
         $phatAmHasFillItem = false;
         foreach ($phatAmQuestions as $phatAmQuestionRow) {
             if ((string) ($phatAmQuestionRow['answer_mode'] ?? 'choice') === 'fill') {
@@ -156,9 +125,6 @@
         }
 
         $resultPill = $isCorrect ? 'Đúng' : 'Sai';
-        $isEssayType = $questionType === 'fill'
-            || ($questionType === 'listening' && $listeningHasFillItem)
-            || ($questionType === 'phat_am' && $phatAmHasFillItem);
         $isTeacherGradedType = $scoring->questionNeedsTeacherReview($question, $selected);
         $teacherGraded = trim((string) ($answerRow['teacher_graded_at'] ?? '')) !== '';
         $maxPoints = $scoring->questionPoints($question);
@@ -174,19 +140,15 @@
             } else {
                 $resultPill = $wtCorrectItems.'/'.max(1, $wtTotalItems).' đúng';
             }
-        } elseif ($questionType === 'phat_am' && ($phatAmRequireRecording || $hasPhatAmRecording)) {
-            if (! $gameCompleted) {
-                $resultPill = 'Chưa ghi âm';
+        } elseif ($isTeacherGradedType) {
+            if ($questionType === 'phat_am' && ! $gameCompleted) {
+                $resultPill = $phatAmRequireRecording ? 'Chưa ghi âm' : 'Chưa xong';
             } elseif (! $teacherGraded) {
                 $resultPill = $teacherReviewMode ? 'Chưa chấm' : 'Chờ chấm';
             } else {
                 $resultPill = $isCorrect ? 'Đúng' : 'Sai';
             }
-        } elseif ($teacherReviewMode && $isEssayType) {
-            $resultPill = $teacherGraded ? ($isCorrect ? 'Đúng' : 'Sai') : 'Chưa chấm';
-        } elseif ($questionType === 'fill' || ($questionType === 'listening' && $listeningHasFillItem) || ($questionType === 'phat_am' && $phatAmHasFillItem)) {
-            $resultPill = 'Đối chiếu';
-        } elseif (in_array($questionType, ['memory_match', 'word_link', 'word_order', 'category_sort', 'fill_blanks', 'word_select', 'image_hotspot', 'image_label_drop'], true) && ! $gameCompleted) {
+        } elseif (in_array($questionType, ['memory_match', 'word_link', 'word_order', 'category_sort', 'fill_blanks'], true) && ! $gameCompleted) {
             $resultPill = 'Chưa xong';
         }
 
@@ -440,42 +402,6 @@
                     </div>
                 @endif
             </div>
-        @elseif ($questionType === 'word_select')
-            @php
-                $wordSelectData = $parser->decodeWordSelectData($question);
-                $wordSelectLineGroups = $parser->parseFillBlanksLineGroups((string) ($wordSelectData['template'] ?? ''));
-                $studentBlanks = is_array($memoryStats) ? ($memoryStats['blanks'] ?? []) : [];
-                $expectedBlanks = $wordSelectData['answers'] ?? [];
-            @endphp
-            <div>
-                @if ($gameCompleted)
-                    <p class="teacher-grading-result-summary is-done"><i class="fa-solid fa-circle-check"></i> Đã chọn đủ từ{{ $isCorrect ? ' — tất cả đều đúng' : ' — còn ô sai' }}</p>
-                @else
-                    <p class="teacher-grading-result-summary is-pending">Chưa chọn đủ các từ.</p>
-                @endif
-                <div class="teacher-grading-essay-block">
-                    <div class="teacher-grading-result-label"><i class="fa-solid fa-pen-to-square"></i> Câu học viên chọn</div>
-                    @include('teacher.partials.assessment-blanks-sentence', [
-                        'lineGroups' => $wordSelectLineGroups,
-                        'studentBlanks' => $studentBlanks,
-                        'expectedBlanks' => $expectedBlanks,
-                        'displayMode' => 'student',
-                        'variant' => 'word_select',
-                    ])
-                </div>
-                @if ($expectedBlanks !== [])
-                    <div class="teacher-grading-essay-block">
-                        <div class="teacher-grading-result-label"><i class="fa-solid fa-circle-check"></i> Đáp án đúng</div>
-                        @include('teacher.partials.assessment-blanks-sentence', [
-                            'lineGroups' => $wordSelectLineGroups,
-                            'studentBlanks' => $studentBlanks,
-                            'expectedBlanks' => $expectedBlanks,
-                            'displayMode' => 'model',
-                            'variant' => 'word_select',
-                        ])
-                    </div>
-                @endif
-            </div>
         @elseif ($questionType === 'word_translate')
             @php
                 $wtItems = $parser->decodeWordTranslateData($question)['items'] ?? [];
@@ -607,83 +533,6 @@
                     ])
                 </form>
             @endif
-        @elseif ($questionType === 'image_hotspot')
-            @php
-                $imageHotspotData = $parser->decodeImageHotspotData($question);
-                $imageHotspotUrl = $parser->resolveImageHotspotUrl((string) ($imageHotspotData['image'] ?? ''));
-                $imageHotspotTargets = $imageHotspotData['targets'] ?? [];
-                $imageHotspotTolerance = (float) ($imageHotspotData['tolerance'] ?? 8);
-                $studentClicks = is_array($memoryStats) ? ($memoryStats['clicks'] ?? []) : [];
-            @endphp
-            <div>
-                @if ($gameCompleted)
-                    <p class="teacher-grading-result-summary is-done"><i class="fa-solid fa-circle-check"></i> Đã chọn {{ count($studentClicks) }} điểm{{ $isCorrect ? ' — đúng vị trí' : ' — chưa đúng vị trí' }}</p>
-                @else
-                    <p class="teacher-grading-result-summary is-pending">Chưa chọn đủ các điểm trên ảnh.</p>
-                @endif
-                @if ($imageHotspotUrl !== '')
-                    <div class="teacher-assessment-hotspot">
-                        <img src="{{ $imageHotspotUrl }}" alt="Ảnh kết quả">
-                    </div>
-                @endif
-            </div>
-        @elseif ($questionType === 'image_label_drop')
-            @php
-                $imageLabelDropData = $parser->decodeImageLabelDropData($question);
-                $imageLabelDropUrl = $parser->resolveImageLabelDropUrl((string) ($imageLabelDropData['image'] ?? ''));
-                $imageLabelDropLabels = $imageLabelDropData['labels'] ?? [];
-                $imageLabelDropZones = $imageLabelDropData['zones'] ?? [];
-                $studentAssignments = is_array($memoryStats) ? ($memoryStats['assignments'] ?? []) : [];
-                $expectedByLabel = [];
-                $labelTextById = [];
-                $zoneLabelById = [];
-                foreach ($imageLabelDropLabels as $labelRow) {
-                    if (! is_array($labelRow)) {
-                        continue;
-                    }
-                    $labelId = (string) ($labelRow['id'] ?? '');
-                    $expectedByLabel[$labelId] = (string) ($labelRow['zone_id'] ?? '');
-                    $labelTextById[$labelId] = (string) ($labelRow['text'] ?? '');
-                }
-                foreach ($imageLabelDropZones as $zoneRow) {
-                    if (is_array($zoneRow)) {
-                        $zoneLabelById[(string) ($zoneRow['id'] ?? '')] = (string) ($zoneRow['label'] ?? '');
-                    }
-                }
-                $submittedByLabel = [];
-                foreach ($studentAssignments as $assignmentRow) {
-                    if (is_array($assignmentRow)) {
-                        $submittedByLabel[(string) ($assignmentRow['label_id'] ?? '')] = (string) ($assignmentRow['zone_id'] ?? '');
-                    }
-                }
-            @endphp
-            <div>
-                @if ($gameCompleted)
-                    <p class="teacher-grading-result-summary is-done"><i class="fa-solid fa-circle-check"></i> Đã kéo nhãn{{ $isCorrect ? ' — đúng vị trí' : ' — chưa đúng vị trí' }}</p>
-                @else
-                    <p class="teacher-grading-result-summary is-pending">Chưa kéo đủ nhãn vào vùng trên ảnh.</p>
-                @endif
-                <ul class="teacher-assessment-label-list">
-                    @foreach ($expectedByLabel as $labelId => $expectedZoneId)
-                        @php
-                            $submittedZoneId = $submittedByLabel[$labelId] ?? '';
-                            $assignmentCorrect = $submittedZoneId !== '' && $submittedZoneId === $expectedZoneId;
-                        @endphp
-                        <li class="is-{{ $assignmentCorrect ? 'ok' : 'bad' }}">
-                            <strong>{{ $labelTextById[$labelId] ?? $labelId }}</strong>
-                            <span>
-                                {{ $submittedZoneId !== '' ? ($zoneLabelById[$submittedZoneId] ?? $submittedZoneId) : 'Chưa gán' }}
-                                → đúng: {{ $zoneLabelById[$expectedZoneId] ?? $expectedZoneId }}
-                            </span>
-                        </li>
-                    @endforeach
-                </ul>
-                @if ($imageLabelDropUrl !== '')
-                    <div class="teacher-assessment-hotspot">
-                        <img src="{{ $imageLabelDropUrl }}" alt="Đáp án kéo nhãn">
-                    </div>
-                @endif
-            </div>
         @elseif ($questionType === 'multi_select')
             <div class="teacher-grading-options">
                 @for ($i = 0, $multiCount = max(2, count($options)); $i < $multiCount; $i++)

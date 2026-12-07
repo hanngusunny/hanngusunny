@@ -3,7 +3,6 @@
 /** @var array<int, string> $studentBlanks */
 /** @var array<int, string> $expectedBlanks */
 /** @var 'student'|'model' $displayMode */
-/** @var 'fill_blanks'|'word_select' $variant */
 /** @var bool $showBlankGradeMarks */
 /** @var array<int, bool> $blankCorrectMap */
 
@@ -11,26 +10,16 @@ $lineGroups = $lineGroups ?? [];
 $studentBlanks = is_array($studentBlanks ?? null) ? $studentBlanks : [];
 $expectedBlanks = is_array($expectedBlanks ?? null) ? $expectedBlanks : [];
 $displayMode = ($displayMode ?? 'student') === 'model' ? 'model' : 'student';
-$variant = ($variant ?? 'fill_blanks') === 'word_select' ? 'word_select' : 'fill_blanks';
 $showBlankGradeMarks = ! empty($showBlankGradeMarks) && $displayMode === 'student';
 $blankCorrectMap = is_array($blankCorrectMap ?? null) ? $blankCorrectMap : [];
 $questionPairModel = model(\App\Models\StudyProgramSessionQuestionModel::class);
 
-if ($variant === 'word_select') {
-    $sentenceClass = 'session-word-select-result-sentence';
-    if ($displayMode === 'model') {
-        $sentenceClass .= ' session-word-select-result-sentence--model';
-    }
-    $textClass = 'session-word-select-text';
-    $blankClassPrefix = 'session-word-select-result-blank';
-} else {
-    $sentenceClass = 'session-fill-blanks-result-sentence';
-    if ($displayMode === 'model') {
-        $sentenceClass .= ' session-fill-blanks-result-sentence--model';
-    }
-    $textClass = 'session-fill-blanks-text';
-    $blankClassPrefix = 'session-fill-blanks-result-blank';
+$sentenceClass = 'session-fill-blanks-result-sentence';
+if ($displayMode === 'model') {
+    $sentenceClass .= ' session-fill-blanks-result-sentence--model';
 }
+$textClass = 'session-fill-blanks-text';
+$blankClassPrefix = 'session-fill-blanks-result-blank';
 
 $sentenceClass .= ' session-blanks-result-sentence--lined';
 

@@ -378,16 +378,6 @@
     font-weight: 650;
 }
 
-.program-question-page .session-image-hotspot-canvas,
-.program-question-page .session-image-label-drop-canvas {
-    position: relative;
-    overflow: hidden;
-    min-height: 220px;
-    border: 1px dashed #e0c8b2;
-    border-radius: 14px;
-    background: #fffdfb;
-}
-
 .program-question-page img {
     max-width: 100%;
     height: auto;

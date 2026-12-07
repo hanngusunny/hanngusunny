@@ -436,14 +436,11 @@
     syncWordOrderJson();
     syncCategorySortJson();
     syncFillBlanksJson();
-    syncWordSelectJson();
     syncWordTranslateJson();
     window.ProgramPhatAmItems?.syncIn?.(questionItem);
     window.ProgramListeningItems?.syncIn?.(questionItem);
     syncListeningTrueFalseJson();
     window.ProgramListeningMultiChoice?.syncIn?.(questionItem);
-    window.ProgramImageHotspotPanel?.sync?.(questionItem);
-    window.ProgramImageLabelDropPanel?.sync?.(questionItem);
 
     try {
       const response = await fetch(autosaveUrl, {
@@ -779,34 +776,6 @@
       }
     }
 
-    const isWordSelect = typeValue === "word_select";
-    const wordSelectPanel = questionItem.querySelector("[data-session-word-select-panel]");
-    const wordSelectJsonInput = questionItem.querySelector("[data-session-word-select-json]");
-
-    if (wordSelectPanel) wordSelectPanel.hidden = !isWordSelect;
-
-    questionItem.querySelectorAll("[data-session-word-select-template], [data-session-word-select-answer-input], [data-session-word-select-bank-input]").forEach((field) => {
-      field.disabled = !isWordSelect;
-    });
-
-    questionItem.querySelector("[data-session-word-select-insert]")?.toggleAttribute("disabled", !isWordSelect);
-    questionItem.querySelector("[data-session-word-select-sync-bank]")?.toggleAttribute("disabled", !isWordSelect);
-    questionItem.querySelector("[data-session-word-select-add-word]")?.toggleAttribute("disabled", !isWordSelect);
-    questionItem.querySelectorAll("[data-session-word-select-remove-word]").forEach((button) => {
-      button.toggleAttribute("disabled", !isWordSelect);
-    });
-
-    if (wordSelectJsonInput) {
-      if (isWordSelect) {
-        wordSelectJsonInput.disabled = false;
-        wordSelectJsonInput.setAttribute("name", wordSelectJsonInput.dataset.originalName || wordSelectJsonInput.name);
-        syncWordSelectJson();
-      } else {
-        wordSelectJsonInput.disabled = true;
-        wordSelectJsonInput.removeAttribute("name");
-      }
-    }
-
     const isWordTranslate = typeValue === "word_translate";
     const wordTranslatePanel = questionItem.querySelector("[data-session-word-translate-panel]");
     const wordTranslateJsonInput = questionItem.querySelector("[data-session-word-translate-json]");
@@ -884,81 +853,6 @@
       } else {
         explanationInput.disabled = false;
         explanationInput.setAttribute("name", explanationInput.dataset.originalName || "");
-      }
-    }
-
-    const isImageHotspot = typeValue === "image_hotspot";
-    const imageHotspotPanel = questionItem.querySelector("[data-session-image-hotspot-panel]");
-    const imageHotspotJsonInput = questionItem.querySelector("[data-session-image-hotspot-json]");
-
-    if (imageHotspotPanel) imageHotspotPanel.hidden = !isImageHotspot;
-
-    questionItem.querySelectorAll("[data-session-image-hotspot-image], [data-session-image-hotspot-tolerance], [data-session-image-hotspot-target-label]").forEach((field) => {
-      field.disabled = !isImageHotspot;
-    });
-
-    questionItem.querySelectorAll(".session-pair-image-file").forEach((field) => {
-      if (field.closest("[data-session-image-hotspot-panel]")) {
-        field.disabled = !isImageHotspot;
-      }
-    });
-
-    questionItem.querySelector("[data-session-image-hotspot-clear-targets]")?.toggleAttribute("disabled", !isImageHotspot);
-    questionItem.querySelectorAll("[data-session-image-hotspot-remove-target]").forEach((button) => {
-      button.toggleAttribute("disabled", !isImageHotspot);
-    });
-
-    if (imageHotspotJsonInput) {
-      if (isImageHotspot) {
-        imageHotspotJsonInput.disabled = false;
-        imageHotspotJsonInput.setAttribute("name", imageHotspotJsonInput.dataset.originalName || imageHotspotJsonInput.name);
-        window.ProgramImageHotspotPanel?.sync?.(questionItem);
-        const imageWrap = questionItem.querySelector("[data-session-image-hotspot-image-wrap]");
-        pairImage?.init?.(imageWrap, () => {
-          window.ProgramImageHotspotPanel?.sync?.(questionItem);
-          userScheduleAutosave();
-        });
-      } else {
-        imageHotspotJsonInput.disabled = true;
-        imageHotspotJsonInput.removeAttribute("name");
-      }
-    }
-
-    const isImageLabelDrop = typeValue === "image_label_drop";
-    const imageLabelDropPanel = questionItem.querySelector("[data-session-image-label-drop-panel]");
-    const imageLabelDropJsonInput = questionItem.querySelector("[data-session-image-label-drop-json]");
-
-    if (imageLabelDropPanel) imageLabelDropPanel.hidden = !isImageLabelDrop;
-
-    questionItem.querySelectorAll("[data-session-image-label-drop-image], [data-session-image-label-drop-radius], [data-session-image-label-drop-zone-label], [data-session-image-label-drop-label-text], [data-session-image-label-drop-label-zone]").forEach((field) => {
-      field.disabled = !isImageLabelDrop;
-    });
-
-    questionItem.querySelectorAll(".session-pair-image-file").forEach((field) => {
-      if (field.closest("[data-session-image-label-drop-panel]")) {
-        field.disabled = !isImageLabelDrop;
-      }
-    });
-
-    questionItem.querySelector("[data-session-image-label-drop-clear-zones]")?.toggleAttribute("disabled", !isImageLabelDrop);
-    questionItem.querySelector("[data-session-image-label-drop-add-label]")?.toggleAttribute("disabled", !isImageLabelDrop);
-    questionItem.querySelectorAll("[data-session-image-label-drop-remove-zone], [data-session-image-label-drop-remove-label]").forEach((button) => {
-      button.toggleAttribute("disabled", !isImageLabelDrop);
-    });
-
-    if (imageLabelDropJsonInput) {
-      if (isImageLabelDrop) {
-        imageLabelDropJsonInput.disabled = false;
-        imageLabelDropJsonInput.setAttribute("name", imageLabelDropJsonInput.dataset.originalName || imageLabelDropJsonInput.name);
-        window.ProgramImageLabelDropPanel?.sync?.(questionItem);
-        const imageWrap = questionItem.querySelector("[data-session-image-label-drop-image-wrap]");
-        pairImage?.init?.(imageWrap, () => {
-          window.ProgramImageLabelDropPanel?.sync?.(questionItem);
-          userScheduleAutosave();
-        });
-      } else {
-        imageLabelDropJsonInput.disabled = true;
-        imageLabelDropJsonInput.removeAttribute("name");
       }
     }
   };
@@ -1310,181 +1204,6 @@
     });
 
     syncFillBlanksJson();
-  };
-
-  const createWordSelectBankRow = (value = "") => {
-    const li = document.createElement("li");
-    li.className = "session-word-select-bank-item";
-    li.dataset.sessionWordSelectBankItem = "";
-    li.innerHTML =
-      `<input type="text" class="form-control form-control-sm session-word-select-bank-input" data-session-word-select-bank-input placeholder="Từ trong danh sách">` +
-      `<button class="btn sunny-mini btn-delete-user" type="button" data-session-word-select-remove-word title="Xóa từ"><i class="bi bi-trash"></i></button>`;
-    const input = li.querySelector("[data-session-word-select-bank-input]");
-    if (input) input.value = value;
-    input?.addEventListener("input", () => {
-      syncWordSelectJson();
-      userScheduleAutosave();
-    });
-    li.querySelector("[data-session-word-select-remove-word]")?.addEventListener("click", () => {
-      li.remove();
-      syncWordSelectJson();
-      userScheduleAutosave();
-    });
-    return li;
-  };
-
-  const rebuildWordSelectAnswerRows = () => {
-    const list = questionItem.querySelector("[data-session-word-select-answers-list]");
-    const template = questionItem.querySelector("[data-session-word-select-template]")?.value || "";
-    if (!list) return;
-
-    const count = Math.max(countFillBlanksInTemplate(template), 1);
-    const existing = [...list.querySelectorAll("[data-session-word-select-answer-input]")].map((input) => input.value);
-    list.innerHTML = "";
-
-    for (let i = 0; i < count; i += 1) {
-      const li = document.createElement("li");
-      li.className = "session-word-select-answer-item";
-      li.dataset.sessionWordSelectAnswerItem = "";
-      li.innerHTML =
-        `<span class="session-word-select-answer-no">Ô ${i + 1}</span>` +
-        `<input type="text" class="form-control form-control-sm session-word-select-answer-input" data-session-word-select-answer-input placeholder="Đáp án cho ô ${i + 1}">`;
-      const input = li.querySelector("[data-session-word-select-answer-input]");
-      if (input) input.value = existing[i] || "";
-      list.appendChild(li);
-      input?.addEventListener("input", () => {
-        syncWordSelectJson();
-        userScheduleAutosave();
-      });
-    }
-  };
-
-  const renderWordSelectPreview = (template, answers, wordBank) => {
-    const previewText = questionItem.querySelector("[data-session-word-select-preview-text]");
-    const previewBank = questionItem.querySelector("[data-session-word-select-preview-bank]");
-    if (!previewText) return;
-
-    if (!template.trim()) {
-      previewText.textContent = "";
-      if (previewBank) previewBank.innerHTML = "";
-      return;
-    }
-
-    let answerIndex = 0;
-    previewText.innerHTML = template
-      .split(/(_{3,})/g)
-      .map((chunk) => {
-        if (/^_{3,}$/.test(chunk)) {
-          const answer = answers[answerIndex] || "…";
-          answerIndex += 1;
-          const safe = answer.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-          return `<span class="session-word-select-preview-slot">${safe}</span>`;
-        }
-        return chunk.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      })
-      .join("");
-
-    if (previewBank) {
-      previewBank.innerHTML = wordBank.length
-        ? wordBank.map((word) => {
-            const safe = word.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-            return `<span class="session-word-select-preview-chip">${safe}</span>`;
-          }).join("")
-        : '<span class="muted">Chưa có từ trong danh sách</span>';
-    }
-  };
-
-  const syncWordSelectJson = () => {
-    const jsonInput = questionItem.querySelector("[data-session-word-select-json]");
-    const template = questionItem.querySelector("[data-session-word-select-template]")?.value.trim() || "";
-    if (!jsonInput) return;
-
-    const answers = [...questionItem.querySelectorAll("[data-session-word-select-answer-input]")].map((input) => input.value.trim());
-    const wordBank = [...questionItem.querySelectorAll("[data-session-word-select-bank-input]")]
-      .map((input) => input.value.trim())
-      .filter((word, index, list) => word !== "" && list.indexOf(word) === index);
-
-    answers.filter(Boolean).forEach((word) => {
-      if (!wordBank.includes(word)) wordBank.push(word);
-    });
-
-    jsonInput.value = JSON.stringify({ template, answers, word_bank: wordBank });
-    renderWordSelectPreview(template, answers, wordBank);
-  };
-
-  const bindWordSelectPanel = () => {
-    const templateInput = questionItem.querySelector("[data-session-word-select-template]");
-
-    templateInput?.addEventListener("input", () => {
-      rebuildWordSelectAnswerRows();
-      syncWordSelectJson();
-      userScheduleAutosave();
-    });
-
-    questionItem.querySelector("[data-session-word-select-insert]")?.addEventListener("click", () => {
-      if (!templateInput) return;
-      const start = templateInput.selectionStart ?? templateInput.value.length;
-      const end = templateInput.selectionEnd ?? start;
-      templateInput.value = `${templateInput.value.slice(0, start)} ___ ${templateInput.value.slice(end)}`;
-      templateInput.focus();
-      templateInput.selectionStart = templateInput.selectionEnd = start + 4;
-      rebuildWordSelectAnswerRows();
-      syncWordSelectJson();
-      userScheduleAutosave();
-    });
-
-    questionItem.querySelectorAll("[data-session-word-select-answer-input]").forEach((input) => {
-      input.addEventListener("input", () => {
-        syncWordSelectJson();
-        userScheduleAutosave();
-      });
-    });
-
-    questionItem.querySelectorAll("[data-session-word-select-bank-input]").forEach((input) => {
-      input.addEventListener("input", () => {
-        syncWordSelectJson();
-        userScheduleAutosave();
-      });
-    });
-
-    questionItem.querySelectorAll("[data-session-word-select-remove-word]").forEach((button) => {
-      button.addEventListener("click", () => {
-        button.closest("[data-session-word-select-bank-item]")?.remove();
-        syncWordSelectJson();
-        userScheduleAutosave();
-      });
-    });
-
-    questionItem.querySelector("[data-session-word-select-sync-bank]")?.addEventListener("click", () => {
-      const list = questionItem.querySelector("[data-session-word-select-bank-list]");
-      if (!list) return;
-      const answers = [...questionItem.querySelectorAll("[data-session-word-select-answer-input]")]
-        .map((input) => input.value.trim())
-        .filter(Boolean);
-      const existing = [...list.querySelectorAll("[data-session-word-select-bank-input]")]
-        .map((input) => input.value.trim())
-        .filter(Boolean);
-      const merged = [...existing];
-      answers.forEach((word) => {
-        if (!merged.includes(word)) merged.push(word);
-      });
-      list.innerHTML = "";
-      if (merged.length === 0) {
-        list.appendChild(createWordSelectBankRow());
-      } else {
-        merged.forEach((word) => list.appendChild(createWordSelectBankRow(word)));
-      }
-      syncWordSelectJson();
-      userScheduleAutosave();
-    });
-
-    questionItem.querySelector("[data-session-word-select-add-word]")?.addEventListener("click", () => {
-      questionItem.querySelector("[data-session-word-select-bank-list]")?.appendChild(createWordSelectBankRow());
-      syncWordSelectJson();
-      userScheduleAutosave();
-    });
-
-    syncWordSelectJson();
   };
 
   const reindexWordTranslateItems = (list) => {
@@ -2411,7 +2130,6 @@
   window.ProgramListeningMultiChoice?.bindIn?.(questionItem, { scheduleAutosave: userScheduleAutosave });
   bindCategorySortPanel();
   bindFillBlanksPanel();
-  bindWordSelectPanel();
   bindWordTranslatePanel();
   syncQuestionTypeFields();
   bindPhatAmPanel();
@@ -2419,8 +2137,6 @@
   syncListeningItemsPanelState(
     (questionItem.querySelector("[data-session-question-type-radio]:checked")?.value || "choice") === "listening"
   );
-  window.ProgramImageHotspotPanel?.bind?.(questionItem, { scheduleAutosave: userScheduleAutosave });
-  window.ProgramImageLabelDropPanel?.bind?.(questionItem, { scheduleAutosave: userScheduleAutosave });
   window.ProgramInputHelpers?.bindQuestionInputEnhancements?.(questionItem, { scheduleAutosave: userScheduleAutosave });
   window.ProgramInputHelpers?.focusQuestionEditor?.(questionItem);
   window.ProgramInputHelpers?.bindFormShortcuts?.(questionForm, {
@@ -2447,13 +2163,10 @@
     syncWordOrderJson();
     syncCategorySortJson();
     syncFillBlanksJson();
-    syncWordSelectJson();
     syncWordTranslateJson();
     window.ProgramPhatAmItems?.syncIn?.(questionItem);
     window.ProgramListeningItems?.syncIn?.(questionItem);
     syncListeningTrueFalseJson();
     window.ProgramListeningMultiChoice?.syncIn?.(questionItem);
-    window.ProgramImageHotspotPanel?.sync?.(questionItem);
-    window.ProgramImageLabelDropPanel?.sync?.(questionItem);
   });
 })();

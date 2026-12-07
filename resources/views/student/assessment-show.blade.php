@@ -47,10 +47,10 @@
 
     $questionSummary = [];
     if ($choiceQCount > 0) {
-        $questionSummary[] = $choiceQCount.' trắc nghiệm';
+        $questionSummary[] = $choiceQCount.' tự động chấm';
     }
     if ($essayQCount > 0) {
-        $questionSummary[] = $essayQCount.' tự luận';
+        $questionSummary[] = $essayQCount.' giáo viên chấm';
     }
 
     $scorePct = ($submitted && $result !== null) ? (int) $result['score'] : 0;

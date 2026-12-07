@@ -103,10 +103,8 @@
                     : [];
                 $gameCompleted = is_array($memoryStats) && ($memoryStats['status'] ?? '') === 'completed';
 
-                if (in_array($questionType, ['fill_blanks', 'word_select'], true)) {
-                    $blankQuestionData = $questionType === 'word_select'
-                        ? $questionPairModel->decodeWordSelectData($question)
-                        : $questionPairModel->decodeFillBlanksData($question);
+                if ($questionType === 'fill_blanks') {
+                    $blankQuestionData = $questionPairModel->decodeFillBlanksData($question);
                     $fillBlanksExpectedCount = count($blankQuestionData['answers']);
                     $submittedBlanks = is_array($memoryStats) ? ($memoryStats['blanks'] ?? []) : [];
                     $filledBlankCount = 0;
@@ -153,40 +151,8 @@
                     $gameCompleted = $questionPairModel->listeningStudentSubmissionIsComplete($question, $selected);
                 }
 
-                if ($questionType === 'image_hotspot') {
-                    $imageHotspotExpectedCount = count($questionPairModel->decodeImageHotspotData($question)['targets']);
-                    $submittedClicks = is_array($memoryStats) ? ($memoryStats['clicks'] ?? []) : [];
-                    $filledClickCount = 0;
-
-                    if (is_array($submittedClicks)) {
-                        foreach ($submittedClicks as $clickRow) {
-                            if (is_array($clickRow) && isset($clickRow['x'], $clickRow['y'])) {
-                                $filledClickCount++;
-                            }
-                        }
-                    }
-
-                    $gameCompleted = $imageHotspotExpectedCount > 0
-                        && is_array($submittedClicks)
-                        && count($submittedClicks) === $imageHotspotExpectedCount
-                        && $filledClickCount === $imageHotspotExpectedCount;
-                }
-
-                if ($questionType === 'image_label_drop') {
-                    $imageLabelDropConfig = $questionPairModel->decodeImageLabelDropData($question);
-                    $imageLabelDropExpectedCount = count($imageLabelDropConfig['labels'] ?? []);
-                    $submittedAssignments = is_array($memoryStats) ? ($memoryStats['assignments'] ?? []) : [];
-                    $gameCompleted = ($memoryStats['status'] ?? '') === 'completed'
-                        && is_array($submittedAssignments)
-                        && count($submittedAssignments) === $imageLabelDropExpectedCount;
-                }
-
                 $resultPill = $isCorrect ? 'Đúng' : 'Sai';
-                $isEssayType = $questionType === 'fill'
-                    || ($questionType === 'listening' && $listeningHasFillItem)
-                    || ($questionType === 'phat_am' && $phatAmHasFillItem);
-                $isTeacherGradedType = $isEssayType
-                    || ($questionType === 'phat_am' && ($phatAmRequireRecording || $hasPhatAmRecording));
+                $isTeacherGradedType = $questionPairModel->requiresTeacherGrading($question);
                 $teacherGraded = trim((string) ($answerRow['teacher_graded_at'] ?? '')) !== '';
                 $wtAutoScore = $questionType === 'word_translate'
                     ? $questionPairModel->scoreWordTranslateSubmission($question, $selected, 1.0)
@@ -200,21 +166,15 @@
                     } else {
                         $resultPill = $wtCorrectItems . '/' . max(1, $wtTotalItems) . ' đúng';
                     }
-                } elseif ($questionType === 'phat_am' && ($phatAmRequireRecording || $hasPhatAmRecording)) {
-                    if (! $gameCompleted) {
-                        $resultPill = 'Chưa ghi âm';
+                } elseif ($isTeacherGradedType) {
+                    if ($questionType === 'phat_am' && ! $gameCompleted) {
+                        $resultPill = $phatAmRequireRecording ? 'Chưa ghi âm' : 'Chưa xong';
                     } elseif (! $teacherGraded) {
-                        $resultPill = $teacherReviewMode ? 'Chưa chấm' : 'Chờ chấm';
+                        $resultPill = $teacherReviewMode ? 'Chưa chấm' : 'Chờ giáo viên chấm';
                     } else {
                         $resultPill = $isCorrect ? 'Đúng' : 'Sai';
                     }
-                } elseif ($teacherReviewMode && $isEssayType) {
-                    $resultPill = $teacherGraded ? ($isCorrect ? 'Đúng' : 'Sai') : 'Chưa chấm';
-                } elseif ($questionType === 'fill'
-                    || ($questionType === 'listening' && $listeningHasFillItem)
-                    || ($questionType === 'phat_am' && $phatAmHasFillItem)) {
-                    $resultPill = 'Đối chiếu';
-                } elseif (in_array($questionType, ['memory_match', 'word_link', 'word_order', 'category_sort', 'fill_blanks', 'word_select', 'image_hotspot', 'image_label_drop'], true) && ! $gameCompleted) {
+                } elseif (in_array($questionType, ['memory_match', 'word_link', 'word_order', 'category_sort', 'fill_blanks'], true) && ! $gameCompleted) {
                     $resultPill = 'Chưa xong';
                 }
 
@@ -599,50 +559,6 @@
                       </div>
                     <?php endif ?>
                   </div>
-                <?php elseif ($questionType === 'word_select'): ?>
-                  <?php
-                    $wordSelectData = $questionPairModel->decodeWordSelectData($question);
-                    $wordSelectLineGroups = $questionPairModel->parseFillBlanksLineGroups((string) ($wordSelectData['template'] ?? ''));
-                    $studentBlanks = is_array($memoryStats) ? ($memoryStats['blanks'] ?? []) : [];
-                    $expectedBlanks = $wordSelectData['answers'] ?? [];
-                  ?>
-                  <div class="session-word-select-result">
-                    <?php if ($gameCompleted): ?>
-                      <p class="session-memory-result-summary">
-                        <i class="bi bi-check-circle-fill"></i>
-                        Bạn đã chọn đủ <strong><?= esc((string) count($studentBlanks)) ?></strong> từ
-                        <?php if ($isCorrect): ?>
-                          — <strong>tất cả đều đúng</strong>
-                        <?php else: ?>
-                          — <strong>còn ô sai</strong>
-                        <?php endif ?>
-                      </p>
-                    <?php else: ?>
-                      <p class="session-memory-result-summary session-memory-result-summary--pending">Chưa chọn đủ các từ.</p>
-                    <?php endif ?>
-                    <div class="session-word-select-result-block">
-                      <span class="session-word-select-result-label"><i class="bi bi-pencil-square"></i> Câu bạn chọn</span>
-                      <?= view('courses/_session_blanks_result_sentence', [
-                          'lineGroups'     => $wordSelectLineGroups,
-                          'studentBlanks'  => $studentBlanks,
-                          'expectedBlanks' => $expectedBlanks,
-                          'displayMode'    => 'student',
-                          'variant'        => 'word_select',
-                      ]) ?>
-                    </div>
-                    <?php if ($expectedBlanks !== []): ?>
-                      <div class="session-word-select-result-block session-word-select-result-block--model">
-                        <span class="session-word-select-result-label"><i class="bi bi-check2-circle"></i> Đáp án đúng</span>
-                        <?= view('courses/_session_blanks_result_sentence', [
-                            'lineGroups'     => $wordSelectLineGroups,
-                            'studentBlanks'  => $studentBlanks,
-                            'expectedBlanks' => $expectedBlanks,
-                            'displayMode'    => 'model',
-                            'variant'        => 'word_select',
-                        ]) ?>
-                      </div>
-                    <?php endif ?>
-                  </div>
                 <?php elseif ($questionType === 'word_translate'): ?>
                   <?php
                     $wordTranslateData = $questionPairModel->decodeWordTranslateData($question);
@@ -813,182 +729,6 @@
                     ]) ?>
                   </form>
                   <?php endif ?>
-                <?php elseif ($questionType === 'image_hotspot'): ?>
-                  <?php
-                    $imageHotspotData = $questionPairModel->decodeImageHotspotData($question);
-                    $imageHotspotUrl = $questionPairModel->resolveImageHotspotUrl((string) ($imageHotspotData['image'] ?? ''));
-                    $imageHotspotTargets = $imageHotspotData['targets'] ?? [];
-                    $imageHotspotTolerance = (float) ($imageHotspotData['tolerance'] ?? 8);
-                    $studentClicks = is_array($memoryStats) ? ($memoryStats['clicks'] ?? []) : [];
-                    $usedClickIndexes = [];
-
-                    $clickMatchesTarget = static function (array $target, array $click) use ($imageHotspotTolerance): bool {
-                        $dx = (float) ($target['x'] ?? 0) - (float) ($click['x'] ?? 0);
-                        $dy = (float) ($target['y'] ?? 0) - (float) ($click['y'] ?? 0);
-
-                        return sqrt(($dx * $dx) + ($dy * $dy)) <= $imageHotspotTolerance;
-                    };
-                  ?>
-                  <div class="session-image-hotspot-result">
-                    <?php if ($gameCompleted): ?>
-                      <p class="session-memory-result-summary">
-                        <i class="bi bi-check-circle-fill"></i>
-                        Bạn đã chọn <strong><?= esc((string) count($studentClicks)) ?></strong> điểm trên ảnh
-                        <?php if ($isCorrect): ?>
-                          — <strong>đúng vị trí</strong>
-                        <?php else: ?>
-                          — <strong>chưa đúng vị trí</strong>
-                        <?php endif ?>
-                      </p>
-                    <?php else: ?>
-                      <p class="session-memory-result-summary session-memory-result-summary--pending">Chưa chọn đủ các điểm trên ảnh.</p>
-                    <?php endif ?>
-                    <div class="session-image-hotspot-result-block">
-                      <span class="session-image-hotspot-result-label"><i class="bi bi-pencil-square"></i> Vị trí bạn chọn</span>
-                      <div class="session-image-hotspot-result-canvas">
-                        <img src="<?= esc($imageHotspotUrl) ?>" alt="Ảnh kết quả">
-                        <div class="session-image-hotspot-result-overlay">
-                          <?php foreach ($studentClicks as $clickIndex => $clickRow): ?>
-                            <?php if (! is_array($clickRow)) continue; ?>
-                            <?php
-                              $clickCorrect = false;
-                              foreach ($imageHotspotTargets as $targetIndex => $targetRow) {
-                                  if (in_array($targetIndex, $usedClickIndexes, true)) {
-                                      continue;
-                                  }
-                                  if ($clickMatchesTarget($targetRow, $clickRow)) {
-                                      $usedClickIndexes[] = $targetIndex;
-                                      $clickCorrect = true;
-                                      break;
-                                  }
-                              }
-                            ?>
-                            <span
-                              class="session-image-hotspot-result-marker session-image-hotspot-result-marker--<?= $clickCorrect ? 'correct' : 'wrong' ?>"
-                              style="left: <?= esc((string) ($clickRow['x'] ?? 0)) ?>%; top: <?= esc((string) ($clickRow['y'] ?? 0)) ?>%;"
-                              title="<?= esc((string) ($clickRow['x'] ?? 0)) ?>%, <?= esc((string) ($clickRow['y'] ?? 0)) ?>%"
-                            ><?= esc((string) ($clickIndex + 1)) ?></span>
-                          <?php endforeach ?>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="session-image-hotspot-result-block session-image-hotspot-result-block--model">
-                      <span class="session-image-hotspot-result-label"><i class="bi bi-check2-circle"></i> Vị trí đúng</span>
-                      <div class="session-image-hotspot-result-canvas">
-                        <img src="<?= esc($imageHotspotUrl) ?>" alt="Đáp án vị trí">
-                        <div class="session-image-hotspot-result-overlay">
-                          <?php foreach ($imageHotspotTargets as $targetIndex => $targetRow): ?>
-                            <span
-                              class="session-image-hotspot-result-marker session-image-hotspot-result-marker--model"
-                              style="left: <?= esc((string) ($targetRow['x'] ?? 0)) ?>%; top: <?= esc((string) ($targetRow['y'] ?? 0)) ?>%; --hotspot-radius: <?= esc((string) $imageHotspotTolerance) ?>%;"
-                              title="<?= esc((string) ($targetRow['label'] ?? ('Vị trí ' . ($targetIndex + 1)))) ?>"
-                            ><?= esc((string) ($targetIndex + 1)) ?></span>
-                          <?php endforeach ?>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                <?php elseif ($questionType === 'image_label_drop'): ?>
-                  <?php
-                    $imageLabelDropData = $questionPairModel->decodeImageLabelDropData($question);
-                    $imageLabelDropUrl = $questionPairModel->resolveImageLabelDropUrl((string) ($imageLabelDropData['image'] ?? ''));
-                    $imageLabelDropZones = $imageLabelDropData['zones'] ?? [];
-                    $imageLabelDropLabels = $imageLabelDropData['labels'] ?? [];
-                    $imageLabelDropRadius = (float) ($imageLabelDropData['zone_radius'] ?? 10);
-                    $studentAssignments = is_array($memoryStats) ? ($memoryStats['assignments'] ?? []) : [];
-                    $expectedByLabel = [];
-                    $labelTextById = [];
-                    $zoneLabelById = [];
-
-                    foreach ($imageLabelDropLabels as $labelRow) {
-                        if (! is_array($labelRow)) {
-                            continue;
-                        }
-
-                        $labelId = (string) ($labelRow['id'] ?? '');
-                        $expectedByLabel[$labelId] = (string) ($labelRow['zone_id'] ?? '');
-                        $labelTextById[$labelId] = (string) ($labelRow['text'] ?? '');
-                    }
-
-                    foreach ($imageLabelDropZones as $zoneRow) {
-                        if (! is_array($zoneRow)) {
-                            continue;
-                        }
-
-                        $zoneLabelById[(string) ($zoneRow['id'] ?? '')] = (string) ($zoneRow['label'] ?? '');
-                    }
-
-                    $submittedByLabel = [];
-
-                    foreach ($studentAssignments as $assignmentRow) {
-                        if (! is_array($assignmentRow)) {
-                            continue;
-                        }
-
-                        $submittedByLabel[(string) ($assignmentRow['label_id'] ?? '')] = (string) ($assignmentRow['zone_id'] ?? '');
-                    }
-                  ?>
-                  <div class="session-image-label-drop-result">
-                    <?php if ($gameCompleted): ?>
-                      <p class="session-memory-result-summary">
-                        <i class="bi bi-check-circle-fill"></i>
-                        Bạn đã kéo <strong><?= esc((string) count($studentAssignments)) ?></strong> nhãn vào vùng trên ảnh
-                        <?php if ($isCorrect): ?>
-                          — <strong>đúng vị trí</strong>
-                        <?php else: ?>
-                          — <strong>chưa đúng vị trí</strong>
-                        <?php endif ?>
-                      </p>
-                    <?php else: ?>
-                      <p class="session-memory-result-summary session-memory-result-summary--pending">Chưa kéo đủ nhãn vào vùng trên ảnh.</p>
-                    <?php endif ?>
-                    <ul class="session-image-label-drop-result-list">
-                      <?php foreach ($expectedByLabel as $labelId => $expectedZoneId): ?>
-                        <?php
-                          $submittedZoneId = $submittedByLabel[$labelId] ?? '';
-                          $assignmentCorrect = $submittedZoneId !== '' && $submittedZoneId === $expectedZoneId;
-                        ?>
-                        <li class="session-image-label-drop-result-item session-image-label-drop-result-item--<?= $assignmentCorrect ? 'correct' : 'wrong' ?>">
-                          <strong><?= esc($labelTextById[$labelId] ?? $labelId) ?></strong>
-                          <span>
-                            <?= esc($submittedZoneId !== '' ? ($zoneLabelById[$submittedZoneId] ?? $submittedZoneId) : 'Chưa gán') ?>
-                            → đúng: <?= esc($zoneLabelById[$expectedZoneId] ?? $expectedZoneId) ?>
-                          </span>
-                        </li>
-                      <?php endforeach ?>
-                    </ul>
-                    <div class="session-image-label-drop-result-block session-image-label-drop-result-block--model">
-                      <span class="session-image-label-drop-result-label"><i class="bi bi-check2-circle"></i> Vị trí đúng trên ảnh</span>
-                      <div class="session-image-label-drop-result-canvas">
-                        <img src="<?= esc($imageLabelDropUrl) ?>" alt="Đáp án kéo nhãn">
-                        <div class="session-image-label-drop-result-overlay">
-                          <?php foreach ($imageLabelDropZones as $zoneIndex => $zoneRow): ?>
-                            <?php
-                              $zoneId = (string) ($zoneRow['id'] ?? '');
-                              $matchedLabel = '';
-
-                              foreach ($imageLabelDropLabels as $labelRow) {
-                                  if (is_array($labelRow) && (string) ($labelRow['zone_id'] ?? '') === $zoneId) {
-                                      $matchedLabel = (string) ($labelRow['text'] ?? '');
-                                      break;
-                                  }
-                              }
-                            ?>
-                            <span
-                              class="session-image-label-drop-result-zone"
-                              style="left: <?= esc((string) ($zoneRow['x'] ?? 0)) ?>%; top: <?= esc((string) ($zoneRow['y'] ?? 0)) ?>%; --zone-radius: <?= esc((string) $imageLabelDropRadius) ?>%;"
-                              title="<?= esc((string) ($zoneRow['label'] ?? ('Vùng ' . ($zoneIndex + 1)))) ?>"
-                            >
-                              <span class="session-image-label-drop-result-zone-no"><?= esc((string) ($zoneIndex + 1)) ?></span>
-                              <?php if ($matchedLabel !== ''): ?>
-                                <span class="session-image-label-drop-result-zone-text"><?= esc($matchedLabel) ?></span>
-                              <?php endif ?>
-                            </span>
-                          <?php endforeach ?>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
                 <?php elseif ($questionType === 'multi_select'): ?>
                 <div class="session-quiz-options session-quiz-options--result session-quiz-options--multi">
                   <?php for ($i = 0, $multiCount = max(2, count($options)); $i < $multiCount; $i++): ?>

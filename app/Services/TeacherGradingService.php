@@ -576,21 +576,18 @@ class TeacherGradingService
 
     public function questionTypeLabel(string $type): string
     {
-        return match ($type) {
+        return match (QuestionParser::normalizeDbType($type)) {
             'choice' => 'Một đáp án',
             'multi_select' => 'Nhiều đáp án',
             'fill_blanks' => 'Điền chỗ trống',
-            'word_select' => 'Chọn từ',
             'word_translate' => 'Dịch từ',
             'word_link' => 'Nối từ',
             'memory_match' => 'Lật thẻ ghép từ – ảnh',
             'word_order' => 'Sắp xếp câu',
-            'category_sort' => 'Phân loại',
-            'image_hotspot' => 'Click ảnh',
-            'image_label_drop' => 'Kéo nhãn ảnh',
-            'fill', 'essay', 'text' => 'Tự luận',
+            'category_sort' => 'Phân loại từ',
+            'fill' => 'Tự luận',
             'phat_am' => 'Đọc và ghi âm',
-            'listening' => 'Nghe đáp',
+            'listening' => 'Nghe và trả lời',
             default => 'Câu hỏi',
         };
     }
@@ -2069,15 +2066,7 @@ class TeacherGradingService
      */
     private function isManualQuestion(array $qNorm, string $selectedAnswer): bool
     {
-        if ($this->parser->requiresTeacherGrading($qNorm)) {
-            return true;
-        }
-
-        if (strtolower(trim((string) ($qNorm['question_type'] ?? ''))) === 'phat_am') {
-            return $this->parser->hasPhatAmRecordingInSubmission($selectedAnswer);
-        }
-
-        return false;
+        return $this->parser->requiresTeacherGrading($qNorm);
     }
 
     /**
@@ -2098,20 +2087,32 @@ class TeacherGradingService
             return (float) ($this->parser->scoreFillBlanksSubmission($qNorm, $selected, $weight)['earned'] ?? 0.0);
         }
 
-        if ($this->parser->hasCompositeFillItems($qNorm)) {
-            $fillIndexes = $this->parser->compositeFillItemIndexes($qNorm);
-            $total = count($fillIndexes);
-            if ($total > 0) {
-                $reviews = $this->parser->decodeCompositeFillItemReviews($comment);
-                $correct = 0;
+        $reviews = $this->parser->decodeCompositeFillItemReviews($comment);
+        if ($reviews !== [] && $this->parser->hasCompositeReviewItems($qNorm)) {
+            $reviewIndexes = $this->parser->compositeReviewItemIndexes($qNorm);
+            $coveredCount = 0;
+            $correct = 0;
+            foreach ($reviewIndexes as $idx) {
+                if (isset($reviews[$idx])) {
+                    $coveredCount++;
+                    if (! empty($reviews[$idx]['is_correct'])) {
+                        $correct++;
+                    }
+                }
+            }
+            $total = $coveredCount === count($reviewIndexes)
+                ? count($reviewIndexes)
+                : max(1, count($reviews));
+
+            if ($coveredCount === 0) {
                 foreach ($reviews as $review) {
                     if (! empty($review['is_correct'])) {
                         $correct++;
                     }
                 }
-
-                return round($weight * ($correct / $total), 2);
             }
+
+            return round($weight * ($correct / $total), 2);
         }
 
         return ! empty($ansRow['is_correct']) ? $weight : 0.0;
@@ -2140,14 +2141,14 @@ class TeacherGradingService
      */
     private function resolveSessionGradeMode(array $qNorm, string $selected): string
     {
-        $type = (string) ($qNorm['question_type'] ?? 'fill');
+        $type = QuestionParser::normalizeDbType((string) ($qNorm['question_type'] ?? 'fill'));
         if (! $this->isManualQuestion($qNorm, $selected)) {
             return '';
         }
-        if ($this->parser->hasCompositeFillItems($qNorm)) {
+        if ($this->parser->hasCompositeReviewItems($qNorm)) {
             return 'composite_fill';
         }
-        if ($type === 'phat_am' && ($this->parser->phatAmRequiresRecording($qNorm) || $this->parser->hasPhatAmRecordingInSubmission($selected))) {
+        if ($type === 'phat_am') {
             return 'phat_am';
         }
 

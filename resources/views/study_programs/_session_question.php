@@ -50,7 +50,7 @@ if ($isQuizOnly) {
     $typeValue = 'fill';
 } elseif ($typeValue === 'essay') {
     $typeValue = 'fill';
-} elseif ($hasExtendedTypes && ! in_array($typeValue, ['fill', 'choice', 'multi_select', 'memory_match', 'word_link', 'word_order', 'listening', 'category_sort', 'fill_blanks', 'word_select', 'word_translate', 'phat_am', 'image_hotspot', 'image_label_drop'], true)) {
+} elseif ($hasExtendedTypes && ! in_array($typeValue, \App\Support\Questions\QuestionParser::TYPES, true)) {
     $typeValue = 'choice';
 }
 
@@ -96,10 +96,6 @@ $categorySortItems  = $categorySortData['items'] ?? [];
 $fillBlanksData     = $pairBundle['fill_blanks'];
 $fillBlanksTemplate = trim((string) ($fillBlanksData['template'] ?? ''));
 $fillBlanksAnswers  = $fillBlanksData['answers'] ?? [];
-$wordSelectData     = $pairBundle['word_select'];
-$wordSelectTemplate = trim((string) ($wordSelectData['template'] ?? ''));
-$wordSelectAnswers  = $wordSelectData['answers'] ?? [];
-$wordSelectBank     = $wordSelectData['word_bank'] ?? [];
 $wordTranslateData  = $pairBundle['word_translate'];
 $wordTranslateItems = $wordTranslateData['items'] ?? [];
 $wordTranslateColumns = (int) ($wordTranslateData['columns'] ?? 1);
@@ -112,15 +108,6 @@ $phatAmRequireRecording = model(\App\Models\StudyProgramSessionQuestionModel::cl
     ->normalizePhatAmRequireRecording($phatAmBundle['require_recording'] ?? true);
 $phatAmChoiceQuestion = trim((string) ($phatAmQuestions[0]['choice_question'] ?? ''));
 $phatAmAnswerMode     = (string) ($phatAmQuestions[0]['answer_mode'] ?? 'choice');
-$imageHotspotData   = $pairBundle['image_hotspot'];
-$imageHotspotImage  = trim((string) ($imageHotspotData['image'] ?? ''));
-$imageHotspotTolerance = (float) ($imageHotspotData['tolerance'] ?? 8);
-$imageHotspotTargets = $imageHotspotData['targets'] ?? [];
-$imageLabelDropData = $pairBundle['image_label_drop'];
-$imageLabelDropImage = trim((string) ($imageLabelDropData['image'] ?? ''));
-$imageLabelDropRadius = (float) ($imageLabelDropData['zone_radius'] ?? 10);
-$imageLabelDropZones = $imageLabelDropData['zones'] ?? [];
-$imageLabelDropLabels = $imageLabelDropData['labels'] ?? [];
 
 if (! empty($question['options_json'])) {
     $decoded = json_decode((string) $question['options_json'], true);
@@ -128,7 +115,7 @@ if (! empty($question['options_json'])) {
     if (is_array($decoded)) {
         if (isset($decoded['options']) && is_array($decoded['options'])) {
             $options = $decoded['options'];
-        } elseif (! isset($decoded['pairs']) && ! isset($decoded['memory_pairs']) && ! isset($decoded['word_link_pairs']) && ! isset($decoded['word_order']) && ! isset($decoded['listening']) && ! isset($decoded['category_sort']) && ! isset($decoded['fill_blanks']) && ! isset($decoded['word_select']) && ! isset($decoded['word_translate']) && ! isset($decoded['phat_am']) && ! isset($decoded['image_hotspot']) && ! isset($decoded['image_label_drop'])) {
+        } elseif (! isset($decoded['pairs']) && ! isset($decoded['memory_pairs']) && ! isset($decoded['word_link_pairs']) && ! isset($decoded['word_order']) && ! isset($decoded['listening']) && ! isset($decoded['category_sort']) && ! isset($decoded['fill_blanks']) && ! isset($decoded['word_translate']) && ! isset($decoded['phat_am'])) {
             $options = $decoded;
         }
     }
@@ -228,23 +215,6 @@ if (is_string($oldFillBlanksJson) && $oldFillBlanksJson !== '') {
     }
 }
 
-$oldWordSelectJson = $formScope === 'question'
-    ? old('question.word_select_json')
-    : ($formScope === 'session'
-        ? old('session.' . $groupKey . '.' . $questionIndex . '.word_select_json')
-        : old('sessions.' . $sessionIndex . '.' . $groupKey . '.' . $questionIndex . '.word_select_json'));
-
-if (is_string($oldWordSelectJson) && $oldWordSelectJson !== '') {
-    $decodedOldJson = json_decode($oldWordSelectJson, true);
-
-    if (is_array($decodedOldJson)) {
-        $wordSelectData = $pairBundleModel->normalizeWordSelectData($decodedOldJson);
-        $wordSelectTemplate = trim((string) ($wordSelectData['template'] ?? ''));
-        $wordSelectAnswers  = $wordSelectData['answers'] ?? [];
-        $wordSelectBank     = $wordSelectData['word_bank'] ?? [];
-    }
-}
-
 $oldWordTranslateJson = $formScope === 'question'
     ? old('question.word_translate_json')
     : ($formScope === 'session'
@@ -332,41 +302,6 @@ if (is_string($oldListeningChoiceQuestion) && trim($oldListeningChoiceQuestion) 
     $listeningChoiceQuestion = trim($oldListeningChoiceQuestion);
 }
 
-$oldImageHotspotJson = $formScope === 'question'
-    ? old('question.image_hotspot_json')
-    : ($formScope === 'session'
-        ? old('session.' . $groupKey . '.' . $questionIndex . '.image_hotspot_json')
-        : old('sessions.' . $sessionIndex . '.' . $groupKey . '.' . $questionIndex . '.image_hotspot_json'));
-
-if (is_string($oldImageHotspotJson) && $oldImageHotspotJson !== '') {
-    $decodedOldJson = json_decode($oldImageHotspotJson, true);
-
-    if (is_array($decodedOldJson)) {
-        $imageHotspotData = $pairBundleModel->normalizeImageHotspotData($decodedOldJson);
-        $imageHotspotImage = trim((string) ($imageHotspotData['image'] ?? ''));
-        $imageHotspotTolerance = (float) ($imageHotspotData['tolerance'] ?? 8);
-        $imageHotspotTargets = $imageHotspotData['targets'] ?? [];
-    }
-}
-
-$oldImageLabelDropJson = $formScope === 'question'
-    ? old('question.image_label_drop_json')
-    : ($formScope === 'session'
-        ? old('session.' . $groupKey . '.' . $questionIndex . '.image_label_drop_json')
-        : old('sessions.' . $sessionIndex . '.' . $groupKey . '.' . $questionIndex . '.image_label_drop_json'));
-
-if (is_string($oldImageLabelDropJson) && $oldImageLabelDropJson !== '') {
-    $decodedOldJson = json_decode($oldImageLabelDropJson, true);
-
-    if (is_array($decodedOldJson)) {
-        $imageLabelDropData = $pairBundleModel->normalizeImageLabelDropData($decodedOldJson);
-        $imageLabelDropImage = trim((string) ($imageLabelDropData['image'] ?? ''));
-        $imageLabelDropRadius = (float) ($imageLabelDropData['zone_radius'] ?? 10);
-        $imageLabelDropZones = $imageLabelDropData['zones'] ?? [];
-        $imageLabelDropLabels = $imageLabelDropData['labels'] ?? [];
-    }
-}
-
 if ($displayMemoryPairs === [] && $hasExtendedTypes) {
     $displayMemoryPairs = [
         ['image' => '', 'label' => ''],
@@ -402,12 +337,6 @@ if ($categorySortItems === [] && $hasExtendedTypes && $typeValue === 'category_s
 if ($fillBlanksTemplate === '' && $hasExtendedTypes && $typeValue === 'fill_blanks') {
     $fillBlanksTemplate = 'Tôi ___ đi học ___ giờ mỗi ngày.';
     $fillBlanksAnswers  = ['', ''];
-}
-
-if ($wordSelectTemplate === '' && $hasExtendedTypes && $typeValue === 'word_select') {
-    $wordSelectTemplate = 'Tôi ___ đi học lúc ___ giờ mỗi ngày.';
-    $wordSelectAnswers  = ['đã', '7'];
-    $wordSelectBank     = ['đã', 'sẽ', '7', '8', '9'];
 }
 
 if (($wordTranslateItems ?? []) === [] && $hasExtendedTypes && $typeValue === 'word_translate') {
@@ -446,12 +375,6 @@ $fillBlanksJson = json_encode($pairBundleModel->normalizeFillBlanksData([
     'answers'  => $fillBlanksAnswers,
 ]), JSON_UNESCAPED_UNICODE);
 
-$wordSelectJson = json_encode($pairBundleModel->normalizeWordSelectData([
-    'template'  => $wordSelectTemplate,
-    'answers'   => $wordSelectAnswers,
-    'word_bank' => $wordSelectBank,
-]), JSON_UNESCAPED_UNICODE);
-
 $wordTranslateJson = json_encode([
     'items'   => array_values(array_map(
         static fn ($item): array => $pairBundleModel->normalizeWordTranslateItem(is_array($item) ? $item : []),
@@ -474,48 +397,13 @@ $listeningJson = json_encode($pairBundleModel->normalizeListeningData([
     'questions' => $listeningQuestions,
 ]), JSON_UNESCAPED_UNICODE);
 
-if ($imageLabelDropZones === [] && $hasExtendedTypes && $typeValue === 'image_label_drop') {
-    $imageLabelDropZones = [
-        ['id' => 'z1', 'label' => 'Vùng 1', 'x' => 35, 'y' => 40],
-        ['id' => 'z2', 'label' => 'Vùng 2', 'x' => 65, 'y' => 55],
-    ];
-    $imageLabelDropLabels = [
-        ['id' => 'l1', 'text' => '머리', 'zone_id' => 'z1'],
-        ['id' => 'l2', 'text' => '손', 'zone_id' => 'z2'],
-    ];
-}
-
-$imageHotspotJson = json_encode($pairBundleModel->normalizeImageHotspotData([
-    'image'     => $imageHotspotImage,
-    'tolerance' => $imageHotspotTolerance,
-    'targets'   => $imageHotspotTargets,
-]), JSON_UNESCAPED_UNICODE);
-
-$imageLabelDropJson = json_encode($pairBundleModel->normalizeImageLabelDropData([
-    'image'       => $imageLabelDropImage,
-    'zone_radius' => $imageLabelDropRadius,
-    'zones'       => $imageLabelDropZones,
-    'labels'      => $imageLabelDropLabels,
-]), JSON_UNESCAPED_UNICODE);
-
-$imageHotspotDisplayUrl = $imageHotspotImage !== ''
-    ? $pairBundleModel->resolveImageHotspotUrl($imageHotspotImage)
-    : '';
-
-$imageLabelDropDisplayUrl = $imageLabelDropImage !== ''
-    ? $pairBundleModel->resolveImageLabelDropUrl($imageLabelDropImage)
-    : '';
-
 $isWordOrderType = $typeValue === 'word_order';
 $isMultiSelectType = $typeValue === 'multi_select';
 $isListeningType = $typeValue === 'listening';
 $isCategorySortType = $typeValue === 'category_sort';
 $isFillBlanksType = $typeValue === 'fill_blanks';
-$isWordSelectType = $typeValue === 'word_select';
 $isWordTranslateType = $typeValue === 'word_translate';
 $isPhatAmType = $typeValue === 'phat_am';
-$isImageHotspotType = $typeValue === 'image_hotspot';
-$isImageLabelDropType = $typeValue === 'image_label_drop';
 $showChoiceFields = ($typeValue === 'choice' || $isMultiSelectType) && ! $isPhatAmType && ! $isListeningType;
 $showFillFields   = ($typeValue === 'fill') && ! $isPhatAmType && ! $isListeningType;
 $showTrueFalseFields = false;
@@ -671,24 +559,23 @@ if ($showChoiceMarks && ! $isMultiSelectType && ! in_array($correctAnswer, ['a',
         <div class="classroom-preset-type-toggle<?= $hasExtendedTypes ? ' classroom-preset-type-toggle--dec' : '' ?>">
           <?php
             $typeOptions = [
-                'fill' => ['label' => $fillTypeLabel, 'icon' => 'bi-pencil-square'],
-                'choice' => ['label' => 'Trắc nghiệm', 'icon' => 'bi-ui-radios'],
-                'multi_select' => ['label' => 'Trắc nghiệm (nhiều đáp án)', 'icon' => 'bi-ui-checks'],
+                'choice' => ['label' => 'Trắc nghiệm (1 đáp án)', 'icon' => 'bi-ui-radios'],
+                'multi_select' => ['label' => 'Trắc nghiệm (Nhiều đáp án)', 'icon' => 'bi-ui-checks'],
             ];
             if ($hasExtendedTypes) {
                 $typeOptions += [
-                    'memory_match' => ['label' => 'Lật ảnh', 'icon' => 'bi-grid-3x2'],
-                    'word_link' => ['label' => 'Nối từ', 'icon' => 'bi-link-45deg'],
-                    'word_order' => ['label' => 'Sắp xếp câu', 'icon' => 'bi-sort-alpha-down'],
-                    'listening' => ['label' => 'Nghe đáp', 'icon' => 'bi-headphones'],
-                    'category_sort' => ['label' => 'Phân loại', 'icon' => 'bi-folder2'],
-                    'fill_blanks' => ['label' => 'Nhiều chỗ trống', 'icon' => 'bi-input-cursor-text'],
-                    'word_select' => ['label' => 'Chọn từ', 'icon' => 'bi-tags'],
+                    'fill_blanks' => ['label' => 'Điền chỗ trống', 'icon' => 'bi-input-cursor-text'],
                     'word_translate' => ['label' => 'Dịch từ', 'icon' => 'bi-translate'],
-                    'phat_am' => ['label' => 'Phát âm', 'icon' => 'bi-mic'],
-                    'image_hotspot' => ['label' => 'Click ảnh', 'icon' => 'bi-bullseye'],
-                    'image_label_drop' => ['label' => 'Kéo nhãn ảnh', 'icon' => 'bi-bounding-box'],
+                    'word_order' => ['label' => 'Sắp xếp câu', 'icon' => 'bi-sort-alpha-down'],
+                    'word_link' => ['label' => 'Nối từ / Ảnh – từ', 'icon' => 'bi-link-45deg'],
+                    'category_sort' => ['label' => 'Phân loại từ', 'icon' => 'bi-folder2'],
+                    'memory_match' => ['label' => 'Lật thẻ ghép từ – ảnh', 'icon' => 'bi-grid-3x2'],
                 ];
+            }
+            $typeOptions['fill'] = ['label' => $fillTypeLabel . ' (GV chấm)', 'icon' => 'bi-pencil-square'];
+            if ($hasExtendedTypes) {
+                $typeOptions['phat_am'] = ['label' => 'Đọc và ghi âm (GV chấm)', 'icon' => 'bi-mic'];
+                $typeOptions['listening'] = ['label' => 'Nghe và trả lời (GV chấm)', 'icon' => 'bi-headphones'];
             }
           ?>
           <?php foreach ($typeOptions as $typeKey => $typeOption): ?>
@@ -1415,92 +1302,6 @@ if ($showChoiceMarks && ! $isMultiSelectType && ! in_array($correctAnswer, ['a',
           </div>
         </div>
 
-        <div class="session-word-select-panel mt-1" data-session-word-select-panel <?= $isWordSelectType ? '' : 'hidden' ?>>
-          <input
-            type="hidden"
-            name="<?= esc($fieldName('word_select_json')) ?>"
-            value="<?= esc($wordSelectJson) ?>"
-            data-session-word-select-json
-            data-original-name="<?= esc($fieldName('word_select_json')) ?>"
-            <?= $isWordSelectType ? '' : 'disabled' ?>
-          >
-          <label class="form-label">Chọn từ trong danh sách</label>
-          <p class="course-field-hint session-word-select-hint mb-2">
-            <i class="bi bi-info-circle"></i>
-            Gõ câu với <strong>___</strong> cho mỗi chỗ trống. Bấm <strong>F2</strong> để chèn chỗ trống nhanh. Học sinh chọn từ trong danh sách — không gõ tự do.
-          </p>
-          <div class="session-word-select-template-row">
-            <textarea
-              class="form-control form-control-sm session-word-select-template"
-              rows="3"
-              data-session-word-select-template
-              placeholder="VD: Tôi ___ đi học lúc ___ giờ mỗi ngày."
-              <?= $isWordSelectType ? '' : 'disabled' ?>
-            ><?= esc($wordSelectTemplate) ?></textarea>
-            <button class="btn btn-outline btn-sm session-word-select-insert" type="button" data-session-word-select-insert <?= $isWordSelectType ? '' : 'disabled' ?>>
-              <i class="bi bi-plus-lg"></i> Chèn ___
-            </button>
-          </div>
-          <div class="session-word-select-answers-wrap mt-2" data-session-word-select-answers-wrap>
-            <label class="form-label form-label-sm mb-1">Đáp án đúng từng ô (theo thứ tự ___)</label>
-            <ol class="session-word-select-answers-list" data-session-word-select-answers-list>
-              <?php
-                $wordSelectBlankCount = $pairBundleModel->countFillBlanksInTemplate($wordSelectTemplate);
-                if ($wordSelectBlankCount < 1) {
-                    $wordSelectBlankCount = max(count($wordSelectAnswers), 2);
-                }
-                for ($blankIndex = 0; $blankIndex < $wordSelectBlankCount; $blankIndex++):
-              ?>
-                <li class="session-word-select-answer-item" data-session-word-select-answer-item>
-                  <span class="session-word-select-answer-no">Ô <?= esc((string) ($blankIndex + 1)) ?></span>
-                  <input
-                    type="text"
-                    class="form-control form-control-sm session-word-select-answer-input"
-                    data-session-word-select-answer-input
-                    value="<?= esc((string) ($wordSelectAnswers[$blankIndex] ?? '')) ?>"
-                    placeholder="Đáp án cho ô <?= esc((string) ($blankIndex + 1)) ?>"
-                    <?= $isWordSelectType ? '' : 'disabled' ?>
-                  >
-                </li>
-              <?php endfor ?>
-            </ol>
-          </div>
-          <div class="session-word-select-bank-wrap mt-2" data-session-word-select-bank-wrap>
-            <div class="session-word-select-bank-head">
-              <label class="form-label form-label-sm mb-0">Danh sách từ cho học sinh chọn</label>
-              <div class="session-word-select-bank-actions">
-                <button class="btn btn-outline btn-sm" type="button" data-session-word-select-sync-bank <?= $isWordSelectType ? '' : 'disabled' ?>>
-                  <i class="bi bi-arrow-repeat"></i> Lấy từ đáp án
-                </button>
-                <button class="btn btn-outline btn-sm" type="button" data-session-word-select-add-word <?= $isWordSelectType ? '' : 'disabled' ?>>
-                  <i class="bi bi-plus-lg"></i> Thêm từ
-                </button>
-              </div>
-            </div>
-            <p class="course-field-hint session-word-select-bank-hint mb-2">Thêm đáp án đúng và từ nhiễu — học sinh chỉ chọn trong danh sách này.</p>
-            <ul class="session-word-select-bank-list" data-session-word-select-bank-list>
-              <?php if ($wordSelectBank === []): ?>
-                <li class="session-word-select-bank-item" data-session-word-select-bank-item>
-                  <input type="text" class="form-control form-control-sm session-word-select-bank-input" data-session-word-select-bank-input value="" placeholder="Từ trong danh sách" <?= $isWordSelectType ? '' : 'disabled' ?>>
-                  <button class="btn sunny-mini btn-delete-user" type="button" data-session-word-select-remove-word title="Xóa từ"><i class="bi bi-trash"></i></button>
-                </li>
-              <?php else: ?>
-                <?php foreach ($wordSelectBank as $bankWord): ?>
-                  <li class="session-word-select-bank-item" data-session-word-select-bank-item>
-                    <input type="text" class="form-control form-control-sm session-word-select-bank-input" data-session-word-select-bank-input value="<?= esc((string) $bankWord) ?>" placeholder="Từ trong danh sách" <?= $isWordSelectType ? '' : 'disabled' ?>>
-                    <button class="btn sunny-mini btn-delete-user" type="button" data-session-word-select-remove-word title="Xóa từ"><i class="bi bi-trash"></i></button>
-                  </li>
-                <?php endforeach ?>
-              <?php endif ?>
-            </ul>
-          </div>
-          <div class="session-word-select-preview-box mt-2" data-session-word-select-preview>
-            <span class="session-word-select-preview-label">Xem trước:</span>
-            <p class="session-word-select-preview-text" data-session-word-select-preview-text></p>
-            <div class="session-word-select-preview-bank" data-session-word-select-preview-bank></div>
-          </div>
-        </div>
-
         <div class="session-word-translate-panel mt-1" data-session-word-translate-panel <?= $isWordTranslateType ? '' : 'hidden' ?>>
           <input
             type="hidden"
@@ -1560,223 +1361,6 @@ if ($showChoiceMarks && ! $isMultiSelectType && ! in_array($correctAnswer, ['a',
           <div class="session-word-translate-preview-box mt-2" data-session-word-translate-preview>
             <span class="session-word-translate-preview-label">Xem trước:</span>
             <div class="session-word-translate-preview-grid" data-session-word-translate-preview-grid></div>
-          </div>
-        </div>
-
-        <div class="session-image-hotspot-panel mt-1" data-session-image-hotspot-panel <?= $isImageHotspotType ? '' : 'hidden' ?>>
-          <input
-            type="hidden"
-            name="<?= esc($fieldName('image_hotspot_json')) ?>"
-            value="<?= esc($imageHotspotJson) ?>"
-            data-session-image-hotspot-json
-            data-original-name="<?= esc($fieldName('image_hotspot_json')) ?>"
-            <?= $isImageHotspotType ? '' : 'disabled' ?>
-          >
-          <label class="form-label">Click điểm trên ảnh</label>
-          <p class="course-field-hint session-image-hotspot-hint mb-2">
-            <i class="bi bi-info-circle"></i>
-            Tải ảnh, rồi <strong>bấm lên ảnh</strong> để đánh dấu vị trí đúng. Tọa độ lưu theo <strong>%</strong> (0–100). Học sinh cũng bấm chọn trên ảnh.
-          </p>
-          <div class="session-image-hotspot-image-field session-pair-image-input-wrap" data-session-pair-image-wrap data-session-image-hotspot-image-wrap>
-            <div class="session-pair-image-input-row">
-              <input
-                type="text"
-                class="form-control form-control-sm session-pair-image-url"
-                data-session-image-hotspot-image
-                value="<?= esc($imageHotspotDisplayUrl) ?>"
-                placeholder="Dán ảnh (Ctrl+V) — tự lưu file và điền link"
-                <?= $isImageHotspotType ? '' : 'disabled' ?>
-              >
-              <label class="btn btn-outline btn-sm session-pair-image-file-btn" title="Chọn ảnh từ máy">
-                <i class="bi bi-upload" aria-hidden="true"></i>
-                <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="session-pair-image-file" hidden <?= $isImageHotspotType ? '' : 'disabled' ?>>
-              </label>
-            </div>
-            <p class="session-pair-image-hint" data-session-pair-image-status aria-live="polite"></p>
-          </div>
-          <div class="session-image-hotspot-meta mt-2">
-            <label class="form-label form-label-sm" for="image-hotspot-tolerance-<?= esc((string) $nameIndex) ?>">Sai số cho phép (%)</label>
-            <div class="session-image-hotspot-tolerance-row">
-              <input
-                type="range"
-                class="form-range session-image-hotspot-tolerance"
-                id="image-hotspot-tolerance-<?= esc((string) $nameIndex) ?>"
-                data-session-image-hotspot-tolerance
-                min="3"
-                max="25"
-                step="0.5"
-                value="<?= esc((string) $imageHotspotTolerance) ?>"
-                <?= $isImageHotspotType ? '' : 'disabled' ?>
-              >
-              <output class="session-image-hotspot-tolerance-value" data-session-image-hotspot-tolerance-value><?= esc((string) $imageHotspotTolerance) ?>%</output>
-            </div>
-          </div>
-          <div class="session-image-hotspot-canvas-wrap mt-2">
-            <div class="session-image-hotspot-canvas<?= $imageHotspotDisplayUrl === '' ? ' is-empty' : '' ?>" data-session-image-hotspot-canvas>
-              <img
-                class="session-image-hotspot-preview-img"
-                data-session-image-hotspot-preview-img
-                src="<?= esc($imageHotspotDisplayUrl) ?>"
-                alt="Ảnh câu hỏi click điểm"
-                <?= $imageHotspotDisplayUrl === '' ? 'hidden' : '' ?>
-              >
-              <div class="session-image-hotspot-overlay" data-session-image-hotspot-overlay></div>
-              <p class="session-image-hotspot-canvas-empty" data-session-image-hotspot-empty>Tải ảnh để bắt đầu đánh dấu vị trí</p>
-            </div>
-          </div>
-          <div class="session-image-hotspot-targets-wrap mt-2">
-            <div class="session-image-hotspot-targets-head">
-              <label class="form-label form-label-sm mb-0">Các vị trí đúng (tọa độ %)</label>
-              <button class="btn btn-outline btn-sm" type="button" data-session-image-hotspot-clear-targets <?= $isImageHotspotType ? '' : 'disabled' ?>>
-                <i class="bi bi-x-lg"></i> Xóa hết điểm
-              </button>
-            </div>
-            <ol class="session-image-hotspot-target-list" data-session-image-hotspot-target-list>
-              <?php if ($imageHotspotTargets === []): ?>
-                <li class="session-image-hotspot-target-empty muted">Chưa có điểm — bấm lên ảnh để thêm.</li>
-              <?php else: ?>
-                <?php foreach ($imageHotspotTargets as $targetIndex => $targetRow): ?>
-                  <li class="session-image-hotspot-target-item" data-session-image-hotspot-target-item>
-                    <span class="session-image-hotspot-target-no"><?= esc((string) ($targetIndex + 1)) ?></span>
-                    <input
-                      type="text"
-                      class="form-control form-control-sm session-image-hotspot-target-label"
-                      data-session-image-hotspot-target-label
-                      value="<?= esc((string) ($targetRow['label'] ?? ('Vị trí ' . ($targetIndex + 1)))) ?>"
-                      <?= $isImageHotspotType ? '' : 'disabled' ?>
-                    >
-                    <span class="session-image-hotspot-target-coords"><?= esc((string) ($targetRow['x'] ?? 0)) ?>%, <?= esc((string) ($targetRow['y'] ?? 0)) ?>%</span>
-                    <button class="btn sunny-mini btn-delete-user" type="button" data-session-image-hotspot-remove-target title="Xóa điểm"><i class="bi bi-trash"></i></button>
-                  </li>
-                <?php endforeach ?>
-              <?php endif ?>
-            </ol>
-          </div>
-        </div>
-
-        <div class="session-image-label-drop-panel mt-1" data-session-image-label-drop-panel <?= $isImageLabelDropType ? '' : 'hidden' ?>>
-          <input
-            type="hidden"
-            name="<?= esc($fieldName('image_label_drop_json')) ?>"
-            value="<?= esc($imageLabelDropJson) ?>"
-            data-session-image-label-drop-json
-            data-original-name="<?= esc($fieldName('image_label_drop_json')) ?>"
-            <?= $isImageLabelDropType ? '' : 'disabled' ?>
-          >
-          <label class="form-label">Kéo nhãn vào vùng trên ảnh</label>
-          <p class="course-field-hint session-image-label-drop-hint mb-2">
-            <i class="bi bi-info-circle"></i>
-            Tải ảnh, <strong>bấm lên ảnh</strong> để thêm vùng thả, rồi thêm nhãn chữ và chọn vùng đúng cho từng nhãn. Học sinh sẽ kéo nhãn vào vùng trên ảnh.
-          </p>
-          <div class="session-image-label-drop-image-field session-pair-image-input-wrap" data-session-pair-image-wrap data-session-image-label-drop-image-wrap>
-            <div class="session-pair-image-input-row">
-              <input
-                type="text"
-                class="form-control form-control-sm session-pair-image-url"
-                data-session-image-label-drop-image
-                value="<?= esc($imageLabelDropDisplayUrl) ?>"
-                placeholder="Dán ảnh (Ctrl+V) — tự lưu file và điền link"
-                <?= $isImageLabelDropType ? '' : 'disabled' ?>
-              >
-              <label class="btn btn-outline btn-sm session-pair-image-file-btn" title="Chọn ảnh từ máy">
-                <i class="bi bi-upload" aria-hidden="true"></i>
-                <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="session-pair-image-file" hidden <?= $isImageLabelDropType ? '' : 'disabled' ?>>
-              </label>
-            </div>
-            <p class="session-pair-image-hint" data-session-pair-image-status aria-live="polite"></p>
-          </div>
-          <div class="session-image-label-drop-meta mt-2">
-            <label class="form-label form-label-sm" for="image-label-drop-radius-<?= esc((string) $nameIndex) ?>">Kích thước vùng thả (%)</label>
-            <div class="session-image-label-drop-radius-row">
-              <input
-                type="range"
-                class="form-range session-image-label-drop-radius"
-                id="image-label-drop-radius-<?= esc((string) $nameIndex) ?>"
-                data-session-image-label-drop-radius
-                min="5"
-                max="25"
-                step="0.5"
-                value="<?= esc((string) $imageLabelDropRadius) ?>"
-                <?= $isImageLabelDropType ? '' : 'disabled' ?>
-              >
-              <output class="session-image-label-drop-radius-value" data-session-image-label-drop-radius-value><?= esc((string) $imageLabelDropRadius) ?>%</output>
-            </div>
-          </div>
-          <div class="session-image-label-drop-canvas-wrap mt-2">
-            <div class="session-image-label-drop-canvas<?= $imageLabelDropDisplayUrl === '' ? ' is-empty' : '' ?>" data-session-image-label-drop-canvas>
-              <img
-                class="session-image-label-drop-preview-img"
-                data-session-image-label-drop-preview-img
-                src="<?= esc($imageLabelDropDisplayUrl) ?>"
-                alt="Ảnh câu hỏi kéo nhãn"
-                <?= $imageLabelDropDisplayUrl === '' ? 'hidden' : '' ?>
-              >
-              <div class="session-image-label-drop-overlay" data-session-image-label-drop-overlay></div>
-              <p class="session-image-label-drop-canvas-empty" data-session-image-label-drop-empty>Tải ảnh rồi bấm để thêm vùng thả</p>
-            </div>
-          </div>
-          <div class="session-image-label-drop-zones-wrap mt-2">
-            <div class="session-image-label-drop-section-head">
-              <label class="form-label form-label-sm mb-0">Các vùng trên ảnh</label>
-              <button class="btn btn-outline btn-sm" type="button" data-session-image-label-drop-clear-zones <?= $isImageLabelDropType ? '' : 'disabled' ?>>
-                <i class="bi bi-x-lg"></i> Xóa hết vùng
-              </button>
-            </div>
-            <ol class="session-image-label-drop-zone-list" data-session-image-label-drop-zone-list>
-              <?php if ($imageLabelDropZones === []): ?>
-                <li class="session-image-label-drop-zone-empty muted">Chưa có vùng — bấm lên ảnh để thêm.</li>
-              <?php else: ?>
-                <?php foreach ($imageLabelDropZones as $zoneIndex => $zoneRow): ?>
-                  <li class="session-image-label-drop-zone-item" data-session-image-label-drop-zone-item>
-                    <span class="session-image-label-drop-zone-no"><?= esc((string) ($zoneIndex + 1)) ?></span>
-                    <input
-                      type="text"
-                      class="form-control form-control-sm session-image-label-drop-zone-label"
-                      data-session-image-label-drop-zone-label
-                      value="<?= esc((string) ($zoneRow['label'] ?? ('Vùng ' . ($zoneIndex + 1)))) ?>"
-                      <?= $isImageLabelDropType ? '' : 'disabled' ?>
-                    >
-                    <span class="session-image-label-drop-zone-coords"><?= esc((string) ($zoneRow['x'] ?? 0)) ?>%, <?= esc((string) ($zoneRow['y'] ?? 0)) ?>%</span>
-                    <button class="btn sunny-mini btn-delete-user" type="button" data-session-image-label-drop-remove-zone title="Xóa vùng"><i class="bi bi-trash"></i></button>
-                  </li>
-                <?php endforeach ?>
-              <?php endif ?>
-            </ol>
-          </div>
-          <div class="session-image-label-drop-labels-wrap mt-2">
-            <div class="session-image-label-drop-section-head">
-              <label class="form-label form-label-sm mb-0">Nhãn chữ (kéo vào vùng)</label>
-              <button class="btn btn-outline btn-sm" type="button" data-session-image-label-drop-add-label <?= $isImageLabelDropType ? '' : 'disabled' ?>>
-                <i class="bi bi-plus-lg"></i> Thêm nhãn
-              </button>
-            </div>
-            <ol class="session-image-label-drop-label-list" data-session-image-label-drop-label-list>
-              <?php if ($imageLabelDropLabels === []): ?>
-                <li class="session-image-label-drop-label-empty muted">Thêm nhãn chữ để học sinh kéo vào vùng trên ảnh.</li>
-              <?php else: ?>
-                <?php foreach ($imageLabelDropLabels as $labelIndex => $labelRow): ?>
-                  <li class="session-image-label-drop-label-item" data-session-image-label-drop-label-item>
-                    <span class="session-image-label-drop-label-no"><?= esc((string) ($labelIndex + 1)) ?></span>
-                    <input
-                      type="text"
-                      class="form-control form-control-sm session-image-label-drop-label-text"
-                      data-session-image-label-drop-label-text
-                      value="<?= esc((string) ($labelRow['text'] ?? '')) ?>"
-                      placeholder="Nhãn chữ"
-                      <?= $isImageLabelDropType ? '' : 'disabled' ?>
-                    >
-                    <select class="form-select form-select-sm session-image-label-drop-label-zone" data-session-image-label-drop-label-zone <?= $isImageLabelDropType ? '' : 'disabled' ?>>
-                      <?php foreach ($imageLabelDropZones as $zonePickIndex => $zonePickRow): ?>
-                        <option value="<?= esc((string) ($zonePickRow['id'] ?? '')) ?>" <?= (string) ($labelRow['zone_id'] ?? '') === (string) ($zonePickRow['id'] ?? '') ? 'selected' : '' ?>>
-                          <?= esc((string) ($zonePickIndex + 1)) ?>. <?= esc((string) ($zonePickRow['label'] ?? ('Vùng ' . ($zonePickIndex + 1)))) ?>
-                        </option>
-                      <?php endforeach ?>
-                    </select>
-                    <button class="btn sunny-mini btn-delete-user" type="button" data-session-image-label-drop-remove-label title="Xóa nhãn"><i class="bi bi-trash"></i></button>
-                  </li>
-                <?php endforeach ?>
-              <?php endif ?>
-            </ol>
           </div>
         </div>
       <?php endif ?>

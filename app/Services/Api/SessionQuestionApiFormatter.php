@@ -9,21 +9,17 @@ class SessionQuestionApiFormatter
 {
     /** @var array<string, string> */
     private const TYPE_LABELS = [
-        'choice'           => 'Trắc nghiệm 1 đáp án',
-        'multi_select'     => 'Trắc nghiệm nhiều đáp án',
-        'fill'             => 'Tự luận / điền từ',
-        'essay'            => 'Tự luận',
-        'memory_match'     => 'Lật ảnh ghép cặp',
-        'word_link'        => 'Nối cặp',
-        'word_order'       => 'Sắp xếp từ',
-        'listening'        => 'Nghe hiểu',
-        'category_sort'    => 'Phân loại',
-        'fill_blanks'      => 'Điền vào chỗ trống',
-        'word_select'      => 'Chọn từ điền chỗ trống',
-        'word_translate'   => 'Dịch từ',
-        'phat_am'          => 'Phát âm',
-        'image_hotspot'    => 'Chọn điểm trên ảnh',
-        'image_label_drop' => 'Kéo nhãn vào ảnh',
+        'choice'         => 'Trắc nghiệm (1 đáp án)',
+        'multi_select'   => 'Trắc nghiệm (Nhiều đáp án)',
+        'fill_blanks'    => 'Điền chỗ trống',
+        'word_translate' => 'Dịch từ',
+        'word_order'     => 'Sắp xếp câu',
+        'word_link'      => 'Nối từ / Nối ảnh – từ',
+        'category_sort'  => 'Phân loại từ',
+        'memory_match'   => 'Lật thẻ ghép từ – ảnh',
+        'fill'           => 'Tự luận',
+        'phat_am'        => 'Đọc và ghi âm',
+        'listening'      => 'Nghe và trả lời',
     ];
 
     protected QuestionParser $questionModel;
@@ -66,15 +62,16 @@ class SessionQuestionApiFormatter
             $renderedQuestionHtml = $this->bankModel->renderQuestionText($rawQuestionText);
 
             $item = [
-                'id'                  => $questionId,
-                'sort_order'          => (int) ($question['sort_order'] ?? $index),
-                'question_type'       => $questionType,
-                'question_type_label' => self::TYPE_LABELS[$questionType] ?? $questionType,
-                'question_text'       => $renderedQuestionHtml,
-                'question_plain'      => QuestionParser::plainTextFromHtml($rawQuestionText),
-                'options'             => $options,
-                'choice_options'      => $choiceOpts,
-                'has_answer'          => $hasAnswer,
+                'id'                      => $questionId,
+                'sort_order'              => (int) ($question['sort_order'] ?? $index),
+                'question_type'           => $questionType,
+                'question_type_label'     => self::TYPE_LABELS[$questionType] ?? $questionType,
+                'requires_teacher_grade'  => $this->questionModel->requiresTeacherGrading($question),
+                'question_text'           => $renderedQuestionHtml,
+                'question_plain'          => QuestionParser::plainTextFromHtml($rawQuestionText),
+                'options'                 => $options,
+                'choice_options'          => $choiceOpts,
+                'has_answer'              => $hasAnswer,
             ];
 
             $this->appendChoiceOptionsLabeled($item, $choiceOpts, $answerLabels);
@@ -82,7 +79,9 @@ class SessionQuestionApiFormatter
 
             if ($hasAnswer) {
                 $this->appendStudentAnswer($item, $question, $questionType, $rawSelected, $answerLabels);
-                $item['is_correct'] = ! empty($answerRow['is_correct']);
+                $teacherGraded = trim((string) ($answerRow['teacher_graded_at'] ?? '')) !== '';
+                $item['is_pending_teacher_grade'] = $item['requires_teacher_grade'] && ! $teacherGraded;
+                $item['is_correct'] = $item['is_pending_teacher_grade'] ? null : ! empty($answerRow['is_correct']);
                 $this->appendTeacherFeedback($item, $question, $questionType, $answerRow);
             }
 
@@ -174,20 +173,8 @@ class SessionQuestionApiFormatter
                 $item['fill_blanks'] = $this->buildFillBlanksPlayable($question, $showResults);
                 break;
 
-            case 'word_select':
-                $item['word_select'] = $this->buildWordSelectPlayable($question, $showResults);
-                break;
-
             case 'memory_match':
                 $item['memory_match'] = $this->buildMemoryMatchPlayable($question);
-                break;
-
-            case 'image_hotspot':
-                $item['image_hotspot'] = $this->buildImageHotspotPlayable($question, $showResults);
-                break;
-
-            case 'image_label_drop':
-                $item['image_label_drop'] = $this->buildImageLabelDropPlayable($question, $showResults);
                 break;
         }
     }
@@ -285,35 +272,6 @@ class SessionQuestionApiFormatter
      *
      * @return array<string, mixed>
      */
-    private function buildWordSelectPlayable(array $question, bool $showResults): array
-    {
-        $data     = $this->questionModel->decodeWordSelectData($question);
-        $template = (string) ($data['template'] ?? '');
-
-        $out = [
-            'template'    => $template,
-            'line_groups' => $this->questionModel->parseFillBlanksLineGroups($template),
-            'word_bank'   => array_values($data['word_bank'] ?? []),
-            'blank_count' => count($data['answers'] ?? []),
-        ];
-        $out['blank_slots'] = $this->buildBlankSlots($out['line_groups']);
-        $out['chips']       = array_map(static fn (string $word): array => [
-            'id'   => md5($word),
-            'text' => $word,
-        ], $out['word_bank']);
-
-        if ($showResults) {
-            $out['answers'] = $data['answers'] ?? [];
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param array<string, mixed> $question
-     *
-     * @return array<string, mixed>
-     */
     private function buildWordTranslatePlayable(array $question, bool $showResults): array
     {
         $data  = $this->questionModel->decodeWordTranslateData($question);
@@ -340,90 +298,6 @@ class SessionQuestionApiFormatter
             'items'   => $items,
             'columns' => (int) ($data['columns'] ?? 1),
             'layout'  => (string) ($data['layout'] ?? 'vertical'),
-        ];
-    }
-
-    /**
-     * @param array<string, mixed> $question
-     *
-     * @return array<string, mixed>
-     */
-    private function buildImageHotspotPlayable(array $question, bool $showResults): array
-    {
-        $hotspot = $this->questionModel->decodeImageHotspotData($question);
-        $image   = (string) ($hotspot['image'] ?? '');
-        $targets = $hotspot['targets'] ?? [];
-
-        if ($image !== '') {
-            $resolved = $this->questionModel->resolveImageHotspotUrl($image);
-            $hotspot['image']     = $resolved;
-            $hotspot['image_url'] = $resolved;
-        }
-
-        $out = [
-            'image'         => (string) ($hotspot['image'] ?? ''),
-            'image_url'     => (string) ($hotspot['image_url'] ?? ''),
-            'tolerance'     => (float) ($hotspot['tolerance'] ?? 8.0),
-            'target_count'  => count($targets),
-        ];
-
-        if ($showResults) {
-            $out['targets'] = $targets;
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param array<string, mixed> $question
-     *
-     * @return array<string, mixed>
-     */
-    private function buildImageLabelDropPlayable(array $question, bool $showResults): array
-    {
-        $labelDrop = $this->questionModel->decodeImageLabelDropData($question);
-        $image     = (string) ($labelDrop['image'] ?? '');
-
-        if ($image !== '') {
-            $resolved = $this->questionModel->resolveImageLabelDropUrl($image);
-            $labelDrop['image']     = $resolved;
-            $labelDrop['image_url'] = $resolved;
-        }
-
-        $zones = array_map(static fn (array $zone): array => [
-            'id'    => (string) ($zone['id'] ?? ''),
-            'label' => (string) ($zone['label'] ?? ''),
-            'x'     => (float) ($zone['x'] ?? 0),
-            'y'     => (float) ($zone['y'] ?? 0),
-        ], $labelDrop['zones'] ?? []);
-
-        $labels = [];
-
-        foreach ($labelDrop['labels'] ?? [] as $labelRow) {
-            if (! is_array($labelRow)) {
-                continue;
-            }
-
-            $entry = [
-                'id'   => (string) ($labelRow['id'] ?? ''),
-                'text' => (string) ($labelRow['text'] ?? ''),
-            ];
-
-            if ($showResults) {
-                $entry['zone_id'] = (string) ($labelRow['zone_id'] ?? '');
-            }
-
-            $labels[] = $entry;
-        }
-
-        return [
-            'image'       => (string) ($labelDrop['image'] ?? ''),
-            'image_url'   => (string) ($labelDrop['image_url'] ?? ''),
-            'zone_radius' => (float) ($labelDrop['zone_radius'] ?? 10.0),
-            'zones'       => $zones,
-            'labels'      => $labels,
-            'label_count' => count($labels),
-            'zone_count'  => count($zones),
         ];
     }
 
@@ -850,14 +724,6 @@ class SessionQuestionApiFormatter
             $item['fill_blanks']['blank_slots'] = $this->buildBlankSlots($item['fill_blanks']['line_groups']);
         }
 
-        if ($questionType === 'word_select' && isset($item['word_select']['line_groups'])) {
-            $item['word_select']['blank_slots'] = $this->buildBlankSlots($item['word_select']['line_groups']);
-            $item['word_select']['chips']       = array_map(static fn (string $word): array => [
-                'text' => $word,
-                'id'   => md5($word),
-            ], $item['word_select']['word_bank'] ?? []);
-        }
-
         if ($questionType === 'word_order' && isset($item['word_order']['tokens'])) {
             $tokens = $item['word_order']['tokens'];
             $item['word_order']['bank_label']     = 'Ngân hàng từ';
@@ -915,27 +781,6 @@ class SessionQuestionApiFormatter
 
             $cols = (int) ($item['word_translate']['columns'] ?? 1);
             $item['word_translate']['grid_class'] = $cols === 2 ? 'cols-2' : 'cols-1';
-        }
-
-        if ($questionType === 'image_hotspot' && isset($item['image_hotspot'])) {
-            $item['image_hotspot']['coordinate_unit'] = 'percent';
-            $item['image_hotspot']['click_limit']     = (int) ($item['image_hotspot']['target_count'] ?? 0);
-            $item['image_hotspot']['allow_reset']     = true;
-        }
-
-        if ($questionType === 'image_label_drop' && isset($item['image_label_drop'])) {
-            $item['image_label_drop']['coordinate_unit'] = 'percent';
-            $item['image_label_drop']['bank_label']      = 'Nhãn cần kéo';
-            $item['image_label_drop']['shuffle_labels']  = true;
-
-            foreach ($item['image_label_drop']['zones'] ?? [] as &$zone) {
-                if (! is_array($zone)) {
-                    continue;
-                }
-
-                $zone['radius'] = (float) ($item['image_label_drop']['zone_radius'] ?? 10.0);
-            }
-            unset($zone);
         }
 
         if ($questionType === 'listening' && isset($item['listening']['sub_items'])) {
@@ -1016,30 +861,15 @@ class SessionQuestionApiFormatter
                 'interaction' => 'inline_text_input',
                 'hint'        => 'Gõ từ vào từng ô trống trong câu.',
             ],
-            'word_select' => [
-                'component'   => 'WordSelectSentence',
-                'interaction' => 'pick_from_bank',
-                'hint'        => 'Bấm ô trống rồi chọn từ trong danh sách bên dưới.',
-            ],
             'word_translate' => [
                 'component'   => 'WordTranslateGrid',
                 'interaction' => 'text_input_per_item',
-                'hint'        => 'Dịch từng mục sang tiếng Việt (hoặc ngôn ngữ đích).',
+                'hint'        => 'Dịch từng mục sang ngôn ngữ đích.',
             ],
             'phat_am' => [
                 'component'   => 'PhatAmBoard',
                 'interaction' => 'record_and_answer',
-                'hint'        => 'Nghe prompt, ghi âm phát âm và trả lời câu hỏi kèm theo.',
-            ],
-            'image_hotspot' => [
-                'component'   => 'ImageHotspotCanvas',
-                'interaction' => 'tap_image_points',
-                'hint'        => 'Bấm lên ảnh để chọn đủ số điểm yêu cầu.',
-            ],
-            'image_label_drop' => [
-                'component'   => 'ImageLabelDropBoard',
-                'interaction' => 'drag_label_to_zone',
-                'hint'        => 'Kéo từng nhãn từ danh sách vào đúng vùng trên hình.',
+                'hint'        => 'Đọc to, ghi âm phát âm và trả lời câu hỏi kèm theo (giáo viên chấm).',
             ],
         ];
 
@@ -1171,37 +1001,19 @@ class SessionQuestionApiFormatter
                 'description' => 'JSON các ô trống theo thứ tự blank index',
                 'example'     => ['blanks' => ['từ 1', 'từ 2']],
             ],
-            'word_select' => [
-                'value_type'  => 'json',
-                'description' => 'JSON chọn từ từ word_bank theo thứ tự blank',
-                'example'     => ['blanks' => ['danh từ', 'động từ']],
-            ],
             'word_translate' => [
                 'value_type'  => 'json',
-                'description' => 'JSON bản dịch theo thứ tự items (chờ giáo viên chấm)',
+                'description' => 'JSON bản dịch theo thứ tự items (hệ thống tự động chấm)',
                 'example'     => ['translations' => ['xin chào', 'cảm ơn']],
             ],
             'phat_am' => [
                 'value_type'  => 'json',
-                'description' => 'JSON ghi âm + đáp án. Upload file qua upload-ghi-am trước',
+                'description' => 'JSON ghi âm + đáp án (giáo viên chấm). Upload file qua upload-ghi-am trước',
                 'example'     => [
                     'recording' => 'uploads/recordings/abc.webm',
                     'answers'   => [['choice' => 'a']],
                 ],
                 'uploads' => ['recording' => 'POST /api/v1/hoc-vien/upload-ghi-am'],
-            ],
-            'image_hotspot' => [
-                'value_type'  => 'json',
-                'description' => 'JSON tọa độ % trên ảnh (x, y từ 0–100)',
-                'example'     => ['clicks' => [['x' => 42.5, 'y' => 61.0]]],
-            ],
-            'image_label_drop' => [
-                'value_type'  => 'json',
-                'description' => 'JSON gán nhãn vào vùng',
-                'example'     => [
-                    'status'      => 'completed',
-                    'assignments' => [['label_id' => 'label-1', 'zone_id' => 'zone-a']],
-                ],
             ],
         ];
 
@@ -1703,10 +1515,7 @@ class SessionQuestionApiFormatter
             case 'word_order':
             case 'category_sort':
             case 'fill_blanks':
-            case 'word_select':
             case 'memory_match':
-            case 'image_hotspot':
-            case 'image_label_drop':
                 $item['student_answer'] = $rawSelected;
                 $decoded                = json_decode($rawSelected, true);
                 $item['student_answer_payload'] = is_array($decoded) ? $decoded : null;
@@ -1783,7 +1592,7 @@ class SessionQuestionApiFormatter
      */
     private function appendCorrectAnswer(array &$item, array $question, string $questionType, array $answerLabels): void
     {
-        if (in_array($questionType, ['fill', 'essay', 'phat_am', 'word_translate'], true)) {
+        if (in_array($questionType, ['fill', 'essay', 'phat_am', 'listening', 'word_translate'], true)) {
             return;
         }
 

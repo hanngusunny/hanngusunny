@@ -25,10 +25,7 @@ class StudentResultsService
         'choice' => 'Một đáp án',
         'multi_select' => 'Nhiều đáp án',
         'fill' => 'Tự luận',
-        'essay' => 'Tự luận',
-        'text' => 'Tự luận',
         'fill_blanks' => 'Điền chỗ trống',
-        'word_select' => 'Chọn từ điền trống',
         'word_link' => 'Nối từ – từ',
         'word_order' => 'Sắp xếp câu',
         'category_sort' => 'Phân loại từ',
@@ -36,8 +33,6 @@ class StudentResultsService
         'memory_match' => 'Lật thẻ ghép cặp',
         'phat_am' => 'Đọc và ghi âm',
         'listening' => 'Nghe và trả lời',
-        'image_hotspot' => 'Chọn điểm trên ảnh',
-        'image_label_drop' => 'Gắn nhãn hình ảnh',
     ];
 
     public function __construct(
@@ -369,6 +364,7 @@ class StudentResultsService
         $totalQ = count($questions);
         $unitPts = $totalQ > 0 ? round(100 / $totalQ, 2) : 0.0;
         $correctCount = 0;
+        $pendingCount = 0;
         $commentCount = 0;
         $cards = [];
 
@@ -376,6 +372,8 @@ class StudentResultsService
             $card = $this->formatQuestionCard($index + 1, $question, $answerMap[(int) ($question['id'] ?? 0)] ?? null, false, $unitPts);
             if ($card['status'] === 'correct') {
                 $correctCount++;
+            } elseif ($card['status'] === 'pending') {
+                $pendingCount++;
             }
             if ($card['teacher_comment'] !== '' || $card['teacher_audio_url'] !== '') {
                 $commentCount++;
@@ -386,6 +384,7 @@ class StudentResultsService
         $scorePct = $totalQ > 0 ? (int) round(($correctCount / $totalQ) * 100) : 0;
         $resultTs = $latestGraded ?: $latestSubmitted;
         $typeLabel = $type === 'pre' ? 'Bài tập trước buổi' : 'Bài tập sau buổi';
+        $scoreSub = $correctCount.'/'.$totalQ.' câu đúng'.($pendingCount > 0 ? ' · '.$pendingCount.' câu chờ giáo viên chấm' : '');
 
         return [
             'type' => $type,
@@ -396,7 +395,7 @@ class StudentResultsService
                 ? ($latestGraded > 0 ? 'Có kết quả ' : 'Đã nộp ').$this->formatDateTime($resultTs)
                 : $typeLabel,
             'score_display' => $scorePct.' / 100',
-            'score_sub' => $correctCount.'/'.$totalQ.' câu đúng',
+            'score_sub' => $scoreSub,
             'teacher_name' => $teacherName,
             'teacher_avatar' => $teacherAvatar,
             'teacher_initials' => $teacherInitials,
@@ -460,6 +459,7 @@ class StudentResultsService
         $totalQ = count($questions);
         $unitPts = $totalQ > 0 ? round(100 / $totalQ, 2) : 0.0;
         $correctCount = 0;
+        $pendingCount = 0;
         $commentCount = 0;
         $cards = [];
 
@@ -467,6 +467,8 @@ class StudentResultsService
             $card = $this->formatQuestionCard($index + 1, $question, $answerMap[(int) ($question['id'] ?? 0)] ?? null, false, $unitPts);
             if ($card['status'] === 'correct') {
                 $correctCount++;
+            } elseif ($card['status'] === 'pending') {
+                $pendingCount++;
             }
             if ($card['teacher_comment'] !== '' || $card['teacher_audio_url'] !== '') {
                 $commentCount++;
@@ -476,6 +478,7 @@ class StudentResultsService
 
         $scorePct = $totalQ > 0 ? (int) round(($correctCount / $totalQ) * 100) : 0;
         $resultTs = $latestGraded ?: $latestSubmitted;
+        $scoreSub = $correctCount.'/'.$totalQ.' câu đúng'.($pendingCount > 0 ? ' · '.$pendingCount.' câu chờ giáo viên chấm' : '');
 
         return [
             'type' => 'kr',
@@ -486,7 +489,7 @@ class StudentResultsService
                 ? ($latestGraded > 0 ? 'Có kết quả ' : 'Đã nộp ').$this->formatDateTime($resultTs)
                 : 'Bài kiểm tra',
             'score_display' => $scorePct.' / 100',
-            'score_sub' => $correctCount.'/'.$totalQ.' câu đúng',
+            'score_sub' => $scoreSub,
             'teacher_name' => $teacherName,
             'teacher_avatar' => $teacherAvatar,
             'teacher_initials' => $teacherInitials,
@@ -647,11 +650,16 @@ class StudentResultsService
 
         $hasAnswer = $answerRow !== null && $rawSelected !== '';
         $isCorrect = $answerRow !== null && ! empty($answerRow['is_correct']);
+        $isTeacherGradedType = $this->parser->requiresTeacherGrading($question);
+        $teacherGradedAt = trim((string) ($answerRow['teacher_graded_at'] ?? ''));
+        $isPendingTeacherGrade = ! $useExamPoints && $hasAnswer && $isTeacherGradedType && $teacherGradedAt === '';
 
         if ($useExamPoints) {
             $earned = ($answerRow !== null && isset($answerRow['points_earned']) && $answerRow['points_earned'] !== null)
                 ? (float) $answerRow['points_earned']
                 : ($isCorrect ? $maxPoints : 0.0);
+        } elseif ($isPendingTeacherGrade) {
+            $earned = 0.0;
         } elseif ($hasAnswer && $qType === 'fill_blanks') {
             $earned = (float) ($this->parser->scoreFillBlanksSubmission($question, $rawSelected, $maxPoints)['earned'] ?? 0.0);
         } elseif ($hasAnswer && $qType === 'word_translate') {
@@ -663,6 +671,9 @@ class StudentResultsService
         if (! $hasAnswer) {
             $status = 'unanswered';
             $statusLabel = 'Chưa trả lời';
+        } elseif ($isPendingTeacherGrade) {
+            $status = 'pending';
+            $statusLabel = 'Chờ giáo viên chấm';
         } elseif ($isCorrect || ($maxPoints > 0 && $earned >= $maxPoints)) {
             $status = 'correct';
             $statusLabel = 'Đúng';
@@ -743,15 +754,13 @@ class StudentResultsService
             if ($extraAns !== '' && $audioUrl === '') {
                 $essayHtml = HtmlContent::render($extraAns);
             }
-        } elseif (in_array($qType, ['fill_blanks', 'word_select'], true)) {
+        } elseif ($qType === 'fill_blanks') {
             $decoded = json_decode($rawSelected, true);
             $blanks = is_array($decoded) && is_array($decoded['blanks'] ?? null) ? $decoded['blanks'] : [];
             if ($blanks !== []) {
                 $studentText = implode(' · ', array_map(static fn ($v): string => trim((string) $v) ?: '___', $blanks));
             }
-            $data = $qType === 'word_select'
-                ? $this->parser->decodeWordSelectData($question)
-                : $this->parser->decodeFillBlanksData($question);
+            $data = $this->parser->decodeFillBlanksData($question);
             $expected = is_array($data['answers'] ?? null) ? $data['answers'] : [];
             if ($expected !== [] && $status !== 'correct') {
                 $correctText = implode(' · ', array_map(static fn ($v): string => trim((string) $v), $expected));
@@ -810,9 +819,11 @@ class StudentResultsService
             }
         }
 
-        $pointsDisplay = $maxPoints > 0
-            ? $this->submissions->formatPoints($earned).' / '.$this->submissions->formatPoints($maxPoints).' điểm'
-            : ($status === 'correct' ? 'Đạt' : '0 điểm');
+        $pointsDisplay = $status === 'pending'
+            ? ($maxPoints > 0 ? '— / '.$this->submissions->formatPoints($maxPoints).' điểm' : 'Chờ chấm')
+            : ($maxPoints > 0
+                ? $this->submissions->formatPoints($earned).' / '.$this->submissions->formatPoints($maxPoints).' điểm'
+                : ($status === 'correct' ? 'Đạt' : '0 điểm'));
 
         return [
             'number' => $number,

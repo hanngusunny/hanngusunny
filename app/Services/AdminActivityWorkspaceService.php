@@ -31,19 +31,17 @@ class AdminActivityWorkspaceService
 
     /** @var array<string, string> */
     private const QUESTION_TYPE_LABELS = [
-        'choice' => 'Trắc nghiệm',
-        'multi_select' => 'Chọn nhiều đáp án',
-        'fill' => 'Điền từ / Tự luận',
+        'choice' => 'Trắc nghiệm (1 đáp án)',
+        'multi_select' => 'Trắc nghiệm (Nhiều đáp án)',
+        'fill' => 'Tự luận',
         'fill_blanks' => 'Điền chỗ trống',
-        'listening' => 'Nghe hiểu',
+        'listening' => 'Nghe và trả lời',
         'phat_am' => 'Đọc và ghi âm',
-        'word_link' => 'Nối từ',
+        'word_link' => 'Nối từ / Nối ảnh – từ',
         'word_order' => 'Sắp xếp câu',
         'word_translate' => 'Dịch từ',
         'category_sort' => 'Phân loại từ',
-        'image_label_drop' => 'Gắn nhãn hình ảnh',
-        'image_hotspot' => 'Chấm điểm trên ảnh',
-        'pair_image' => 'Nối cặp hình ảnh',
+        'memory_match' => 'Lật thẻ ghép từ – ảnh',
     ];
 
     /**

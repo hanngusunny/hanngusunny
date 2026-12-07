@@ -309,20 +309,6 @@
     });
   };
 
-  const bindWordSelectBankFastEntry = (scope) => {
-    if (!scope || scope.dataset.wordSelectBankFastEntryBound) return;
-    scope.dataset.wordSelectBankFastEntryBound = "1";
-
-    scope.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter") return;
-      const input = event.target.closest("[data-session-word-select-bank-input]");
-      if (!input || !scope.contains(input)) return;
-      event.preventDefault();
-      scope.querySelector("[data-session-word-select-add-word]")?.click();
-      scope.querySelector("[data-session-word-select-bank-list] [data-session-word-select-bank-input]:last-of-type")?.focus();
-    });
-  };
-
   let formShortcutsBound = false;
 
   const bindFormShortcuts = (form, { prevLink, nextLink } = {}) => {
@@ -429,7 +415,6 @@
     bindBlankInsertShortcut,
     bindMemoryPairFastEntry,
     bindCategorySortFastEntry,
-    bindWordSelectBankFastEntry,
     bindFormShortcuts,
     focusQuestionEditor,
     splitBulkText,
@@ -440,7 +425,6 @@
         addGroupSelector: "[data-session-category-sort-add-group]",
         addItemSelector: "[data-session-category-sort-add-item]",
       });
-      this.bindWordSelectBankFastEntry(scope);
 
       const insertFillBlank = () => {
         const templateInput = scope.querySelector("[data-session-fill-blanks-template]");
@@ -453,19 +437,7 @@
         templateInput.dispatchEvent(new Event("input", { bubbles: true }));
       };
 
-      const insertWordSelectBlank = () => {
-        const templateInput = scope.querySelector("[data-session-word-select-template]");
-        if (!templateInput) return;
-        const start = templateInput.selectionStart ?? templateInput.value.length;
-        const end = templateInput.selectionEnd ?? start;
-        templateInput.value = `${templateInput.value.slice(0, start)} ___ ${templateInput.value.slice(end)}`;
-        templateInput.focus();
-        templateInput.selectionStart = templateInput.selectionEnd = start + 4;
-        templateInput.dispatchEvent(new Event("input", { bubbles: true }));
-      };
-
       this.bindBlankInsertShortcut(scope.querySelector("[data-session-fill-blanks-template]"), insertFillBlank);
-      this.bindBlankInsertShortcut(scope.querySelector("[data-session-word-select-template]"), insertWordSelectBlank);
     },
   };
 })();

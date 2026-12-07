@@ -530,9 +530,7 @@
 
         return questions
             .map((q) => {
-                const editAttr = q.is_legacy && q.legacy_edit_url
-                    ? `data-ex-legacy-url="${esc(q.legacy_edit_url)}"`
-                    : `data-ex-edit-q="${q.id}"`;
+                const editAttr = `data-ex-edit-q="${q.id}"`;
                 const ptsBadge = showPoints && q.points != null
                     ? `<span class="sn-ex-qpts">${esc(q.points)} đ</span>`
                     : '';
@@ -2340,10 +2338,6 @@
                 throw new Error(json.message || 'Không tìm thấy câu hỏi.');
             }
             const q = json.question;
-            if (q.is_legacy && q.legacy_edit_url) {
-                window.location.href = q.legacy_edit_url;
-                return;
-            }
             state.questionId = q.id;
             state.questionNumber = q.number;
             state.figmaCode = q.figma_code;

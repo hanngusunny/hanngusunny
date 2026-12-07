@@ -89,14 +89,12 @@
     document.body.dataset.preVideoUploadUrl = @json($videoUploadUrl);
 </script>
 <script src="{{ asset('assets/tinymce/tinymce.min.js') }}"></script>
-<script src="{{ asset('assets/js/program-pair-image-editor.js') }}"></script>
+<script src="{{ asset('assets/js/program-pair-image-editor.js') }}?v=3"></script>
 <script src="{{ asset('assets/js/program-mp3-upload.js') }}"></script>
-<script src="{{ asset('assets/js/program-image-hotspot-panel.js') }}"></script>
-<script src="{{ asset('assets/js/program-image-label-drop-panel.js') }}"></script>
-<script src="{{ asset('assets/js/program-input-helpers.js') }}"></script>
+<script src="{{ asset('assets/js/program-input-helpers.js') }}?v=2"></script>
 <script src="{{ asset('assets/js/Sortable.min.js') }}"></script>
 <script src="{{ asset('assets/js/program-listening-items.js') }}?v=3"></script>
 <script src="{{ asset('assets/js/program-phat-am-items.js') }}?v=3"></script>
 <script src="{{ asset('assets/js/program-listening-multi-choice.js') }}"></script>
-<script src="{{ asset('assets/js/program-question-form.js') }}?v=4"></script>
+<script src="{{ asset('assets/js/program-question-form.js') }}?v=5"></script>
 @endpush

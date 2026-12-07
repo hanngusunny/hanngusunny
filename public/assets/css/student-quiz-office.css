@@ -45,8 +45,6 @@
 .os-main .sw-quiz-sunny:has(.session-category-sort-board),
 .os-main .sw-quiz-sunny:has(.session-word-link-board),
 .os-main .sw-quiz-sunny:has(.session-word-order-board),
-.os-main .sw-quiz-sunny:has(.session-image-label-drop-board),
-.os-main .sw-quiz-sunny:has(.session-word-select-board),
 .os-main .sw-quiz-sunny:has(.tox-tinymce) {
     overflow-x: visible;
     contain: none;
@@ -61,8 +59,6 @@
 .os-main .sw-quiz-sunny .session-post-card:has(.session-category-sort-board),
 .os-main .sw-quiz-sunny .session-post-card:has(.session-word-link-board),
 .os-main .sw-quiz-sunny .session-post-card:has(.session-word-order-board),
-.os-main .sw-quiz-sunny .session-post-card:has(.session-image-label-drop-board),
-.os-main .sw-quiz-sunny .session-post-card:has(.session-word-select-board),
 .os-main .sw-quiz-sunny .session-post-card:has(.tox-tinymce) {
     overflow-x: visible;
 }
@@ -247,11 +243,8 @@
     margin-left: auto;
 }
 
-.os-main .sw-quiz-sunny button.session-word-select-chip,
 .os-main .sw-quiz-sunny button.session-word-order-reset,
 .os-main .sw-quiz-sunny button.session-category-sort-reset,
-.os-main .sw-quiz-sunny button.session-image-hotspot-reset,
-.os-main .sw-quiz-sunny button.session-image-label-drop-reset,
 .os-main .sw-quiz-sunny button.session-listening-bar-play,
 .os-main .sw-quiz-sunny button.session-listening-bar-replay,
 .os-main .sw-quiz-sunny [data-word-order-bank] button,
@@ -272,8 +265,6 @@
 .os-main .sw-quiz-sunny .session-word-link-board,
 .os-main .sw-quiz-sunny .session-word-link-columns,
 .os-main .sw-quiz-sunny .session-word-order-board,
-.os-main .sw-quiz-sunny .session-image-label-drop-board,
-.os-main .sw-quiz-sunny .session-word-select-board,
 .os-main .sw-quiz-sunny .session-quiz-essay {
     overflow: visible;
 }

@@ -147,14 +147,18 @@ class StudentQuizGrader
     public function gradeAnswerRow(array $question, string $rawSelected): array
     {
         $question = $this->parser->normalizeQuestionRowForEdit($question);
-        $type = (string) ($question['question_type'] ?? 'choice');
-        $type = $type === 'text' || $type === 'essay' ? 'fill' : $type;
+        $type = QuestionParser::normalizeDbType((string) ($question['question_type'] ?? 'choice'));
         $rawSelected = trim($rawSelected);
         $expectedRaw = trim((string) ($question['correct_answer'] ?? ''));
         $storedAnswer = null;
         $isCorrect = false;
 
-        if ($type === 'memory_match') {
+        if ($this->parser->requiresTeacherGrading($question)) {
+            // Bộ 2 — Giáo viên tự chấm 100% (10–13: fill, phat_am, listening):
+            // luôn lưu nguyên bài làm và đặt is_correct = false chờ giáo viên chấm.
+            $storedAnswer = $rawSelected;
+            $isCorrect = false;
+        } elseif ($type === 'memory_match') {
             $payload = json_decode($rawSelected, true);
             $storedAnswer = $rawSelected;
             $isCorrect = is_array($payload) && ($payload['status'] ?? '') === 'completed';
@@ -164,38 +168,19 @@ class StudentQuizGrader
         } elseif ($type === 'word_order') {
             $storedAnswer = $rawSelected;
             $isCorrect = $this->parser->gradeWordOrderSubmission($question, $rawSelected);
-        } elseif ($type === 'listening') {
-            $storedAnswer = $rawSelected;
-            $isCorrect = $this->parser->gradeListeningSubmission($question, $rawSelected);
         } elseif ($type === 'category_sort') {
             $storedAnswer = $rawSelected;
             $isCorrect = $this->parser->gradeCategorySortSubmission($question, $rawSelected);
         } elseif ($type === 'fill_blanks') {
             $storedAnswer = $rawSelected;
             $isCorrect = $this->parser->gradeFillBlanksSubmission($question, $rawSelected);
-        } elseif ($type === 'word_select') {
-            $storedAnswer = $rawSelected;
-            $isCorrect = $this->parser->gradeWordSelectSubmission($question, $rawSelected);
-        } elseif ($type === 'phat_am') {
-            $storedAnswer = $rawSelected;
-            $isCorrect = $this->parser->gradePhatAmSubmission($question, $rawSelected);
         } elseif ($type === 'word_translate') {
             $storedAnswer = $rawSelected;
             $isCorrect = $this->parser->gradeWordTranslateSubmission($question, $rawSelected);
-        } elseif ($type === 'image_hotspot') {
-            $storedAnswer = $rawSelected;
-            $isCorrect = $this->parser->gradeImageHotspotSubmission($question, $rawSelected);
-        } elseif ($type === 'image_label_drop') {
-            $storedAnswer = $rawSelected;
-            $isCorrect = $this->parser->gradeImageLabelDropSubmission($question, $rawSelected);
         } elseif ($type === 'multi_select') {
             $normalized = $this->parser->normalizeMultiSelectAnswer($rawSelected);
             $storedAnswer = $normalized !== '' ? $normalized : null;
             $isCorrect = $this->parser->gradeMultiSelectAnswer($normalized, $expectedRaw);
-        } elseif ($type === 'fill') {
-            // Dạng 10–11 (Tự luận): luôn chờ giáo viên chấm tay, đáp án mẫu chỉ để tham khảo.
-            $storedAnswer = $rawSelected;
-            $isCorrect = false;
         } else {
             $selected = strtolower($rawSelected);
             $expected = strtolower($expectedRaw);

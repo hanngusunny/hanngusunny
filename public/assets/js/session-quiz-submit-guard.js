@@ -14,10 +14,7 @@
     "[data-listening-multi-choice-complete-input]",
     "[data-category-sort-complete-input]",
     "[data-fill-blanks-complete-input]",
-    "[data-word-select-complete-input]",
-    "[data-image-hotspot-complete-input]",
     "[data-multi-select-complete-input]",
-    "[data-image-label-drop-complete-input]",
     "[data-word-translate-complete-input]",
   ].join(", ");
 
@@ -115,17 +112,6 @@
         || blanks.some((item) => String(item || "").trim() === "");
     }
 
-    if (input.matches("[data-word-select-complete-input]")) {
-      const blanks = parsed?.blanks;
-      const expected = input
-        .closest("[data-session-word-select-board]")
-        ?.querySelectorAll("[data-word-select-slot]").length || 0;
-
-      return !Array.isArray(blanks)
-        || (expected > 0 && blanks.length < expected)
-        || blanks.some((item) => String(item || "").trim() === "");
-    }
-
     if (input.matches("[data-word-translate-complete-input]")) {
       const translations = parsed?.translations;
       const expected = input
@@ -137,16 +123,9 @@
         || translations.some((item) => String(item || "").trim() === "");
     }
 
-    if (input.matches("[data-image-hotspot-complete-input]")) {
-      const clicks = parsed?.clicks;
-      const target = Number(input.closest("[data-session-image-hotspot-board]")?.dataset.targetCount || 0);
-
-      return !Array.isArray(clicks) || (target > 0 && clicks.length < target);
-    }
-
     if (
       input.matches(
-        "[data-word-order-complete-input], [data-category-sort-complete-input], [data-image-label-drop-complete-input], [data-word-link-complete-input], [data-memory-complete-input]"
+        "[data-word-order-complete-input], [data-category-sort-complete-input], [data-word-link-complete-input], [data-memory-complete-input]"
       )
     ) {
       return (parsed?.status || "") !== "completed";

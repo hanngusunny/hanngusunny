@@ -232,11 +232,12 @@ class TeacherCourseStudentService
         }
 
         $questionType = (string) ($target['question_type'] ?? '');
-        $isCompositeFill = $gradeMode === 'composite_fill' || $this->parser->hasCompositeFillItems($target);
+        $reviewIndexes = $this->parser->compositeReviewItemIndexes($target);
+        $isCompositeFill = $reviewIndexes !== [] || ($gradeMode === 'composite_fill' && $this->parser->hasCompositeFillItems($target));
         $isPhatAm = $questionType === 'phat_am';
-        $allowPhatAm = $isPhatAm && ! $isCompositeFill && ($gradeMode === 'phat_am' || $this->parser->phatAmRequiresRecording($target));
+        $allowPhatAm = $isPhatAm && ! $isCompositeFill;
 
-        if ($questionType === 'word_translate' || $gradeMode === 'word_translate' || (! $isCompositeFill && ! $allowPhatAm && ! $this->parser->requiresTeacherGrading($target))) {
+        if (! $this->parser->requiresTeacherGrading($target) || in_array($gradeMode, ['word_translate', 'fill_blanks'], true)) {
             return ['ok' => false, 'message' => 'Câu hỏi này thuộc nhóm hệ thống tự động chấm, giáo viên không cần chấm.'];
         }
 
@@ -244,11 +245,11 @@ class TeacherCourseStudentService
         $courseKrId = (int) ($payload['courseKnowledgeReviewId'] ?? 0);
 
         if ($isCompositeFill) {
-            $fillIndexes = $this->parser->compositeFillItemIndexes($target);
-            $itemGrades = $this->grading->parseCompositeFillItemGrades($input['item_grades'] ?? null, $fillIndexes);
+            $targetIndexes = $reviewIndexes !== [] ? $reviewIndexes : $this->parser->compositeFillItemIndexes($target);
+            $itemGrades = $this->grading->parseCompositeFillItemGrades($input['item_grades'] ?? null, $targetIndexes);
 
             if ($itemGrades === null) {
-                return ['ok' => false, 'message' => 'Vui lòng chấm Đúng/Sai cho từng câu tự luận.'];
+                return ['ok' => false, 'message' => 'Vui lòng chấm Đúng/Sai cho từng câu hỏi nhỏ.'];
             }
 
             $row = $isReview
@@ -265,7 +266,7 @@ class TeacherCourseStudentService
                 return ['ok' => false, 'message' => 'Không thể lưu chấm bài. Học viên có thể chưa nộp câu này.'];
             }
 
-            return ['ok' => true, 'message' => 'Đã lưu chấm từng câu tự luận.'];
+            return ['ok' => true, 'message' => 'Đã lưu chấm từng câu hỏi nhỏ.'];
         }
 
         if ($allowPhatAm) {

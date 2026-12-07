@@ -41,7 +41,7 @@
     } elseif ($qType === 'phat_am') {
         $paReview = $parser->decodePhatAmTeacherReview($rawComment);
         $plainComment = \App\Support\HtmlContent::plain((string) ($paReview['text'] ?? ''));
-    } elseif ($parser->hasCompositeFillItems($question)) {
+    } elseif ($parser->hasCompositeReviewItems($question) || $parser->hasCompositeFillItems($question)) {
         $plainComment = $parser->decodeCompositeFillReviewComment($rawComment);
     }
     $decodedJson = json_decode($selected, true);
@@ -117,11 +117,9 @@
         </div>
     </div>
 
-@elseif (in_array($qType, ['fill_blanks', 'word_select'], true))
+@elseif ($qType === 'fill_blanks')
     @php
-        $blankData = $qType === 'word_select'
-            ? $parser->decodeWordSelectData($question)
-            : $parser->decodeFillBlanksData($question);
+        $blankData = $parser->decodeFillBlanksData($question);
         $lineGroups = $parser->parseFillBlanksLineGroups((string) ($blankData['template'] ?? ''));
         $expectedBlanks = is_array($blankData['answers'] ?? null) ? $blankData['answers'] : [];
         $blankAlternatives = is_array($blankData['alternatives'] ?? null) ? $blankData['alternatives'] : [];
@@ -332,9 +330,9 @@
         $paRecUrl = $paRecording !== '' ? $parser->resolvePhatAmRecordingUrl($paRecording) : '';
         $listenCfg = ! $isPhatAm ? $parser->decodeListeningConfig($question) : null;
         $listenAudioUrl = is_array($listenCfg) ? $parser->resolveListeningAudioUrl((string) ($listenCfg['audio'] ?? '')) : '';
-        $hasCompositeFill = $parser->hasCompositeFillItems($question);
-        $fillIndexes = $hasCompositeFill ? $parser->compositeFillItemIndexes($question) : [];
-        $compReviews = $hasCompositeFill ? $parser->decodeCompositeFillItemReviews($rawComment) : [];
+        $reviewIndexes = $parser->compositeReviewItemIndexes($question);
+        $useCompositeReview = $reviewIndexes !== [];
+        $compReviews = $useCompositeReview ? $parser->decodeCompositeFillItemReviews($rawComment) : [];
         $compState = $subQuestions !== []
             ? $parser->resolveCompositeItemGradeState($question, $selected, $rawComment, $maxPoints)
             : ['weights' => [], 'earned' => []];
@@ -357,7 +355,7 @@
             data-unified-grade-form
             data-question-id="{{ $qId }}"
             data-max-points="{{ $scoring->formatPoints($maxPoints) }}"
-            data-grade-kind="{{ $isAssessment ? ($subQuestions !== [] ? 'composite_items' : 'points') : ($hasCompositeFill ? 'composite_fill' : ($isPhatAm && $paRecUrl !== '' ? 'phat_am' : 'essay')) }}"
+            data-grade-kind="{{ $isAssessment ? ($subQuestions !== [] ? 'composite_items' : 'points') : ($useCompositeReview ? 'composite_fill' : ($isPhatAm ? 'phat_am' : 'essay')) }}"
         >
             @csrf
             <input type="hidden" name="course_id" value="{{ $courseId }}">
@@ -367,7 +365,7 @@
                 <input type="hidden" name="user_id" value="{{ $studentId }}">
                 <input type="hidden" name="question_id" value="{{ $qId }}">
             @else
-                <input type="hidden" name="grade_mode" value="{{ $hasCompositeFill ? 'composite_fill' : ($isPhatAm && $paRecUrl !== '' ? 'phat_am' : 'essay') }}">
+                <input type="hidden" name="grade_mode" value="{{ $useCompositeReview ? 'composite_fill' : ($isPhatAm ? 'phat_am' : 'essay') }}">
                 <input type="hidden" name="muc" value="{{ $activeTab }}">
                 <input type="hidden" name="submission_key" value="{{ $submissionKey }}">
                 <input type="hidden" name="answer_key" value="{{ $answerKey }}">
@@ -409,7 +407,24 @@
                 $subMode = (string) ($subQ['answer_mode'] ?? 'choice');
                 $subPrompt = trim((string) ($subQ['choice_question'] ?? ''));
                 $subAns = is_array($submittedSub[$subIdx] ?? null) ? $submittedSub[$subIdx] : [];
-                $subVal = trim((string) ($subAns['text'] ?? $subAns['answer'] ?? $subAns['selected'] ?? ''));
+                $subVal = trim((string) ($subAns['text'] ?? $subAns['answer'] ?? $subAns['selected'] ?? $subAns['choice'] ?? ''));
+                if ($subVal !== '' && in_array($subMode, ['choice', 'multi_select'], true)) {
+                    $subOpts = is_array($subQ['options'] ?? null) ? array_values($subQ['options']) : [];
+                    $chosenKeys = $subMode === 'multi_select'
+                        ? $parser->parseMultiSelectLetters($subVal)
+                        : [strtolower($subVal)];
+                    $chosenParts = [];
+                    foreach ($chosenKeys as $cKey) {
+                        $cIdx = ord($cKey) - 97;
+                        $optLabel = isset($subOpts[$cIdx]) && trim((string) $subOpts[$cIdx]) !== ''
+                            ? strtoupper($cKey).'. '.trim((string) $subOpts[$cIdx])
+                            : strtoupper($cKey);
+                        $chosenParts[] = $optLabel;
+                    }
+                    if ($chosenParts !== []) {
+                        $subVal = implode(' · ', $chosenParts);
+                    }
+                }
                 $subWeight = (float) ($compState['weights'][$subIdx] ?? 0);
                 $subEarned = $compState['earned'][$subIdx] ?? null;
                 $isSubFill = $subMode === 'fill';
@@ -458,7 +473,7 @@
                     @endif
                 </div>
 
-                @if ($canGradeComp && ! $isAssessment && $isSubFill)
+                @if ($canGradeComp && ! $isAssessment && $useCompositeReview)
                     <div class="sn-tg-sub-grade-row">
                         <div class="sn-tg-verdict-group" role="radiogroup">
                             <label class="sn-tg-verdict-opt is-ok">
@@ -503,7 +518,7 @@
             </div>
         @elseif ($isAssessment && $subQuestions !== [])
             <input type="hidden" name="points_earned" value="{{ $earnedPoints !== null ? $scoring->formatPoints((float) $earnedPoints) : '0' }}" data-question-points-input>
-        @elseif (! $hasCompositeFill)
+        @elseif (! $useCompositeReview)
             <div class="sn-tg-manual-controls">
                 <span class="sn-tg-control-label">Kết quả chấm:</span>
                 <div class="sn-tg-verdict-group" role="radiogroup">
@@ -631,7 +646,7 @@
     @endif
 
 @else
-    {{-- Các dạng tương tác tự động khác: word_order, category_sort, image_hotspot, image_label_drop --}}
+    {{-- Các dạng tương tác tự động khác: word_order, category_sort --}}
     @php
         $gameDone = is_array($decodedJson) && (($decodedJson['status'] ?? '') === 'completed' || ! empty($decodedJson));
         $isRight = ! empty($answerRow['is_correct']);

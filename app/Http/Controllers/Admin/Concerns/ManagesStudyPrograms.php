@@ -39,25 +39,22 @@ trait ManagesStudyPrograms
     }
 
     /**
-     * @return list<array{slug: string, label: string, type: string, icon: string, desc: string}>
+     * @return list<array{slug: string, label: string, type: string, group: string, icon: string, desc: string}>
      */
     protected function extendedQuestionTypes(): array
     {
         return [
-            ['slug' => 'tu-luan', 'label' => 'Tự luận', 'icon' => 'fa-pencil', 'desc' => 'Học viên nhập câu trả lời tự do', 'type' => 'fill'],
-            ['slug' => 'trac-nghiem', 'label' => 'Trắc nghiệm', 'icon' => 'fa-list-ul', 'desc' => 'Một đáp án đúng A–D', 'type' => 'choice'],
-            ['slug' => 'nhieu-dap-an', 'label' => 'Nhiều đáp án', 'icon' => 'fa-square-check', 'desc' => 'Chọn nhiều đáp án đúng', 'type' => 'multi_select'],
-            ['slug' => 'lat-anh', 'label' => 'Lật ảnh', 'icon' => 'fa-images', 'desc' => 'Ghép cặp ảnh với chữ', 'type' => 'memory_match'],
-            ['slug' => 'noi-tu', 'label' => 'Nối từ', 'icon' => 'fa-link', 'desc' => 'Nối cột trái với cột phải', 'type' => 'word_link'],
-            ['slug' => 'sap-xep-cau', 'label' => 'Sắp xếp câu', 'icon' => 'fa-arrow-down-a-z', 'desc' => 'Sắp xếp từ thành câu hoàn chỉnh', 'type' => 'word_order'],
-            ['slug' => 'nghe-dap', 'label' => 'Nghe đáp', 'icon' => 'fa-headphones', 'desc' => 'Nghe MP3 và chọn đáp án', 'type' => 'listening'],
-            ['slug' => 'phan-loai', 'label' => 'Phân loại', 'icon' => 'fa-table-columns', 'desc' => 'Kéo thả vào các nhóm', 'type' => 'category_sort'],
-            ['slug' => 'nhieu-cho-trong', 'label' => 'Nhiều chỗ trống', 'icon' => 'fa-i-cursor', 'desc' => 'Điền nhiều từ vào đoạn', 'type' => 'fill_blanks'],
-            ['slug' => 'chon-tu', 'label' => 'Chọn từ', 'icon' => 'fa-hand-pointer', 'desc' => 'Chọn từ đúng trong danh sách', 'type' => 'word_select'],
-            ['slug' => 'dich-tu', 'label' => 'Dịch từ', 'icon' => 'fa-language', 'desc' => 'Dịch từng mục', 'type' => 'word_translate'],
-            ['slug' => 'phat-am', 'label' => 'Phát âm', 'icon' => 'fa-microphone', 'desc' => 'Luyện phát âm', 'type' => 'phat_am'],
-            ['slug' => 'click-anh', 'label' => 'Click ảnh', 'icon' => 'fa-bullseye', 'desc' => 'Bấm điểm đúng trên ảnh', 'type' => 'image_hotspot'],
-            ['slug' => 'keo-nhan-anh', 'label' => 'Kéo nhãn ảnh', 'icon' => 'fa-up-down-left-right', 'desc' => 'Kéo nhãn vào vị trí trên ảnh', 'type' => 'image_label_drop'],
+            ['slug' => 'trac-nghiem', 'label' => 'Trắc nghiệm (1 đáp án)', 'group' => 'auto', 'icon' => 'fa-list-ul', 'desc' => 'Chọn 1 đáp án đúng A–D', 'type' => 'choice'],
+            ['slug' => 'nhieu-dap-an', 'label' => 'Trắc nghiệm (Nhiều đáp án)', 'group' => 'auto', 'icon' => 'fa-square-check', 'desc' => 'Chọn nhiều đáp án đúng', 'type' => 'multi_select'],
+            ['slug' => 'nhieu-cho-trong', 'label' => 'Điền chỗ trống', 'group' => 'auto', 'icon' => 'fa-i-cursor', 'desc' => 'Điền từ vào ô trống', 'type' => 'fill_blanks'],
+            ['slug' => 'dich-tu', 'label' => 'Dịch từ', 'group' => 'auto', 'icon' => 'fa-language', 'desc' => 'Dịch từ Việt → Hàn', 'type' => 'word_translate'],
+            ['slug' => 'sap-xep-cau', 'label' => 'Sắp xếp câu', 'group' => 'auto', 'icon' => 'fa-arrow-down-a-z', 'desc' => 'Sắp xếp từ thành câu hoàn chỉnh', 'type' => 'word_order'],
+            ['slug' => 'noi-tu', 'label' => 'Nối từ / Nối ảnh – từ', 'group' => 'auto', 'icon' => 'fa-link', 'desc' => 'Nối cặp từ – từ hoặc ảnh – từ', 'type' => 'word_link'],
+            ['slug' => 'phan-loai', 'label' => 'Phân loại từ', 'group' => 'auto', 'icon' => 'fa-table-columns', 'desc' => 'Kéo thả từ vào đúng nhóm', 'type' => 'category_sort'],
+            ['slug' => 'lat-anh', 'label' => 'Lật thẻ ghép từ – ảnh', 'group' => 'auto', 'icon' => 'fa-images', 'desc' => 'Lật thẻ tìm cặp từ – ảnh', 'type' => 'memory_match'],
+            ['slug' => 'tu-luan', 'label' => 'Tự luận', 'group' => 'teacher', 'icon' => 'fa-pencil', 'desc' => 'Học viên viết câu trả lời / dịch nhiều câu (GV chấm)', 'type' => 'fill'],
+            ['slug' => 'phat-am', 'label' => 'Đọc và ghi âm', 'group' => 'teacher', 'icon' => 'fa-microphone', 'desc' => 'Đọc to và ghi âm (GV chấm)', 'type' => 'phat_am'],
+            ['slug' => 'nghe-dap', 'label' => 'Nghe và trả lời', 'group' => 'teacher', 'icon' => 'fa-headphones', 'desc' => 'Nghe audio và trả lời (GV chấm)', 'type' => 'listening'],
         ];
     }
 

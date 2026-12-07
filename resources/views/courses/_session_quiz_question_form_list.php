@@ -25,7 +25,7 @@
                       if (is_array($decoded) && ! isset($decoded['pairs'])) {
                           if (isset($decoded['options']) && is_array($decoded['options'])) {
                               $options = $decoded['options'];
-                          } elseif (! isset($decoded['memory_pairs']) && ! isset($decoded['word_link_pairs']) && ! isset($decoded['word_order']) && ! isset($decoded['listening']) && ! isset($decoded['category_sort']) && ! isset($decoded['fill_blanks']) && ! isset($decoded['word_select']) && ! isset($decoded['word_translate']) && ! isset($decoded['phat_am']) && ! isset($decoded['image_hotspot']) && ! isset($decoded['image_label_drop'])) {
+                          } elseif (! isset($decoded['memory_pairs']) && ! isset($decoded['word_link_pairs']) && ! isset($decoded['word_order']) && ! isset($decoded['listening']) && ! isset($decoded['category_sort']) && ! isset($decoded['fill_blanks']) && ! isset($decoded['word_translate']) && ! isset($decoded['phat_am'])) {
                               $options = $decoded;
                           }
                       }
@@ -280,43 +280,6 @@
                       ]) ?>
                       <p class="session-fill-blanks-status" data-fill-blanks-status></p>
                     </div>
-                  <?php elseif ($questionType === 'word_select'): ?>
-                    <?php
-                      $wordSelectData = $questionPairModel->decodeWordSelectData($question);
-                      $wordSelectLineGroups = $questionPairModel->parseFillBlanksLineGroups((string) ($wordSelectData['template'] ?? ''));
-                      $wordSelectBank = $wordSelectData['word_bank'] ?? [];
-                    ?>
-                    <div class="session-word-select-board" data-session-word-select-board>
-                      <div class="session-word-select-head">
-                        <p class="session-word-select-hint">Bấm ô trống → chọn từ bên dưới, hoặc dùng menu ▾ trên từng ô.</p>
-                      </div>
-                      <?= view('courses/_session_word_select_student_sentence', [
-                          'wordSelectLineGroups' => $wordSelectLineGroups,
-                          'wordSelectBank'       => $wordSelectBank,
-                          'questionId'           => $questionId,
-                      ]) ?>
-                      <div class="session-word-select-bank-wrap">
-                        <p class="session-word-select-bank-label"><i class="bi bi-collection"></i> Danh sách từ</p>
-                        <div class="session-word-select-bank">
-                          <?php if ($wordSelectBank === []): ?>
-                            <span class="muted">Chưa có từ trong danh sách</span>
-                          <?php else: ?>
-                            <?php foreach ($wordSelectBank as $bankWord): ?>
-                              <button type="button" class="session-word-select-chip" data-word-select-chip data-word="<?= esc((string) $bankWord) ?>">
-                                <?= esc((string) $bankWord) ?>
-                              </button>
-                            <?php endforeach ?>
-                          <?php endif ?>
-                        </div>
-                      </div>
-                      <input
-                        type="hidden"
-                        name="answers[<?= esc((string) $questionId) ?>]"
-                        value="<?= esc($savedRaw, 'attr') ?>"
-                        data-word-select-complete-input
-                      >
-                      <p class="session-word-select-status" data-word-select-status></p>
-                    </div>
                   <?php elseif ($questionType === 'word_translate'): ?>
                     <?php
                       $wordTranslateData = $questionPairModel->decodeWordTranslateData($question);
@@ -395,96 +358,6 @@
                         'answerLabels'           => $answerLabels,
                         'savedRaw'               => $savedRaw,
                     ]) ?>
-                  <?php elseif ($questionType === 'image_hotspot'): ?>
-                    <?php
-                      $imageHotspotData = $questionPairModel->decodeImageHotspotData($question);
-                      $imageHotspotUrl = $questionPairModel->resolveImageHotspotUrl((string) ($imageHotspotData['image'] ?? ''));
-                      $imageHotspotTargetCount = count($imageHotspotData['targets'] ?? []);
-                    ?>
-                    <div
-                      class="session-image-hotspot-board"
-                      data-session-image-hotspot-board
-                      data-target-count="<?= esc((string) $imageHotspotTargetCount) ?>"
-                    >
-                      <div class="session-image-hotspot-head">
-                        <p class="session-image-hotspot-hint">Bấm lên ảnh để chọn <strong><?= esc((string) $imageHotspotTargetCount) ?></strong> điểm.</p>
-                      </div>
-                      <div class="session-image-hotspot-toolbar">
-                        <button type="button" class="session-image-hotspot-reset" data-image-hotspot-reset>
-                          <i class="bi bi-arrow-counterclockwise"></i> Chọn lại
-                        </button>
-                      </div>
-                      <div class="session-image-hotspot-canvas-wrap">
-                        <div class="session-image-hotspot-canvas" data-image-hotspot-canvas>
-                          <img
-                            class="session-image-hotspot-img"
-                            data-image-hotspot-img
-                            src="<?= esc($imageHotspotUrl) ?>"
-                            alt="Ảnh câu hỏi"
-                          >
-                          <div class="session-image-hotspot-overlay" data-image-hotspot-overlay></div>
-                        </div>
-                      </div>
-                      <input
-                        type="hidden"
-                        name="answers[<?= esc((string) $questionId) ?>]"
-                        value="<?= esc($savedRaw, 'attr') ?>"
-                        data-image-hotspot-complete-input
-                      >
-                      <p class="session-image-hotspot-status" data-image-hotspot-status></p>
-                    </div>
-                  <?php elseif ($questionType === 'image_label_drop'): ?>
-                    <?php
-                      $imageLabelDropData = $questionPairModel->decodeImageLabelDropData($question);
-                      $imageLabelDropUrl = $questionPairModel->resolveImageLabelDropUrl((string) ($imageLabelDropData['image'] ?? ''));
-                      $studentLabelDropZones = array_map(static fn (array $zone): array => [
-                          'id'    => (string) ($zone['id'] ?? ''),
-                          'label' => (string) ($zone['label'] ?? ''),
-                          'x'     => (float) ($zone['x'] ?? 0),
-                          'y'     => (float) ($zone['y'] ?? 0),
-                      ], $imageLabelDropData['zones'] ?? []);
-                      $studentLabelDropLabels = array_map(static fn (array $label): array => [
-                          'id'   => (string) ($label['id'] ?? ''),
-                          'text' => (string) ($label['text'] ?? ''),
-                      ], $imageLabelDropData['labels'] ?? []);
-                    ?>
-                    <div
-                      class="session-image-label-drop-board"
-                      data-session-image-label-drop-board
-                      data-zone-radius="<?= esc((string) ($imageLabelDropData['zone_radius'] ?? 10)) ?>"
-                      data-image-label-drop-zones="<?= esc(json_encode($studentLabelDropZones, JSON_UNESCAPED_UNICODE)) ?>"
-                      data-image-label-drop-labels="<?= esc(json_encode($studentLabelDropLabels, JSON_UNESCAPED_UNICODE)) ?>"
-                    >
-                      <div class="session-image-label-drop-head">
-                        <p class="session-image-label-drop-hint">Kéo từng nhãn từ danh sách bên dưới vào đúng vùng trên hình.</p>
-                      </div>
-                      <div class="session-image-label-drop-toolbar">
-                        <button type="button" class="session-image-label-drop-reset" data-image-label-drop-reset>
-                          <i class="bi bi-arrow-counterclockwise"></i> Làm lại
-                        </button>
-                      </div>
-                      <div class="session-image-label-drop-canvas-wrap">
-                        <div class="session-image-label-drop-canvas">
-                          <img
-                            class="session-image-label-drop-img"
-                            src="<?= esc($imageLabelDropUrl) ?>"
-                            alt="Ảnh câu hỏi kéo nhãn"
-                          >
-                          <div class="session-image-label-drop-overlay" data-image-label-drop-overlay></div>
-                        </div>
-                      </div>
-                      <div class="session-image-label-drop-bank-wrap">
-                        <span class="session-image-label-drop-bank-label">Nhãn cần kéo:</span>
-                        <div class="session-image-label-drop-bank" data-image-label-drop-bank></div>
-                      </div>
-                      <input
-                        type="hidden"
-                        name="answers[<?= esc((string) $questionId) ?>]"
-                        value="<?= esc($savedRaw, 'attr') ?>"
-                        data-image-label-drop-complete-input
-                      >
-                      <p class="session-image-label-drop-status" data-image-label-drop-status></p>
-                    </div>
                   <?php elseif ($questionType === 'multi_select'): ?>
                     <?php $multiOptionCount = max(2, count($options)); ?>
                     <div class="session-quiz-options session-quiz-options--multi" data-session-multi-select-group>

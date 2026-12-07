@@ -282,7 +282,7 @@ class ZaloAssessmentApiService
         $essayCount = 0;
 
         foreach ($questions as $question) {
-            if (($question['question_type'] ?? 'choice') === 'essay' || ($question['question_type'] ?? '') === 'fill') {
+            if ($this->scoring->questionNeedsTeacherReview($question)) {
                 ++$essayCount;
             } else {
                 ++$choiceCount;
@@ -426,14 +426,17 @@ class ZaloAssessmentApiService
                 'has_answer' => $answerRow !== [],
             ];
 
+            $isTeacherGraded = $this->scoring->questionNeedsTeacherReview($question);
             if ($questionType === 'essay' || $questionType === 'fill') {
                 $rawAnswer = (string) ($answerRow['answer_text'] ?? $answerRow['selected_answer'] ?? '');
                 $item['student_answer_text'] = HtmlContent::render($rawAnswer);
             } else {
-                $selected = strtolower(trim((string) ($answerRow['selected_answer'] ?? '')));
-                $item['student_answer'] = $selected !== '' ? $selected : null;
-                $item['student_answer_label'] = $answerLabels[$selected] ?? null;
-                $item['is_correct'] = ! empty($answerRow['is_correct']);
+                $selected = trim((string) ($answerRow['selected_answer'] ?? ''));
+                $item['student_answer'] = $selected !== '' ? ($isTeacherGraded ? $selected : strtolower($selected)) : null;
+                $item['student_answer_label'] = ! $isTeacherGraded ? ($answerLabels[strtolower($selected)] ?? null) : null;
+                $item['is_correct'] = $isTeacherGraded && trim((string) ($answerRow['teacher_graded_at'] ?? '')) === ''
+                    ? null
+                    : ! empty($answerRow['is_correct']);
             }
 
             if ($submitted && $answerRow !== []) {
@@ -461,7 +464,7 @@ class ZaloAssessmentApiService
             }
 
             if ($submitted) {
-                if ($questionType !== 'essay' && $questionType !== 'fill') {
+                if (! $isTeacherGraded) {
                     $correct = strtolower(trim((string) ($question['correct_answer'] ?? '')));
                     $item['correct_answer'] = $correct !== '' ? $correct : null;
                     $item['correct_answer_label'] = $answerLabels[$correct] ?? null;

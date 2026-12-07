@@ -334,13 +334,17 @@ class CourseSessionQuizAnswer extends Model
         string $recordingPath = ''
     ): bool {
         $parser = app(QuestionParser::class);
-        $fillIndexes = $parser->compositeFillItemIndexes($question);
+        $reviewIndexes = $parser->compositeReviewItemIndexes($question);
 
-        if ($fillIndexes === []) {
+        if ($reviewIndexes === []) {
+            $reviewIndexes = $parser->compositeFillItemIndexes($question);
+        }
+
+        if ($reviewIndexes === []) {
             return false;
         }
 
-        foreach ($fillIndexes as $index) {
+        foreach ($reviewIndexes as $index) {
             if (! is_array($itemGrades[$index] ?? null) || ! array_key_exists('is_correct', $itemGrades[$index])) {
                 return false;
             }

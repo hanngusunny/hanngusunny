@@ -12,17 +12,14 @@ if (! function_exists('sessionQuizPlainText')) {
     {
         return match ($questionType) {
             'fill'              => 'Tự luận',
-            'memory_match'      => 'Lật ảnh',
+            'memory_match'      => 'Lật thẻ ghép từ – ảnh',
             'word_link'         => 'Nối từ',
             'word_order'        => 'Sắp xếp câu',
-            'listening'         => 'Nghe đáp',
-            'category_sort'     => 'Phân loại',
+            'listening'         => 'Nghe và trả lời',
+            'category_sort'     => 'Phân loại từ',
             'fill_blanks'       => 'Điền chỗ trống',
-            'word_select'       => 'Chọn từ',
             'word_translate'    => 'Dịch từ',
-            'phat_am'           => 'Phát âm',
-            'image_hotspot'     => 'Click ảnh',
-            'image_label_drop'  => 'Kéo nhãn ảnh',
+            'phat_am'           => 'Đọc và ghi âm',
             'multi_select'      => 'Nhiều đáp án',
             default             => '',
         };

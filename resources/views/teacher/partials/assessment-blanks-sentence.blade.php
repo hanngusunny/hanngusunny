@@ -4,10 +4,9 @@
     $studentBlanks = is_array($studentBlanks ?? null) ? $studentBlanks : [];
     $expectedBlanks = is_array($expectedBlanks ?? null) ? $expectedBlanks : [];
     $displayMode = ($displayMode ?? 'student') === 'model' ? 'model' : 'student';
-    $variant = ($variant ?? 'fill_blanks') === 'word_select' ? 'word_select' : 'fill_blanks';
     $showBlankGradeMarks = ! empty($showBlankGradeMarks) && $displayMode === 'student';
     $blankCorrectMap = is_array($blankCorrectMap ?? null) ? $blankCorrectMap : [];
-    $prefix = $variant === 'word_select' ? 'word-select' : 'fill-blanks';
+    $prefix = 'fill-blanks';
 @endphp
 
 <div class="session-{{ $prefix }}-result-sentence{{ $displayMode === 'model' ? ' is-model' : '' }}{{ $showBlankGradeMarks ? ' is-grade' : '' }}">
