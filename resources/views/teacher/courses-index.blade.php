@@ -19,7 +19,7 @@
 @section('title', 'Quản lý khóa học')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=4">
 @endpush
 
 @section('content')
@@ -158,8 +158,8 @@
                                 <a class="sn-tc-cta-white" href="{{ $course['manage_url'] }}">
                                     <span>Xem khoá học</span>
                                     <span class="sn-tc-cta-arrow" aria-hidden="true">
-                                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                            <path d="M3.5 8H12.5M12.5 8L8.8 4.3M12.5 8L8.8 11.7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                            <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM16.03 12.53L13.03 15.53C12.88 15.68 12.69 15.75 12.5 15.75C12.31 15.75 12.12 15.68 11.97 15.53C11.68 15.24 11.68 14.76 11.97 14.47L13.69 12.75H8.5C8.09 12.75 7.75 12.41 7.75 12C7.75 11.59 8.09 11.25 8.5 11.25H13.69L11.97 9.53C11.68 9.24 11.68 8.76 11.97 8.47C12.26 8.18 12.74 8.18 13.03 8.47L16.03 11.47C16.32 11.76 16.32 12.24 16.03 12.53Z" fill="currentColor"/>
                                         </svg>
                                     </span>
                                 </a>
@@ -170,9 +170,12 @@
             @endif
         </div>
     </section>
+
+    {{-- Overlay Dim khi mở gợi ý tìm kiếm khóa học (#602:57585) --}}
+    <div class="sn-tc-search-dim" id="snTcCourseSearchDim" hidden></div>
 </div>
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=2"></script>
+    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=3"></script>
 @endpush

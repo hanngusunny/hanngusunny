@@ -20,6 +20,10 @@
   }
 
   const todayServerKey = root.dataset.today || '';
+  const serverNow = Number(root.dataset.serverNow || 0);
+  const clockOffsetSec = serverNow > 0 ? serverNow - Math.floor(Date.now() / 1000) : 0;
+  const teacherName = root.dataset.teacherName || 'Giáo viên';
+  const teacherInitials = root.dataset.teacherInitials || 'GV';
   const emptyDayText = root.dataset.emptyDay || 'Không có buổi dạy nào trong ngày này.';
   const bodyEl = root.querySelector('.sn-ts-calendar-body');
   const labelEl = root.querySelector('.sn-ts-date-label');
@@ -36,10 +40,10 @@
   const HOUR_HEIGHT = 44;
   const DEFAULT_START_HOUR = 8;
   const DEFAULT_END_HOUR = 23; // 08:00 -> 23:00 (15 hàng giờ: 08:00..22:00 = 660px chuẩn Figma)
+  const MAX_MONTH_EVENTS = 2;
 
   const VI_WEEKDAYS_LONG = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
   const VI_WEEKDAYS_DAY_HEAD = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-  const VI_WEEKDAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   const VI_MONTHS = [
     'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6',
     'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12',
@@ -324,14 +328,138 @@
     return items;
   }
 
+  function getNowSec() {
+    return Math.floor(Date.now() / 1000) + clockOffsetSec;
+  }
+
+  function getServerNowDate() {
+    return new Date(getNowSec() * 1000);
+  }
+
+  function formatCountdownToStart(diffSec) {
+    if (diffSec <= 0) return 'Sắp bắt đầu';
+    if (diffSec >= 86400) {
+      return `Còn ${Math.floor(diffSec / 86400)} ngày`;
+    }
+    if (diffSec >= 3600) {
+      const hours = Math.floor(diffSec / 3600);
+      const mins = Math.floor((diffSec % 3600) / 60);
+      return mins > 0 ? `Còn ${hours} giờ ${mins} phút` : `Còn ${hours} giờ`;
+    }
+    return `Còn ${Math.max(1, Math.ceil(diffSec / 60))} phút`;
+  }
+
+  function resolveRealtimeSessionState(session) {
+    const rawPhase = String(session.phase || 'upcoming');
+    const hasRoom = Boolean(session.room_lobby_url);
+
+    if (rawPhase === 'cancelled') {
+      return {
+        phase: 'cancelled',
+        uiState: 'ended',
+        isDone: true,
+        isLive: false,
+        isOngoing: false,
+        isJoinable: false,
+        startsInMinutes: null,
+        statusText: 'Đã hủy',
+        countdownLabel: 'Đã hủy',
+      };
+    }
+
+    if (rawPhase === 'ended') {
+      return {
+        phase: 'ended',
+        uiState: 'ended',
+        isDone: true,
+        isLive: false,
+        isOngoing: false,
+        isJoinable: false,
+        startsInMinutes: null,
+        statusText: 'Đã kết thúc',
+        countdownLabel: 'Đã kết thúc',
+      };
+    }
+
+    const startTs = Number(session.start_ts || 0);
+    const endTs = Number(session.end_ts || 0);
+    const earlyTs = Number(session.early_ts || 0) || (startTs > 0 ? startTs - 900 : 0);
+
+    if (startTs > 0 && endTs > 0) {
+      const nowSec = getNowSec();
+      if (nowSec > endTs) {
+        return {
+          phase: 'ended',
+          uiState: 'ended',
+          isDone: true,
+          isLive: false,
+          isOngoing: false,
+          isJoinable: false,
+          startsInMinutes: null,
+          statusText: 'Đã kết thúc',
+          countdownLabel: 'Đã kết thúc',
+        };
+      }
+      if (nowSec >= startTs && nowSec <= endTs) {
+        return {
+          phase: 'live',
+          uiState: 'ongoing',
+          isDone: false,
+          isLive: true,
+          isOngoing: true,
+          isJoinable: hasRoom,
+          startsInMinutes: null,
+          statusText: 'Đang diễn ra',
+          countdownLabel: 'Đang diễn ra',
+        };
+      }
+      if (earlyTs > 0 && nowSec >= earlyTs && nowSec < startTs) {
+        const mins = Math.max(1, Math.ceil((startTs - nowSec) / 60));
+        return {
+          phase: 'live',
+          uiState: 'join_available',
+          isDone: false,
+          isLive: true,
+          isOngoing: false,
+          isJoinable: hasRoom,
+          startsInMinutes: mins,
+          statusText: 'Đang diễn ra',
+          countdownLabel: `Còn ${mins} phút`,
+        };
+      }
+      const diffSec = Math.max(0, startTs - nowSec);
+      const isApproaching = diffSec <= 7200;
+      return {
+        phase: 'upcoming',
+        uiState: isApproaching ? 'approaching' : 'scheduled',
+        isDone: false,
+        isLive: false,
+        isOngoing: false,
+        isJoinable: false,
+        startsInMinutes: null,
+        statusText: 'Sắp diễn ra',
+        countdownLabel: formatCountdownToStart(diffSec),
+      };
+    }
+
+    const isLive = rawPhase === 'live';
+    const isOngoing = Boolean(session.is_ongoing);
+    const fallbackUi = String(session.ui_state || (isLive ? (isOngoing ? 'ongoing' : 'join_available') : 'scheduled'));
+    return {
+      phase: rawPhase,
+      uiState: fallbackUi,
+      isDone: false,
+      isLive,
+      isOngoing,
+      isJoinable: Boolean(session.is_joinable) && hasRoom,
+      startsInMinutes: session.starts_in_minutes ?? null,
+      statusText: isLive ? 'Đang diễn ra' : 'Sắp diễn ra',
+      countdownLabel: session.countdown_label || (isLive ? 'Đang diễn ra' : 'Sắp diễn ra'),
+    };
+  }
+
   function eventPhaseMeta(session) {
-    const phase = String(session.phase || 'upcoming');
-    const isDone = phase === 'ended' || phase === 'cancelled';
-    const isLive = phase === 'live';
-    const statusText = isDone
-      ? (phase === 'cancelled' ? 'Đã hủy' : 'Đã kết thúc')
-      : (isLive ? 'Đang diễn ra' : 'Sắp diễn ra');
-    return { isDone, isLive, statusText };
+    return resolveRealtimeSessionState(session);
   }
 
   function buildTimeRangeCompact(session) {
@@ -394,7 +522,7 @@
   }
 
   function buildNowIndicatorHtml(startHour, endHour) {
-    const now = new Date();
+    const now = getServerNowDate();
     const nowMin = now.getHours() * 60 + now.getMinutes();
     if (nowMin < startHour * 60 || nowMin > endHour * 60) {
       return '';
@@ -486,7 +614,7 @@
       const dk = formatDateKey(d);
       const isToday = dk === todayKey;
       html += `<button type="button" class="sn-ts-day-col-head is-clickable" data-jump-date="${dk}" title="Xem chi tiết ngày ${pad(d.getDate())}/${pad(d.getMonth() + 1)}">
-        <span class="sn-ts-day-weekday">${VI_WEEKDAYS_SHORT[d.getDay()]}</span>
+        <span class="sn-ts-day-weekday">${VI_WEEKDAYS_DAY_HEAD[d.getDay()]}</span>
         <span class="sn-ts-day-num${isToday ? ' is-today' : ''}">${d.getDate()}</span>
       </button>`;
     });
@@ -514,7 +642,33 @@
     bodyEl.innerHTML = html;
   }
 
-  /* ---------- Render Month ---------- */
+  function pickMonthCellSessions(daySessions) {
+    if (daySessions.length <= MAX_MONTH_EVENTS) {
+      return { visible: daySessions, hiddenCount: 0 };
+    }
+    // Ưu tiên giữ buổi đang live / sắp diễn ra trong 2 buổi hiển thị (chuẩn Figma #602:69039)
+    const liveList = daySessions.filter((s) => resolveRealtimeSessionState(s).isLive);
+    const upcomingList = daySessions.filter((s) => {
+      const rt = resolveRealtimeSessionState(s);
+      return !rt.isLive && !rt.isDone;
+    });
+    const doneList = daySessions.filter((s) => resolveRealtimeSessionState(s).isDone);
+
+    let prioritized;
+    if (liveList.length > 0 || upcomingList.length > 0) {
+      prioritized = [...liveList, ...upcomingList, ...doneList.slice().reverse()].slice(0, MAX_MONTH_EVENTS);
+    } else {
+      prioritized = daySessions.slice(0, MAX_MONTH_EVENTS);
+    }
+    const selectedIds = new Set(prioritized.map((s) => String(s.id)));
+    const visible = daySessions.filter((s) => selectedIds.has(String(s.id)));
+    return {
+      visible,
+      hiddenCount: Math.max(0, daySessions.length - visible.length),
+    };
+  }
+
+  /* ---------- Render Month (#602:68948) ---------- */
   function renderMonth() {
     const year = cursor.getFullYear();
     const month = cursor.getMonth();
@@ -527,7 +681,7 @@
 
     let html = '<div class="sn-ts-month-grid">';
     for (let i = 1; i <= 7; i += 1) {
-      html += `<div class="sn-ts-month-head">${VI_WEEKDAYS_SHORT[i % 7]}</div>`;
+      html += `<div class="sn-ts-month-head">${VI_WEEKDAYS_DAY_HEAD[i % 7]}</div>`;
     }
 
     for (let cell = 0; cell < totalCells; cell += 1) {
@@ -536,15 +690,23 @@
       const inMonth = date.getMonth() === month;
       const isToday = dk === todayKey;
       const daySessions = sessionsForDate(dk);
+      const { visible, hiddenCount } = pickMonthCellSessions(daySessions);
 
       const cellClasses = ['sn-ts-month-cell'];
       if (!inMonth) cellClasses.push('is-other');
       if (isToday) cellClasses.push('is-today');
 
+      const moreBadgeHtml = hiddenCount > 0
+        ? `<button type="button" class="sn-ts-month-more-btn" data-jump-date="${dk}" title="Xem tất cả ${daySessions.length} buổi ngày ${pad(date.getDate())}/${pad(date.getMonth() + 1)}">+${hiddenCount} buổi</button>`
+        : '';
+
       html += `<div class="${cellClasses.join(' ')}" data-date="${dk}">`;
-      html += `<button type="button" class="sn-ts-month-day-btn" data-jump-date="${dk}" title="Xem lịch ngày ${pad(date.getDate())}/${pad(date.getMonth() + 1)}">${date.getDate()}</button>`;
+      html += `<div class="sn-ts-month-cell-head">
+        <button type="button" class="sn-ts-month-day-btn" data-jump-date="${dk}" title="Xem lịch ngày ${pad(date.getDate())}/${pad(date.getMonth() + 1)}">${date.getDate()}</button>
+        ${moreBadgeHtml}
+      </div>`;
       html += '<div class="sn-ts-month-events">';
-      daySessions.forEach((s) => {
+      visible.forEach((s) => {
         const { isDone, isLive } = eventPhaseMeta(s);
         const color = escapeHtml(s.course_color || s.color || 'orange');
         const classes = [
@@ -555,18 +717,20 @@
           String(s.id) === String(activePopoverSessionId) ? 'is-active' : '',
         ].filter(Boolean).join(' ');
 
-        const shortTitle = escapeHtml(s.short_title || s.title || 'Buổi học');
+        const shortTitle = String(s.short_title || s.title || 'Buổi học');
+        const courseTitle = String(s.course_title || '');
+        const compactHeading = courseTitle ? `${shortTitle} · ${courseTitle}` : shortTitle;
         const liveBadge = isLive ? '<span class="sn-ts-live-tag">LIVE</span>' : '';
         const timeRange = escapeHtml(buildTimeRangeCompact(s));
 
-        html += `<button type="button" class="${classes}" data-session-id="${escapeHtml(s.id)}" aria-haspopup="dialog">
+        html += `<button type="button" class="${classes}" data-session-id="${escapeHtml(s.id)}" title="${escapeHtml(compactHeading)}" aria-haspopup="dialog">
           <span class="sn-ts-event-bar" aria-hidden="true"></span>
           <span class="sn-ts-event-body">
-            <span class="sn-ts-event-row1">
-              <span class="sn-ts-event-title">${shortTitle}</span>
+            <span class="sn-ts-month-event-title">${escapeHtml(compactHeading)}</span>
+            <span class="sn-ts-month-event-row2">
+              <span class="sn-ts-event-time">${timeRange}</span>
               ${liveBadge}
             </span>
-            <span class="sn-ts-event-time">${timeRange}</span>
           </span>
         </button>`;
       });
@@ -577,8 +741,9 @@
     bodyEl.innerHTML = html;
   }
 
-  /* ---------- Popover chi tiết buổi dạy (#602:68840 / #549:2897) ---------- */
+  /* ---------- Popover chi tiết buổi dạy (#602:68840 / #549:2897 / #556:2599 / #556:2663) ---------- */
   function buildPopoverHtml(session) {
+    const rt = resolveRealtimeSessionState(session);
     const color = escapeHtml(session.course_color || session.color || 'orange');
     const courseParts = [session.course_title, session.level_title].filter(Boolean);
     const coursePillLabel = escapeHtml(courseParts.join(' · ') || 'Khóa học');
@@ -595,49 +760,84 @@
     const memberCount = Number(session.member_count || 0);
     const memberLine = `${memberCount} học viên`;
 
-    const phase = String(session.phase || 'upcoming');
-    let statusClass = 'sn-ts-pop-status--upcoming';
-    let statusLabel = session.countdown_label || 'Sắp diễn ra';
-    let statusIcon = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="2"/>
-      <path d="M12 9V13L14.5 14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M5 3L2 6M22 6L19 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    const alarmIcon = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 9V13L14.5 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M5 3.5L2.5 6M21.5 6L19 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
     </svg>`;
+    const tickCircleIcon = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M8.5 12.2L10.8 14.5L15.6 9.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+    const liveWaveIcon = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="2.2" fill="currentColor"/>
+      <path d="M8.46 15.54a5 5 0 0 1 0-7.08M15.54 8.46a5 5 0 0 1 0 7.08M5.64 18.36a9 9 0 0 1 0-12.72M18.36 5.64a9 9 0 0 1 0 12.72" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`;
+    const arrowRightCircleIcon = `<svg class="sn-td-cta-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM16.03 12.53L13.03 15.53C12.88 15.68 12.69 15.75 12.5 15.75C12.31 15.75 12.12 15.68 11.97 15.53C11.68 15.24 11.68 14.76 11.97 14.47L13.69 12.75H8.5C8.09 12.75 7.75 12.41 7.75 12C7.75 11.59 8.09 11.25 8.5 11.25H13.69L11.97 9.53C11.68 9.24 11.68 8.76 11.97 8.47C12.26 8.18 12.74 8.18 13.03 8.47L16.03 11.47C16.32 11.76 16.32 12.24 16.03 12.53Z" fill="currentColor"/>
+    </svg>`;
+    const spinnerIcon = `<svg class="sn-td-cta-spinner" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 3V6M12 18V21M4.93 4.93L7.05 7.05M16.95 16.95L19.07 19.07M3 12H6M18 12H21M4.93 19.07L7.05 16.95M16.95 7.05L19.07 4.93" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>`;
+
+    let statusClass = 'sn-ts-pop-status--upcoming';
+    let statusLabel = rt.countdownLabel || 'Sắp diễn ra';
+    let statusIcon = alarmIcon;
     let footText = 'Lớp học mở trước giờ học 15 phút';
 
-    if (phase === 'ended' || phase === 'cancelled') {
+    if (rt.uiState === 'ended') {
       statusClass = 'sn-ts-pop-status--done';
-      statusLabel = phase === 'cancelled' ? 'Đã hủy' : 'Đã học';
-      statusIcon = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M12 2C6.49 2 2 6.49 2 12C2 17.51 6.49 22 12 22C17.51 22 22 17.51 22 12C22 6.49 17.51 2 12 2ZM16.78 9.7L11.11 15.37C10.97 15.51 10.78 15.59 10.58 15.59C10.38 15.59 10.19 15.51 10.05 15.37L7.22 12.54C6.93 12.25 6.93 11.77 7.22 11.48C7.51 11.19 7.99 11.19 8.28 11.48L10.58 13.78L15.72 8.64C16.01 8.35 16.49 8.35 16.78 8.64C17.07 8.93 17.07 9.4 16.78 9.7Z" fill="currentColor"/>
-      </svg>`;
-      footText = session.end_time
-        ? `Buổi học đã kết thúc lúc ${session.end_time}`
-        : 'Buổi học đã kết thúc';
-    } else if (phase === 'live') {
-      if (session.is_ongoing) {
-        statusClass = 'sn-ts-pop-status--live';
-        statusLabel = 'Đang diễn ra';
-        statusIcon = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="3" fill="currentColor"/>
-          <path d="M8.46 15.54a5 5 0 0 1 0-7.08M15.54 8.46a5 5 0 0 1 0 7.08M5.64 18.36a9 9 0 0 1 0-12.72M18.36 5.64a9 9 0 0 1 0 12.72" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-        </svg>`;
-        footText = 'Buổi học đang diễn ra';
-      } else {
-        statusClass = 'sn-ts-pop-status--ready';
-        statusLabel = session.starts_in_minutes
-          ? `Còn ${session.starts_in_minutes} phút`
-          : 'Sắp bắt đầu';
-        footText = session.start_time
-          ? `Lớp học đã mở · Bắt đầu lúc ${session.start_time}`
-          : 'Lớp học đã mở';
-      }
+      statusLabel = rt.phase === 'cancelled' ? 'Đã hủy' : 'Đã kết thúc';
+      statusIcon = tickCircleIcon;
+      footText = rt.phase === 'cancelled'
+        ? 'Buổi học đã bị hủy'
+        : (session.end_time ? `Buổi học đã kết thúc lúc ${session.end_time}` : 'Buổi học đã kết thúc');
+    } else if (rt.uiState === 'ongoing') {
+      statusClass = 'sn-ts-pop-status--live';
+      statusLabel = 'Đang diễn ra';
+      statusIcon = liveWaveIcon;
+      footText = 'Buổi học đang diễn ra';
+    } else if (rt.uiState === 'join_available') {
+      statusClass = 'sn-ts-pop-status--ready';
+      statusLabel = rt.countdownLabel || 'Sắp bắt đầu';
+      statusIcon = tickCircleIcon;
+      footText = session.start_time
+        ? `Lớp học đã mở · Bắt đầu lúc ${session.start_time}`
+        : 'Lớp học đã mở';
+    } else if (rt.uiState === 'approaching') {
+      statusClass = 'sn-ts-pop-status--approaching';
+      statusLabel = rt.countdownLabel || 'Sắp diễn ra';
+      statusIcon = alarmIcon;
+      footText = 'Lớp học mở trước giờ học 15 phút';
     }
 
+    const modalSubtitle = [
+      session.course_title,
+      session.short_title,
+      session.time_label ? `(${session.time_label})` : '',
+    ].filter(Boolean).join(' · ');
+
     let ctaHtml = '';
-    if (session.is_joinable && session.room_lobby_url) {
+    if (rt.uiState === 'ended') {
+      // Chuẩn Figma #602:68769 & #556:2663: buổi đã kết thúc không có CTA
+      ctaHtml = '';
+    } else if (rt.isJoinable && session.room_lobby_url) {
       ctaHtml = `<div class="sn-ts-pop-actions">
-        <a class="sn-ts-pop-cta sn-ts-pop-cta--primary" href="${escapeHtml(session.room_lobby_url)}">Vào lớp</a>
+        <button
+          type="button"
+          class="sn-ts-pop-cta sn-ts-pop-cta--primary"
+          data-open-join-modal
+          data-room-url="${escapeHtml(session.room_lobby_url)}"
+          data-room-id="${escapeHtml(session.room_id || 0)}"
+          data-modal-subtitle="${escapeHtml(modalSubtitle)}"
+          data-teacher-name="${escapeHtml(teacherName)}"
+          data-teacher-initials="${escapeHtml(teacherInitials)}"
+          data-default-label="Vào lớp"
+        >
+          <span class="sn-td-cta-label">Vào lớp</span>
+          ${arrowRightCircleIcon}
+          ${spinnerIcon}
+        </button>
         ${session.url ? `<a class="sn-ts-pop-cta sn-ts-pop-cta--tertiary" href="${escapeHtml(session.url)}">Xem chi tiết</a>` : ''}
       </div>`;
     } else if (session.url) {
@@ -812,6 +1012,11 @@
   popoverEl?.addEventListener('click', (event) => {
     if (event.target.closest('[data-pop-close]')) {
       closePopover();
+      return;
+    }
+    if (event.target.closest('[data-open-join-modal]')) {
+      // Đóng popover ngay sau khi teacher-overview.js đọc data-* để mở Modal Kiểm tra thiết bị
+      window.setTimeout(closePopover, 0);
     }
   });
 
@@ -857,7 +1062,33 @@
     }
   }
 
+  function tickRealtime() {
+    const joinModal = document.getElementById('snTdJoinDeviceModal');
+    if (joinModal && !joinModal.hidden) {
+      return;
+    }
+    render();
+    if (popoverEl && !popoverEl.hidden && activePopoverSessionId) {
+      const session = sessionsById.get(String(activePopoverSessionId));
+      const nextAnchor = bodyEl?.querySelector(`[data-session-id="${CSS.escape(String(activePopoverSessionId))}"]`);
+      if (session) {
+        popoverEl.innerHTML = buildPopoverHtml(session);
+        if (nextAnchor) {
+          activeAnchorEl = nextAnchor;
+          activeAnchorEl.classList.add('is-active');
+          positionPopover(activeAnchorEl);
+        }
+      }
+    }
+  }
+
   syncViewButtons();
   syncCourseChips();
   render();
+  window.setInterval(tickRealtime, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      tickRealtime();
+    }
+  });
 })();

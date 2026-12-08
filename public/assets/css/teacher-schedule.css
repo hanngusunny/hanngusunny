@@ -67,23 +67,23 @@ body.os-body .os-main .sn-ts-toolbar {
 body.os-body .os-main .sn-ts-views {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 4px;
+    gap: 8px;
+    padding: 8px;
     border-radius: 999px;
     background: #F4F5F7;
     flex-shrink: 0;
 }
 
 body.os-body .os-main .sn-ts-view-btn {
-    height: 36px;
-    padding: 0 18px;
+    height: 48px;
+    padding: 12px 20px;
     border: 0;
     border-radius: 999px;
     background: transparent;
     color: #313B47;
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 700;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
     transition: background-color 0.15s ease, color 0.15s ease;
@@ -371,6 +371,10 @@ body.os-body .os-main .sn-ts-day-weekday {
     color: #6B7785;
 }
 
+body.os-body .os-main .sn-ts-timeline--week .sn-ts-day-weekday {
+    font-weight: 500;
+}
+
 body.os-body .os-main .sn-ts-day-num {
     width: 28px;
     height: 28px;
@@ -653,13 +657,17 @@ body.os-body .os-main .sn-ts-month-grid {
 }
 
 body.os-body .os-main .sn-ts-month-head {
-    padding: 12px 8px;
+    height: 36px;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     text-align: center;
-    background: #F8FAFC;
+    background: #FFFFFF;
     border-right: 1px solid #EEF0F3;
     border-bottom: 1px solid #EEF0F3;
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 13px;
+    line-height: 18px;
     font-weight: 700;
     color: #6B7785;
 }
@@ -669,14 +677,14 @@ body.os-body .os-main .sn-ts-month-head:nth-child(7n) {
 }
 
 body.os-body .os-main .sn-ts-month-cell {
-    min-height: 116px;
-    padding: 6px;
+    min-height: 124px;
+    padding: 8px 6px;
     background: #FFFFFF;
     border-right: 1px solid #EEF0F3;
     border-bottom: 1px solid #EEF0F3;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 5px;
     min-width: 0;
 }
 
@@ -685,19 +693,26 @@ body.os-body .os-main .sn-ts-month-cell:nth-child(7n) {
 }
 
 body.os-body .os-main .sn-ts-month-cell.is-other {
-    background: #FAFBFD;
+    background: #FAFBFC;
 }
 
 body.os-body .os-main .sn-ts-month-cell.is-today {
-    background: #FFF7F0;
+    background: #FFFFFF;
+}
+
+body.os-body .os-main .sn-ts-month-cell-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-height: 24px;
 }
 
 body.os-body .os-main .sn-ts-month-day-btn {
-    align-self: flex-start;
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     border: 0;
-    border-radius: 14px;
+    border-radius: 12px;
     background: transparent;
     color: #313B47;
     font-size: 13px;
@@ -707,11 +722,32 @@ body.os-body .os-main .sn-ts-month-day-btn {
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    flex-shrink: 0;
     transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 body.os-body .os-main .sn-ts-month-day-btn:hover {
     background: #EEF2F7;
+}
+
+body.os-body .os-main .sn-ts-month-more-btn {
+    border: 0;
+    border-radius: 8px;
+    padding: 2px 8px;
+    background: #F4F5F7;
+    color: #0364C6;
+    font-size: 11px;
+    line-height: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+body.os-body .os-main .sn-ts-month-more-btn:hover {
+    background: #E8F4FF;
+    color: #0364C6;
 }
 
 body.os-body .os-main .sn-ts-month-cell.is-other .sn-ts-month-day-btn {
@@ -730,7 +766,7 @@ body.os-body .os-main .sn-ts-month-events {
     min-width: 0;
 }
 
-/* Sự kiện Compact trong chế độ Tháng (#549:2538) */
+/* Sự kiện Compact trong chế độ Tháng (#549:2538 & #602:69046) */
 body.os-body .os-main .sn-ts-month-event {
     position: relative;
     width: 100%;
@@ -752,6 +788,22 @@ body.os-body .os-main .sn-ts-month-event:hover {
 body.os-body .os-main .sn-ts-month-event .sn-ts-event-body {
     padding: 5px 8px;
     gap: 1px;
+}
+
+body.os-body .os-main .sn-ts-month-event-title {
+    font-size: 11px;
+    line-height: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+body.os-body .os-main .sn-ts-month-event-row2 {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
 }
 
 /* ---------- Popover chi tiết buổi dạy (#602:68840 / #549:2897) ---------- */
@@ -885,7 +937,7 @@ body.os-body .os-main .sn-ts-pop-meta-row svg {
     color: #6B7785;
 }
 
-/* Status chip trong Popover (#556:14894 / #556:2599) */
+/* Status chip trong Popover — 5 trạng thái chuẩn Figma (#556:2599) */
 body.os-body .os-main .sn-ts-pop-status-row {
     display: flex;
     align-items: center;
@@ -894,8 +946,8 @@ body.os-body .os-main .sn-ts-pop-status-row {
 body.os-body .os-main .sn-ts-pop-status {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
+    gap: 4px;
+    padding: 4px 12px 4px 8px;
     border-radius: 9999px;
     font-size: 14px;
     line-height: 21px;
@@ -903,35 +955,39 @@ body.os-body .os-main .sn-ts-pop-status {
 }
 
 body.os-body .os-main .sn-ts-pop-status svg {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     flex-shrink: 0;
 }
 
 body.os-body .os-main .sn-ts-pop-status--done {
-    background: #E8FBF2;
-    color: #10B266;
+    background: #F4F5F7;
+    border: 2px solid #98A2B3;
+    color: #6B7785;
 }
 
 body.os-body .os-main .sn-ts-pop-status--live {
-    background: #FCE9E9;
+    background: #FFFFFF;
     border: 2px solid #E01F1F;
     color: #E01F1F;
-    padding: 4px 12px 4px 8px;
 }
 
 body.os-body .os-main .sn-ts-pop-status--ready {
-    background: #E8FBF2;
+    background: #E6F6EC;
     border: 2px solid #10B266;
-    color: #10B266;
-    padding: 4px 12px 4px 8px;
+    color: #0D8A4F;
+}
+
+body.os-body .os-main .sn-ts-pop-status--approaching {
+    background: #FFF1E5;
+    border: 2px solid #FF7614;
+    color: #A84A00;
 }
 
 body.os-body .os-main .sn-ts-pop-status--upcoming {
     background: #FFFAF0;
     border: 2px solid #FCB102;
     color: #B26A00;
-    padding: 4px 12px 4px 8px;
 }
 
 /* CTA button trong Popover (#556:2663) */
@@ -957,6 +1013,30 @@ body.os-body .os-main .sn-ts-pop-cta {
     white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.15s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+body.os-body .os-main .sn-ts-pop-cta .sn-td-cta-spinner {
+    display: none;
+    animation: snTsSpin 0.9s linear infinite;
+}
+
+body.os-body .os-main .sn-ts-pop-cta.is-loading {
+    background: #FFD2B1;
+    box-shadow: 0px 4px 0px 0px #FFC3A5;
+    cursor: wait;
+}
+
+body.os-body .os-main .sn-ts-pop-cta.is-loading .sn-td-cta-arrow {
+    display: none;
+}
+
+body.os-body .os-main .sn-ts-pop-cta.is-loading .sn-td-cta-spinner {
+    display: inline-block;
+}
+
+@keyframes snTsSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
 }
 
 body.os-body .os-main .sn-ts-pop-cta--primary {
@@ -1022,11 +1102,16 @@ body.os-body .os-main .sn-ts-pop-foot {
 @media (max-width: 640px) {
     body.os-body .os-main .sn-ts-views {
         width: 100%;
+        padding: 4px;
+        gap: 4px;
     }
 
     body.os-body .os-main .sn-ts-view-btn {
         flex: 1;
-        padding: 0 12px;
+        height: 40px;
+        padding: 8px 12px;
+        font-size: 15px;
+        line-height: 20px;
     }
 
     body.os-body .os-main .sn-ts-nav {

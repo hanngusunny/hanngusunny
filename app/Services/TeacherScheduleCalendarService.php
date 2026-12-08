@@ -78,6 +78,7 @@ class TeacherScheduleCalendarService
         $coursesPayload = [];
         $sessionOrdinals = [];
         $timedSessions = [];
+        $today = date('Y-m-d');
 
         foreach ($courses->values() as $courseIdx => $course) {
             $courseId = (int) $course->id;
@@ -87,22 +88,20 @@ class TeacherScheduleCalendarService
             /** @var Collection<int, CourseSession> $courseSessions */
             $courseSessions = $sessionsByCourse->get($courseId, collect());
             $courseLevelTitle = '';
-            $hasLiveSession = false;
+            $needsRoomReady = false;
 
             foreach ($courseSessions->values() as $idx => $session) {
                 $ordinal = $idx + 1;
                 $sessionOrdinals[(int) $session->id] = $ordinal;
+                $phase = $session->livePhase();
 
-                if ($courseLevelTitle === '') {
-                    $phase = $session->livePhase();
-                    if ($phase === 'live' || $phase === 'upcoming') {
-                        $courseLevelTitle = trim((string) ($session->programSession?->level?->title ?? ''));
-                    }
+                if ($courseLevelTitle === '' && ($phase === 'live' || $phase === 'upcoming')) {
+                    $courseLevelTitle = trim((string) ($session->programSession?->level?->title ?? ''));
                 }
 
                 if ($session->isTimed()) {
-                    if ($session->livePhase() === 'live') {
-                        $hasLiveSession = true;
+                    if ($phase === 'live' || ($phase === 'upcoming' && $session->dateForInput() === $today)) {
+                        $needsRoomReady = true;
                     }
                     $timedSessions[] = $session;
                 }
@@ -113,8 +112,9 @@ class TeacherScheduleCalendarService
             }
 
             $roomLobbyUrl = null;
+            $roomId = 0;
             $room = $course->room;
-            if ($room === null && $hasLiveSession) {
+            if ($room === null && $needsRoomReady) {
                 try {
                     $room = $this->rooms->ensure($course);
                     if ($room !== null) {
@@ -125,7 +125,8 @@ class TeacherScheduleCalendarService
                 }
             }
             if ($room !== null) {
-                $roomLobbyUrl = $this->classroom->lobbyUrl((int) $room->id);
+                $roomId = (int) $room->id;
+                $roomLobbyUrl = $this->classroom->lobbyUrl($roomId);
             }
 
             $meta = [
@@ -134,6 +135,7 @@ class TeacherScheduleCalendarService
                 'level_title' => $courseLevelTitle,
                 'member_count' => $memberCount,
                 'color' => $color,
+                'room_id' => $roomId,
                 'room_lobby_url' => $roomLobbyUrl,
             ];
 
@@ -163,7 +165,6 @@ class TeacherScheduleCalendarService
         });
 
         $sessions = [];
-        $today = date('Y-m-d');
         $currentMonth = date('Y-m');
         $stats = [
             'today' => 0,
@@ -183,6 +184,7 @@ class TeacherScheduleCalendarService
                 'level_title' => '',
                 'member_count' => 0,
                 'color' => 'orange',
+                'room_id' => 0,
                 'room_lobby_url' => null,
             ];
             $ordinal = $sessionOrdinals[(int) $session->id] ?? 1;
@@ -238,6 +240,7 @@ class TeacherScheduleCalendarService
 
         return [
             'ready' => true,
+            'server_now' => $now,
             'courses' => $coursesPayload,
             'sessions' => $sessions,
             'stats' => $stats,
@@ -286,15 +289,31 @@ class TeacherScheduleCalendarService
             $levelTitle = (string) ($courseMeta['level_title'] ?? '');
         }
 
-        $isOngoing = $phase === 'live' && $now >= $window['start'] && $now <= $window['end'];
+        $startTs = $window['start'] < PHP_INT_MAX ? (int) $window['start'] : 0;
+        $endTs = $window['end'] < PHP_INT_MAX ? (int) $window['end'] : 0;
+        $earlyTs = $window['early'] < PHP_INT_MAX ? (int) $window['early'] : 0;
+
+        $isOngoing = $phase === 'live' && $startTs > 0 && $now >= $startTs && $now <= $endTs;
         $startsInMinutes = null;
-        if ($phase === 'live' && $now < $window['start']) {
-            $startsInMinutes = max(1, (int) ceil(($window['start'] - $now) / 60));
+        if ($phase === 'live' && $startTs > 0 && $now < $startTs) {
+            $startsInMinutes = max(1, (int) ceil(($startTs - $now) / 60));
         }
 
+        if ($phase === 'ended' || $phase === 'cancelled') {
+            $uiState = 'ended';
+        } elseif ($phase === 'live') {
+            $uiState = $isOngoing ? 'ongoing' : 'join_available';
+        } elseif ($startTs > 0 && ($startTs - $now) <= 7200) {
+            $uiState = 'approaching';
+        } else {
+            $uiState = 'scheduled';
+        }
+
+        $countdownLabel = $this->formatCountdownToStart($phase, $uiState, $startTs, $now, (string) ($display['countdownLabel'] ?? ''));
+
         $durationLabel = (string) ($display['durationLabel'] ?? '');
-        if ($durationLabel === '' && $window['start'] < PHP_INT_MAX && $window['end'] > $window['start']) {
-            $minsTotal = (int) round(($window['end'] - $window['start']) / 60);
+        if ($durationLabel === '' && $startTs > 0 && $endTs > $startTs) {
+            $minsTotal = (int) round(($endTs - $startTs) / 60);
             $hours = intdiv($minsTotal, 60);
             $mins = $minsTotal % 60;
             $durationLabel = $minsTotal >= 60
@@ -302,8 +321,9 @@ class TeacherScheduleCalendarService
                 : "{$minsTotal} phút";
         }
 
-        $effectiveEndTime = $endTime !== '' ? $endTime : date('H:i', (int) $window['end']);
+        $effectiveEndTime = $endTime !== '' ? $endTime : ($endTs > 0 ? date('H:i', $endTs) : '');
         $color = (string) ($courseMeta['color'] ?? 'orange');
+        $roomId = (int) ($courseMeta['room_id'] ?? 0);
         $roomLobbyUrl = $courseMeta['room_lobby_url'] ?? null;
         $isJoinable = $session->isJoinable() && is_string($roomLobbyUrl) && $roomLobbyUrl !== '';
 
@@ -321,16 +341,21 @@ class TeacherScheduleCalendarService
             'date' => $date,
             'start_time' => $startTime,
             'end_time' => $effectiveEndTime,
+            'start_ts' => $startTs,
+            'end_ts' => $endTs,
+            'early_ts' => $earlyTs,
             'time_label' => $effectiveEndTime !== '' ? $startTime.' – '.$effectiveEndTime : $startTime,
             'duration_label' => $durationLabel,
-            'countdown_label' => (string) ($display['countdownLabel'] ?? ''),
+            'countdown_label' => $countdownLabel,
             'start_at' => $date.'T'.($startTime !== '' ? $startTime : '00:00'),
             'phase' => $phase,
+            'ui_state' => $uiState,
             'phase_label' => $phaseLabels[$phase] ?? $phase,
             'is_ongoing' => $isOngoing,
             'starts_in_minutes' => $startsInMinutes,
             'is_joinable' => $isJoinable,
             'is_viewable' => true,
+            'room_id' => $roomId,
             'room_lobby_url' => $roomLobbyUrl,
             'course_title' => (string) ($courseMeta['title'] ?? ''),
             'level_title' => $levelTitle,
@@ -382,10 +407,48 @@ class TeacherScheduleCalendarService
      *   reminders: list<array<string, mixed>>
      * }
      */
+    private function formatCountdownToStart(
+        string $phase,
+        string $uiState,
+        int $startTs,
+        int $now,
+        string $fallback
+    ): string {
+        if ($phase === 'cancelled') {
+            return 'Đã hủy';
+        }
+        if ($uiState === 'ended') {
+            return 'Đã kết thúc';
+        }
+        if ($uiState === 'ongoing') {
+            return 'Đang diễn ra';
+        }
+        if ($startTs <= 0) {
+            return $fallback !== '' ? $fallback : 'Sắp diễn ra';
+        }
+
+        $diff = max(0, $startTs - $now);
+        if ($diff === 0) {
+            return 'Sắp bắt đầu';
+        }
+        if ($diff >= 86400) {
+            return 'Còn '.intdiv($diff, 86400).' ngày';
+        }
+        if ($diff >= 3600) {
+            $hours = intdiv($diff, 3600);
+            $mins = intdiv($diff % 3600, 60);
+
+            return $mins > 0 ? "Còn {$hours} giờ {$mins} phút" : "Còn {$hours} giờ";
+        }
+
+        return 'Còn '.max(1, (int) ceil($diff / 60)).' phút';
+    }
+
     private function emptyPayload(bool $ready): array
     {
         return [
             'ready' => $ready,
+            'server_now' => time(),
             'courses' => [],
             'sessions' => [],
             'stats' => ['today' => 0, 'live' => 0, 'month' => 0],

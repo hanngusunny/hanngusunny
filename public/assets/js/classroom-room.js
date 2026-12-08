@@ -50,6 +50,31 @@
   const breakoutManualStudentCount = document.getElementById("breakoutManualStudentCount");
   const breakoutCapacityField = document.getElementById("breakoutCapacityField");
   const breakoutAssignModeInputs = document.querySelectorAll('input[name="breakoutAssignMode"]');
+  const topbarBackEndBtn = document.getElementById("topbarBackEndBtn");
+  const meetingRecTimer = document.getElementById("meetingRecTimer");
+  const meetingShareBadge = document.getElementById("meetingShareBadge");
+  const ctrlMicBtn = document.getElementById("ctrlMicBtn");
+  const ctrlCamBtn = document.getElementById("ctrlCamBtn");
+  const ctrlShareBtn = document.getElementById("ctrlShareBtn");
+  const ctrlChatBtn = document.getElementById("ctrlChatBtn");
+  const ctrlMuteAllBtn = document.getElementById("ctrlMuteAllBtn");
+  const ctrlRaiseHandBtn = document.getElementById("ctrlRaiseHandBtn");
+  const ctrlTileBtn = document.getElementById("ctrlTileBtn");
+  const ctrlSettingsBtn = document.getElementById("ctrlSettingsBtn");
+  const ctrlEndClassBtn = document.getElementById("ctrlEndClassBtn");
+  const ctrlLeaveRoomBtn = document.getElementById("ctrlLeaveRoomBtn");
+  const joinedFractionLabel = document.getElementById("joinedFractionLabel");
+  const sidebarMuteAllBtn = document.getElementById("sidebarMuteAllBtn");
+  const raisedHandsSection = document.getElementById("raisedHandsSection");
+  const absentSection = document.getElementById("absentSection");
+  const absentCountLabel = document.getElementById("absentCountLabel");
+  const absentStudentList = document.getElementById("absentStudentList");
+  const endClassModalOverlay = document.getElementById("endClassModalOverlay");
+  const endClassModalBackdrop = document.getElementById("endClassModalBackdrop");
+  const cancelEndClassBtn = document.getElementById("cancelEndClassBtn");
+  const endClassForm = document.getElementById("endClassForm");
+  const confirmEndClassBtn = document.getElementById("confirmEndClassBtn");
+  const videoWrap = document.querySelector(".meeting-video-wrap");
 
   let jitsiApi = null;
   let jitsiDomain = cfg.jitsiDomain || "8x8.vc";
@@ -61,16 +86,51 @@
   let participantsTimer = null;
   let breakDurationTimer = null;
   let breakToastTimer = null;
+  let recTimer = null;
   let studentBreakOutAt = null;
   let lastBreakouts = [];
   let lastBreakoutSession = null;
   let lastParticipants = [];
+  let lastEnrolledCount = Math.max(0, Number(cfg.enrolledCount || 0));
+  let lastAbsentStudents = [];
   let manualBreakoutAssignments = {};
   let currentJitsiBreakoutIndex = 0;
   let switchingJitsi = false;
   let ignoreJitsiClose = false;
   let jitsiRemountAttempts = 0;
   let lastAudioMuted = null;
+  let lastVideoMuted = null;
+  let chatOpen = false;
+  let tileViewEnabled = false;
+  let localHandRaised = false;
+  let localJitsiParticipantId = "";
+  let welcomeToastShown = false;
+  let settingsPopoverEl = null;
+  const raisedHandsMap = new Map();
+  let prejoinDevicesApplied = false;
+  const prejoinPrefs = (() => {
+    const key = "sunny_classroom_prejoin_prefs";
+    try {
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return null;
+      sessionStorage.removeItem(key);
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return null;
+      const roomMatches = !parsed.roomId || Number(parsed.roomId) === Number(cfg.roomId || 0);
+      const fresh = !parsed.ts || (Date.now() - Number(parsed.ts) <= 120000);
+      if (!roomMatches || !fresh) return null;
+      return {
+        micOn: Boolean(parsed.micOn),
+        camOn: Boolean(parsed.camOn),
+        cameraId: String(parsed.cameraId || ""),
+        cameraLabel: String(parsed.cameraLabel || ""),
+        micId: String(parsed.micId || ""),
+        micLabel: String(parsed.micLabel || ""),
+      };
+    } catch (e) {
+      return null;
+    }
+  })();
   let teacherWasPresent = false;
   let teacherAbsentStreak = 0;
   let redirectingAfterTeacherLeft = false;
@@ -119,23 +179,27 @@
   };
 
   const buildToolbarButtons = () => {
-    const buttons = ["microphone", "camera", "closedcaptions"];
+    return [];
+  };
 
-    if (!isIOSLike()) {
-      buttons.push("desktop");
+  const escapeHtml = (value) =>
+    String(value || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const getInitials = (name) => {
+    const cleaned = String(name || "").trim().replace(/\s+/g, " ");
+    if (!cleaned) return "HV";
+    const parts = cleaned.split(" ");
+    if (parts.length === 1) {
+      return cleaned.slice(0, 2).toUpperCase();
     }
-
-    buttons.push(
-      "fodeviceselection",
-      "hangup",
-      "chat",
-      "raisehand",
-      "tileview",
-      "settings",
-      "overflowmenu"
-    );
-
-    return buttons;
+    const first = parts[0].charAt(0) || "";
+    const last = parts[parts.length - 1].charAt(0) || "";
+    return (first + last).toUpperCase() || "HV";
   };
 
   const copyTextToClipboard = async (text) => {
@@ -198,13 +262,335 @@
 
   const showBreakToast = (message, type = "info") => {
     if (!breakToast || !message) return;
-    breakToast.textContent = message;
+    const iconSvg =
+      type === "error"
+        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#DC2626"/><path d="M12 7.5V13M12 16.5H12.01" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/></svg>'
+        : type === "success"
+          ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#16A34A"/><path d="M8.5 12.4L10.9 14.8L15.8 9.8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+          : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#0D99FF"/><path d="M12 11V16M12 8H12.01" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/></svg>';
+
+    breakToast.innerHTML =
+      '<span class="meeting-toast-icon" aria-hidden="true">' +
+      iconSvg +
+      "</span><span>" +
+      escapeHtml(message) +
+      "</span>";
     breakToast.dataset.type = type;
     breakToast.hidden = false;
     clearTimeout(breakToastTimer);
     breakToastTimer = setTimeout(() => {
       breakToast.hidden = true;
     }, 4500);
+  };
+
+  const formatElapsedClock = (totalSeconds) => {
+    const sec = Math.max(0, Math.floor(totalSeconds));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
+  };
+
+  const startRecordingTimer = () => {
+    if (!meetingRecTimer) return;
+    const rawStart = Number(cfg.sessionStartedTs || 0);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const baseStart = rawStart > 0 && rawStart <= nowSec ? rawStart : nowSec;
+    const update = () => {
+      const elapsed = Math.max(0, Math.floor(Date.now() / 1000) - baseStart);
+      meetingRecTimer.textContent = "Đang ghi hình · " + formatElapsedClock(elapsed);
+    };
+    update();
+    clearInterval(recTimer);
+    recTimer = setInterval(update, 1000);
+  };
+
+  const getEffectiveAudioMuted = () =>
+    lastAudioMuted !== null
+      ? Boolean(lastAudioMuted)
+      : prejoinPrefs
+        ? !prejoinPrefs.micOn
+        : !cfg.isModerator;
+
+  const getEffectiveVideoMuted = () =>
+    lastVideoMuted !== null
+      ? Boolean(lastVideoMuted)
+      : prejoinPrefs
+        ? !prejoinPrefs.camOn
+        : false;
+
+  const syncFloatingControlStates = () => {
+    const audioMuted = getEffectiveAudioMuted();
+    const videoMuted = getEffectiveVideoMuted();
+
+    if (ctrlMicBtn) {
+      ctrlMicBtn.classList.toggle("is-off", audioMuted);
+      ctrlMicBtn.setAttribute("aria-pressed", audioMuted ? "true" : "false");
+      ctrlMicBtn.title = audioMuted ? "Bật micro" : "Tắt micro";
+    }
+    if (ctrlCamBtn) {
+      ctrlCamBtn.classList.toggle("is-off", videoMuted);
+      ctrlCamBtn.setAttribute("aria-pressed", videoMuted ? "true" : "false");
+      ctrlCamBtn.title = videoMuted ? "Bật camera" : "Tắt camera";
+    }
+    if (ctrlShareBtn) {
+      ctrlShareBtn.classList.toggle("is-active", Boolean(localScreenSharing));
+      ctrlShareBtn.setAttribute("aria-pressed", localScreenSharing ? "true" : "false");
+      ctrlShareBtn.title = localScreenSharing ? "Dừng chia sẻ màn hình" : "Chia sẻ màn hình";
+    }
+    if (meetingShareBadge) {
+      meetingShareBadge.hidden = !localScreenSharing;
+    }
+    if (ctrlChatBtn) {
+      ctrlChatBtn.classList.toggle("is-active", Boolean(chatOpen));
+      ctrlChatBtn.setAttribute("aria-pressed", chatOpen ? "true" : "false");
+    }
+    if (ctrlTileBtn) {
+      ctrlTileBtn.classList.toggle("is-active", Boolean(tileViewEnabled));
+      ctrlTileBtn.setAttribute("aria-pressed", tileViewEnabled ? "true" : "false");
+    }
+    if (ctrlRaiseHandBtn) {
+      ctrlRaiseHandBtn.classList.toggle("is-active", Boolean(localHandRaised));
+      ctrlRaiseHandBtn.setAttribute("aria-pressed", localHandRaised ? "true" : "false");
+      ctrlRaiseHandBtn.title = localHandRaised ? "Hạ tay" : "Giơ tay phát biểu";
+    }
+  };
+
+  const closeSettingsPopover = () => {
+    if (settingsPopoverEl) {
+      settingsPopoverEl.hidden = true;
+    }
+    ctrlSettingsBtn?.classList.remove("is-active");
+  };
+
+  const openOrToggleSettingsPopover = async () => {
+    if (!videoWrap) return;
+
+    if (settingsPopoverEl && !settingsPopoverEl.hidden) {
+      closeSettingsPopover();
+      return;
+    }
+
+    if (!settingsPopoverEl) {
+      settingsPopoverEl = document.createElement("div");
+      settingsPopoverEl.className = "meeting-settings-popover";
+      settingsPopoverEl.setAttribute("role", "dialog");
+      settingsPopoverEl.setAttribute("aria-label", "Cài đặt thiết bị");
+      settingsPopoverEl.innerHTML =
+        '<div class="meeting-settings-head">' +
+        "<strong>Cài đặt âm thanh &amp; hình ảnh</strong>" +
+        '<button type="button" class="meeting-settings-close" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>' +
+        "</div>" +
+        '<div class="meeting-settings-field"><label for="roomSettingsMicSelect">Micro</label><select id="roomSettingsMicSelect"><option value="">Đang tải...</option></select></div>' +
+        '<div class="meeting-settings-field"><label for="roomSettingsCamSelect">Camera</label><select id="roomSettingsCamSelect"><option value="">Đang tải...</option></select></div>' +
+        '<div class="meeting-settings-field"><label for="roomSettingsOutSelect">Loa phát</label><select id="roomSettingsOutSelect"><option value="">Mặc định hệ thống</option></select></div>' +
+        '<button type="button" class="meeting-settings-bg-btn" id="roomSettingsVirtualBgBtn"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Nền ảo / Làm mờ nền</span></button>';
+      videoWrap.appendChild(settingsPopoverEl);
+
+      settingsPopoverEl.querySelector(".meeting-settings-close")?.addEventListener("click", closeSettingsPopover);
+      settingsPopoverEl.querySelector("#roomSettingsVirtualBgBtn")?.addEventListener("click", () => {
+        closeSettingsPopover();
+        try {
+          jitsiApi?.executeCommand("toggleVirtualBackgroundDialog");
+        } catch (e) {
+          showBreakToast("Không mở được tùy chọn nền ảo trên trình duyệt này.", "info");
+        }
+      });
+
+      const micSel = settingsPopoverEl.querySelector("#roomSettingsMicSelect");
+      const camSel = settingsPopoverEl.querySelector("#roomSettingsCamSelect");
+      const outSel = settingsPopoverEl.querySelector("#roomSettingsOutSelect");
+
+      micSel?.addEventListener("change", () => {
+        const opt = micSel.options[micSel.selectedIndex];
+        if (!opt || !jitsiApi) return;
+        try {
+          jitsiApi.setAudioInputDevice(opt.textContent || "", opt.value || "");
+          showBreakToast("Đã chuyển micro sang " + (opt.textContent || "thiết bị mới") + ".", "success");
+        } catch (e) {
+          showBreakToast("Không đổi được micro.", "error");
+        }
+      });
+
+      camSel?.addEventListener("change", () => {
+        const opt = camSel.options[camSel.selectedIndex];
+        if (!opt || !jitsiApi) return;
+        try {
+          jitsiApi.setVideoInputDevice(opt.textContent || "", opt.value || "");
+          showBreakToast("Đã chuyển camera sang " + (opt.textContent || "thiết bị mới") + ".", "success");
+        } catch (e) {
+          showBreakToast("Không đổi được camera.", "error");
+        }
+      });
+
+      outSel?.addEventListener("change", () => {
+        const opt = outSel.options[outSel.selectedIndex];
+        if (!opt || !jitsiApi) return;
+        try {
+          jitsiApi.setAudioOutputDevice(opt.textContent || "", opt.value || "");
+          showBreakToast("Đã chuyển loa sang " + (opt.textContent || "thiết bị mới") + ".", "success");
+        } catch (e) {
+          showBreakToast("Trình duyệt không hỗ trợ chọn loa đầu ra.", "info");
+        }
+      });
+    }
+
+    settingsPopoverEl.hidden = false;
+    ctrlSettingsBtn?.classList.add("is-active");
+
+    const populateSelect = (selectEl, list, currentId, fallbackLabel) => {
+      if (!selectEl) return;
+      selectEl.innerHTML = "";
+      if (!Array.isArray(list) || list.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = fallbackLabel;
+        selectEl.appendChild(opt);
+        return;
+      }
+      list.forEach((dev, idx) => {
+        const opt = document.createElement("option");
+        opt.value = dev.deviceId || "";
+        opt.textContent = dev.label || fallbackLabel + " " + (idx + 1);
+        if (currentId && dev.deviceId === currentId) {
+          opt.selected = true;
+        }
+        selectEl.appendChild(opt);
+      });
+    };
+
+    try {
+      const [avail, curr] = await Promise.all([
+        jitsiApi && typeof jitsiApi.getAvailableDevices === "function" ? jitsiApi.getAvailableDevices() : {},
+        jitsiApi && typeof jitsiApi.getCurrentDevices === "function" ? jitsiApi.getCurrentDevices() : {},
+      ]);
+      populateSelect(
+        settingsPopoverEl.querySelector("#roomSettingsMicSelect"),
+        avail.audioInput || [],
+        curr?.audioInput?.deviceId || "",
+        "Micro mặc định"
+      );
+      populateSelect(
+        settingsPopoverEl.querySelector("#roomSettingsCamSelect"),
+        avail.videoInput || [],
+        curr?.videoInput?.deviceId || "",
+        "Camera mặc định"
+      );
+      populateSelect(
+        settingsPopoverEl.querySelector("#roomSettingsOutSelect"),
+        avail.audioOutput || [],
+        curr?.audioOutput?.deviceId || "",
+        "Loa mặc định"
+      );
+    } catch (e) {
+      /* keep fallback options */
+    }
+  };
+
+  const muteAllStudents = () => {
+    if (!cfg.isModerator) return;
+    if (!jitsiApi) {
+      showBreakToast("Phòng video đang kết nối, vui lòng thử lại sau giây lát.", "info");
+      return;
+    }
+    try {
+      jitsiApi.executeCommand("muteEveryone", "audio");
+      showBreakToast("Đã tắt mic tất cả học viên.", "success");
+    } catch (e) {
+      try {
+        jitsiApi.executeCommand("muteEveryone");
+        showBreakToast("Đã tắt mic tất cả học viên.", "success");
+      } catch (err) {
+        showBreakToast("Không tắt được mic cả lớp.", "error");
+      }
+    }
+  };
+
+  const resolveJitsiParticipantName = (participantId) => {
+    if (!participantId || !jitsiApi) return "Học viên";
+    try {
+      if (typeof jitsiApi.getDisplayName === "function") {
+        const name = String(jitsiApi.getDisplayName(participantId) || "").trim();
+        if (name) return name;
+      }
+      if (typeof jitsiApi.getParticipantsInfo === "function") {
+        const info = jitsiApi.getParticipantsInfo() || [];
+        const match = info.find((item) => String(item.participantId || "") === String(participantId));
+        if (match && (match.displayName || match.formattedDisplayName)) {
+          return String(match.displayName || match.formattedDisplayName).trim();
+        }
+      }
+    } catch (e) {
+      /* ignore */
+    }
+    return "Học viên";
+  };
+
+  const renderRaisedHands = () => {
+    if (!cfg.isModerator || !raisedHandsSection) return;
+    const entries = [...raisedHandsMap.values()].sort((a, b) => (a.raisedAt || 0) - (b.raisedAt || 0));
+    raisedHandsSection.hidden = entries.length === 0;
+    raisedHandsSection.innerHTML = "";
+
+    if (!entries.length) return;
+
+    entries.forEach((entry) => {
+      const card = document.createElement("div");
+      card.className = "meeting-raised-card";
+      card.dataset.participantId = entry.id;
+      card.innerHTML =
+        '<div class="meeting-raised-row">' +
+        '<span class="meeting-raised-avatar">' +
+        escapeHtml(entry.initials || getInitials(entry.name)) +
+        "</span>" +
+        '<div class="meeting-raised-meta">' +
+        "<strong>" +
+        escapeHtml(entry.name) +
+        "</strong>" +
+        "<small>Đang giơ tay</small>" +
+        "</div>" +
+        '<span class="meeting-raised-hand-ico" aria-hidden="true">' +
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M18 11V6C18 4.9 17.1 4 16 4C14.9 4 14 4.9 14 6V10M14 10V4C14 2.9 13.1 2 12 2C10.9 2 10 2.9 10 4V10M10 10V5.5C10 4.4 9.1 3.5 8 3.5C6.9 3.5 6 4.4 6 5.5V14.5C6 18.64 9.36 22 13.5 22H14C17.87 22 21 18.87 21 15V9.5C21 8.4 20.1 7.5 19 7.5C18.45 7.5 18 7.95 18 8.5V11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+        "</span>" +
+        "</div>" +
+        '<div class="meeting-raised-actions">' +
+        '<button type="button" class="meeting-raised-allow-btn">Cho phát biểu</button>' +
+        '<button type="button" class="meeting-raised-lower-btn">Hạ tay</button>' +
+        "</div>";
+
+      card.querySelector(".meeting-raised-allow-btn")?.addEventListener("click", () => {
+        try {
+          jitsiApi?.executeCommand("askToUnmute", entry.id);
+        } catch (e) {
+          /* ignore */
+        }
+        raisedHandsMap.delete(entry.id);
+        renderRaisedHands();
+        showBreakToast("Đã mời " + entry.name + " bật mic phát biểu.", "success");
+      });
+
+      card.querySelector(".meeting-raised-lower-btn")?.addEventListener("click", () => {
+        raisedHandsMap.delete(entry.id);
+        renderRaisedHands();
+        showBreakToast("Đã hạ tay của " + entry.name + ".", "info");
+      });
+
+      raisedHandsSection.appendChild(card);
+    });
+  };
+
+  const openEndClassModal = () => {
+    if (!cfg.isModerator || !endClassModalOverlay) return;
+    closeSettingsPopover();
+    endClassModalOverlay.hidden = false;
+    window.setTimeout(() => {
+      cancelEndClassBtn?.focus();
+    }, 30);
+  };
+
+  const closeEndClassModal = () => {
+    if (!endClassModalOverlay) return;
+    endClassModalOverlay.hidden = true;
   };
 
   const parseServerTime = (value) => {
@@ -226,7 +612,7 @@
 
   const roleLabel = (p) => {
     const roomRole = p.role || "";
-    if (roomRole === "host") return "Chủ phòng";
+    if (roomRole === "host") return "Chủ phòng · Giáo viên";
     if (roomRole === "moderator") return "Giáo viên";
 
     const userRole = p.userRole || "";
@@ -403,11 +789,37 @@
     });
   };
 
-  const renderParticipants = (items) => {
+  const renderAbsentStudents = (items) => {
+    if (!absentSection || !absentStudentList) return;
+    const rows = Array.isArray(items) ? items : [];
+    lastAbsentStudents = rows;
+    absentSection.hidden = rows.length === 0;
+    if (absentCountLabel) {
+      absentCountLabel.textContent = "Chưa vào lớp · " + rows.length;
+    }
+    absentStudentList.innerHTML = "";
+    rows.forEach((student) => {
+      const li = document.createElement("li");
+      li.className = "meeting-absent-item";
+      li.textContent = String(student.name || "—");
+      absentStudentList.appendChild(li);
+    });
+  };
+
+  const renderParticipants = (items, meta = {}) => {
     if (!participantList) return;
+
+    if (meta && meta.enrolledCount !== undefined) {
+      lastEnrolledCount = Math.max(0, Number(meta.enrolledCount || 0));
+    }
 
     const sorted = sortParticipants(items);
     participantList.innerHTML = "";
+
+    const micOnSvg =
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15.5C14.21 15.5 16 13.71 16 11.5V6C16 3.79 14.21 2 12 2C9.79 2 8 3.79 8 6V11.5C8 13.71 9.79 15.5 12 15.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.35 9.65V11.35C4.35 15.57 7.78 19 12 19C16.22 19 19.65 15.57 19.65 11.35V9.65M12 19V22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const micOffSvg =
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16 6.3V6C16 3.79 14.21 2 12 2C9.79 2 8 3.79 8 6V11M9.04 14.19C9.77 15 10.83 15.5 12 15.5C14.21 15.5 16 13.71 16 11.5V11M6.78 16.95C8.15 18.22 9.98 19 12 19C16.22 19 19.65 15.57 19.65 11.35V9.65M21.5 2.5L2.5 21.5M12 19V22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
     if (!sorted.length) {
       const empty = document.createElement("li");
@@ -415,33 +827,57 @@
       empty.textContent = "Chưa có ai trong phòng hoặc đang chờ kết nối.";
       participantList.appendChild(empty);
     } else {
+      const selfAudioLive = !getEffectiveAudioMuted();
       sorted.forEach((p) => {
         const li = document.createElement("li");
         const isSelf = Number(p.userId) === Number(cfg.userId);
         const onBreak = Boolean(p.onBreak);
         const breakoutRoom = Number(p.breakoutRoom || 0);
+        const isHostOrMod = p.role === "host" || p.role === "moderator";
+        const initials = getInitials(p.name || "HV");
+        const showLiveMic = isSelf ? selfAudioLive : isHostOrMod;
+
         li.className =
           "meeting-participant-item" +
           (isSelf ? " is-self" : "") +
           (onBreak ? " is-on-break" : "");
         li.innerHTML =
-          '<span class="meeting-participant-avatar">' +
-          (p.name || "?").charAt(0).toUpperCase() +
+          '<span class="meeting-participant-avatar' +
+          (isHostOrMod ? " meeting-participant-avatar--host" : "") +
+          '">' +
+          escapeHtml(initials) +
           '</span><div class="meeting-participant-meta"><strong>' +
-          (p.name || "—") +
+          escapeHtml(p.name || "—") +
           (isSelf ? ' <em class="meeting-participant-you">(Bạn)</em>' : "") +
           (onBreak ? ' <span class="meeting-participant-break-tag">Ra ngoài</span>' : "") +
           (breakoutRoom > 0 ? ' <span class="meeting-participant-breakout-tag">Phòng ' + breakoutRoom + "</span>" : "") +
           "</strong><small>" +
-          roleLabel(p) +
-          (onBreak ? " · " + formatBreakDuration(p.breakOutAt) : "") +
-          "</small></div>";
+          escapeHtml(roleLabel(p)) +
+          (onBreak ? " · " + escapeHtml(formatBreakDuration(p.breakOutAt)) : "") +
+          '</small></div><span class="meeting-participant-mic' +
+          (showLiveMic ? " is-live" : "") +
+          '" aria-hidden="true">' +
+          (showLiveMic ? micOnSvg : micOffSvg) +
+          "</span>";
         participantList.appendChild(li);
       });
     }
 
     if (participantCountLabel) {
       participantCountLabel.textContent = sorted.length + " người đang tham gia";
+    }
+
+    if (joinedFractionLabel) {
+      if (lastEnrolledCount > 0) {
+        const onlineStudents = sorted.filter((p) => p.role !== "host" && p.role !== "moderator").length;
+        joinedFractionLabel.textContent = "Đã vào · " + onlineStudents + "/" + lastEnrolledCount;
+      } else {
+        joinedFractionLabel.textContent = "Đã vào · " + sorted.length;
+      }
+    }
+
+    if (meta && Array.isArray(meta.absentStudents)) {
+      renderAbsentStudents(meta.absentStudents);
     }
   };
 
@@ -493,6 +929,11 @@
 
   const checkTeacherPresence = (data) => {
     if (cfg.isModerator || redirectingAfterTeacherLeft) return;
+
+    if (data && data.sessionEnded === true) {
+      redirectStudentToDashboard("Giáo viên đã kết thúc buổi học. Bạn được chuyển về trang chủ.");
+      return;
+    }
 
     const teacherInRoom = isTeacherPresentInPoll(data);
 
@@ -974,7 +1415,10 @@
       const data = await res.json();
       if (data.ok) {
         lastParticipants = data.participants || [];
-        renderParticipants(data.participants || []);
+        renderParticipants(data.participants || [], {
+          enrolledCount: data.enrolledCount,
+          absentStudents: data.absentStudents,
+        });
         renderBreakouts(data.breakouts || []);
         renderJoinRequests(data.pendingJoinRequests || []);
         syncSelfBreakState(data.participants || []);
@@ -1118,6 +1562,7 @@
     if (meetingPipPrompt) {
       meetingPipPrompt.hidden = !(localScreenSharing && supportsDocumentPip() && !isMeetingPipOpen());
     }
+    syncFloatingControlStates();
     if (active) {
       exitBrowserFullscreen();
       focusParticipantsPanel();
@@ -1153,7 +1598,7 @@
     toggleMeetingPipBtn.hidden = false;
     toggleMeetingPipBtn.classList.toggle("is-on", isMeetingPipOpen());
     toggleMeetingPipBtn.classList.toggle("is-unsupported", !supportsDocumentPip());
-    const label = toggleMeetingPipBtn.querySelector(".meeting-pip-btn__text");
+    const label = toggleMeetingPipBtn.querySelector(".meeting-pip-btn__text, span");
     if (label) {
       label.textContent = isMeetingPipOpen() ? "Hiện PiP" : "PiP";
     }
@@ -1236,7 +1681,7 @@
     pipWindow.document.body.style.margin = "0";
     pipWindow.document.body.style.height = "100%";
     pipWindow.document.body.style.minHeight = "100%";
-    pipWindow.document.body.style.background = "#0b1220";
+    pipWindow.document.body.style.background = "#ffffff";
     pipWindow.document.body.style.overflow = "hidden";
 
     pipSidebarPlaceholder = document.createElement("div");
@@ -1296,7 +1741,9 @@
     clearInterval(pingTimer);
     clearInterval(participantsTimer);
     clearInterval(breakDurationTimer);
+    clearInterval(recTimer);
     clearTimeout(breakToastTimer);
+    closeSettingsPopover();
     closeMeetingPip();
     if (jitsiApi) {
       try {
@@ -1318,7 +1765,10 @@
 
     const startAudioMuted = lastAudioMuted !== null
       ? lastAudioMuted
-      : (cfg.isModerator ? false : true);
+      : (prejoinPrefs ? !prejoinPrefs.micOn : (cfg.isModerator ? false : true));
+    const startVideoMuted = lastVideoMuted !== null
+      ? lastVideoMuted
+      : (prejoinPrefs ? !prejoinPrefs.camOn : false);
 
     const options = {
       roomName,
@@ -1372,7 +1822,7 @@
           },
         },
         startWithAudioMuted: startAudioMuted,
-        startWithVideoMuted: false,
+        startWithVideoMuted: startVideoMuted,
         analytics: { disabled: true },
         disableFullscreen: false,
         disableScreensharing: false,
@@ -1394,6 +1844,12 @@
         DEFAULT_BACKGROUND: "#1a2332",
       },
     };
+
+    if (prejoinPrefs && (prejoinPrefs.micLabel || prejoinPrefs.cameraLabel)) {
+      options.devices = {};
+      if (prejoinPrefs.micLabel) options.devices.audioInput = prejoinPrefs.micLabel;
+      if (prejoinPrefs.cameraLabel) options.devices.videoInput = prejoinPrefs.cameraLabel;
+    }
 
     if (jwt) {
       options.jwt = jwt;
@@ -1442,14 +1898,40 @@
       iframeObserver.observe(container, { childList: true, subtree: true });
     }
 
-    jitsiApi.addListener("videoConferenceJoined", () => {
+    jitsiApi.addListener("videoConferenceJoined", (payload) => {
       ignoreJitsiClose = false;
       jitsiRemountAttempts = 0;
+      localJitsiParticipantId = String(payload?.id || "");
       ensureJitsiIframePermissions();
       try {
         jitsiApi.executeCommand("displayName", displayName);
       } catch (e) {
         /* ignore */
+      }
+      if (prejoinPrefs && !prejoinDevicesApplied) {
+        prejoinDevicesApplied = true;
+        try {
+          if (prejoinPrefs.micLabel || prejoinPrefs.micId) {
+            jitsiApi.setAudioInputDevice(prejoinPrefs.micLabel, prejoinPrefs.micId);
+          }
+        } catch (e) {
+          /* ignore */
+        }
+        try {
+          if (prejoinPrefs.cameraLabel || prejoinPrefs.cameraId) {
+            jitsiApi.setVideoInputDevice(prejoinPrefs.cameraLabel, prejoinPrefs.cameraId);
+          }
+        } catch (e) {
+          /* ignore */
+        }
+      }
+      syncFloatingControlStates();
+      if (cfg.isModerator && !welcomeToastShown) {
+        welcomeToastShown = true;
+        showBreakToast(
+          "Phòng đã mở và bắt đầu ghi hình. Bấm Chia sẻ màn hình khi sẵn sàng.",
+          "success"
+        );
       }
       pingPresence();
       fetchParticipants();
@@ -1457,6 +1939,60 @@
 
     jitsiApi.addListener("audioMuteStatusChanged", (payload) => {
       lastAudioMuted = Boolean(payload && payload.muted);
+      syncFloatingControlStates();
+      renderParticipants(lastParticipants);
+    });
+
+    jitsiApi.addListener("videoMuteStatusChanged", (payload) => {
+      lastVideoMuted = Boolean(payload && payload.muted);
+      syncFloatingControlStates();
+    });
+
+    jitsiApi.addListener("chatUpdated", (payload) => {
+      chatOpen = Boolean(payload && payload.isOpen);
+      syncFloatingControlStates();
+    });
+
+    jitsiApi.addListener("tileViewChanged", (payload) => {
+      tileViewEnabled = Boolean(payload && payload.enabled);
+      syncFloatingControlStates();
+    });
+
+    jitsiApi.addListener("raiseHandUpdated", (payload) => {
+      const pid = String(payload?.id || "");
+      const raised = Boolean(payload?.handRaised && Number(payload.handRaised) > 0);
+
+      if (pid && pid === localJitsiParticipantId) {
+        localHandRaised = raised;
+        syncFloatingControlStates();
+        return;
+      }
+
+      if (!cfg.isModerator || !pid) return;
+
+      if (raised) {
+        const existed = raisedHandsMap.has(pid);
+        const name = resolveJitsiParticipantName(pid);
+        raisedHandsMap.set(pid, {
+          id: pid,
+          name,
+          initials: getInitials(name),
+          raisedAt: Number(payload.handRaised) || Date.now(),
+        });
+        renderRaisedHands();
+        if (!existed) {
+          showBreakToast(name + " đang giơ tay", "success");
+        }
+      } else if (raisedHandsMap.delete(pid)) {
+        renderRaisedHands();
+      }
+    });
+
+    jitsiApi.addListener("participantLeft", (payload) => {
+      const pid = String(payload?.id || "");
+      if (pid && raisedHandsMap.delete(pid)) {
+        renderRaisedHands();
+      }
     });
 
     let audioUnavailableTimer = null;
@@ -1633,7 +2169,124 @@
   };
 
   leaveForm?.addEventListener("submit", () => {
+    ignoreJitsiClose = true;
     cleanup();
+  });
+
+  ctrlMicBtn?.addEventListener("click", () => {
+    if (!jitsiApi) return;
+    try {
+      jitsiApi.executeCommand("toggleAudio");
+    } catch (e) {
+      showBreakToast("Không điều khiển được micro lúc này.", "error");
+    }
+  });
+
+  ctrlCamBtn?.addEventListener("click", () => {
+    if (!jitsiApi) return;
+    try {
+      jitsiApi.executeCommand("toggleVideo");
+    } catch (e) {
+      showBreakToast("Không điều khiển được camera lúc này.", "error");
+    }
+  });
+
+  ctrlShareBtn?.addEventListener("click", () => {
+    if (!jitsiApi) return;
+    if (!supportsWebScreenShare() && isIOSLike()) {
+      showBreakToast("Trình duyệt iOS chưa hỗ trợ chia sẻ màn hình trực tiếp.", "info");
+      return;
+    }
+    try {
+      jitsiApi.executeCommand("toggleShareScreen");
+    } catch (e) {
+      showBreakToast("Không chia sẻ được màn hình. Hãy kiểm tra quyền trình duyệt.", "error");
+    }
+  });
+
+  ctrlChatBtn?.addEventListener("click", () => {
+    if (!jitsiApi) return;
+    try {
+      jitsiApi.executeCommand("toggleChat");
+    } catch (e) {
+      /* ignore */
+    }
+  });
+
+  ctrlMuteAllBtn?.addEventListener("click", muteAllStudents);
+  sidebarMuteAllBtn?.addEventListener("click", muteAllStudents);
+
+  ctrlRaiseHandBtn?.addEventListener("click", () => {
+    if (!jitsiApi) return;
+    try {
+      jitsiApi.executeCommand("toggleRaiseHand");
+    } catch (e) {
+      /* ignore */
+    }
+  });
+
+  ctrlTileBtn?.addEventListener("click", () => {
+    if (!jitsiApi) return;
+    try {
+      jitsiApi.executeCommand("toggleTileView");
+    } catch (e) {
+      /* ignore */
+    }
+  });
+
+  ctrlSettingsBtn?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openOrToggleSettingsPopover();
+  });
+
+  document.addEventListener("click", (event) => {
+    if (
+      settingsPopoverEl &&
+      !settingsPopoverEl.hidden &&
+      !settingsPopoverEl.contains(event.target) &&
+      event.target !== ctrlSettingsBtn &&
+      !ctrlSettingsBtn?.contains(event.target)
+    ) {
+      closeSettingsPopover();
+    }
+  });
+
+  ctrlEndClassBtn?.addEventListener("click", openEndClassModal);
+  topbarBackEndBtn?.addEventListener("click", openEndClassModal);
+  cancelEndClassBtn?.addEventListener("click", closeEndClassModal);
+  endClassModalBackdrop?.addEventListener("click", closeEndClassModal);
+
+  endClassForm?.addEventListener("submit", () => {
+    ignoreJitsiClose = true;
+    if (confirmEndClassBtn) {
+      confirmEndClassBtn.disabled = true;
+      confirmEndClassBtn.textContent = "Đang kết thúc...";
+    }
+    try {
+      jitsiApi?.executeCommand("hangup");
+    } catch (e) {
+      /* ignore */
+    }
+    cleanup();
+  });
+
+  ctrlLeaveRoomBtn?.addEventListener("click", () => {
+    ignoreJitsiClose = true;
+    cleanup();
+    if (leaveForm) {
+      leaveForm.submit();
+    } else if (cfg.leaveUrl) {
+      window.location.href = cfg.leaveUrl;
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (endClassModalOverlay && !endClassModalOverlay.hidden) {
+      closeEndClassModal();
+    } else if (settingsPopoverEl && !settingsPopoverEl.hidden) {
+      closeSettingsPopover();
+    }
   });
 
   toggleMeetingPipBtn?.addEventListener("click", () => {
@@ -1713,6 +2366,8 @@
     }
   });
 
+  syncFloatingControlStates();
+  startRecordingTimer();
   initJitsi();
   setupRoomMetaCopy();
   bindPresenceKeepAlive();

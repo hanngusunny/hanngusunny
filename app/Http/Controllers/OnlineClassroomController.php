@@ -375,9 +375,16 @@ class OnlineClassroomController extends Controller
         $roleLabel = $this->classroom->roleLabel($user);
         $avatarUrl = $user->avatarUrl()
             ?: 'https://ui-avatars.com/api/?name='.urlencode($user->name).'&background=ea580c&color=fff&size=128';
+        $sessionContext = $this->classroom->roomSessionContext($room);
 
         return view('classrooms.room', [
             'room' => $room,
+            'roomHeadline' => $sessionContext['headline'],
+            'courseTitle' => $sessionContext['course_title'],
+            'enrolledCount' => $sessionContext['enrolled_count'],
+            'sessionStartedTs' => $sessionContext['session_started_ts'],
+            'endSessionUrl' => route('classroom.end', $id),
+            'userInitials' => $this->classroom->initialsFromName((string) $user->name),
             'userName' => $user->name,
             'userEmail' => (string) ($user->email ?? ''),
             'userId' => (int) $user->id,
@@ -468,10 +475,15 @@ class OnlineClassroomController extends Controller
             ];
         }, $participants->activeBreakouts($id, $this->config->presenceTimeout()));
 
+        $absentBundle = $this->classroom->absentMembers($id, $list);
+
         return response()->json([
             'ok' => true,
             'count' => count($list),
+            'enrolledCount' => $absentBundle['enrolled_count'],
             'participants' => $list,
+            'absentStudents' => $absentBundle['absent'],
+            'sessionEnded' => $this->classroom->isSessionRecentlyEnded($id),
             'breakouts' => $breakouts,
             'breakout' => $this->classroom->breakoutState($id),
             'breakoutSession' => $this->classroom->breakoutSessionPayload($id, (int) $user->id, $isModerator),
@@ -482,6 +494,27 @@ class OnlineClassroomController extends Controller
             ),
             'pendingJoinRequests' => $pendingJoinRequests,
         ]);
+    }
+
+    public function endSession(Request $request, int $id): RedirectResponse
+    {
+        $user = $request->user();
+        $room = $this->classroom->findRoom($id);
+
+        if ($user === null || $room === null || ! $this->classroom->isModerator($room, $user)) {
+            return redirect()->to($user?->homePath() ?? route('dashboard'))
+                ->with('error', 'Bạn không có quyền kết thúc buổi học này.');
+        }
+
+        $result = $this->classroom->endClassSession($room, $user);
+        $redirect = redirect()->to(PwaClient::leaveUrl($user, $request))
+            ->with('success', 'Đã kết thúc buổi học cho cả lớp.');
+
+        if (! empty($result['session_id'])) {
+            $redirect->with('just_ended_session_id', (int) $result['session_id']);
+        }
+
+        return $redirect;
     }
 
     public function leave(Request $request, int $id): RedirectResponse

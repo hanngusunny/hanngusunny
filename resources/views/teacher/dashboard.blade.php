@@ -4,15 +4,16 @@
     $courses = $courses ?? [];
     $joinableSessions = $joinableSessions ?? [];
     $nearestUpcomingSession = $nearestUpcomingSession ?? null;
+    $recentEndedSession = $recentEndedSession ?? null;
     $phaseLabels = $phaseLabels ?? [];
-    $featureSession = $joinableSessions[0] ?? $nearestUpcomingSession;
-    $firstCourseUrl = $courses[0]['manage_url'] ?? null;
+    $teacherMeta = $teacherMeta ?? null;
+    $featureSession = $joinableSessions[0] ?? $nearestUpcomingSession ?? $recentEndedSession;
 @endphp
 
 @section('title', 'Tổng quan')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-overview.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-overview.css') }}?v=2">
 @endpush
 
 @section('content')
@@ -22,13 +23,6 @@
         <section class="sn-td-section" aria-labelledby="snTdUpcomingHeading">
             <div class="sn-td-section-head">
                 <h1 class="sn-td-section-title" id="snTdUpcomingHeading">Buổi dạy sắp tới</h1>
-                <a class="sn-td-text-link" href="{{ route('teacher.schedule') }}">
-                    <span>Xem lịch dạy</span>
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M13.5 4.5L21 12L13.5 19.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M3 12L21 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </a>
             </div>
 
             @if ($featureSession !== null)
@@ -56,13 +50,6 @@
         <section class="sn-td-section" id="teacher-courses" aria-labelledby="snTdCoursesHeading">
             <div class="sn-td-section-head">
                 <h2 class="sn-td-section-title" id="snTdCoursesHeading">Quản lý khóa học</h2>
-                <a class="sn-td-text-link" href="{{ route('teacher.course.index') }}">
-                    <span>Xem tất cả khóa học</span>
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M13.5 4.5L21 12L13.5 19.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M3 12L21 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </a>
             </div>
 
             @if ($courses === [])
@@ -126,5 +113,11 @@
             @endif
         </section>
     </div>
+
+    @include('teacher.partials.join-device-modal', ['teacherMeta' => $teacherMeta])
 </div>
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('assets/js/teacher-overview.js') }}?v=1" defer></script>
+@endpush

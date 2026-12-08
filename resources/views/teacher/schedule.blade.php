@@ -4,6 +4,10 @@
     $payload = is_array($payload ?? null) ? $payload : [];
     $courses = is_array($payload['courses'] ?? null) ? $payload['courses'] : [];
     $sessions = is_array($payload['sessions'] ?? null) ? $payload['sessions'] : [];
+    $serverNow = (int) ($payload['server_now'] ?? time());
+    $teacherMeta = is_array($teacherMeta ?? null) ? $teacherMeta : [];
+    $teacherName = trim((string) ($teacherMeta['name'] ?? auth()->user()?->name ?? 'Giáo viên'));
+    $teacherInitials = trim((string) ($teacherMeta['initials'] ?? 'GV'));
 
     $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     $sessionsJson = json_encode($sessions, $jsonFlags);
@@ -19,7 +23,8 @@
 @section('title', 'Lịch dạy')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-schedule.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-overview.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-schedule.css') }}?v=3">
 @endpush
 
 @section('content')
@@ -30,6 +35,9 @@
         data-sessions="{{ $sessionsJson }}"
         data-courses="{{ $coursesJson }}"
         data-today="{{ date('Y-m-d') }}"
+        data-server-now="{{ $serverNow }}"
+        data-teacher-name="{{ $teacherName }}"
+        data-teacher-initials="{{ $teacherInitials }}"
         data-default-view="day"
         data-empty-day="Không có buổi dạy nào trong ngày này."
     >
@@ -111,9 +119,17 @@
         aria-label="Chi tiết buổi dạy"
         hidden
     ></aside>
+
+    @include('teacher.partials.join-device-modal', [
+        'teacherMeta' => [
+            'name' => $teacherName,
+            'initials' => $teacherInitials,
+        ],
+    ])
 </div>
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/teacher-schedule.js') }}?v=2"></script>
+    <script src="{{ asset('assets/js/teacher-schedule.js') }}?v=3"></script>
+    <script src="{{ asset('assets/js/teacher-overview.js') }}?v=2" defer></script>
 @endpush

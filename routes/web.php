@@ -134,6 +134,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/ping', [OnlineClassroomController::class, 'ping'])->name('ping');
         Route::get('/{id}/nguoi-tham-gia', [OnlineClassroomController::class, 'participants'])->name('participants');
         Route::match(['get', 'post'], '/{id}/roi-phong', [OnlineClassroomController::class, 'leave'])->name('leave');
+        Route::post('/{id}/ket-thuc', [OnlineClassroomController::class, 'endSession'])->name('end');
         Route::get('/{id}/xin-vao/trang-thai', [OnlineClassroomController::class, 'joinRequestStatus'])->name('join-status');
         Route::post('/{id}/xin-vao/{requestId}/duyet', [OnlineClassroomController::class, 'approveJoinRequest'])->name('join.approve');
         Route::post('/{id}/xin-vao/{requestId}/tu-choi', [OnlineClassroomController::class, 'rejectJoinRequest'])->name('join.reject');

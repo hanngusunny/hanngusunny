@@ -194,7 +194,10 @@ class TeacherCourseManageService
         $course = Course::query()
             ->where('id', $courseId)
             ->where('teacher_id', $teacherId)
-            ->with(['program.levels' => static fn ($q) => $q->orderBy('sort_order')->orderBy('id')])
+            ->with([
+                'teacher',
+                'program.levels' => static fn ($q) => $q->orderBy('sort_order')->orderBy('id'),
+            ])
             ->first();
 
         if ($course === null) {
@@ -221,6 +224,8 @@ class TeacherCourseManageService
         $endedCount = 0;
         $courseLevelTitle = '';
         $courseWeeksMap = [];
+        $liveSessionModel = null;
+        $liveSessionOrdinal = 0;
 
         foreach ($rawSessions as $index => $session) {
             $ordinal = $index + 1;
@@ -229,6 +234,11 @@ class TeacherCourseManageService
             $dateInput = $session->dateForInput();
             $weekKey = $this->dateToWeekKey($dateInput);
             $lvl = trim((string) ($session->programSession?->level?->title ?? ''));
+
+            if ($phase === 'live' && $liveSessionModel === null) {
+                $liveSessionModel = $session;
+                $liveSessionOrdinal = $ordinal;
+            }
 
             if ($phase === 'ended') {
                 $endedCount++;
@@ -263,17 +273,26 @@ class TeacherCourseManageService
             $courseLevelTitle = trim((string) ($course->program?->levels?->first()?->title ?? ''));
         }
 
-        if ($selectedSessionId <= 0 || ! isset($sessionById[$selectedSessionId])) {
+        $explicitSessionRequested = $selectedSessionId > 0 && isset($sessionById[$selectedSessionId]);
+        if (! $explicitSessionRequested) {
             $selectedSessionId = $this->defaultSessionId($sessions);
         }
 
         $selectedSession = $selectedSessionId > 0 ? ($sessionById[$selectedSessionId] ?? null) : null;
 
-        // Xác định tuần đang lọc
+        // Xác định tuần đang lọc: ưu tiên ?tuan= -> tuần của ?buoi= được chọn -> tuần hiện tại (nếu có lịch) -> tuần buổi mặc định
         $requestedWeek = trim((string) ($options['week'] ?? ''));
-        $defaultWeek = ($selectedSession !== null && ($selectedSession['week_key'] ?? '') !== '')
-            ? (string) $selectedSession['week_key']
-            : CourseMonthlyEvaluation::currentWeekKey();
+        $currentWeekKey = CourseMonthlyEvaluation::currentWeekKey();
+        if ($explicitSessionRequested && $selectedSession !== null && ($selectedSession['week_key'] ?? '') !== '') {
+            $defaultWeek = (string) $selectedSession['week_key'];
+        } elseif (isset($courseWeeksMap[$currentWeekKey])) {
+            $defaultWeek = $currentWeekKey;
+        } elseif ($selectedSession !== null && ($selectedSession['week_key'] ?? '') !== '') {
+            $defaultWeek = (string) $selectedSession['week_key'];
+        } else {
+            $defaultWeek = $currentWeekKey;
+        }
+
         $activeWeek = ($requestedWeek !== '' && CourseMonthlyEvaluation::isWeeklyPeriod($requestedWeek))
             ? CourseMonthlyEvaluation::normalizePeriod($requestedWeek)
             : $defaultWeek;
@@ -313,6 +332,7 @@ class TeacherCourseManageService
         $onlineRoom = null;
         $roomLobbyUrl = null;
         $canEnterRoom = false;
+        $liveSessionModal = null;
         $sessionMetrics = [
             'has_session' => false,
             'attendance_recorded' => 0,
@@ -331,9 +351,37 @@ class TeacherCourseManageService
                 } catch (\Throwable $e) {
                     report($e);
                 }
-                $canEnterRoom = CourseSession::hasOpenWaitingRoomForCourse($courseId);
                 if ($onlineRoom !== null) {
                     $roomLobbyUrl = $this->classroom->lobbyUrl((int) $onlineRoom->id);
+                }
+                $canEnterRoom = $liveSessionModel !== null && $onlineRoom !== null && $roomLobbyUrl !== null;
+
+                if ($canEnterRoom) {
+                    $teacherUser = $course->teacher ?? $liveSessionModel->course?->teacher;
+                    $teacherName = trim((string) ($teacherUser?->name ?: 'Giáo viên'));
+                    $liveDisplay = $liveSessionModel->studentDisplay();
+                    $liveTimeLabel = ! empty($liveDisplay['hasSchedule'])
+                        ? trim((string) ($liveDisplay['timeLabel'] ?? ''))
+                        : '';
+                    $liveLevelTitle = trim((string) ($liveSessionModel->programSession?->level?->title ?? '')) ?: $courseLevelTitle;
+                    $modalSubtitle = implode(' · ', array_values(array_filter([
+                        trim((string) $course->title),
+                        $liveLevelTitle !== '' ? $liveLevelTitle : null,
+                        $liveSessionOrdinal > 0 ? "Buổi {$liveSessionOrdinal}" : null,
+                        $liveTimeLabel !== '' ? $liveTimeLabel : null,
+                    ])));
+
+                    $liveSessionModal = [
+                        'room_id' => (int) $onlineRoom->id,
+                        'room_lobby_url' => (string) $roomLobbyUrl,
+                        'modal_subtitle' => $modalSubtitle,
+                        'teacher_name' => $teacherName,
+                        'teacher_initials' => $this->initials($teacherName),
+                        'teacher_avatar' => $teacherUser?->avatarUrl(),
+                        'session_label' => $liveSessionOrdinal > 0
+                            ? "Buổi {$liveSessionOrdinal}"
+                            : (string) ($liveSessionModel->title ?: 'Buổi học'),
+                    ];
                 }
             }
 
@@ -467,6 +515,7 @@ class TeacherCourseManageService
             'onlineRoom' => $onlineRoom,
             'canEnterRoom' => $canEnterRoom,
             'roomLobbyUrl' => $roomLobbyUrl,
+            'liveSessionModal' => $liveSessionModal,
             'sessionRoomEvents' => $selectedSessionId > 0
                 ? CourseSessionRoomEvent::timelineForSession($selectedSessionId)
                 : [],
@@ -498,7 +547,10 @@ class TeacherCourseManageService
         $course = Course::query()
             ->where('id', $courseId)
             ->where('teacher_id', $teacherId)
-            ->with(['program.levels' => static fn ($q) => $q->orderBy('sort_order')->orderBy('id')])
+            ->with([
+                'teacher',
+                'program.levels' => static fn ($q) => $q->orderBy('sort_order')->orderBy('id'),
+            ])
             ->first();
 
         if ($course === null) {
@@ -734,10 +786,35 @@ class TeacherCourseManageService
 
         $column = $metric === 'homework' ? 'homework_adjustment' : 'absence_adjustment';
         if (Schema::hasColumn('course_members', $column)) {
-            $current = (int) ($member->{$column} ?? 0);
-            $next = max(-200, min(200, $current + $delta));
-            $member->{$column} = $next;
-            $member->save();
+            $allowChange = true;
+            if ($delta < 0) {
+                $rawSessions = CourseSession::query()
+                    ->where('course_id', $courseId)
+                    ->where('status', '!=', 'cancelled')
+                    ->inProgramOrder()
+                    ->get();
+                $sessionRows = [];
+                foreach ($rawSessions as $s) {
+                    $sessionRows[] = [
+                        'id' => (int) $s->id,
+                        'phase' => $s->livePhase(),
+                    ];
+                }
+                $summary = $this->computeCommitmentSummary($course, $member, $sessionRows);
+                $currentEffective = $metric === 'homework'
+                    ? (int) ($summary['homework_count'] ?? 0)
+                    : (int) ($summary['absence_count'] ?? 0);
+                if ($currentEffective <= 0) {
+                    $allowChange = false;
+                }
+            }
+
+            if ($allowChange) {
+                $current = (int) ($member->{$column} ?? 0);
+                $next = max(-200, min(200, $current + $delta));
+                $member->{$column} = $next;
+                $member->save();
+            }
         }
 
         return $this->buildStudentDrawer($courseId, $teacherId, $userId, $evalWeek);
@@ -948,6 +1025,13 @@ class TeacherCourseManageService
             $subtitle = is_array($firstRow)
                 ? trim((string) ($firstRow['subtitle'] ?? ($firstRow['content_type_label'] ?? '')))
                 : '';
+
+            if ($subtitle !== '' && str_contains($subtitle, '·')) {
+                $parts = array_values(array_filter(array_map('trim', explode('·', $subtitle))));
+                if ($parts !== []) {
+                    $subtitle = (string) end($parts);
+                }
+            }
 
             if ($subtitle === '') {
                 $subtitle = $count > 0 ? 'Mở Chấm điểm để xử lý' : 'Tất cả bài đã được chấm';
@@ -1311,16 +1395,31 @@ class TeacherCourseManageService
             };
         }
 
-        $hay = mb_strtolower(
-            trim((string) $course->title).' '.trim((string) ($course->program?->title ?? '')),
-            'UTF-8'
-        );
+        $titleLow = mb_strtolower(trim((string) $course->title), 'UTF-8');
+        $programLow = mb_strtolower(trim((string) ($course->program?->title ?? '')), 'UTF-8');
 
-        if ($totalSessions >= 100 || str_contains($hay, 'topik 4') || str_contains($hay, 'topik 3') || str_contains($hay, 'định hướng') || str_contains($hay, 'dh-')) {
+        // Ưu tiên tên khóa học cụ thể trước (ví dụ KHOÁ SC12 dùng chung chương trình ĐỊNH HƯỚNG ONLINE)
+        if (str_contains($titleLow, 'topik 2') || str_contains($titleLow, 'sc12')) {
+            return 'combo_topik2';
+        }
+
+        if (str_contains($titleLow, 'topik 4') || str_contains($titleLow, 'topik 3') || str_contains($titleLow, 'định hướng') || str_contains($titleLow, 'dh-')) {
             return 'combo_topik4';
         }
 
-        if ($totalSessions >= 40 || str_contains($hay, 'topik 2') || str_contains($hay, 'sc12')) {
+        if (str_contains($programLow, 'topik 4') || str_contains($programLow, 'topik 3') || str_contains($programLow, 'định hướng')) {
+            return 'combo_topik4';
+        }
+
+        if (str_contains($programLow, 'topik 2') || str_contains($programLow, 'sc12')) {
+            return 'combo_topik2';
+        }
+
+        if ($totalSessions >= 100) {
+            return 'combo_topik4';
+        }
+
+        if ($totalSessions >= 40) {
             return 'combo_topik2';
         }
 
@@ -1654,14 +1753,14 @@ class TeacherCourseManageService
             return 0;
         }
 
-        foreach (array_reverse($sessions) as $session) {
-            if (($session['phase'] ?? '') === 'ended') {
+        foreach ($sessions as $session) {
+            if (($session['phase'] ?? '') === 'live') {
                 return (int) ($session['id'] ?? 0);
             }
         }
 
-        foreach ($sessions as $session) {
-            if (($session['phase'] ?? '') === 'live') {
+        foreach (array_reverse($sessions) as $session) {
+            if (($session['phase'] ?? '') === 'ended') {
                 return (int) ($session['id'] ?? 0);
             }
         }

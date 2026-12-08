@@ -47,12 +47,14 @@
         const input = document.getElementById('snTcCourseSearchInput');
         const clearBtn = document.getElementById('snTcCourseSearchClear');
         const panel = document.getElementById('snTcCourseSuggest');
+        const courseDim = document.getElementById('snTcCourseSearchDim');
         if (!wrap || !input || !panel) return;
 
         const initialQuery = input.value.trim();
 
         function closePanel() {
             panel.hidden = true;
+            if (courseDim) courseDim.hidden = true;
             wrap.classList.remove('is-open');
         }
 
@@ -76,7 +78,6 @@
                         '<a class="sn-tc-suggest-item" role="option" href="' + escapeHtml(c.url) + '">' +
                             '<span class="sn-tc-suggest-course-copy">' +
                                 '<span class="sn-tc-suggest-title">' + escapeHtml(c.title) + '</span>' +
-                                (c.level_label ? '<span class="sn-tc-suggest-sub">' + escapeHtml(c.level_label) + '</span>' : '') +
                             '</span>' +
                             '<span class="sn-tc-badge-status">' + escapeHtml(c.status_label || 'Đang hoạt động') + '</span>' +
                         '</a>'
@@ -85,6 +86,7 @@
             }
 
             panel.hidden = false;
+            if (courseDim) courseDim.hidden = false;
             wrap.classList.add('is-open');
         }
 
@@ -111,6 +113,10 @@
                     input.focus();
                 }
             });
+        }
+
+        if (courseDim) {
+            courseDim.addEventListener('click', closePanel);
         }
 
         document.addEventListener('click', function (ev) {
@@ -254,10 +260,9 @@
                                 '<span class="sn-tc-avatar sn-tc-avatar--' + escapeHtml(s.avatar_tone || 'blue') + '">' + avInner + '</span>' +
                                 '<span class="sn-tc-suggest-course-copy">' +
                                     '<span class="sn-tc-suggest-student-name">' + escapeHtml(s.name) + '</span>' +
-                                    (s.student_code ? '<span class="sn-tc-suggest-sub">' + escapeHtml(s.student_code) + '</span>' : '') +
+                                    (s.tag_label ? '<span class="sn-tc-prog-tag is-' + escapeHtml(s.tag_tone || 'purple') + '">' + escapeHtml(s.tag_label) + '</span>' : '') +
                                 '</span>' +
                             '</span>' +
-                            (s.tag_label ? '<span class="sn-tc-prog-tag is-' + escapeHtml(s.tag_tone || 'purple') + '">' + escapeHtml(s.tag_label) + '</span>' : '') +
                         '</button>'
                     );
                 }).join('');
@@ -355,6 +360,7 @@
         const selParticipation = document.getElementById('snTcSelectParticipation');
         const evalEditor = document.getElementById('snTcEvalEditor');
         const evalCharCount = document.getElementById('snTcEvalCharCount');
+        const drawerEvalFooter = document.getElementById('snTcDrawerEvalFooter');
         const evalSecondaryBtn = document.getElementById('snTcEvalSecondaryBtn');
         const evalPrimaryBtn = document.getElementById('snTcEvalPrimaryBtn');
 
@@ -372,6 +378,13 @@
         let pendingModalAction = null;
         let isBusy = false;
 
+        function syncDrawerFooterVisibility() {
+            if (!drawerEvalFooter) return;
+            const formVisible = evalForm && !evalForm.hidden;
+            const bodyVisible = drawerBody && !drawerBody.hidden;
+            drawerEvalFooter.hidden = !(bodyVisible && activeDrawerTab === 'evaluation' && formVisible);
+        }
+
         function setDrawerTab(tabName) {
             activeDrawerTab = tabName === 'evaluation' ? 'evaluation' : 'attendance';
             drawerTabs.forEach(function (btn) {
@@ -382,6 +395,7 @@
             drawerPanes.forEach(function (pane) {
                 pane.hidden = pane.getAttribute('data-drawer-pane') !== activeDrawerTab;
             });
+            syncDrawerFooterVisibility();
         }
 
         drawerTabs.forEach(function (btn) {
@@ -408,9 +422,8 @@
 
         function updateEvalSubmitState() {
             if (!evalPrimaryBtn || !selAttitude || !selProgress || !selParticipation) return;
-            const allPicked = selAttitude.value !== '' && selProgress.value !== '' && selParticipation.value !== '';
             const canEdit = !currentDrawer || !currentDrawer.week || currentDrawer.week.can_edit !== false;
-            evalPrimaryBtn.classList.toggle('is-ready', allPicked && canEdit);
+            evalPrimaryBtn.classList.toggle('is-ready', canEdit);
             evalPrimaryBtn.disabled = !canEdit;
             if (evalSecondaryBtn) {
                 evalSecondaryBtn.disabled = !canEdit && evalMode !== 'edit';
@@ -472,6 +485,7 @@
 
             if (evalViewCard) evalViewCard.hidden = true;
             if (evalForm) evalForm.hidden = false;
+            syncDrawerFooterVisibility();
         }
 
         function populateEvalView(drawer) {
@@ -492,6 +506,7 @@
             }
             if (evalForm) evalForm.hidden = true;
             if (evalViewCard) evalViewCard.hidden = false;
+            syncDrawerFooterVisibility();
         }
 
         function renderAttendanceList(drawer) {
@@ -534,15 +549,21 @@
                     );
                 }).join('');
 
+                const calIco = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+                    '<rect x="2" y="2.8" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.4"/>' +
+                    '<path d="M5.2 1.6V4M10.8 1.6V4M2 6.4H14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
+                    '</svg>';
+                const tooltipTitle = item.title && item.title !== item.label ? item.label + ' · ' + item.title : item.label;
+
                 return (
                     '<div class="sn-tc-att-row">' +
                         '<div class="sn-tc-att-info">' +
-                            '<strong class="sn-tc-att-title">' + escapeHtml(item.label) + (item.title && item.title !== item.label ? ' · ' + escapeHtml(item.title) : '') + '</strong>' +
-                            '<span class="sn-tc-att-date">' + escapeHtml(item.date_label || '—') + '</span>' +
+                            '<strong class="sn-tc-att-title" title="' + escapeHtml(tooltipTitle) + '">' + escapeHtml(item.label) + '</strong>' +
+                            '<span class="sn-tc-att-date">' + calIco + '<span>' + escapeHtml(item.date_label || '—') + '</span></span>' +
                         '</div>' +
                         '<div class="sn-tc-att-dd">' +
-                            '<button type="button" class="sn-tc-att-trigger is-' + escapeHtml(st) + '" data-att-toggle aria-expanded="false">' +
-                                '<span>' + escapeHtml(item.status_label || 'Vắng') + '</span>' +
+                            '<button type="button" class="sn-tc-att-trigger" data-att-toggle aria-expanded="false">' +
+                                '<span class="sn-tc-att-trigger-pill is-' + escapeHtml(st) + '">' + escapeHtml(item.status_label || 'Vắng') + '</span>' +
                                 '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
                             '</button>' +
                             '<div class="sn-tc-att-menu" hidden>' +
@@ -667,8 +688,25 @@
                 else if (limit !== null && cm.homework_count >= Math.ceil(limit * 0.75)) elCommitHomework.classList.add('is-warn');
             }
 
+            // Khóa nút − khi số buổi hiệu dụng đang = 0 (tránh trừ âm ẩn)
+            commitButtons.forEach(function (btn) {
+                const metric = btn.getAttribute('data-commit-metric');
+                const delta = parseInt(btn.getAttribute('data-commit-delta') || '0', 10);
+                if (delta < 0) {
+                    const count = metric === 'homework'
+                        ? parseInt(cm.homework_count || 0, 10)
+                        : parseInt(cm.absence_count || 0, 10);
+                    btn.disabled = count <= 0;
+                } else {
+                    btn.disabled = false;
+                }
+            });
+
             // Tab 1: Điểm danh
             renderAttendanceList(drawer);
+
+            if (drawerLoading) drawerLoading.hidden = true;
+            if (drawerBody) drawerBody.hidden = false;
 
             // Tab 2: Đánh giá tuần
             const evStatus = (drawer.evaluation || {}).status || 'pending';
@@ -680,8 +718,7 @@
                 populateEvalForm(drawer, 'new');
             }
 
-            if (drawerLoading) drawerLoading.hidden = true;
-            if (drawerBody) drawerBody.hidden = false;
+            syncDrawerFooterVisibility();
             syncTableRowFromDrawer(drawer);
         }
 
@@ -698,6 +735,7 @@
 
             if (drawerBody) drawerBody.hidden = true;
             if (drawerLoading) drawerLoading.hidden = false;
+            if (drawerEvalFooter) drawerEvalFooter.hidden = true;
             setDrawerTab('attendance');
 
             fetch(url, {
@@ -1045,7 +1083,7 @@
                 }
                 if (missing.length > 0) {
                     if (evalError) {
-                        evalError.textContent = 'Chọn đủ 3 tiêu chí trước khi gửi đánh giá (' + missing.join(', ') + ').';
+                        evalError.textContent = 'Chọn đủ 3 tiêu chí trước khi gửi đánh giá.';
                         evalError.hidden = false;
                     }
                     showToast('Chưa gửi được: chọn đủ 3 tiêu chí đánh giá.', true);

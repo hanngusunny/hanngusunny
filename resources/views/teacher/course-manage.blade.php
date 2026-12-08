@@ -24,6 +24,7 @@
     $openStudentId = (int) ($openStudentId ?? 0);
     $canEnterRoom = ! empty($canEnterRoom);
     $roomLobbyUrl = $roomLobbyUrl ?? null;
+    $liveSessionModal = is_array($liveSessionModal ?? null) ? $liveSessionModal : null;
 
     $baseStudentsQuery = array_filter([
         'tab' => \App\Services\TeacherCourseManageService::TAB_STUDENTS,
@@ -68,7 +69,10 @@
 @section('title', ($course?->title ?? 'Khóa học').' · Quản lý khóa học')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=4">
+    @if ($canEnterRoom && $liveSessionModal !== null)
+        <link rel="stylesheet" href="{{ asset('assets/css/teacher-overview.css') }}?v=2">
+    @endif
 @endpush
 
 @section('content')
@@ -273,14 +277,25 @@
                                 </a>
                             </div>
 
-                            @if ($canEnterRoom && $roomLobbyUrl)
-                                <a class="sn-tc-zoom-banner" href="{{ $roomLobbyUrl }}">
+                            @if ($canEnterRoom && $liveSessionModal !== null)
+                                <button
+                                    type="button"
+                                    class="sn-tc-zoom-banner"
+                                    data-open-join-modal
+                                    data-room-url="{{ $liveSessionModal['room_lobby_url'] }}"
+                                    data-room-id="{{ (int) ($liveSessionModal['room_id'] ?? 0) }}"
+                                    data-modal-subtitle="{{ $liveSessionModal['modal_subtitle'] ?? '' }}"
+                                    data-teacher-name="{{ $liveSessionModal['teacher_name'] ?? 'Giáo viên' }}"
+                                    data-teacher-initials="{{ $liveSessionModal['teacher_initials'] ?? 'GV' }}"
+                                    data-teacher-avatar="{{ $liveSessionModal['teacher_avatar'] ?? '' }}"
+                                    data-default-label="Vào lớp ngay"
+                                >
                                     <span class="sn-tc-zoom-dot" aria-hidden="true"></span>
-                                    <span>Phòng học Zoom đang mở · <strong>Vào phòng chờ ngay</strong></span>
-                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                    <span>Lớp học trực tuyến đang mở · <strong class="sn-td-cta-label">Vào lớp ngay</strong></span>
+                                    <svg class="sn-td-cta-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                                         <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                                     </svg>
-                                </a>
+                                </button>
                             @endif
                         </div>
 
@@ -625,9 +640,22 @@
     @include('teacher.partials.course-student-drawer', [
         'scoreLabels' => $scoreLabels ?? \App\Models\CourseMonthlyEvaluation::scoreLabels(),
     ])
+
+    @if ($canEnterRoom && $liveSessionModal !== null)
+        @include('teacher.partials.join-device-modal', [
+            'teacherMeta' => [
+                'name' => $liveSessionModal['teacher_name'] ?? 'Giáo viên',
+                'initials' => $liveSessionModal['teacher_initials'] ?? 'GV',
+                'avatar' => $liveSessionModal['teacher_avatar'] ?? null,
+            ],
+        ])
+    @endif
 </div>
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=2"></script>
+    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=3"></script>
+    @if ($canEnterRoom && $liveSessionModal !== null)
+        <script src="{{ asset('assets/js/teacher-overview.js') }}?v=1" defer></script>
+    @endif
 @endpush

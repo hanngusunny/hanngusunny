@@ -166,8 +166,6 @@
 
                         <span class="sn-tc-eval-subhead">Đánh giá chung</span>
 
-                        <div class="sn-tc-eval-error" id="snTcEvalError" hidden></div>
-
                         <div class="sn-tc-eval-selects">
                             <label class="sn-tc-eval-field">
                                 <span>Thái độ học tập</span>
@@ -200,6 +198,8 @@
                             </label>
                         </div>
 
+                        <p class="sn-tc-eval-error" id="snTcEvalError" role="alert" hidden></p>
+
                         <div class="sn-tc-editor-box">
                             <div class="sn-tc-editor-toolbar" role="toolbar" aria-label="Định dạng nhận xét">
                                 <button type="button" data-cmd="undo" title="Hoàn tác" aria-label="Hoàn tác">↶</button>
@@ -224,15 +224,16 @@
                                 <span id="snTcEvalCharCount">0 ký tự</span>
                             </div>
                         </div>
-
-                        <div class="sn-tc-eval-foot">
-                            <button type="button" class="sn-tc-btn-outline" id="snTcEvalSecondaryBtn">Lưu nháp</button>
-                            <button type="submit" class="sn-tc-btn-primary" id="snTcEvalPrimaryBtn">Gửi đánh giá</button>
-                        </div>
                     </form>
                 </div>
             </section>
         </div>
+
+        {{-- Thanh thao tác cố định đáy Drawer khi nhập/sửa Đánh giá tuần (Figma Thao tác cố định: true · #1259:30826 / #1259:34041) --}}
+        <footer class="sn-tc-drawer-footer" id="snTcDrawerEvalFooter" hidden>
+            <button type="button" class="sn-tc-btn-outline" id="snTcEvalSecondaryBtn">Lưu nháp</button>
+            <button type="submit" form="snTcEvalForm" class="sn-tc-btn-primary is-ready" id="snTcEvalPrimaryBtn">Gửi đánh giá</button>
+        </footer>
     </aside>
 </div>
 

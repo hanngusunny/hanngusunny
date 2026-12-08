@@ -364,6 +364,10 @@ class ClassroomService
     public function enter(OnlineRoom $room, User $user): void
     {
         $roomId = (int) $room->id;
+        if ($this->isModerator($room, $user)) {
+            Cache::forget($this->endedCacheKey($roomId));
+        }
+
         $this->participants->joinRoom($roomId, (int) $user->id, $this->participantRole($room, $user));
 
         if (! $this->isBreakoutActive($roomId)) {
@@ -1284,6 +1288,234 @@ class ClassroomService
             array_map(fn ($opt): string => $this->plainText((string) $opt), $options),
             static fn (string $opt): bool => $opt !== ''
         ));
+    }
+
+    /**
+     * Ngữ cảnh khóa học & buổi học phục vụ Top Bar, Sidebar và Modal kết thúc phòng học (Figma #1591:39003 / #1591:40545).
+     *
+     * @return array{course_id: int, course_title: string, session_id: int, session_ordinal: int, headline: string, enrolled_count: int, session_started_ts: int}
+     */
+    public function roomSessionContext(OnlineRoom $room): array
+    {
+        $roomId = (int) $room->id;
+        $course = Course::findByOnlineRoomId($roomId);
+        $courseId = (int) ($course?->id ?? 0);
+        $courseTitle = trim((string) ($course?->title ?? $room->title));
+        $session = $this->activeOrRecentSession($roomId);
+        $sessionId = (int) ($session?->id ?? 0);
+        $sessionOrdinal = 0;
+        $enrolledCount = $courseId > 0 ? CourseMember::activeMembersForCourse($courseId)->count() : 0;
+
+        if ($courseId > 0 && $sessionId > 0) {
+            $orderedIds = CourseSession::query()
+                ->where('course_id', $courseId)
+                ->where('status', '!=', 'cancelled')
+                ->inProgramOrder()
+                ->pluck('id')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+            $idx = array_search($sessionId, $orderedIds, true);
+            if ($idx !== false) {
+                $sessionOrdinal = $idx + 1;
+            }
+        }
+
+        $headline = trim((string) $room->title);
+        if ($course !== null && $session !== null) {
+            $rawTitle = trim((string) ($session->title ?? ''));
+            if ($sessionOrdinal > 0) {
+                $cleanTitle = preg_replace('/^Buổi\s+\d+\s*[:\-·–]\s*/u', '', $rawTitle) ?: $rawTitle;
+                $headline = $cleanTitle !== ''
+                    ? "{$courseTitle} — Buổi {$sessionOrdinal}: {$cleanTitle}"
+                    : "{$courseTitle} — Buổi {$sessionOrdinal}";
+            } elseif ($rawTitle !== '') {
+                $headline = "{$courseTitle} — {$rawTitle}";
+            } else {
+                $headline = $courseTitle;
+            }
+        } elseif ($headline === '' && $course !== null) {
+            $headline = $courseTitle;
+        }
+
+        $startedTs = time();
+        if ($session !== null && $session->isTimed()) {
+            $winStart = (int) ($session->window()['start'] ?? 0);
+            if ($winStart > 0 && $winStart <= time()) {
+                $startedTs = $winStart;
+            }
+        } elseif ($room->scheduled_start !== null && $room->scheduled_start->getTimestamp() <= time()) {
+            $startedTs = $room->scheduled_start->getTimestamp();
+        }
+
+        return [
+            'course_id' => $courseId,
+            'course_title' => $courseTitle,
+            'session_id' => $sessionId,
+            'session_ordinal' => $sessionOrdinal,
+            'headline' => $headline,
+            'enrolled_count' => $enrolledCount,
+            'session_started_ts' => $startedTs,
+        ];
+    }
+
+    /**
+     * Danh sách học viên thuộc lớp nhưng chưa vào phòng (Figma #1591:40199 "Chưa vào lớp").
+     *
+     * @param  list<array<string, mixed>>  $onlineParticipants
+     * @return array{enrolled_count: int, absent: list<array{userId: int, name: string, initials: string}>}
+     */
+    public function absentMembers(int $roomId, array $onlineParticipants): array
+    {
+        $course = Course::findByOnlineRoomId($roomId);
+        if ($course === null) {
+            return ['enrolled_count' => 0, 'absent' => []];
+        }
+
+        $members = CourseMember::activeMembersForCourse((int) $course->id);
+        $onlineIds = [];
+        foreach ($onlineParticipants as $p) {
+            $uid = (int) ($p['userId'] ?? 0);
+            if ($uid > 0) {
+                $onlineIds[$uid] = true;
+            }
+        }
+
+        $absent = [];
+        foreach ($members as $member) {
+            $uid = (int) $member->user_id;
+            if ($uid <= 0 || isset($onlineIds[$uid])) {
+                continue;
+            }
+            $name = trim((string) ($member->user?->name ?: $member->user?->username ?: 'Học viên'));
+            $absent[] = [
+                'userId' => $uid,
+                'name' => $name,
+                'initials' => $this->initialsFromName($name),
+            ];
+        }
+
+        usort($absent, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
+
+        return [
+            'enrolled_count' => $members->count(),
+            'absent' => $absent,
+        ];
+    }
+
+    public function isSessionRecentlyEnded(int $roomId): bool
+    {
+        return Cache::has($this->endedCacheKey($roomId));
+    }
+
+    /**
+     * Chủ phòng kết thúc buổi học cho cả lớp (Figma #1591:40211 -> #1594:150346).
+     *
+     * @return array{session_id: int, course_title: string}
+     */
+    public function endClassSession(OnlineRoom $room, User $user): array
+    {
+        $roomId = (int) $room->id;
+        $course = Course::findByOnlineRoomId($roomId);
+        $session = $this->activeOrRecentSession($roomId);
+
+        if ($this->isBreakoutActive($roomId)) {
+            $this->endBreakout($roomId, (int) $user->id);
+        }
+
+        $now = now();
+        $leavePayload = [
+            'is_online' => 0,
+            'left_at' => $now,
+            'last_seen_at' => $now,
+        ];
+        if (Schema::hasColumn('online_room_participants', 'break_out_at')) {
+            $leavePayload['break_out_at'] = null;
+        }
+        OnlineRoomParticipant::query()
+            ->where('room_id', $roomId)
+            ->where('is_online', 1)
+            ->update($leavePayload);
+
+        if ($session !== null) {
+            $session->status = 'completed';
+            $session->save();
+        }
+
+        if ($course !== null) {
+            try {
+                $this->rooms->syncSchedule($course->fresh(['sessions']) ?? $course);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        } else {
+            $room->update(['status' => 'ended']);
+        }
+
+        Cache::put($this->endedCacheKey($roomId), [
+            'ended_at' => time(),
+            'by' => (int) $user->id,
+        ], now()->addSeconds(90));
+
+        return [
+            'session_id' => (int) ($session?->id ?? 0),
+            'course_title' => trim((string) ($course?->title ?? $room->title)),
+        ];
+    }
+
+    public function initialsFromName(string $name): string
+    {
+        $parts = preg_split('/\s+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($parts === []) {
+            return 'GV';
+        }
+        if (count($parts) === 1) {
+            return mb_strtoupper(mb_substr($parts[0], 0, 2, 'UTF-8'), 'UTF-8');
+        }
+
+        $prev = $parts[count($parts) - 2];
+        $last = $parts[count($parts) - 1];
+
+        return mb_strtoupper(mb_substr($prev, 0, 1, 'UTF-8').mb_substr($last, 0, 1, 'UTF-8'), 'UTF-8');
+    }
+
+    private function activeOrRecentSession(int $roomId): ?CourseSession
+    {
+        $joinable = $this->joinableSession($roomId);
+        if ($joinable !== null) {
+            return $joinable;
+        }
+
+        $course = Course::findByOnlineRoomId($roomId);
+        if ($course === null) {
+            return null;
+        }
+
+        $now = time();
+        $today = date('Y-m-d', $now);
+
+        $candidates = CourseSession::query()
+            ->where('course_id', (int) $course->id)
+            ->where('status', '!=', 'cancelled')
+            ->whereDate('session_date', $today)
+            ->orderByDesc('start_time')
+            ->get();
+
+        foreach ($candidates as $candidate) {
+            if (! $candidate->isTimed()) {
+                continue;
+            }
+            $win = $candidate->window();
+            if ($now >= $win['early'] && $now <= $win['end'] + 3600) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private function endedCacheKey(int $roomId): string
+    {
+        return 'classroom.ended.'.$roomId;
     }
 
     private function plainText(string $value): string
