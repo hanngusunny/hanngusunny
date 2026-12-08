@@ -249,6 +249,12 @@
                         <i class="fa-solid fa-xmark"></i>
                     </a>
                 @endif
+
+                <button type="button" id="openVoucherExportModalBtn"
+                    class="px-3.5 py-2 text-sm font-semibold rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 inline-flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span>Tải Excel</span>
+                </button>
             </form>
         </div>
 
@@ -358,6 +364,131 @@
         @endif
     </div>
 </div>
+
+<!-- Modal Tải Excel Voucher theo ngày tạo -->
+<div id="voucherExportModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="voucherExportTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <i class="fa-solid fa-file-excel"></i>
+                </span>
+                <div>
+                    <h3 id="voucherExportTitle" class="font-bold text-slate-800 text-base">Tải danh sách Voucher (Excel)</h3>
+                    <p class="text-xs text-slate-400">Lọc theo ngày tạo voucher trước khi tải xuống</p>
+                </div>
+            </div>
+            <button type="button" id="closeVoucherExportModalBtn" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center" aria-label="Đóng">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form method="GET" action="{{ route('admin.vouchers.export') }}" id="voucherExportForm" class="p-5 space-y-4">
+            @if ($filters['q'] !== '')
+                <input type="hidden" name="q" value="{{ $filters['q'] }}">
+            @endif
+            @if ($filters['status'] !== '')
+                <input type="hidden" name="status" value="{{ $filters['status'] }}">
+            @endif
+
+            <div class="space-y-2">
+                <label class="block text-sm font-semibold text-slate-700">Chọn ngày tạo voucher</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="date_mode" value="all" checked class="peer sr-only" data-export-date-mode>
+                        <span class="block text-center px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 transition">
+                            Tất cả ngày
+                        </span>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="date_mode" value="exact" class="peer sr-only" data-export-date-mode>
+                        <span class="block text-center px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 transition">
+                            Ngày chính xác
+                        </span>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="date_mode" value="range" class="peer sr-only" data-export-date-mode>
+                        <span class="block text-center px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 transition">
+                            Khoảng ngày
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="exportExactDateWrap" class="hidden">
+                <label for="exportExactDateInput" class="block text-xs font-semibold text-slate-600 mb-1">Ngày tạo chính xác</label>
+                <input type="date" id="exportExactDateInput" name="exact_date" value="{{ date('Y-m-d') }}"
+                    class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none">
+            </div>
+
+            <div id="exportRangeDateWrap" class="hidden grid grid-cols-2 gap-3">
+                <div>
+                    <label for="exportFromDateInput" class="block text-xs font-semibold text-slate-600 mb-1">Từ ngày</label>
+                    <input type="date" id="exportFromDateInput" name="from_date" value="{{ date('Y-m-01') }}"
+                        class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none">
+                </div>
+                <div>
+                    <label for="exportToDateInput" class="block text-xs font-semibold text-slate-600 mb-1">Đến ngày</label>
+                    <input type="date" id="exportToDateInput" name="to_date" value="{{ date('Y-m-d') }}"
+                        class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none">
+                </div>
+            </div>
+
+            <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                <button type="button" id="cancelVoucherExportModalBtn" class="px-4 py-2 text-sm font-semibold rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50">
+                    Hủy
+                </button>
+                <button type="submit" class="px-4 py-2 text-sm font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 inline-flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-download"></i>
+                    <span>Tải xuống Excel</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+(() => {
+    const modal = document.getElementById('voucherExportModal');
+    const openBtn = document.getElementById('openVoucherExportModalBtn');
+    const closeBtn = document.getElementById('closeVoucherExportModalBtn');
+    const cancelBtn = document.getElementById('cancelVoucherExportModalBtn');
+    const exactWrap = document.getElementById('exportExactDateWrap');
+    const rangeWrap = document.getElementById('exportRangeDateWrap');
+    const modeRadios = document.querySelectorAll('[data-export-date-mode]');
+
+    if (!modal || !openBtn) return;
+
+    const syncDateInputs = () => {
+        const checked = document.querySelector('[data-export-date-mode]:checked');
+        const mode = checked ? checked.value : 'all';
+        if (exactWrap) exactWrap.classList.toggle('hidden', mode !== 'exact');
+        if (rangeWrap) rangeWrap.classList.toggle('hidden', mode !== 'range');
+    };
+
+    const openModal = () => {
+        syncDateInputs();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    };
+
+    const closeModal = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    };
+
+    openBtn.addEventListener('click', openModal);
+    closeBtn?.addEventListener('click', closeModal);
+    cancelBtn?.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    modeRadios.forEach((r) => r.addEventListener('change', syncDateInputs));
+    document.getElementById('voucherExportForm')?.addEventListener('submit', () => {
+        window.setTimeout(closeModal, 300);
+    });
+})();
+</script>
 
 <!-- ================= MODAL HIỂN THỊ ẢNH VOUCHER & NÚT COPY ẢNH ================= -->
 <div id="voucherModal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4">

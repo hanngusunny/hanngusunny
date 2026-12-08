@@ -208,6 +208,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('admin')->prefix('quan-ly-voucher')->name('admin.vouchers.')->group(function () {
         Route::get('/', [VoucherController::class, 'index'])->name('index');
+        Route::get('/xuat-excel', [VoucherController::class, 'exportExcel'])->name('export');
         Route::post('/tao', [VoucherController::class, 'store'])->name('store');
         Route::get('/kiem-tra', [VoucherController::class, 'checkPage'])->name('check');
         Route::post('/check-ajax', [VoucherController::class, 'checkAjax'])->name('check.ajax');
