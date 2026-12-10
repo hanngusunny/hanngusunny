@@ -387,6 +387,7 @@ class StudentCourseVideoLibraryService
                 CourseMember::STATUS_COMPLETED,
                 CourseMember::STATUS_LEFT,
             ])
+            ->whereHas('course', static fn ($query) => $query->where('is_hidden', false))
             ->with(['course.teacher', 'course.program'])
             ->first();
 

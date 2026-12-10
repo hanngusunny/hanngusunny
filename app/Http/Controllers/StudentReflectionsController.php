@@ -24,10 +24,12 @@ class StudentReflectionsController extends Controller
         }
 
         $courseId = (int) ($request->query('course_id') ?: $request->query('khoa', 0));
+        $programId = (int) $request->query('program_id', 0);
         $week = $request->query('week') ?: $request->query('tuan');
 
         $payload = $this->workspace->buildStudentFeedbackTab([
             'q' => $request->query('q'),
+            'program_id' => $programId,
             'course_id' => $courseId,
             'week' => $week,
         ]);

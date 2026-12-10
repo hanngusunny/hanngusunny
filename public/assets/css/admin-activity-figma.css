@@ -120,12 +120,25 @@
     flex-wrap: wrap;
 }
 
+.act-toolbar--course-class {
+    display: grid;
+    grid-template-columns: minmax(260px, 326px) minmax(170px, 200px) minmax(170px, 200px) minmax(220px, 270px);
+    justify-content: space-between;
+    align-items: stretch;
+}
+
+.act-toolbar--course-class .act-dropdown-wrap,
+.act-toolbar--course-class .act-filter-pill {
+    width: 100%;
+    max-width: none;
+}
+
 .act-search-box {
     flex: 1 1 300px;
     display: flex;
     align-items: center;
     gap: 10px;
-    height: 48px;
+    height: 57px;
     padding: 0 14px 0 16px;
     background: #FFFFFF;
     border: 1.5px solid var(--act-border);
@@ -192,13 +205,13 @@
     align-items: center;
     justify-content: space-between;
     gap: 14px;
-    height: 48px;
+    height: 57px;
     min-width: 156px;
     max-width: 260px;
     padding: 6px 16px 6px 18px;
     background: #FFFFFF;
     border: 1.5px solid var(--act-border);
-    border-radius: 999px;
+    border-radius: 12px;
     cursor: pointer;
     text-align: left;
     transition: border-color 0.15s ease;
@@ -1131,6 +1144,10 @@
 
     .act-tabs {
         width: 100%;
+    }
+
+    .act-toolbar--course-class {
+        display: flex;
     }
 
     .act-dropdown-wrap {

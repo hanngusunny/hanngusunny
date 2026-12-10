@@ -75,6 +75,7 @@ class GradingController extends Controller
             ->where('id', $courseId)
             ->where('teacher_id', (int) $teacher->id)
             ->where('status', Course::STATUS_ACTIVE)
+            ->where('is_hidden', false)
             ->first();
 
         if ($course === null) {

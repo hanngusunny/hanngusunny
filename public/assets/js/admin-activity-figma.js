@@ -21,12 +21,13 @@
     }
 
     /* ----------------------------------------------------------------------
-     * Toolbar: Search Clear + Role / Course / Week Popover Dropdowns
+     * Toolbar: Search Clear + Role / Course / Class / Week Popovers
      * -------------------------------------------------------------------- */
     const filterForm = document.getElementById('act-filter-form');
     const searchInput = document.getElementById('act-search-input');
     const searchClear = document.getElementById('act-search-clear');
     const roleInput = document.getElementById('act-role-input');
+    const programInput = document.getElementById('act-program-input');
     const courseInput = document.getElementById('act-course-input');
     const weekInput = document.getElementById('act-week-input');
 
@@ -75,6 +76,14 @@
     document.querySelectorAll('[data-act-pick-course]').forEach((btn) => {
         btn.addEventListener('click', () => {
             if (courseInput) courseInput.value = btn.getAttribute('data-act-pick-course') || '';
+            if (filterForm) filterForm.submit();
+        });
+    });
+
+    document.querySelectorAll('[data-act-pick-program]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (programInput) programInput.value = btn.getAttribute('data-act-pick-program') || '';
+            if (courseInput) courseInput.value = '';
             if (filterForm) filterForm.submit();
         });
     });

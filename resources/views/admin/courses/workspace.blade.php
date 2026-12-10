@@ -3,26 +3,36 @@
 @section('title', $course->title)
 
 @section('subnav')
-    <a href="{{ route('admin.courses.show', ['id' => $course->id, 'tab' => 'info']) }}" class="os-tab{{ $tab === 'info' ? ' is-on' : '' }}">Thông tin khóa</a>
+    <a href="{{ route('admin.courses.show', ['id' => $course->id, 'tab' => 'info']) }}" class="os-tab{{ $tab === 'info' ? ' is-on' : '' }}">Thông tin chung</a>
     @if ($course->isActive())
-        <a href="{{ route('admin.courses.show', ['id' => $course->id, 'tab' => 'members']) }}" class="os-tab{{ $tab === 'members' ? ' is-on' : '' }}">Học viên</a>
         @if ($course->program_id)
-            <a href="{{ route('admin.courses.show', ['id' => $course->id, 'tab' => 'schedule']) }}" class="os-tab{{ $tab === 'schedule' ? ' is-on' : '' }}">Thời gian học</a>
+            <a href="{{ route('admin.courses.show', ['id' => $course->id, 'tab' => 'schedule']) }}" class="os-tab{{ $tab === 'schedule' ? ' is-on' : '' }}">Lịch học</a>
+            <a href="{{ route('admin.courses.show', ['id' => $course->id, 'tab' => 'exams']) }}" class="os-tab{{ $tab === 'exams' ? ' is-on' : '' }}">Thi</a>
         @endif
+        <a href="{{ route('admin.courses.show', ['id' => $course->id, 'tab' => 'members']) }}" class="os-tab{{ $tab === 'members' ? ' is-on' : '' }}">Học sinh</a>
     @endif
 @endsection
 
 @section('content')
 <div class="op-stack">
-    <x-page-title :kicker="($course->program?->title ?: 'Khóa học').' · '.($course->teacher?->name ?: '—')" icon="fa-chalkboard" :title="$course->title">
-        <x-slot:aside>
-            <span class="op-hero-pill">{{ $course->active_members_count ?? 0 }} học viên</span>
-            <span class="op-hero-pill">{{ $course->sessions_count ?? 0 }} buổi</span>
-            @if ($course->isCancelled())
-                <span class="op-hero-pill is-off">Đã hủy — chỉ xem</span>
-            @endif
-        </x-slot:aside>
-    </x-page-title>
+    <div class="flex items-center gap-3">
+        <a href="{{ route('admin.courses.index') }}" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700" title="Về danh sách khóa học" aria-label="Về danh sách khóa học">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <div class="min-w-0 flex-1">
+            <x-page-title :kicker="($course->program?->title ?: 'Khóa học').' · '.($course->teacher?->name ?: '—')" icon="fa-chalkboard" :title="$course->title">
+                <x-slot:aside>
+                    @if ($course->isHidden())
+                        <span class="op-hero-pill is-off">Đã ẩn</span>
+                    @elseif ($course->isCancelled())
+                        <span class="op-hero-pill is-off">Đã hủy</span>
+                    @else
+                        <span class="op-hero-pill">{{ $course->statusLabel() }}</span>
+                    @endif
+                </x-slot:aside>
+            </x-page-title>
+        </div>
+    </div>
 
     @if ($tab === 'info')
         <section class="op-panel">
@@ -61,6 +71,8 @@
     @elseif ($tab === 'members')
         @include('admin.courses.partials.members')
     @elseif ($tab === 'schedule')
+        @include('admin.courses.partials.schedule')
+    @elseif ($tab === 'exams')
         @include('admin.courses.partials.schedule')
     @elseif ($tab === 'evaluations')
         @include('admin.courses.partials.evaluations')

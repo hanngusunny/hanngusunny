@@ -498,12 +498,14 @@
     }
   };
 
-  const saveForm = async (form, options = {}) => {
+  const saveFormRequest = async (form, options = {}) => {
     const { applyGeneralComment = false } = options;
 
     if (form.dataset.saving === "1") {
       return false;
     }
+
+    const requestRevision = form.dataset.gradeRevision || "0";
 
     if (form.dataset.gradeKind === "composite_items") {
       syncCompositeTotal(form);
@@ -534,6 +536,7 @@
 
     const saveBtn = form.querySelector('button[type="submit"]');
     form.dataset.saving = "1";
+    form.dataset.savingRevision = requestRevision;
     if (saveBtn) saveBtn.disabled = true;
     setFormStatus(form, "Đang lưu…", "");
     setGlobalState("Đang lưu điểm…", "");
@@ -563,7 +566,7 @@
         return false;
       }
 
-      form.dataset.dirty = "0";
+      form.dataset.dirty = form.dataset.gradeRevision === requestRevision ? "0" : "1";
       const qId = form.dataset.questionId || String(data.question_id || "");
       const maxPts = parseDecimal(form.dataset.maxPoints);
       const earnedDisplay =
@@ -605,6 +608,46 @@
     }
   };
 
+  // Serialize saves per question. If another edit arrives while a request is
+  // in flight, send the latest form state after the current request completes.
+  const saveForm = (form, options = {}) => {
+    const pending = form.__snTgSavePromise;
+    if (pending) {
+      const revisionChanged = (form.dataset.gradeRevision || "0") !== (form.dataset.savingRevision || "0");
+      const hasGeneralComment = Boolean(options.applyGeneralComment && generalCommentEl?.value.trim());
+      if (revisionChanged || form.dataset.dirty === "1" || hasGeneralComment) {
+        form.dataset.saveQueued = "1";
+        if (hasGeneralComment) form.dataset.saveGeneralCommentQueued = "1";
+      }
+      return pending;
+    }
+
+    const run = async () => {
+      let result = await saveFormRequest(form, options);
+      while (form.dataset.saveQueued === "1") {
+        const applyGeneralComment = form.dataset.saveGeneralCommentQueued === "1";
+        form.dataset.saveQueued = "0";
+        form.dataset.saveGeneralCommentQueued = "0";
+
+        if (form.dataset.dirty !== "1" && !applyGeneralComment) break;
+        if (!isFormReadyForAutoSave(form)) break;
+
+        result = await saveFormRequest(form, { applyGeneralComment });
+      }
+      return result;
+    };
+
+    const current = run();
+    form.__snTgSavePromise = current;
+    const clearPending = () => {
+      if (form.__snTgSavePromise === current) {
+        delete form.__snTgSavePromise;
+      }
+    };
+    current.then(clearPending, clearPending);
+    return current;
+  };
+
   const gradeForms = Array.from(workspace.querySelectorAll("[data-unified-grade-form]"));
 
   gradeForms.forEach((form) => {
@@ -619,6 +662,11 @@
       }, delayMs);
     };
 
+    const markDirty = () => {
+      form.dataset.dirty = "1";
+      form.dataset.gradeRevision = String(Number(form.dataset.gradeRevision || 0) + 1);
+    };
+
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       window.clearTimeout(debounceTimer);
@@ -627,7 +675,7 @@
 
     form.addEventListener("change", (event) => {
       const target = event.target;
-      form.dataset.dirty = "1";
+      markDirty();
 
       if (target instanceof HTMLInputElement && target.type === "radio") {
         scheduleAutoSave(160);
@@ -648,7 +696,7 @@
 
     form.addEventListener("input", (event) => {
       const target = event.target;
-      form.dataset.dirty = "1";
+      markDirty();
       setFormStatus(form, "Chưa lưu thay đổi", "");
 
       if (target instanceof HTMLInputElement && target.hasAttribute("data-sub-points")) {

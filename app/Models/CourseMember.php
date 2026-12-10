@@ -89,7 +89,9 @@ class CourseMember extends Model
         $member = static::query()
             ->where('user_id', $userId)
             ->where('status', self::STATUS_ACTIVE)
-            ->whereHas('course', static fn ($query) => $query->where('status', Course::STATUS_ACTIVE))
+            ->whereHas('course', static fn ($query) => $query
+                ->where('status', Course::STATUS_ACTIVE)
+                ->where('is_hidden', false))
             ->with(['course.program', 'course.teacher', 'course.room'])
             ->latest('id')
             ->first();
@@ -117,6 +119,9 @@ class CourseMember extends Model
             ->where('course_id', $courseId)
             ->where('user_id', $userId)
             ->where('status', self::STATUS_ACTIVE)
+            ->whereHas('course', static fn ($query) => $query
+                ->where('status', Course::STATUS_ACTIVE)
+                ->where('is_hidden', false))
             ->exists();
     }
 

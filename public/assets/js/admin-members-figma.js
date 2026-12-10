@@ -552,7 +552,7 @@
         syncRoleConditionalFields();
 
         openOverlay(memberDrawer);
-        setTimeout(() => memberForm.elements.full_name?.focus(), 60);
+        setTimeout(() => (roleSelect || memberForm.elements.full_name)?.focus(), 60);
     }
 
     if (roleSelect) {

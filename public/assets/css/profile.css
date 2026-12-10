@@ -725,6 +725,61 @@ body.os-body .os-main #profileForm input.sn-field-input.is-disabled:disabled,
     }
 }
 
+/* The account area can be narrower than the browser viewport when the app
+   sidebar and page shell are visible. Use the form container's actual width. */
+.sn-profile-container {
+    container: profile-content / inline-size;
+}
+
+.sn-profile-grid {
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+}
+
+.sn-profile-col-left,
+.sn-profile-col-right,
+.sn-account-form-card,
+.sn-account-form-body,
+.sn-readonly-group,
+.sn-field-group {
+    min-width: 0;
+}
+
+.sn-readonly-group {
+    grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+}
+
+.sn-field-input {
+    min-width: 0;
+}
+
+@container profile-content (max-width: 720px) {
+    .sn-profile-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sn-profile-col-left {
+        width: auto;
+    }
+
+    .sn-readonly-group {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@container profile-content (max-width: 420px) {
+    .sn-profile-container {
+        padding: 12px;
+    }
+
+    .sn-account-form-card {
+        padding: 16px;
+    }
+
+    .sn-profile-title {
+        font-size: 21px;
+    }
+}
+
 /* ==========================================================================
    MÀN ĐỔI MẬT KHẨU (Figma Node #569:44472 / #406:26757 / #406:26862)
    ========================================================================== */

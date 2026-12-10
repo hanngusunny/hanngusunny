@@ -237,6 +237,7 @@ class TeacherAssessmentGradeService
             ->where('id', $courseId)
             ->where('teacher_id', $teacherId)
             ->where('status', Course::STATUS_ACTIVE)
+            ->where('is_hidden', false)
             ->exists();
     }
 

@@ -52,6 +52,14 @@ class OnlineRoomService
             return;
         }
 
+        if ($room->is_quick) {
+            if ($room->scheduled_end !== null && $room->scheduled_end->isPast() && $room->status !== 'ended') {
+                $room->update(['status' => 'ended']);
+            }
+
+            return;
+        }
+
         $sessions = ($course->relationLoaded('sessions') ? $course->sessions : $course->sessions()->get())
             ->filter(fn (CourseSession $session) => $session->isTimed())
             ->values();

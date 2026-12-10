@@ -1,4 +1,6 @@
 @php
+    $sessions = $sessions ?? collect();
+    $assessments = $assessments ?? collect();
     $room = $onlineRoom ?? null;
     $shiftSessions = $shiftSessions ?? $sessions;
     $sessionTotal = (int) ($sessionTotal ?? $sessions->count());
@@ -9,9 +11,10 @@
     $selectedExamCount = $examAssessments->filter(static fn ($a) => $a->isSelected())->count();
 @endphp
 <section class="op-panel">
+    @if ($tab === 'schedule')
     <div class="op-panel-head is-static">
         <span class="op-panel-ico"><i class="fa-solid fa-clock"></i></span>
-        <span class="op-panel-title">Thời gian buổi học</span>
+        <span class="op-panel-title">Lịch học</span>
         @if ($weekdayLabels)
             <span class="text-sm text-slate-500">Lịch tuần: {{ $weekdayLabels }}</span>
         @endif
@@ -27,6 +30,42 @@
                 @endif
             </p>
         @endif
+
+        <div class="mb-4 flex flex-wrap items-center gap-2">
+            <form method="get" action="{{ route('admin.courses.show', $course->id) }}" class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <input type="hidden" name="tab" value="schedule">
+                <input type="search" name="q" value="{{ $scheduleSearch ?? '' }}" placeholder="Tìm buổi số hoặc tên bài..." class="min-w-[14rem] flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm">
+                <label class="sr-only" for="courseScheduleMonth">Tháng</label>
+                <select id="courseScheduleMonth" name="month" onchange="this.form.submit()" class="rounded-xl border border-slate-200 px-3 py-3 text-sm">
+                    @forelse ($scheduleMonths ?? [] as $monthOption)
+                        <option value="{{ $monthOption }}" @selected(($scheduleMonth ?? '') === $monthOption)>Tháng {{ substr($monthOption, 5, 2) }}/{{ substr($monthOption, 0, 4) }}</option>
+                    @empty
+                        <option value="{{ $scheduleMonth ?? now()->format('Y-m') }}">Tháng {{ substr($scheduleMonth ?? now()->format('Y-m'), 5, 2) }}/{{ substr($scheduleMonth ?? now()->format('Y-m'), 0, 4) }}</option>
+                    @endforelse
+                </select>
+                <button type="submit" class="op-btn"><i class="fa-solid fa-magnifying-glass"></i><span class="sr-only">Tìm buổi học</span></button>
+            </form>
+            <button type="button" class="op-btn" id="courseMakeupToggle"><i class="fa-solid fa-calendar-plus"></i> Thêm buổi bù</button>
+        </div>
+
+        <form id="courseMakeupForm" method="post" action="{{ route('admin.courses.schedule.makeup', $course->id) }}" class="mb-5 hidden rounded-xl border border-sky-200 bg-sky-50 p-4" data-preview-url="{{ route('admin.courses.schedule.makeup.preview', $course->id) }}" data-confirm-message="Bạn có chắc muốn thêm buổi bù và dồn các buổi sau lên sớm không?">
+            @csrf
+            <div class="flex flex-wrap items-end gap-3">
+                <label class="min-w-[11rem] flex-1 text-sm font-semibold">Ngày học bù
+                    <input type="date" name="date" min="{{ now()->format('Y-m-d') }}" value="{{ old('date') }}" required class="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-normal">
+                </label>
+                <label class="w-28 text-sm font-semibold">Bắt đầu
+                    <input type="time" name="start_time" value="{{ old('start_time', $course->default_start_time ? substr((string) $course->default_start_time, 0, 5) : '19:30') }}" required class="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-normal">
+                </label>
+                <label class="w-28 text-sm font-semibold">Kết thúc
+                    <input type="time" name="end_time" value="{{ old('end_time', $course->default_end_time ? substr((string) $course->default_end_time, 0, 5) : '21:30') }}" required class="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-normal">
+                </label>
+                <button type="button" class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-sky-700" id="courseMakeupCancel">Hủy</button>
+                <button type="submit" class="op-btn" id="courseMakeupSubmit" disabled>Thêm buổi bù</button>
+            </div>
+            <p class="mt-2 text-xs text-slate-500" id="courseMakeupPreview">Chọn ngày trống trong cùng tuần với buổi học sắp tới. Nội dung và bài tập của buổi tiếp theo sẽ chuyển sang ngày bù; các buổi sau được dồn lên.</p>
+            <p class="mt-1 hidden text-sm text-red-600" id="courseMakeupError" role="alert"></p>
+        </form>
 
         @if ($sessionTotal > 0)
             <form method="post" action="{{ route('admin.courses.schedule.shift', $course->id) }}" class="mb-5 flex flex-wrap items-end gap-2 rounded-xl border border-slate-100 p-3">
@@ -47,6 +86,8 @@
 
         <form method="post" action="{{ route('admin.courses.schedule.save', $course->id) }}">
             @csrf
+            <input type="hidden" name="return_tab" value="schedule">
+            <p class="mb-2 text-xs font-semibold text-slate-500">Tháng {{ substr($scheduleMonth ?? now()->format('Y-m'), 5, 2) }}/{{ substr($scheduleMonth ?? now()->format('Y-m'), 0, 4) }} · {{ $sessionTotal }} buổi</p>
             <div class="overflow-x-auto rounded-xl border border-slate-100">
                 <table class="min-w-full text-left text-sm">
                     <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
@@ -68,7 +109,7 @@
                     >
                         @if ($sessions->isEmpty())
                             <tr class="js-schedule-empty">
-                                <td colspan="6" class="px-4 py-8 text-center text-slate-500">Chưa có buổi học. Gắn chương trình ở tab Thông tin.</td>
+                                <td colspan="6" class="px-4 py-8 text-center text-slate-500">{{ ($scheduleSearch ?? '') !== '' ? 'Không tìm thấy buổi học phù hợp trong tháng đã chọn.' : 'Tháng này chưa có buổi học.' }}</td>
                             </tr>
                         @else
                             @include('admin.courses.partials.schedule-session-rows', [
@@ -83,8 +124,22 @@
             <p class="js-schedule-more-status mt-2 text-sm text-slate-500" @if ($sessions->count() >= $sessionTotal) hidden @endif>
                 Đang tải thêm buổi học… <span class="js-schedule-more-count">{{ $sessions->count() }}</span>/{{ $sessionTotal }}
             </p>
+        </form>
+    </div>
+    @endif
 
+    @if ($tab === 'exams')
+        <div class="op-panel-head is-static">
+            <span class="op-panel-ico"><i class="fa-solid fa-file-circle-check"></i></span>
+            <span class="op-panel-title">Kiểm tra &amp; thi</span>
+        </div>
+        <div class="op-panel-body" style="padding:20px">
+        <form method="post" action="{{ route('admin.courses.schedule.save', $course->id) }}">
+            @csrf
+            <input type="hidden" name="return_tab" value="exams">
+    @endif
             {{-- Mục 1: Chọn Bài thi áp dụng cho khóa học & khung giờ thi --}}
+    @if ($tab === 'exams')
             <div class="mt-6 js-course-exam-selector" data-exam-selection-url="{{ route('admin.courses.schedule.exams.selection', $course->id) }}">
                 <input type="hidden" name="has_exam_selection" value="1">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -219,8 +274,106 @@
                 </table>
             </div>
             <div class="mt-4">
-                <button type="submit" class="op-btn">Lưu toàn bộ lịch</button>
+                <button type="submit" class="op-btn">Lưu lịch thi</button>
             </div>
         </form>
-    </div>
+        </div>
+    @endif
+        <div id="courseMakeupConfirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="courseMakeupConfirmTitle">
+            <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+                <h2 id="courseMakeupConfirmTitle" class="text-lg font-bold text-slate-900">Xác nhận thêm buổi bù</h2>
+                <p class="mt-3 text-sm text-slate-600">Nội dung buổi tiếp theo sẽ chuyển sang ngày bù. Các buổi sau sẽ dồn lên:</p>
+                <div id="courseMakeupConfirmRows" class="mt-3 space-y-2 rounded-xl bg-slate-50 p-3 text-sm"></div>
+                <p id="courseMakeupConfirmEnd" class="mt-3 text-xs text-slate-500"></p>
+                <div class="mt-5 flex justify-end gap-2">
+                    <button type="button" id="courseMakeupConfirmCancel" class="rounded-xl border border-slate-200 bg-white px-5 py-3 font-semibold text-sky-700">Quay lại</button>
+                    <button type="button" id="courseMakeupConfirmSubmit" class="op-btn">Thêm buổi bù</button>
+                </div>
+            </div>
+        </div>
+        <script>
+            (() => {
+                const form = document.getElementById('courseMakeupForm');
+                if (!form) return;
+                const toggle = document.getElementById('courseMakeupToggle');
+                const cancel = document.getElementById('courseMakeupCancel');
+                const date = form.querySelector('[name="date"]');
+                const start = form.querySelector('[name="start_time"]');
+                const end = form.querySelector('[name="end_time"]');
+                const submit = document.getElementById('courseMakeupSubmit');
+                const preview = document.getElementById('courseMakeupPreview');
+                const error = document.getElementById('courseMakeupError');
+                const confirmDialog = document.getElementById('courseMakeupConfirm');
+                const confirmRows = document.getElementById('courseMakeupConfirmRows');
+                const confirmEnd = document.getElementById('courseMakeupConfirmEnd');
+                const confirmCancel = document.getElementById('courseMakeupConfirmCancel');
+                const confirmSubmit = document.getElementById('courseMakeupConfirmSubmit');
+                let requestId = 0;
+                let currentPlan = null;
+                const formatDate = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString('vi-VN') : '';
+                const fetchPreview = async () => {
+                    const currentRequest = ++requestId;
+                    submit.disabled = true;
+                    error.classList.add('hidden');
+                    if (!date.value) return;
+                    const url = new URL(form.dataset.previewUrl, window.location.origin);
+                    url.searchParams.set('date', date.value);
+                    url.searchParams.set('start_time', start.value);
+                    url.searchParams.set('end_time', end.value);
+                    try {
+                        const response = await fetch(url, { headers: { Accept: 'application/json' } });
+                        const data = await response.json();
+                        if (currentRequest !== requestId) return;
+                        const validationMessage = data.errors ? Object.values(data.errors).flat()[0] : null;
+                        if (!response.ok || !data.ok) throw new Error(validationMessage || data.message || 'Không thể xem trước buổi bù.');
+                        const changes = data.changes || [];
+                        currentPlan = data;
+                        preview.textContent = changes.map((change) => `${change.title}: ${formatDate(change.old_date)} → ${formatDate(change.date)}${change.makeup ? ' (buổi bù)' : ''}`).join(' · ') + ` · Khóa kết thúc ${formatDate(data.end_date)}.`;
+                        form.dataset.confirmMessage = data.message;
+                        submit.disabled = false;
+                    } catch (err) {
+                        if (currentRequest !== requestId) return;
+                        error.textContent = err.message;
+                        error.classList.remove('hidden');
+                        preview.textContent = 'Ngày đã chọn chưa hợp lệ. Hãy chọn một ngày trống trong cùng tuần với buổi tiếp theo.';
+                    }
+                };
+                toggle?.addEventListener('click', () => {
+                    form.classList.toggle('hidden');
+                    if (!form.classList.contains('hidden')) {
+                        date.focus();
+                        if (date.value) fetchPreview();
+                    }
+                });
+                cancel?.addEventListener('click', () => {
+                    form.classList.add('hidden');
+                    date.value = '';
+                    submit.disabled = true;
+                    error.classList.add('hidden');
+                });
+                [date, start, end].forEach((input) => input?.addEventListener('change', fetchPreview));
+                form.addEventListener('submit', (event) => {
+                    event.preventDefault();
+                    if (!currentPlan || submit.disabled) return;
+                    confirmRows.replaceChildren();
+                    (currentPlan.changes || []).forEach((change) => {
+                        const row = document.createElement('p');
+                        row.className = 'flex justify-between gap-3 border-b border-slate-200 py-1.5 last:border-0';
+                        row.textContent = `${change.title} · ${formatDate(change.old_date)} → ${formatDate(change.date)}${change.makeup ? ' (buổi bù)' : ''}`;
+                        confirmRows.appendChild(row);
+                    });
+                    confirmEnd.textContent = `Ngày kết thúc khóa: ${formatDate(currentPlan.end_date)}. Giờ học ${start.value}–${end.value}.`;
+                    confirmDialog.classList.remove('hidden');
+                    confirmDialog.classList.add('flex');
+                });
+                confirmCancel?.addEventListener('click', () => {
+                    confirmDialog.classList.add('hidden');
+                    confirmDialog.classList.remove('flex');
+                });
+                confirmDialog?.addEventListener('click', (event) => {
+                    if (event.target === confirmDialog) confirmCancel?.click();
+                });
+                confirmSubmit?.addEventListener('click', () => HTMLFormElement.prototype.submit.call(form));
+            })();
+        </script>
 </section>

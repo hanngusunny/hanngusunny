@@ -8,6 +8,7 @@ use App\Models\CourseMonthlyEvaluation;
 use App\Models\CourseSession;
 use App\Models\CourseSessionAttendance;
 use App\Models\CourseSessionReflection;
+use App\Models\StudyProgram;
 use App\Models\User;
 use App\Models\UserActivityLog;
 use App\Models\UserLoginSession;
@@ -186,11 +187,12 @@ class AdminActivityWorkspaceService
     /**
      * @return list<array{id: int, title: string, program_title: string, teacher_name: string}>
      */
-    public function activeCourses(): array
+    public function activeCourses(int $programId = 0): array
     {
         return Course::query()
             ->with(['program:id,title', 'teacher:id,full_name,username'])
             ->where('status', '!=', Course::STATUS_CANCELLED)
+            ->when($programId > 0, static fn ($query) => $query->where('program_id', $programId))
             ->orderBy('title')
             ->orderBy('id')
             ->get()
@@ -202,6 +204,38 @@ class AdminActivityWorkspaceService
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * Programs shown in the activity filters. Keep programs with historical
+     * classes so admins can still search activity from completed cohorts.
+     *
+     * @return list<array{id: int, title: string}>
+     */
+    public function activityPrograms(): array
+    {
+        return StudyProgram::query()
+            ->whereHas('courses', static fn ($query) => $query->where('status', '!=', Course::STATUS_CANCELLED))
+            ->orderBy('title')
+            ->orderBy('id')
+            ->get(['id', 'title'])
+            ->map(static fn (StudyProgram $program): array => [
+                'id' => (int) $program->id,
+                'title' => (string) $program->title,
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function normalizeActivityClassId(int $programId, int $courseId): int
+    {
+        if ($programId <= 0 || $courseId <= 0) {
+            return $courseId;
+        }
+
+        return Course::query()->whereKey($courseId)->where('program_id', $programId)->exists()
+            ? $courseId
+            : 0;
     }
 
     /* ======================================================================
@@ -442,7 +476,7 @@ class AdminActivityWorkspaceService
      * ==================================================================== */
 
     /**
-     * @param  array{q?: ?string, course_id?: int, week?: ?string, page?: int}  $params
+     * @param  array{q?: ?string, program_id?: int, course_id?: int, week?: ?string, page?: int}  $params
      * @return array<string, mixed>
      */
     public function buildTeacherCommentsTab(array $params): array
@@ -451,9 +485,11 @@ class AdminActivityWorkspaceService
         $weekKey = $this->resolveWeekKey($params['week'] ?? null);
         $selectedWeek = $this->formatWeekMeta($weekKey);
         $search = trim((string) ($params['q'] ?? ''));
-        $courseId = max(0, (int) ($params['course_id'] ?? 0));
+        $programId = max(0, (int) ($params['program_id'] ?? 0));
+        $courseId = $this->normalizeActivityClassId($programId, max(0, (int) ($params['course_id'] ?? 0)));
         $page = max(1, (int) ($params['page'] ?? 1));
-        $courses = $this->activeCourses();
+        $programs = $this->activityPrograms();
+        $courses = $this->activeCourses($programId);
 
         $allItems = [];
 
@@ -479,6 +515,9 @@ class AdminActivityWorkspaceService
 
             if ($courseId > 0) {
                 $q->where('e.course_id', $courseId);
+            }
+            if ($programId > 0) {
+                $q->where('c.program_id', $programId);
             }
             if ($search !== '') {
                 $q->where(function ($w) use ($search) {
@@ -548,6 +587,9 @@ class AdminActivityWorkspaceService
             if ($courseId > 0) {
                 $q->where('cs.course_id', $courseId);
             }
+            if ($programId > 0) {
+                $q->where('c.program_id', $programId);
+            }
             if ($search !== '') {
                 $q->where(function ($w) use ($search) {
                     $w->where('a.teacher_comment', 'like', "%{$search}%")
@@ -606,6 +648,9 @@ class AdminActivityWorkspaceService
 
             if ($courseId > 0) {
                 $q->where('kr.course_id', $courseId);
+            }
+            if ($programId > 0) {
+                $q->where('c.program_id', $programId);
             }
             if ($search !== '') {
                 $q->where(function ($w) use ($search) {
@@ -666,6 +711,9 @@ class AdminActivityWorkspaceService
             if ($courseId > 0) {
                 $q->where('ca.course_id', $courseId);
             }
+            if ($programId > 0) {
+                $q->where('c.program_id', $programId);
+            }
             if ($search !== '') {
                 $q->where(function ($w) use ($search) {
                     $w->where('a.teacher_comment', 'like', "%{$search}%")
@@ -722,6 +770,7 @@ class AdminActivityWorkspaceService
                 'path' => route('activity-comments.index'),
                 'query' => array_filter([
                     'q' => $search !== '' ? $search : null,
+                    'program_id' => $programId > 0 ? $programId : null,
                     'course_id' => $courseId > 0 ? $courseId : null,
                     'week' => $selectedWeek['key'],
                 ]),
@@ -738,10 +787,12 @@ class AdminActivityWorkspaceService
             'weekOptions' => $weekOptions,
             'selectedWeek' => $selectedWeek,
             'roleOptions' => [],
+            'programs' => $programs,
             'courses' => $courses,
             'filters' => [
                 'q' => $search,
                 'role' => '',
+                'program_id' => $programId,
                 'course_id' => $courseId,
                 'week' => $selectedWeek['key'],
             ],
@@ -751,7 +802,7 @@ class AdminActivityWorkspaceService
             'emptyTitle' => 'Chưa có nhận xét nào',
             'emptyDesc' => $search !== ''
                 ? "Không có nhận xét nào khớp với “{$search}” trong tuần {$selectedWeek['week_year']}. Thử chọn tuần khác hoặc xóa từ khóa."
-                : "Chưa có nhận xét giáo viên nào trong tuần {$selectedWeek['week_year']}. Thử chọn tuần khác hoặc đổi bộ lọc Khóa học.",
+                : "Chưa có nhận xét giáo viên nào trong tuần {$selectedWeek['week_year']}. Thử chọn tuần khác hoặc đổi bộ lọc Khóa học, Lớp học.",
         ]);
     }
 
@@ -975,7 +1026,7 @@ class AdminActivityWorkspaceService
      * ==================================================================== */
 
     /**
-     * @param  array{q?: ?string, course_id?: int, week?: ?string}  $params
+     * @param  array{q?: ?string, program_id?: int, course_id?: int, week?: ?string}  $params
      * @return array<string, mixed>
      */
     public function buildStudentFeedbackTab(array $params): array
@@ -984,8 +1035,10 @@ class AdminActivityWorkspaceService
         $weekKey = $this->resolveWeekKey($params['week'] ?? null);
         $selectedWeek = $this->formatWeekMeta($weekKey);
         $search = trim((string) ($params['q'] ?? ''));
-        $courseId = max(0, (int) ($params['course_id'] ?? 0));
-        $courses = $this->activeCourses();
+        $programId = max(0, (int) ($params['program_id'] ?? 0));
+        $courseId = $this->normalizeActivityClassId($programId, max(0, (int) ($params['course_id'] ?? 0)));
+        $programs = $this->activityPrograms();
+        $courses = $this->activeCourses($programId);
 
         $query = CourseSessionReflection::query()
             ->with([
@@ -1004,6 +1057,9 @@ class AdminActivityWorkspaceService
 
         if ($courseId > 0) {
             $query->whereHas('session', static fn ($s) => $s->where('course_id', $courseId));
+        }
+        if ($programId > 0) {
+            $query->whereHas('session.course', static fn ($c) => $c->where('program_id', $programId));
         }
 
         if ($search !== '') {
@@ -1068,10 +1124,12 @@ class AdminActivityWorkspaceService
             'weekOptions' => $weekOptions,
             'selectedWeek' => $selectedWeek,
             'roleOptions' => [],
+            'programs' => $programs,
             'courses' => $courses,
             'filters' => [
                 'q' => $search,
                 'role' => '',
+                'program_id' => $programId,
                 'course_id' => $courseId,
                 'week' => $selectedWeek['key'],
             ],
@@ -1081,7 +1139,7 @@ class AdminActivityWorkspaceService
             'emptyTitle' => 'Chưa có phản hồi nào',
             'emptyDesc' => $search !== ''
                 ? "Không có phản hồi nào khớp với “{$search}” trong tuần {$selectedWeek['week_year']}. Thử chọn tuần khác hoặc xóa từ khóa."
-                : "Chưa có phản hồi học sinh nào trong tuần {$selectedWeek['week_year']}. Thử chọn tuần khác hoặc đổi bộ lọc Khóa học.",
+                : "Chưa có phản hồi học sinh nào trong tuần {$selectedWeek['week_year']}. Thử chọn tuần khác hoặc đổi bộ lọc Khóa học, Lớp học.",
         ]);
     }
 
@@ -1140,7 +1198,7 @@ class AdminActivityWorkspaceService
      * ==================================================================== */
 
     /**
-     * @param  array{q?: ?string, course_id?: int, week?: ?string}  $params
+     * @param  array{q?: ?string, program_id?: int, course_id?: int, week?: ?string}  $params
      * @return array<string, mixed>
      */
     public function buildAttendanceTab(array $params): array
@@ -1149,8 +1207,10 @@ class AdminActivityWorkspaceService
         $weekKey = $this->resolveWeekKey($params['week'] ?? null);
         $selectedWeek = $this->formatWeekMeta($weekKey);
         $search = trim((string) ($params['q'] ?? ''));
-        $courseId = max(0, (int) ($params['course_id'] ?? 0));
-        $courses = $this->activeCourses();
+        $programId = max(0, (int) ($params['program_id'] ?? 0));
+        $courseId = $this->normalizeActivityClassId($programId, max(0, (int) ($params['course_id'] ?? 0)));
+        $programs = $this->activityPrograms();
+        $courses = $this->activeCourses($programId);
 
         $query = DB::table('course_sessions as cs')
             ->join('courses as c', 'c.id', '=', 'cs.course_id')
@@ -1181,6 +1241,9 @@ class AdminActivityWorkspaceService
 
         if ($courseId > 0) {
             $query->where('cs.course_id', $courseId);
+        }
+        if ($programId > 0) {
+            $query->where('c.program_id', $programId);
         }
 
         if ($search !== '') {
@@ -1293,10 +1356,12 @@ class AdminActivityWorkspaceService
             'weekOptions' => $weekOptions,
             'selectedWeek' => $selectedWeek,
             'roleOptions' => [],
+            'programs' => $programs,
             'courses' => $courses,
             'filters' => [
                 'q' => $search,
                 'role' => '',
+                'program_id' => $programId,
                 'course_id' => $courseId,
                 'week' => $selectedWeek['key'],
             ],
@@ -1306,7 +1371,7 @@ class AdminActivityWorkspaceService
             'emptyTitle' => 'Chưa có buổi điểm danh nào',
             'emptyDesc' => $search !== ''
                 ? "Không có buổi điểm danh nào khớp với “{$search}” trong tuần {$selectedWeek['week_year']}. Thử chọn tuần khác hoặc xóa từ khóa."
-                : "Chưa có buổi học nào được điểm danh trong tuần {$selectedWeek['week_year']}. Thử chọn tuần khác hoặc đổi bộ lọc Khóa học.",
+                : "Chưa có buổi học nào được điểm danh trong tuần {$selectedWeek['week_year']}. Thử chọn tuần khác hoặc đổi bộ lọc Khóa học, Lớp học.",
         ]);
     }
 

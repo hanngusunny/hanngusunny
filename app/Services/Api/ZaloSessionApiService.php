@@ -455,7 +455,7 @@ class ZaloSessionApiService
 
         $course = $session->course;
 
-        if ($course === null || $course->status !== Course::STATUS_ACTIVE) {
+        if ($course === null || $course->status !== Course::STATUS_ACTIVE || $course->isHidden()) {
             return ['error' => $this->api->error('COURSE_INACTIVE', 'Khóa học không hoạt động.', 403)];
         }
 

@@ -23,10 +23,12 @@ class Course extends Model
         'weekly_schedule_days',
         'online_room_id',
         'status',
+        'is_hidden',
     ];
 
     protected $casts = [
         'schedule_start_date' => 'date',
+        'is_hidden' => 'boolean',
     ];
 
     public function program(): BelongsTo
@@ -92,6 +94,7 @@ class Course extends Model
         return static::query()
             ->where('teacher_id', $teacherId)
             ->where('status', self::STATUS_ACTIVE)
+            ->where('is_hidden', false)
             ->orderBy('title')
             ->orderBy('id')
             ->get();
@@ -103,12 +106,17 @@ class Course extends Model
             return null;
         }
 
-        return static::query()->where('online_room_id', $roomId)->first();
+        return static::query()->where('online_room_id', $roomId)->where('is_hidden', false)->first();
     }
 
     public function isCancelled(): bool
     {
         return $this->status === self::STATUS_CANCELLED;
+    }
+
+    public function isHidden(): bool
+    {
+        return (bool) $this->is_hidden;
     }
 
     public function hasNoMembers(): bool
@@ -132,26 +140,41 @@ class Course extends Model
 
     public function statusLabel(): string
     {
-        return $this->isCancelled() ? 'Đã hủy' : 'Đang hoạt động';
+        return $this->isHidden() ? 'Đã ẩn' : ($this->isCancelled() ? 'Đã hủy' : 'Đang hoạt động');
     }
 
     /**
-     * @param  array{search?: string, status?: string}  $filters
+     * @param  array{search?: string, status?: string, program_id?: int|string, visibility?: string}  $filters
      */
     public function scopeForAdmin(Builder $query, array $filters): Builder
     {
         $search = trim((string) ($filters['search'] ?? ''));
         $status = trim((string) ($filters['status'] ?? ''));
+        $programId = (int) ($filters['program_id'] ?? 0);
+        $visibility = trim((string) ($filters['visibility'] ?? ''));
 
         if ($search !== '') {
             $query->where(function (Builder $inner) use ($search) {
                 $inner->where('title', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhereHas('teacher', static fn (Builder $teacher) => $teacher
+                        ->where('full_name', 'like', "%{$search}%")
+                        ->orWhere('username', 'like', "%{$search}%"));
             });
         }
 
         if (in_array($status, [self::STATUS_ACTIVE, self::STATUS_CANCELLED], true)) {
             $query->where('status', $status);
+        }
+
+        if ($programId > 0) {
+            $query->where('program_id', $programId);
+        }
+
+        if ($visibility === 'hidden') {
+            $query->where('is_hidden', true);
+        } elseif ($visibility === 'visible') {
+            $query->where('is_hidden', false);
         }
 
         return $query;

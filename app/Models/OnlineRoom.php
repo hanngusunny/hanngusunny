@@ -19,6 +19,7 @@ class OnlineRoom extends Model
         'access_type',
         'max_participants',
         'waiting_room',
+        'is_quick',
         'room_password',
     ];
 
@@ -26,6 +27,7 @@ class OnlineRoom extends Model
         'scheduled_start' => 'datetime',
         'scheduled_end' => 'datetime',
         'waiting_room' => 'boolean',
+        'is_quick' => 'boolean',
     ];
 
     public function host(): BelongsTo

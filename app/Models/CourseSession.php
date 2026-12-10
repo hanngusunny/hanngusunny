@@ -29,6 +29,7 @@ class CourseSession extends Model
         'record_videos',
         'sort_order',
         'status',
+        'is_makeup',
         'online_room_id',
     ];
 
@@ -38,6 +39,7 @@ class CourseSession extends Model
 
     protected $casts = [
         'session_date' => 'date',
+        'is_makeup' => 'boolean',
     ];
 
     public function course(): BelongsTo
@@ -353,6 +355,7 @@ class CourseSession extends Model
             'course_sessions.record_video_url',
             'course_sessions.sort_order',
             'course_sessions.status',
+            'course_sessions.is_makeup',
         ];
     }
 

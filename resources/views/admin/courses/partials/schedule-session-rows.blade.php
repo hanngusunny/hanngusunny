@@ -8,7 +8,14 @@
     <tr class="js-schedule-autosave" data-autosave-type="session" data-autosave-url="{{ route('admin.courses.schedule.session.update', [$course->id, $session->id]) }}">
         <td class="px-3 py-2">
             <input type="hidden" name="sessions[{{ $index }}][id]" value="{{ $session->id }}">
-            <p class="font-medium text-slate-900">{{ $session->title }}</p>
+            <div class="flex items-center gap-2">
+                @if ($session->is_makeup)
+                    <span class="rounded-lg bg-orange-50 px-2 py-1 text-xs font-bold text-orange-700">Buổi bù</span>
+                @else
+                    <span class="rounded-lg bg-sky-50 px-2 py-1 text-xs font-bold text-sky-700">Buổi {{ $session->sort_order }}</span>
+                @endif
+                <p class="min-w-0 truncate font-medium text-slate-900">{{ $session->title }}</p>
+            </div>
         </td>
         <td class="px-3 py-2"><input type="date" name="sessions[{{ $index }}][session_date]" data-field="session_date" value="{{ $session->dateForInput() }}" class="w-full min-w-[9.5rem] rounded-lg bg-slate-100 px-2 py-1.5"></td>
         <td class="px-3 py-2"><input type="time" name="sessions[{{ $index }}][start_time]" data-field="start_time" value="{{ $session->timeForInput($session->start_time) }}" class="w-full rounded-lg bg-slate-100 px-2 py-1.5"></td>

@@ -194,6 +194,8 @@ class TeacherCourseManageService
         $course = Course::query()
             ->where('id', $courseId)
             ->where('teacher_id', $teacherId)
+            ->where('status', Course::STATUS_ACTIVE)
+            ->where('is_hidden', false)
             ->with([
                 'teacher',
                 'program.levels' => static fn ($q) => $q->orderBy('sort_order')->orderBy('id'),
@@ -547,6 +549,8 @@ class TeacherCourseManageService
         $course = Course::query()
             ->where('id', $courseId)
             ->where('teacher_id', $teacherId)
+            ->where('status', Course::STATUS_ACTIVE)
+            ->where('is_hidden', false)
             ->with([
                 'teacher',
                 'program.levels' => static fn ($q) => $q->orderBy('sort_order')->orderBy('id'),

@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveClassroomRequest;
 use App\Models\OnlineRoom;
+use App\Models\Course;
 use App\Services\AdminClassroomService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class ClassroomController extends Controller
@@ -24,13 +26,78 @@ class ClassroomController extends Controller
         }
 
         $rooms = $this->classrooms->rooms();
+        $openRooms = $rooms->whereIn('status', ['live', 'scheduled']);
 
         return view('admin.classrooms.index', [
             'rooms' => $rooms,
             'statuses' => OnlineRoom::statusLabels(),
             'liveCount' => $rooms->where('status', 'live')->count(),
+            'scheduledCount' => $rooms->where('status', 'scheduled')->count(),
             'onlineTotal' => (int) $rooms->sum('online_count'),
+            'openRoomsCount' => $openRooms->count(),
+            'openOnlineTotal' => (int) $openRooms->sum('online_count'),
+            'tab' => $request->query('tab') === 'manage' ? 'manage' : 'open',
         ]);
+    }
+
+    public function quickCreate(): View
+    {
+        $courses = Course::query()
+            ->with('teacher')
+            ->withCount(['activeMembers as active_members_count'])
+            ->where('status', Course::STATUS_ACTIVE)
+            ->where('is_hidden', false)
+            ->orderBy('title')
+            ->get();
+
+        return view('admin.classrooms.quick-create', compact('courses'));
+    }
+
+    public function quickStore(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'course_id' => ['required', 'integer', 'exists:courses,id'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'scheduled_start' => ['required', 'date'],
+            'scheduled_end' => ['required', 'date', 'after:scheduled_start'],
+        ], [
+            'course_id.required' => 'Vui lòng chọn lớp học.',
+            'scheduled_start.required' => 'Vui lòng chọn thời gian bắt đầu.',
+            'scheduled_end.required' => 'Vui lòng chọn thời gian kết thúc.',
+            'scheduled_end.after' => 'Thời gian kết thúc phải sau thời gian bắt đầu.',
+        ]);
+
+        $course = Course::query()
+            ->where('status', Course::STATUS_ACTIVE)
+            ->where('is_hidden', false)
+            ->with('teacher')
+            ->find($data['course_id']);
+
+        if ($course === null || $course->teacher === null) {
+            return back()->withInput()->withErrors(['course_id' => 'Lớp học không còn khả dụng.']);
+        }
+
+        DB::transaction(function () use ($course, $data) {
+            $room = $this->classrooms->create([
+                'title' => $course->title.' · Họp nhanh',
+                'description' => trim((string) ($data['description'] ?? '')),
+                'host_id' => (int) $course->teacher_id,
+                'scheduled_start' => date('Y-m-d H:i:s', strtotime($data['scheduled_start'])),
+                'scheduled_end' => date('Y-m-d H:i:s', strtotime($data['scheduled_end'])),
+                'status' => 'scheduled',
+                'access_type' => 'students',
+                'max_participants' => max(2, (int) $course->active_members_count + 1),
+                'waiting_room' => false,
+                'is_quick' => true,
+                'room_password' => '',
+                'presets' => [],
+            ]);
+
+            $course->forceFill(['online_room_id' => $room->id])->save();
+        });
+
+        return redirect()->route('admin.classrooms.index', ['tab' => 'manage'])
+            ->with('success', 'Đã mở phòng họp nhanh cho lớp học.');
     }
 
     public function create(): View

@@ -195,6 +195,8 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('admin')->prefix('quan-ly-lop-hoc')->name('admin.classrooms.')->group(function () {
         Route::get('/', [ClassroomController::class, 'index'])->name('index');
+        Route::get('/mo-phong-nhanh', [ClassroomController::class, 'quickCreate'])->name('quick-create');
+        Route::post('/mo-phong-nhanh', [ClassroomController::class, 'quickStore'])->name('quick-store');
         Route::get('/tao', [ClassroomController::class, 'create'])->name('create');
         Route::post('/store', [ClassroomController::class, 'store'])->name('store');
         Route::get('/sua/{id}', [ClassroomController::class, 'edit'])->name('edit');
@@ -229,6 +231,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/{id}', [CourseController::class, 'show'])->name('show');
         Route::post('/{id}/luu', [CourseController::class, 'update'])->name('update');
         Route::post('/{id}/huy', [CourseController::class, 'cancel'])->name('cancel');
+        Route::post('/{id}/an-hien', [CourseController::class, 'toggleHidden'])->name('visibility.toggle');
         Route::post('/{id}/xoa', [CourseController::class, 'destroy'])->name('destroy');
         Route::get('/{id}/hoc-vien/tim', [CourseMemberController::class, 'search'])->name('members.search');
         Route::post('/{id}/hoc-vien/them', [CourseMemberController::class, 'store'])->name('members.store');
@@ -238,6 +241,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/thoi-gian-hoc/luu', [CourseScheduleController::class, 'save'])->name('schedule.save');
         Route::get('/{id}/thoi-gian-hoc/buoi', [CourseScheduleController::class, 'sessionRows'])->name('schedule.sessions');
         Route::post('/{id}/thoi-gian-hoc/lui-lich', [CourseScheduleController::class, 'shift'])->name('schedule.shift');
+        Route::get('/{id}/thoi-gian-hoc/buoi-bu/xem-truoc', [CourseScheduleController::class, 'previewMakeup'])->name('schedule.makeup.preview');
+        Route::post('/{id}/thoi-gian-hoc/buoi-bu', [CourseScheduleController::class, 'makeup'])->name('schedule.makeup');
         Route::post('/{id}/thoi-gian-hoc/buoi/{sessionId}/luu', [CourseScheduleController::class, 'updateSession'])->name('schedule.session.update');
         Route::post('/{id}/thoi-gian-hoc/bai-kiem-tra/{assessmentId}/luu', [CourseScheduleController::class, 'updateAssessment'])->name('schedule.assessment.update');
         Route::post('/{id}/thoi-gian-hoc/bai-kiem-tra/{assessmentId}/khung-gio', [CourseScheduleController::class, 'storeAssessmentSlot'])->name('schedule.assessmentSlots.store');

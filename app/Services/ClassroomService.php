@@ -38,6 +38,7 @@ class ClassroomService
 
         Course::query()
             ->where('status', Course::STATUS_ACTIVE)
+            ->where('is_hidden', false)
             ->whereNotNull('online_room_id')
             ->with(['sessions', 'room'])
             ->get()
@@ -92,6 +93,7 @@ class ClassroomService
             $courseRoomIds = Course::query()
                 ->where('teacher_id', (int) $user->id)
                 ->where('status', Course::STATUS_ACTIVE)
+                ->where('is_hidden', false)
                 ->whereNotNull('online_room_id')
                 ->pluck('online_room_id')
                 ->map(static fn ($id): int => (int) $id)

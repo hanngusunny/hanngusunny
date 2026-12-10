@@ -38,16 +38,12 @@ class CourseController extends Controller
 
     public function index(Request $request): View
     {
+        $scheduleMode = $request->query('view') === 'schedule';
         $filters = [
             'search' => trim((string) $request->query('q', '')),
             'status' => trim((string) $request->query('status', '')),
-        ];
-
-        $stats = [
-            'total' => Course::query()->count(),
-            'active' => Course::query()->where('status', Course::STATUS_ACTIVE)->count(),
-            'members' => CourseMember::query()->where('status', CourseMember::STATUS_ACTIVE)->count(),
-            'sessions' => CourseSession::query()->where('status', '!=', 'cancelled')->count(),
+            'program_id' => (int) $request->query('program_id', 0),
+            'visibility' => trim((string) $request->query('visibility', '')),
         ];
 
         $courses = Course::query()
@@ -65,9 +61,10 @@ class CourseController extends Controller
 
         return view('admin.courses.index', [
             'courses' => $courses,
-            'stats' => $stats,
             'filters' => $filters,
-            'emptyCourseCount' => Course::query()->withoutMembers()->count(),
+            'programFilters' => \App\Models\StudyProgram::query()->orderBy('title')->get(['id', 'title']),
+            'scheduleService' => $this->schedule,
+            'scheduleMode' => $scheduleMode,
         ]);
     }
 
@@ -133,7 +130,7 @@ class CourseController extends Controller
         }
 
         $tab = (string) $request->query('tab', 'info');
-        $allowed = array_merge(['info', 'members', 'schedule'], $this->extras->extraTabs());
+        $allowed = array_merge(['info', 'members', 'schedule', 'exams'], $this->extras->extraTabs());
         if (! in_array($tab, $allowed, true)) {
             $tab = 'info';
         }
@@ -142,10 +139,10 @@ class CourseController extends Controller
             return redirect()->route('admin.courses.show', ['id' => $course->id, 'tab' => 'info']);
         }
 
-        if ($tab === 'schedule' && ! $course->program_id) {
+        if (in_array($tab, ['schedule', 'exams'], true) && ! $course->program_id) {
             return redirect()
                 ->route('admin.courses.show', ['id' => $course->id, 'tab' => 'info'])
-                ->with('error', 'Khóa học chưa gắn chương trình — không thể đặt thời gian học.');
+                ->with('error', 'Khóa học chưa gắn chương trình — không thể quản lý lịch học hoặc bài thi.');
         }
 
         $course->load(['teacher', 'program', 'room']);
@@ -180,36 +177,93 @@ class CourseController extends Controller
                 ->get();
         }
 
-        if ($tab === 'schedule') {
+        if (in_array($tab, ['schedule', 'exams'], true)) {
             $this->sync->ensureMissingSessionsForCourse((int) $course->id, (int) $course->program_id);
             $this->sync->ensureMissingAssessmentsForCourse((int) $course->id, (int) $course->program_id);
             $course->unsetRelation('sessions');
             $course->unsetRelation('assessments');
+            $assessments = $course->assessments()->with('slots')->get();
+            $data['assessments'] = $assessments;
+            $data['examAssessments'] = $assessments->filter(static fn (CourseAssessment $a): bool => $a->isExam())->values();
+            $data['testAssessments'] = $assessments->filter(static fn (CourseAssessment $a): bool => ! $a->isExam())->values();
+        }
+
+        if ($tab === 'schedule') {
             $sessionChunk = 30;
+            $sessionSearch = trim((string) $request->query('q', ''));
+            $scheduleMonths = CourseSession::query()
+                ->where('course_id', $course->id)
+                ->where('status', '!=', 'cancelled')
+                ->whereNotNull('session_date')
+                ->select('session_date')
+                ->distinct()
+                ->orderByDesc('session_date')
+                ->pluck('session_date')
+                ->map(static fn ($date): string => substr((string) $date, 0, 7))
+                ->unique()
+                ->values();
+            $scheduleMonth = (string) $request->query('month', '');
+            if (! preg_match('/^\d{4}-\d{2}$/', $scheduleMonth)) {
+                $nextDate = CourseSession::query()
+                    ->where('course_id', $course->id)
+                    ->where('status', '!=', 'cancelled')
+                    ->whereDate('session_date', '>=', now()->toDateString())
+                    ->orderBy('session_date')
+                    ->value('session_date');
+                $scheduleMonth = $nextDate
+                    ? substr((string) $nextDate, 0, 7)
+                    : (string) ($scheduleMonths->first() ?? now()->format('Y-m'));
+            }
+
+            $scheduleQuery = $course->sessions()->whereYear('session_date', (int) substr($scheduleMonth, 0, 4))
+                ->whereMonth('session_date', (int) substr($scheduleMonth, 5, 2));
+            if ($sessionSearch !== '') {
+                $numericSearch = (int) preg_replace('/^buổi\s*/iu', '', $sessionSearch);
+                $scheduleQuery->where(static function ($query) use ($sessionSearch, $numericSearch): void {
+                    $query->where('title', 'like', "%{$sessionSearch}%");
+                    if ($numericSearch > 0) {
+                        $query->orWhere('sort_order', $numericSearch);
+                    }
+                });
+            }
             $sessionTotal = (int) CourseSession::query()
                 ->where('course_id', $course->id)
                 ->where('status', '!=', 'cancelled')
+                ->whereYear('session_date', (int) substr($scheduleMonth, 0, 4))
+                ->whereMonth('session_date', (int) substr($scheduleMonth, 5, 2))
+                ->when($sessionSearch !== '', static function ($query) use ($sessionSearch): void {
+                    $numericSearch = (int) preg_replace('/^buổi\s*/iu', '', $sessionSearch);
+                    $query->where(static function ($inner) use ($sessionSearch, $numericSearch): void {
+                        $inner->where('title', 'like', "%{$sessionSearch}%");
+                        if ($numericSearch > 0) {
+                            $inner->orWhere('sort_order', $numericSearch);
+                        }
+                    });
+                })
                 ->count();
-            $sessions = $course->sessions()
+            $sessions = $scheduleQuery
                 ->select(CourseSession::scheduleListColumns())
                 ->limit($sessionChunk)
                 ->get();
             $shiftSessions = $course->sessions()
                 ->select(['course_sessions.id', 'course_sessions.title'])
                 ->get();
-            $assessments = $course->assessments()->with('slots')->get();
             $weekdays = $this->schedule->resolveWeekdaysForCourse($course, $sessions->all());
             $data['course'] = $course;
             $data['sessions'] = $sessions;
             $data['shiftSessions'] = $shiftSessions;
             $data['sessionTotal'] = $sessionTotal;
             $data['sessionChunk'] = $sessionChunk;
-            $data['sessionRowsUrl'] = route('admin.courses.schedule.sessions', $course->id);
-            $data['assessments'] = $assessments;
-            $data['examAssessments'] = $assessments->filter(static fn (CourseAssessment $a): bool => $a->isExam())->values();
-            $data['testAssessments'] = $assessments->filter(static fn (CourseAssessment $a): bool => ! $a->isExam())->values();
+            $data['sessionRowsUrl'] = route('admin.courses.schedule.sessions', [
+                'id' => $course->id,
+                'month' => $scheduleMonth,
+                'q' => $sessionSearch,
+            ]);
             $data['onlineRoom'] = $course->room;
             $data['weekdayLabels'] = $weekdays !== [] ? $this->schedule->formatWeekdayLabels($weekdays) : '';
+            $data['scheduleMonth'] = $scheduleMonth;
+            $data['scheduleMonths'] = $scheduleMonths;
+            $data['scheduleSearch'] = $sessionSearch;
         }
 
         if ($tab === 'evaluations') {
@@ -323,6 +377,33 @@ class CourseController extends Controller
         $this->members->releaseActiveMembers($course);
 
         return redirect()->route('admin.courses.index')->with('success', 'Đã hủy khóa học. Học viên có thể tham gia khóa khác.');
+    }
+
+    public function toggleHidden(Request $request, int $id): RedirectResponse
+    {
+        $course = $this->findCourse($id);
+        if (! $course) {
+            return redirect()->route('admin.courses.index')->with('error', 'Không tìm thấy khóa học.');
+        }
+        if ($course->isCancelled()) {
+            return redirect()->route('admin.courses.index')->with('error', 'Không thể ẩn hoặc hiện khóa học đã hủy.');
+        }
+
+        $course->update(['is_hidden' => ! $course->isHidden()]);
+        CourseMember::clearMemberCache();
+
+        return redirect()->route('admin.courses.index', array_filter([
+            'q' => trim((string) $request->input('q', '')),
+            'status' => trim((string) $request->input('status', '')),
+            'program_id' => (int) $request->input('program_id', 0) ?: null,
+            'visibility' => $course->isHidden() ? 'hidden' : 'visible',
+            'view' => $request->input('view') === 'schedule' ? 'schedule' : null,
+        ]))->with(
+            'success',
+            $course->isHidden()
+                ? 'Đã ẩn lớp. Giáo viên và học viên không còn thấy lớp; dữ liệu được giữ nguyên.'
+                : 'Đã hiện lại lớp.'
+        );
     }
 
     public function destroy(int $id): RedirectResponse

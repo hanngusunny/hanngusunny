@@ -44,14 +44,7 @@
 
         {{-- Container xám nhạt #F4F5F7 bo góc 20px chứa Card đổi mật khẩu --}}
         <div class="sn-security-container">
-            <form
-                method="post"
-                action="{{ route('profile.password.update') }}"
-                class="sn-password-form-card{{ $startEditing ? '' : ' is-locked' }}"
-                id="passwordForm"
-                data-initial-editing="{{ $startEditing ? '1' : '0' }}"
-                novalidate
-            >
+            <form method="post" action="{{ route('profile.password.update') }}" class="sn-password-form-card{{ $startEditing ? '' : ' is-locked' }}" id="passwordForm" data-initial-editing="{{ $startEditing ? '1' : '0' }}" novalidate>
                 @csrf
 
                 <div class="sn-password-form-header">
@@ -59,21 +52,7 @@
                         <h3 class="sn-password-form-title">Thay đổi mật khẩu</h3>
                         <p class="sn-password-form-subtitle">Để bảo vệ tài khoản, hãy chọn mật khẩu khác với mật khẩu hiện tại và không chia sẻ với người khác.</p>
                     </div>
-                    <button
-                        type="button"
-                        class="sn-edit-circle-btn{{ $startEditing ? ' is-active' : '' }}"
-                        id="btnEditPassword"
-                        aria-label="{{ $startEditing ? 'Đóng chỉnh sửa mật khẩu' : 'Chỉnh sửa mật khẩu' }}"
-                        aria-pressed="{{ $startEditing ? 'true' : 'false' }}"
-                        title="Chỉnh sửa mật khẩu"
-                        @if ($startEditing) hidden @endif
-                    >
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                            <path d="M13.26 3.59997L5.04997 12.29C4.73997 12.62 4.43997 13.27 4.37997 13.72L4.00997 16.96C3.87997 18.13 4.71997 18.93 5.87997 18.73L9.09997 18.18C9.54997 18.1 10.18 17.77 10.49 17.43L18.7 8.73997C20.12 7.23997 20.76 5.52997 18.55 3.43997C16.35 1.36997 14.68 2.09997 13.26 3.59997Z" stroke="currentColor" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
-                            <path d="M11.89 5.05005C12.32 7.81005 14.56 9.92005 17.34 10.2" stroke="currentColor" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
-                            <path d="M3 22H21" stroke="currentColor" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </button>
+                    <button type="button" class="sn-edit-circle-btn{{ $startEditing ? ' is-active' : '' }}" id="btnEditPassword" aria-label="{{ $startEditing ? 'Đóng chỉnh sửa mật khẩu' : 'Chỉnh sửa mật khẩu' }}" aria-pressed="{{ $startEditing ? 'true' : 'false' }}" title="Chỉnh sửa mật khẩu" @if ($startEditing) hidden @endif><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
                 </div>
 
                 <div class="sn-password-form-body">

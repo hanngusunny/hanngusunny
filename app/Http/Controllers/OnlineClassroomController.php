@@ -90,6 +90,10 @@ class OnlineClassroomController extends Controller
         $user = $request->user();
         $room = $this->classroom->findRoom($id);
 
+        if ($room?->is_quick && $room->status === 'ended') {
+            return redirect()->route('classroom.index')->with('error', 'Phòng họp nhanh đã hết thời gian.');
+        }
+
         if ($room === null || $user === null || ! $this->classroom->canAccessLobby($room, $user)) {
             return redirect()->to($user?->homePath() ?? route('login'))->with('error', 'Không có quyền truy cập phòng học.');
         }
@@ -142,6 +146,10 @@ class OnlineClassroomController extends Controller
     {
         $user = $request->user();
         $room = $this->classroom->findRoom($id);
+
+        if ($room?->is_quick && $room->status === 'ended') {
+            return redirect()->route('classroom.index')->with('error', 'Phòng họp nhanh đã hết thời gian.');
+        }
 
         if ($room === null || $user === null || ! $this->classroom->canAccessLobby($room, $user)) {
             return redirect()->to($user?->homePath() ?? route('login'))->with('error', 'Không có quyền truy cập phòng học.');

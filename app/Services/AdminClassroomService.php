@@ -28,6 +28,13 @@ class AdminClassroomService
      */
     public function rooms(): Collection
     {
+        OnlineRoom::query()
+            ->where('is_quick', true)
+            ->whereIn('status', ['scheduled', 'live'])
+            ->whereNotNull('scheduled_end')
+            ->where('scheduled_end', '<=', now())
+            ->update(['status' => 'ended']);
+
         $timeout = $this->config->presenceTimeout();
 
         return OnlineRoom::query()
@@ -95,6 +102,7 @@ class AdminClassroomService
             'access_type' => $data['access_type'] ?? 'all',
             'max_participants' => (int) ($data['max_participants'] ?? 50),
             'waiting_room' => ! empty($data['waiting_room']),
+            'is_quick' => ! empty($data['is_quick']),
             'room_password' => $data['room_password'] !== '' ? $data['room_password'] : null,
         ]);
 

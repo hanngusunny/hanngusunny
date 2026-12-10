@@ -867,7 +867,6 @@
         const nameEl = $('snPgAddSessionName');
         const descEl = $('snPgAddSessionDesc');
         const errEl = $('snPgAddSessionErr');
-        const hintEl = $('snPgAddSessionHint');
         const levelEl = $('snPgAddSessionLevel');
         const submitBtn = $('snPgAddSessionSubmit');
 
@@ -880,12 +879,7 @@
         if (levelEl && st.detail?.level_id) {
             levelEl.value = String(st.detail.level_id);
         }
-        if (hintEl) {
-            const nextNo = st.totalSessions + 1;
-            hintEl.innerHTML = st.totalSessions === 0
-                ? `<span>Đây là buổi đầu tiên của ${esc(st.program.title)}. Buổi mới sẽ là Buổi 1.</span>`
-                : `<span>Buổi mới sẽ được thêm vào cuối danh sách (Buổi ${nextNo}).</span>`;
-        }
+        updateAddSessionHint();
         if (submitBtn) {
             submitBtn.disabled = true;
             submitBtn.textContent = 'Thêm buổi';
@@ -893,6 +887,27 @@
         openDrawer('addSession');
         window.setTimeout(() => nameEl?.focus(), 60);
     };
+
+    const updateAddSessionHint = () => {
+        const hintEl = $('snPgAddSessionHint');
+        const levelEl = $('snPgAddSessionLevel');
+        if (!hintEl) return;
+
+        const selectedLevelId = Number(levelEl?.value || st.detail?.level_id || 0);
+        const selectedIndex = st.levels.findIndex((level) => Number(level.id) === selectedLevelId);
+        const selectedLevel = selectedIndex >= 0 ? st.levels[selectedIndex] : null;
+        const beforeCount = selectedIndex >= 0
+            ? st.levels.slice(0, selectedIndex).reduce((sum, level) => sum + Number(level.sessions_count || 0), 0)
+            : 0;
+        const levelCount = Number(selectedLevel?.sessions_count || 0);
+        const nextNo = beforeCount + levelCount + 1;
+
+        hintEl.innerHTML = levelCount === 0
+            ? `<span>Đây là buổi đầu tiên của ${esc(selectedLevel?.title || st.program.title)}. Buổi mới sẽ là Buổi ${nextNo}.</span>`
+            : `<span>Buổi mới sẽ được thêm vào cuối danh sách của trình độ này (Buổi ${nextNo}).</span>`;
+    };
+
+    $('snPgAddSessionLevel')?.addEventListener('change', updateAddSessionHint);
 
     $('snPgAddSessionName')?.addEventListener('input', (e) => {
         const val = e.target.value.trim();

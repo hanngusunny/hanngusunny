@@ -4227,3 +4227,120 @@ body.os-body .os-main .sn-tg-comment-input--compact {
         grid-template-columns: 1fr;
     }
 }
+
+/* Reflow against the grading page's available width, not only the viewport.
+   The office sidebar can leave a narrow content column on a wide monitor. */
+body.os-body .os-main .sn-tg-page {
+    container: teacher-grading / inline-size;
+    min-width: 0;
+}
+
+body.os-body .os-main .sn-tg-surface,
+body.os-body .os-main .sn-tg-surface--detail,
+body.os-body .os-main .sn-tg-top-row,
+body.os-body .os-main .sn-tg-search-row,
+body.os-body .os-main .sn-tg-list-shell,
+body.os-body .os-main .sn-tg-row-main,
+body.os-body .os-main .sn-tg-edit-shell,
+body.os-body .os-main .sn-tg-view-shell {
+    min-width: 0;
+}
+
+@container teacher-grading (max-width: 1100px) {
+    body.os-body .os-main .sn-tg-top-row {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: stretch;
+        gap: 12px;
+    }
+
+    body.os-body .os-main .sn-tg-top-spacer {
+        display: none;
+    }
+
+    body.os-body .os-main .sn-tg-tabs {
+        justify-self: start;
+        max-width: 100%;
+    }
+
+    body.os-body .os-main .sn-tg-course-slot {
+        justify-content: flex-start;
+        width: 100%;
+    }
+
+    body.os-body .os-main .sn-tg-course-dd {
+        width: min(100%, 360px);
+        max-width: 100%;
+    }
+
+    body.os-body .os-main .sn-tg-course-trigger {
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+    }
+
+    body.os-body .os-main .sn-tg-course-menu {
+        left: 0;
+        right: auto;
+        max-width: min(360px, calc(100vw - 36px));
+    }
+
+    body.os-body .os-main .sn-tg-search-row {
+        flex-wrap: wrap;
+    }
+
+    body.os-body .os-main .sn-tg-search-form {
+        flex-basis: 0;
+    }
+}
+
+@container teacher-grading (max-width: 680px) {
+    body.os-body .os-main .sn-tg-surface {
+        padding: 20px 14px 14px;
+        border-radius: 16px;
+    }
+
+    body.os-body .os-main .sn-tg-tabs {
+        width: 100%;
+        flex-wrap: wrap;
+        overflow: visible;
+        border-radius: 16px;
+    }
+
+    body.os-body .os-main .sn-tg-tab {
+        flex: 1 1 auto;
+    }
+
+    body.os-body .os-main .sn-tg-course-dd {
+        width: 100%;
+    }
+
+    body.os-body .os-main .sn-tg-search-form {
+        flex: 1 1 100%;
+    }
+
+    body.os-body .os-main .sn-tg-filter-wrap,
+    body.os-body .os-main .sn-tg-filter-btn {
+        max-width: 100%;
+    }
+
+    body.os-body .os-main .sn-tg-filter-menu {
+        left: 0;
+        right: auto;
+        max-width: calc(100vw - 36px);
+    }
+
+    body.os-body .os-main .sn-tg-row {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    body.os-body .os-main .sn-tg-row-main {
+        flex: 1 1 calc(100% - 56px);
+    }
+
+    body.os-body .os-main .sn-tg-row-right {
+        width: 100%;
+        justify-content: space-between;
+        padding-left: 52px;
+    }
+}

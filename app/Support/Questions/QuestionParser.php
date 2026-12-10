@@ -2581,8 +2581,24 @@ private function mergeWordTranslateBundleFromPost(array $existing, array $incomi
 public function requiresTeacherGrading(array $question): bool
     {
         $question = $this->normalizeQuestionRowForEdit($question);
+        $type = self::normalizeDbType((string) ($question['question_type'] ?? ''));
 
-        return self::isTeacherGradedType((string) ($question['question_type'] ?? ''));
+        // Câu nghe trắc nghiệm có thể chấm tự động; chỉ câu con dạng điền mới cần giáo viên.
+        if ($type === 'listening') {
+            $items = $this->compositeItemsForRow($question);
+
+            if ($items !== []) {
+                foreach ($items as $item) {
+                    if ((string) ($item['answer_mode'] ?? 'choice') !== 'choice') {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        return self::isTeacherGradedType($type);
     }
 
     /**
@@ -2605,6 +2621,10 @@ public function requiresTeacherGrading(array $question): bool
 
         if (count($items) <= 1) {
             return [];
+        }
+
+        if ($type === 'listening') {
+            return array_keys(array_filter($items, static fn (array $item): bool => (string) ($item['answer_mode'] ?? 'choice') !== 'choice'));
         }
 
         return array_keys($items);

@@ -122,36 +122,6 @@
             <input type="hidden" name="current_week" value="{{ $selectedWeek['key'] }}">
 
             <div class="mb-drawer-body mb-form-body">
-                <div class="mb-field" data-field="full_name">
-                    <label class="mb-label" for="mb-f-fullname">Họ tên <span class="mb-req">*</span></label>
-                    <input id="mb-f-fullname" name="full_name" type="text" class="mb-input" placeholder="Nhập họ và tên" maxlength="120" required>
-                    <p class="mb-field-error" data-error-for="full_name" hidden></p>
-                </div>
-
-                <div class="mb-field" data-field="phone">
-                    <label class="mb-label" for="mb-f-phone">Số điện thoại <span class="mb-req">*</span></label>
-                    <input id="mb-f-phone" name="phone" type="tel" class="mb-input" placeholder="0912345678" maxlength="20" required>
-                    <p class="mb-field-error" data-error-for="phone" hidden></p>
-                </div>
-
-                <div class="mb-field" data-field="username">
-                    <label class="mb-label" for="mb-f-username">Tên đăng nhập</label>
-                    <input id="mb-f-username" name="username" type="text" class="mb-input" placeholder="Để trống sẽ tạo từ SĐT" maxlength="50">
-                    <p class="mb-field-error" data-error-for="username" hidden></p>
-                </div>
-
-                <div class="mb-field" data-field="email">
-                    <label class="mb-label" for="mb-f-email">Email <span class="mb-req">*</span></label>
-                    <input id="mb-f-email" name="email" type="email" class="mb-input" placeholder="ten@duhocsunny.edu.vn" maxlength="120" required>
-                    <p class="mb-field-error" data-error-for="email" hidden></p>
-                </div>
-
-                <div class="mb-field" data-field="password">
-                    <label class="mb-label" for="mb-f-password" id="mb-f-password-label">Mật khẩu <span class="mb-req">*</span></label>
-                    <input id="mb-f-password" name="password" type="password" class="mb-input" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password">
-                    <p class="mb-field-error" data-error-for="password" hidden></p>
-                </div>
-
                 <div class="mb-field-grid">
                     <div class="mb-field" data-field="role">
                         <label class="mb-label" for="mb-f-role">Vai trò <span class="mb-req">*</span></label>
@@ -186,6 +156,36 @@
                         </div>
                         <p class="mb-field-error" data-error-for="status" hidden></p>
                     </div>
+                </div>
+
+                <div class="mb-field" data-field="full_name">
+                    <label class="mb-label" for="mb-f-fullname">Họ tên <span class="mb-req">*</span></label>
+                    <input id="mb-f-fullname" name="full_name" type="text" class="mb-input" placeholder="Nhập họ và tên" maxlength="120" required>
+                    <p class="mb-field-error" data-error-for="full_name" hidden></p>
+                </div>
+
+                <div class="mb-field" data-field="phone">
+                    <label class="mb-label" for="mb-f-phone">Số điện thoại <span class="mb-req">*</span></label>
+                    <input id="mb-f-phone" name="phone" type="tel" class="mb-input" placeholder="0912345678" maxlength="20" required>
+                    <p class="mb-field-error" data-error-for="phone" hidden></p>
+                </div>
+
+                <div class="mb-field" data-field="username">
+                    <label class="mb-label" for="mb-f-username">Tên đăng nhập</label>
+                    <input id="mb-f-username" name="username" type="text" class="mb-input" placeholder="Để trống sẽ tạo từ SĐT" maxlength="50">
+                    <p class="mb-field-error" data-error-for="username" hidden></p>
+                </div>
+
+                <div class="mb-field" data-field="email">
+                    <label class="mb-label" for="mb-f-email">Email <span class="mb-req">*</span></label>
+                    <input id="mb-f-email" name="email" type="email" class="mb-input" placeholder="ten@duhocsunny.edu.vn" maxlength="120" required>
+                    <p class="mb-field-error" data-error-for="email" hidden></p>
+                </div>
+
+                <div class="mb-field" data-field="password">
+                    <label class="mb-label" for="mb-f-password" id="mb-f-password-label">Mật khẩu <span class="mb-req">*</span></label>
+                    <input id="mb-f-password" name="password" type="password" class="mb-input" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password">
+                    <p class="mb-field-error" data-error-for="password" hidden></p>
                 </div>
 
                 {{-- Teacher-only: Multi-select Assigned Courses (#1328:71373, #1331:128222) --}}

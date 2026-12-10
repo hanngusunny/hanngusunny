@@ -37,16 +37,7 @@
         </div>
 
         {{-- Container xám nhạt #F4F5F7 bo góc 20px chứa 2 cột --}}
-        <form
-            method="post"
-            action="{{ route('profile.update') }}"
-            enctype="multipart/form-data"
-            class="sn-profile-container{{ $isEditing ? ' is-editing' : '' }}"
-            id="profileForm"
-            data-profile-editing="{{ $isEditing ? '1' : '0' }}"
-            data-initial-avatar="{{ $avatarUrl ?? '' }}"
-            novalidate
-        >
+        <form method="post" action="{{ route('profile.update') }}" enctype="multipart/form-data" class="sn-profile-container{{ $isEditing ? ' is-editing' : '' }}" id="profileForm" data-profile-editing="{{ $isEditing ? '1' : '0' }}" data-initial-avatar="{{ $avatarUrl ?? '' }}" novalidate>
             @csrf
 
             <div class="sn-profile-grid">
@@ -113,20 +104,8 @@
                                 <h3 class="sn-account-form-title">Thông tin tài khoản</h3>
                                 <p class="sn-account-form-subtitle">Cập nhật thông tin để trung tâm hỗ trợ bạn tốt hơn.</p>
                             </div>
-                            <button
-                                type="button"
-                                class="sn-edit-circle-btn{{ $isEditing ? ' is-active' : '' }}"
-                                id="btnEditProfile"
-                                title="Chỉnh sửa hồ sơ"
-                                aria-label="Chỉnh sửa hồ sơ"
-                                aria-pressed="{{ $isEditing ? 'true' : 'false' }}"
-                                @if ($isEditing) hidden @endif
-                            >
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                    <path d="M13.26 3.59997L5.04997 12.29C4.73997 12.62 4.43997 13.27 4.37997 13.72L4.00997 16.96C3.87997 18.13 4.71997 18.93 5.87997 18.73L9.09997 18.18C9.54997 18.1 10.18 17.77 10.49 17.43L18.7 8.73997C20.12 7.23997 20.76 5.52997 18.55 3.43997C16.35 1.36997 14.68 2.09997 13.26 3.59997Z" stroke="currentColor" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
-                                    <path d="M11.89 5.05005C12.32 7.81005 14.56 9.92005 17.34 10.2" stroke="currentColor" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
-                                    <path d="M3 22H21" stroke="currentColor" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
+                            <button type="button" class="sn-edit-circle-btn{{ $isEditing ? ' is-active' : '' }}" id="btnEditProfile" title="Chỉnh sửa hồ sơ" aria-label="Chỉnh sửa hồ sơ" aria-pressed="{{ $isEditing ? 'true' : 'false' }}" @if ($isEditing) hidden @endif>
+                                <i class="fa-solid fa-pen" aria-hidden="true"></i>
                             </button>
                         </div>
 
@@ -234,11 +213,9 @@
                                 </div>
                             </div>
 
-                            {{-- Nút hành động chỉ hiện khi bật chế độ chỉnh sửa (Hủy trái, Lưu thay đổi phải, căn phải) --}}
+                            {{-- Nút Lưu thay đổi duy nhất, cam thương hiệu 3D --}}
                             <div class="sn-form-actions" id="profileFormActions" @if (! $isEditing) hidden @endif>
-                                <button type="button" class="sn-btn-cancel" id="btnCancelProfileEdit">
-                                    Hủy
-                                </button>
+                                <button type="button" class="sn-btn-cancel" id="btnCancelProfileEdit">Hủy</button>
                                 <button type="submit" class="sn-btn-save" id="btnSubmitProfile">
                                     Lưu thay đổi
                                 </button>

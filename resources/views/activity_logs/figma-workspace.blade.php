@@ -13,11 +13,20 @@
     $currentRoute = route($tabs[$activeTab]['route_name']);
 
     $selectedRoleLabel = $roleOptions[$filters['role']] ?? 'Tất cả vai trò';
-    $selectedCourseLabel = 'Tất cả khóa học';
+    $selectedProgramLabel = 'Tất cả khóa học';
+    $selectedClassLabel = 'Tất cả lớp';
+    if ((int) ($filters['program_id'] ?? 0) > 0) {
+        foreach ($programs ?? [] as $program) {
+            if ((int) $program['id'] === (int) $filters['program_id']) {
+                $selectedProgramLabel = $program['title'];
+                break;
+            }
+        }
+    }
     if ((int) ($filters['course_id'] ?? 0) > 0) {
         foreach ($courses as $c) {
             if ((int) $c['id'] === (int) $filters['course_id']) {
-                $selectedCourseLabel = $c['title'];
+                $selectedClassLabel = $c['title'];
                 break;
             }
         }
@@ -58,11 +67,12 @@
         {{-- Inner Surface --}}
         <div class="act-surface">
             {{-- Filter Toolbar --}}
-            <form method="get" action="{{ $currentRoute }}" class="act-toolbar" id="act-filter-form">
+            <form method="get" action="{{ $currentRoute }}" class="act-toolbar {{ $activeTab !== 'access' ? 'act-toolbar--course-class' : '' }}" id="act-filter-form">
                 <input type="hidden" name="week" value="{{ $filters['week'] }}" id="act-week-input">
                 @if ($activeTab === 'access')
                     <input type="hidden" name="role" value="{{ $filters['role'] }}" id="act-role-input">
                 @else
+                    <input type="hidden" name="program_id" value="{{ $filters['program_id'] ?: '' }}" id="act-program-input">
                     <input type="hidden" name="course_id" value="{{ $filters['course_id'] ?: '' }}" id="act-course-input">
                 @endif
 
@@ -98,7 +108,7 @@
                     </button>
                 </div>
 
-                {{-- Filter 2: Role (Tab 1) OR Course (Tabs 2, 3, 4) --}}
+                {{-- Filter 2: Role on Access, Program and Class on other tabs --}}
                 @if ($activeTab === 'access')
                     <div class="act-dropdown-wrap" data-act-dropdown="role">
                         <button type="button" class="act-filter-pill" data-act-dropdown-trigger="role" aria-expanded="false">
@@ -134,11 +144,11 @@
                         </div>
                     </div>
                 @else
-                    <div class="act-dropdown-wrap" data-act-dropdown="course">
-                        <button type="button" class="act-filter-pill act-filter-pill--course" data-act-dropdown-trigger="course" aria-expanded="false">
+                    <div class="act-dropdown-wrap" data-act-dropdown="program">
+                        <button type="button" class="act-filter-pill act-filter-pill--course" data-act-dropdown-trigger="program" aria-expanded="false">
                             <span class="act-filter-text">
                                 <span class="act-filter-caption">Khóa học</span>
-                                <span class="act-filter-value">{{ $selectedCourseLabel }}</span>
+                                <span class="act-filter-value">{{ $selectedProgramLabel }}</span>
                             </span>
                             <span class="act-filter-chevron" aria-hidden="true">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -146,13 +156,62 @@
                                 </svg>
                             </span>
                         </button>
-                        <div class="act-popover act-popover--courses" data-act-dropdown-menu="course" hidden>
+                        <div class="act-popover act-popover--courses" data-act-dropdown-menu="program" hidden>
+                            <button
+                                type="button"
+                                class="act-popover-item {{ (int) $filters['program_id'] === 0 ? 'is-selected' : '' }}"
+                                data-act-pick-program=""
+                            >
+                                <span>Tất cả khóa học</span>
+                                @if ((int) $filters['program_id'] === 0)
+                                    <span class="act-check-circle" aria-hidden="true">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                            <circle cx="12" cy="12" r="9"/>
+                                            <polyline points="8.5 12.2 11 14.8 15.8 9.6"/>
+                                        </svg>
+                                    </span>
+                                @endif
+                            </button>
+                            @foreach ($programs ?? [] as $program)
+                                @php $isSel = (int) $filters['program_id'] === (int) $program['id']; @endphp
+                                <button
+                                    type="button"
+                                    class="act-popover-item {{ $isSel ? 'is-selected' : '' }}"
+                                    data-act-pick-program="{{ $program['id'] }}"
+                                >
+                                    <span class="act-course-item-label">{{ $program['title'] }}</span>
+                                    @if ($isSel)
+                                        <span class="act-check-circle" aria-hidden="true">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                                <circle cx="12" cy="12" r="9"/>
+                                                <polyline points="8.5 12.2 11 14.8 15.8 9.6"/>
+                                            </svg>
+                                        </span>
+                                    @endif
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="act-dropdown-wrap" data-act-dropdown="class">
+                        <button type="button" class="act-filter-pill act-filter-pill--course" data-act-dropdown-trigger="class" aria-expanded="false">
+                            <span class="act-filter-text">
+                                <span class="act-filter-caption">Lớp học</span>
+                                <span class="act-filter-value">{{ $selectedClassLabel }}</span>
+                            </span>
+                            <span class="act-filter-chevron" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="6 9 12 15 18 9"/>
+                                </svg>
+                            </span>
+                        </button>
+                        <div class="act-popover act-popover--courses" data-act-dropdown-menu="class" hidden>
                             <button
                                 type="button"
                                 class="act-popover-item {{ (int) $filters['course_id'] === 0 ? 'is-selected' : '' }}"
                                 data-act-pick-course=""
                             >
-                                <span>Tất cả khóa học</span>
+                                <span>Tất cả lớp</span>
                                 @if ((int) $filters['course_id'] === 0)
                                     <span class="act-check-circle" aria-hidden="true">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -184,7 +243,7 @@
                     </div>
                 @endif
 
-                {{-- Filter 3: Week Selector Popover (#1337:79543) --}}
+                {{-- Week selector --}}
                 <div class="act-dropdown-wrap" data-act-dropdown="week">
                     <button type="button" class="act-filter-pill act-filter-pill--week" data-act-dropdown-trigger="week" aria-expanded="false">
                         <span class="act-filter-text">
