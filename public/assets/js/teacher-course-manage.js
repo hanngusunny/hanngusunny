@@ -782,8 +782,20 @@
             if (url) openDrawer(url);
         });
 
-        if (drawerCloseBtn) drawerCloseBtn.addEventListener('click', closeDrawer);
-        if (drawerBackdrop) drawerBackdrop.addEventListener('click', closeDrawer);
+        if (drawerCloseBtn) {
+            drawerCloseBtn.addEventListener('click', function (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                closeDrawer();
+            });
+        }
+        if (drawerBackdrop) {
+            drawerBackdrop.addEventListener('click', function (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                closeDrawer();
+            });
+        }
 
         // Attendance 3-state dropdown inside drawer
         if (elAttList) {

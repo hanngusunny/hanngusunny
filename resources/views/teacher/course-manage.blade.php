@@ -407,6 +407,7 @@
                         </button>
 
                         <div class="sn-tc-dd-menu sn-tc-dd-menu--right sn-tc-dd-menu--wide" data-tc-dd-menu hidden>
+                            <div class="sn-tc-dd-head sn-tc-dd-head--figma">Danh sách buổi học</div>
                             <div class="sn-tc-dd-mode-tabs" role="tablist">
                                 <button type="button" class="sn-tc-dd-mode-btn{{ $filterMode === 'week' ? ' is-active' : '' }}" data-dd-mode-tab="week">Theo tuần</button>
                                 <button type="button" class="sn-tc-dd-mode-btn{{ $filterMode === 'session' ? ' is-active' : '' }}" data-dd-mode-tab="session">Theo buổi học</button>

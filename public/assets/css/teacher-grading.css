@@ -1908,8 +1908,8 @@ body.os-body .os-main .sn-tg-row-ident {
 }
 
 body.os-body .os-main .sn-tg-row-name {
-    font-size: 14px;
-    line-height: 20px;
+    font-size: 16px;
+    line-height: 24px;
     font-weight: 700;
     color: #313B47;
     white-space: nowrap;
@@ -2143,10 +2143,21 @@ body.os-body .os-main .sn-tg-step-btn {
 }
 
 body.os-body .os-main .sn-tg-back-btn {
-    color: #0D99FF;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    border: 0;
+    background: #F4F5F7;
+    color: #313B47;
+    box-shadow: none;
 }
 
-body.os-body .os-main .sn-tg-back-btn:hover,
+body.os-body .os-main .sn-tg-back-btn:hover {
+    background: #E4E8ED;
+    color: #313B47;
+}
+
 body.os-body .os-main .sn-tg-step-btn:hover {
     background: #F8FBFF;
     color: #0364C6;

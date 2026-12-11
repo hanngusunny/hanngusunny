@@ -37,7 +37,6 @@
                 <span class="sn-tc-drawer-meta" id="snTcDrawerMeta"></span>
                 <div class="sn-tc-drawer-badges">
                     <span class="sn-tc-prog-tag is-purple" id="snTcDrawerTag" hidden></span>
-                    <a class="sn-tc-drawer-detail-link" id="snTcDrawerWorkLink" href="#" hidden>Xem chi tiết bài làm →</a>
                 </div>
             </div>
 
