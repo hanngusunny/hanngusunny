@@ -3842,9 +3842,39 @@ body.os-body .os-main .sn-tg-filter-menu--panel .sn-tg-filter-group:first-of-typ
 
 body.os-body .os-main .sn-tg-filter-menu--panel .sn-tg-filter-group:first-of-type .sn-tg-fchip {
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 10px;
     border-radius: 12px;
     padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+body.os-body .os-main .sn-tg-filter-menu--panel .sn-tg-filter-group:first-of-type .sn-tg-fchip.is-selected,
+body.os-body .os-main .sn-tg-filter-menu--panel .sn-tg-filter-group:first-of-type .sn-tg-fchip:has(input:checked) {
+    font-weight: 700;
+}
+
+body.os-body .os-main .sn-tg-foption-radio {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid #98a2b3;
+    background: #ffffff;
+    flex-shrink: 0;
+    transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+body.os-body .os-main .sn-tg-fchip.is-selected .sn-tg-foption-radio,
+body.os-body .os-main .sn-tg-fchip:has(input:checked) .sn-tg-foption-radio {
+    border-color: #0d99ff;
+    background: #0d99ff;
+    box-shadow: inset 0 0 0 4px #ffffff;
+}
+
+body.os-body .os-main .sn-tg-foption-text {
+    flex: 1;
+    text-align: left;
 }
 
 body.os-body .os-main .sn-tg-filter-foot {
@@ -3864,6 +3894,11 @@ body.os-body .os-main .sn-tg-filter-head-left {
     display: flex;
     align-items: center;
     gap: 10px;
+}
+
+body.os-body .os-main .sn-tg-filter-head-icon {
+    color: #313b47;
+    flex-shrink: 0;
 }
 
 body.os-body .os-main .sn-tg-filter-head-pill {
@@ -3941,12 +3976,12 @@ body.os-body .os-main .sn-tg-fchip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 11px;
+    padding: 8px 14px;
     border-radius: 999px;
-    border: 1.5px solid #e4e8ed;
+    border: 1px solid #e4e8ed;
     background: #ffffff;
     color: #313b47;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 700;
     cursor: pointer;
     transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
@@ -4038,6 +4073,11 @@ body.os-body .os-main .sn-tg-filter-head-left {
     display: flex;
     align-items: center;
     gap: 10px;
+}
+
+body.os-body .os-main .sn-tg-filter-head-icon {
+    color: #313b47;
+    flex-shrink: 0;
 }
 
 body.os-body .os-main .sn-tg-filter-head-pill {

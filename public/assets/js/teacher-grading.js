@@ -38,6 +38,26 @@
       });
     });
 
+    const headCountPill = document.getElementById("snTgFilterHeadCount");
+    const updateFilterHeadCount = () => {
+      if (!headCountPill) return;
+      const statusVal = filterMenu.querySelector('input[name="trang_thai"]:checked')?.value || "all";
+      const timeVal = filterMenu.querySelector('input[name="thoi_gian"]:checked')?.value || "all";
+      const scoreVal = filterMenu.querySelector('input[name="diem"]:checked')?.value || "all";
+      const sortVal = filterMenu.querySelector('input[name="sap_xep"]:checked')?.value || "priority";
+
+      let count = 0;
+      if (statusVal !== "all") count += 1;
+      if (timeVal !== "all") count += 1;
+      if (scoreVal !== "all") count += 1;
+      if (sortVal !== "priority") count += 1;
+
+      headCountPill.hidden = count === 0;
+      if (count > 0) {
+        headCountPill.textContent = `${count} bộ lọc đang chọn`;
+      }
+    };
+
     filterMenu.querySelectorAll(".sn-tg-fchip input[type=\"radio\"]").forEach((radio) => {
       radio.addEventListener("change", () => {
         const name = radio.name;
@@ -45,6 +65,7 @@
           const chip = sib.closest(".sn-tg-fchip");
           if (chip) chip.classList.toggle("is-selected", sib.checked);
         });
+        updateFilterHeadCount();
       });
     });
   }

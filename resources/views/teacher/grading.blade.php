@@ -221,10 +221,11 @@
 
                             <div class="sn-tg-filter-head">
                                 <div class="sn-tg-filter-head-left">
+                                    <svg class="sn-tg-filter-head-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                        <path d="M5.4 2.1H18.6C19.7 2.1 20.6 3 20.6 4.1V6.3C20.6 7.1 20.1 8.1 19.6 8.6L15.3 12.4C14.7 12.9 14.3 13.9 14.3 14.7V19C14.3 19.6 13.9 20.4 13.4 20.7L12 21.6C10.7 22.4 8.9 21.5 8.9 19.9V14.6C8.9 13.9 8.5 13 8.1 12.5L4.3 8.5C3.8 8 3.4 7.1 3.4 6.5V4.2C3.4 3 4.3 2.1 5.4 2.1Z" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
                                     <strong>Bộ lọc</strong>
-                                    @if ($activeFilterCount > 0)
-                                        <span class="sn-tg-filter-head-pill">{{ $activeFilterCount }} bộ lọc đang chọn</span>
-                                    @endif
+                                    <span class="sn-tg-filter-head-pill" id="snTgFilterHeadCount" @if ($activeFilterCount === 0) hidden @endif>{{ $activeFilterCount }} bộ lọc đang chọn</span>
                                 </div>
                                 <button type="button" class="sn-tg-filter-close" aria-label="Đóng bộ lọc" onclick="document.getElementById('snTgFilterMenu').hidden = true; document.getElementById('snTgFilterToggle')?.setAttribute('aria-expanded', 'false');">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -239,7 +240,8 @@
                                     @foreach ($statusOptions as $stKey => $stLabel)
                                         <label class="sn-tg-fchip{{ $statusFilter === $stKey ? ' is-selected' : '' }}">
                                             <input type="radio" name="trang_thai" value="{{ $stKey }}" @checked($statusFilter === $stKey)>
-                                            <span>{{ $stLabel }}</span>
+                                            <span class="sn-tg-foption-radio" aria-hidden="true"></span>
+                                            <span class="sn-tg-foption-text">{{ $stLabel }}</span>
                                             <em>{{ (int) ($statusCounts[$stKey] ?? 0) }}</em>
                                         </label>
                                     @endforeach
@@ -304,7 +306,7 @@
                                     class="sn-tg-filter-clear"
                                     href="{{ $gradingService->pageUrl($courseId, $activeTab, '', $search !== '' ? ['q' => $search] : []) }}"
                                 >Xóa bộ lọc</a>
-                                <button type="submit" class="sn-tg-filter-apply">Áp dụng</button>
+                                <button type="submit" class="sn-tg-filter-apply">Áp dụng · {{ (int) ($pagination['total'] ?? 0) }} bài nộp</button>
                             </div>
                         </form>
                     </div>
