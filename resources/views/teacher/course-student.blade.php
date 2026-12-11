@@ -32,8 +32,6 @@
         <a href="{{ $backUrl ?? route('teacher.course.show', ['id' => $course->id, 'buoi' => $sessionId]) }}"><i class="fa-solid fa-arrow-left"></i> {{ $course?->title }}</a>
         <span>/</span>
         <span>{{ $name }}</span>
-        <span>/</span>
-        <a href="{{ route('teacher.evaluations', ['khoa' => $course->id, 'hoc-vien' => $userId]) }}">Đánh giá tuần</a>
     </nav>
 
     <x-page-title :kicker="$pageSubtitle" icon="fa-chalkboard" :title="$sessionTitle">

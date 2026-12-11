@@ -217,21 +217,6 @@ class TopbarNotificationService
             $items = array_merge($items, $this->collectAdminJoinRequestItems());
         }
 
-        $evalCount = $this->countPendingEvaluationsForTeacher($teacherId);
-
-        if ($evalCount > 0) {
-            $items[] = $this->item(
-                'eval-pending-'.$evalCount,
-                'evaluation',
-                'Đánh giá học viên',
-                $evalCount.' đánh giá tháng chưa hoàn thành',
-                route('teacher.evaluations'),
-                '',
-                time(),
-                'fa-clipboard-check'
-            );
-        }
-
         $items = array_merge($items, $this->collectTeacherSessionItems($teacherId));
         $items = array_merge($items, $this->collectTeacherJoinRequestItems($teacherId));
         $items = array_merge($items, $this->collectTeacherHomeworkItems($teacherId, false));

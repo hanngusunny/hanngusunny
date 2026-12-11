@@ -530,7 +530,6 @@ class TeacherCourseManageService
             'openStudentId' => max(0, (int) ($options['open_student'] ?? 0)),
             'scoreLabels' => CourseMonthlyEvaluation::scoreLabels(),
             'gradingUrl' => route('teacher.grading', ['khoa' => $courseId, 'trang_thai' => 'pending']),
-            'evaluationUrl' => route('teacher.evaluations', ['khoa' => $courseId, 'tuan' => $activeWeek]),
         ];
     }
 
