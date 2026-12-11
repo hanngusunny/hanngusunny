@@ -166,18 +166,6 @@
                         <strong class="sn-tc-kpi-val is-orange">{{ (int) ($kpis['pending_grading_count'] ?? 0) }}</strong>
                         <span class="sn-tc-kpi-sub">Mở Chấm điểm để xử lý</span>
                     </a>
-
-                    <a class="sn-tc-kpi-card sn-tc-kpi-card--link" href="{{ $evaluationUrl ?? route('teacher.evaluations', ['khoa' => $courseId]) }}">
-                        <div class="sn-tc-kpi-label">
-                            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                                <circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6"/>
-                                <path d="M10 6V10.2L12.8 11.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                            <span>Cần đánh giá tuần</span>
-                        </div>
-                        <strong class="sn-tc-kpi-val is-orange">{{ (int) ($kpis['pending_eval_count'] ?? 0) }}</strong>
-                        <span class="sn-tc-kpi-sub">{{ $kpis['eval_week_label'] ?? '' }}</span>
-                    </a>
                 </div>
 
                 {{-- Khối Theo buổi học (#582:26786) --}}
@@ -314,24 +302,6 @@
                                     <small>{{ $kpis['pending_grading_subtitle'] ?? 'Mở Chấm điểm để xử lý' }}</small>
                                 </span>
                                 <span class="sn-tc-action-badge">{{ (int) ($kpis['pending_grading_count'] ?? 0) }} bài</span>
-                                <svg class="sn-tc-action-chev" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                                    <path d="M6.75 4.5L11.25 9L6.75 13.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
-                            </a>
-
-                            <a class="sn-tc-action-tile" href="{{ $evaluationUrl ?? route('teacher.evaluations', ['khoa' => $courseId, 'tuan' => $activeWeek]) }}">
-                                <span class="sn-tc-tile-ico is-green" aria-hidden="true">
-                                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                                        <circle cx="7.5" cy="7" r="2.7" stroke="currentColor" stroke-width="1.6"/>
-                                        <path d="M3 16C3 13.6 5 12.2 7.5 12.2C10 12.2 12 13.6 12 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-                                        <path d="M13.5 7H17.5M13.5 10.5H17.5M13.5 14H16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-                                    </svg>
-                                </span>
-                                <span class="sn-tc-tile-copy">
-                                    <strong>Học viên cần đánh giá tuần</strong>
-                                    <small>{{ $kpis['eval_week_full_label'] ?? '' }}</small>
-                                </span>
-                                <span class="sn-tc-action-badge">{{ (int) ($kpis['pending_eval_count'] ?? 0) }} học viên</span>
                                 <svg class="sn-tc-action-chev" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
                                     <path d="M6.75 4.5L11.25 9L6.75 13.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                                 </svg>

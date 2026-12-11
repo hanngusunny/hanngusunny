@@ -126,13 +126,6 @@
                 'svg' => 'grading',
                 'label' => 'Chấm điểm',
             ];
-            $nav[] = [
-                'id' => 'evaluations',
-                'href' => route('teacher.evaluations'),
-                'icon' => 'fa-star-half-stroke',
-                'svg' => 'teacher_eval',
-                'label' => 'Đánh giá',
-            ];
         }
         if ($authUser?->isAdmin()) {
             $nav[] = ['id' => 'programs', 'href' => route('admin.programs.index'), 'icon' => 'fa-graduation-cap', 'svg' => 'programs', 'label' => 'Chương trình'];

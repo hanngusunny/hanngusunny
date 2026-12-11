@@ -31,7 +31,6 @@ use App\Http\Controllers\Pwa\PwaController;
 use App\Http\Controllers\Student\MediaUploadController;
 use App\Http\Controllers\Student\SessionActionController;
 use App\Http\Controllers\Teacher\CourseManageController as TeacherCourseManageController;
-use App\Http\Controllers\Teacher\EvaluationController as TeacherEvaluationController;
 use App\Http\Controllers\Teacher\AssessmentController as TeacherAssessmentController;
 use App\Http\Controllers\Teacher\GradingController as TeacherGradingController;
 use App\Http\Controllers\Teacher\ScheduleController;
@@ -114,8 +113,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/thu-vien-video-khoa-hoc', CourseVideoLibraryController::class)->name('student.video-library');
     Route::get('/danh-gia-hoc-vien', StudentEvaluationController::class)->name('student.evaluations');
     Route::get('/lich-day', ScheduleController::class)->middleware('teacher')->name('teacher.schedule');
-    Route::get('/giao-vien/danh-gia', [TeacherEvaluationController::class, 'index'])->middleware('teacher')->name('teacher.evaluations');
-    Route::post('/giao-vien/danh-gia/luu', [TeacherEvaluationController::class, 'save'])->middleware('teacher')->name('teacher.evaluations.save');
     Route::get('/giao-vien/cham-diem', [TeacherGradingController::class, 'index'])->middleware('teacher')->name('teacher.grading');
     Route::post('/giao-vien/cham-diem/luu', [TeacherGradingController::class, 'save'])->middleware('teacher')->name('teacher.grading.save');
     Route::post('/giao-vien/cham-diem/upload-ghi-am', [TeacherGradingController::class, 'uploadRecording'])->middleware('teacher')->name('teacher.grading.upload');
