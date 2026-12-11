@@ -3868,6 +3868,10 @@ body.os-body .os-main .sn-tg-fchip {
     transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
+body.os-body .os-main .sn-tg-fchip input {
+    display: none;
+}
+
 body.os-body .os-main .sn-tg-fchip.is-selected,
 body.os-body .os-main .sn-tg-fchip:has(input:checked) {
     background: #eff5fd;
