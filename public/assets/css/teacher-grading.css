@@ -3831,8 +3831,32 @@ body.os-body .os-main .sn-tg-filter-menu--panel form {
     display: flex;
     flex-direction: column;
     height: 100%;
+    overflow: hidden;
+    padding: 0;
+}
+
+body.os-body .os-main .sn-tg-filter-body {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
-    padding: 18px 20px 0;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+body.os-body .os-main .sn-tg-filter-menu--panel .sn-tg-filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+}
+
+body.os-body .os-main .sn-tg-filter-menu--panel .sn-tg-filter-label {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #313b47;
 }
 
 body.os-body .os-main .sn-tg-filter-menu--panel .sn-tg-filter-group:first-of-type .sn-tg-filter-chips {
@@ -3877,12 +3901,39 @@ body.os-body .os-main .sn-tg-foption-text {
     text-align: left;
 }
 
-body.os-body .os-main .sn-tg-filter-foot {
-    margin-top: auto;
-    position: sticky;
-    bottom: 0;
+body.os-body .os-main .sn-tg-filter-menu--panel .sn-tg-filter-group:first-of-type .sn-tg-fchip em {
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #6b7785;
+}
+
+body.os-body .os-main .sn-tg-filter-menu--panel .sn-tg-filter-group:first-of-type .sn-tg-fchip.is-selected em,
+body.os-body .os-main .sn-tg-filter-menu--panel .sn-tg-filter-group:first-of-type .sn-tg-fchip:has(input:checked) em {
+    background: transparent;
+    color: #0364c6;
+}
+
+body.os-body .os-main .sn-tg-filter-select {
+    width: 100%;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 2px solid #e4e8ed;
     background: #ffffff;
-    padding: 16px 0;
+    color: #313b47;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+body.os-body .os-main .sn-tg-filter-foot {
+    margin-top: 0;
+    flex-shrink: 0;
+    background: #ffffff;
+    padding: 16px;
     border-top: 1px solid #eef0f3;
     display: flex;
     align-items: center;
@@ -3948,9 +3999,10 @@ body.os-body .os-main .sn-tg-filter-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-bottom: 14px;
+    padding: 18px;
     border-bottom: 1px solid #eef0f3;
-    margin-bottom: 16px;
+    margin-bottom: 0;
+    flex-shrink: 0;
 }
 
 body.os-body .os-main .sn-tg-filter-head strong {
@@ -3968,8 +4020,8 @@ body.os-body .os-main .sn-tg-filter-head span {
 body.os-body .os-main .sn-tg-filter-chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 6px;
+    gap: 8px;
+    margin-top: 0;
 }
 
 body.os-body .os-main .sn-tg-fchip {

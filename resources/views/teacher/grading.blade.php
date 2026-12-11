@@ -234,6 +234,7 @@
                                 </button>
                             </div>
 
+                            <div class="sn-tg-filter-body">
                             <div class="sn-tg-filter-group">
                                 <span class="sn-tg-filter-label">Trạng thái chấm</span>
                                 <div class="sn-tg-filter-chips">
@@ -247,8 +248,6 @@
                                     @endforeach
                                 </div>
                             </div>
-
-                            <div class="sn-tg-filter-divider"></div>
 
                             <div class="sn-tg-filter-group">
                                 <span class="sn-tg-filter-label">Thời gian nộp</span>
@@ -273,7 +272,15 @@
                                 </div>
                             </div>
 
-                            <div class="sn-tg-filter-divider"></div>
+                            <div class="sn-tg-filter-group">
+                                <label class="sn-tg-filter-label" for="snTgFilterLesson">Buổi học</label>
+                                <select class="sn-tg-filter-select" id="snTgFilterLesson" name="buoi_hoc">
+                                    <option value="all">Tất cả buổi học</option>
+                                    @foreach (($lessonOptions ?? []) as $lsKey => $lsLabel)
+                                        <option value="{{ $lsKey }}" @selected(($lessonFilter ?? 'all') === (string) $lsKey)>{{ $lsLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
 
                             <div class="sn-tg-filter-group">
                                 <span class="sn-tg-filter-label">Điểm</span>
@@ -287,8 +294,6 @@
                                 </div>
                             </div>
 
-                            <div class="sn-tg-filter-divider"></div>
-
                             <div class="sn-tg-filter-group">
                                 <span class="sn-tg-filter-label">Sắp xếp theo</span>
                                 <div class="sn-tg-filter-chips">
@@ -299,6 +304,7 @@
                                         </label>
                                     @endforeach
                                 </div>
+                            </div>
                             </div>
 
                             <div class="sn-tg-filter-foot">
