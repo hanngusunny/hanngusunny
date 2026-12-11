@@ -3810,8 +3810,19 @@ body.os-body .os-main .sn-tg-filter-badge {
 }
 
 body.os-body .os-main .sn-tg-filter-menu--panel {
-    width: min(360px, 92vw);
-    padding: 16px;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: auto;
+    width: min(400px, 92vw);
+    max-height: 100vh;
+    padding: 20px;
+    border-radius: 20px 0 0 20px;
+    background: #ffffff;
+    box-shadow: -8px 0 32px 0 rgba(48, 59, 71, 0.25);
+    z-index: 1200;
+    overflow-y: auto;
 }
 
 body.os-body .os-main .sn-tg-filter-head {
