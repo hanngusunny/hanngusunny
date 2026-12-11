@@ -3816,13 +3816,61 @@ body.os-body .os-main .sn-tg-filter-menu--panel {
     bottom: 0;
     left: auto;
     width: min(400px, 92vw);
-    max-height: 100vh;
-    padding: 20px;
+    height: 100vh;
+    padding: 0;
     border-radius: 20px 0 0 20px;
     background: #ffffff;
     box-shadow: -8px 0 32px 0 rgba(48, 59, 71, 0.25);
     z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+body.os-body .os-main .sn-tg-filter-menu--panel form {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
     overflow-y: auto;
+    padding: 18px 20px 0;
+}
+
+body.os-body .os-main .sn-tg-filter-menu--panel .sn-tg-filter-group:first-of-type .sn-tg-filter-chips {
+    flex-direction: column;
+    gap: 6px;
+}
+
+body.os-body .os-main .sn-tg-filter-menu--panel .sn-tg-filter-group:first-of-type .sn-tg-fchip {
+    width: 100%;
+    justify-content: space-between;
+    border-radius: 12px;
+    padding: 8px 12px;
+}
+
+body.os-body .os-main .sn-tg-filter-foot {
+    margin-top: auto;
+    position: sticky;
+    bottom: 0;
+    background: #ffffff;
+    padding: 16px 0;
+    border-top: 1px solid #eef0f3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+body.os-body .os-main .sn-tg-filter-apply {
+    height: 48px;
+    padding: 12px 24px;
+    border-radius: 12px;
+    border: 0;
+    background: #ff7614;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+    box-shadow: 0 4px 0 0 #e95308;
+    cursor: pointer;
 }
 
 body.os-body .os-main .sn-tg-filter-head {
