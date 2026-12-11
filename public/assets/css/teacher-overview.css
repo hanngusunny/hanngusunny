@@ -6,6 +6,9 @@
 body.os-body .os-main .sn-td-page {
     font-family: "Nunito", "Noto Sans KR", "Inter Tight", ui-sans-serif, system-ui, sans-serif;
     color: #313B47;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
 }
 
 body.os-body .os-main .sn-td-page * {
@@ -28,6 +31,7 @@ body.os-body .os-main .sn-td-surface {
     display: flex;
     flex-direction: column;
     gap: 20px;
+    flex: 1;
 }
 
 /* Section container (#602:61023 & #602:61040) */
