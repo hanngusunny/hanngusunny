@@ -220,10 +220,17 @@
                             @endif
 
                             <div class="sn-tg-filter-head">
-                                <strong>Bộ lọc</strong>
-                                @if ($activeFilterCount > 0)
-                                    <span>{{ $activeFilterCount }} bộ lọc đang chọn</span>
-                                @endif
+                                <div class="sn-tg-filter-head-left">
+                                    <strong>Bộ lọc</strong>
+                                    @if ($activeFilterCount > 0)
+                                        <span class="sn-tg-filter-head-pill">{{ $activeFilterCount }} bộ lọc đang chọn</span>
+                                    @endif
+                                </div>
+                                <button type="button" class="sn-tg-filter-close" aria-label="Đóng bộ lọc" onclick="document.getElementById('snTgFilterMenu').hidden = true; document.getElementById('snTgFilterToggle')?.setAttribute('aria-expanded', 'false');">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                        <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </button>
                             </div>
 
                             <div class="sn-tg-filter-group">

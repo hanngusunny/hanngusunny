@@ -3860,6 +3860,42 @@ body.os-body .os-main .sn-tg-filter-foot {
     gap: 12px;
 }
 
+body.os-body .os-main .sn-tg-filter-head-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+body.os-body .os-main .sn-tg-filter-head-pill {
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: #eff5fd;
+    color: #3e71c8;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+body.os-body .os-main .sn-tg-filter-close {
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    border: 0;
+    background: #f4f5f7;
+    color: #6b7785;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+body.os-body .os-main .sn-tg-filter-clear {
+    color: #0d99ff;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
 body.os-body .os-main .sn-tg-filter-apply {
     height: 48px;
     padding: 12px 24px;
@@ -3995,6 +4031,42 @@ body.os-body .os-main .sn-tg-filter-clear {
     font-size: 13px;
     font-weight: 700;
     color: #0d99ff;
+    text-decoration: none;
+}
+
+body.os-body .os-main .sn-tg-filter-head-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+body.os-body .os-main .sn-tg-filter-head-pill {
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: #eff5fd;
+    color: #3e71c8;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+body.os-body .os-main .sn-tg-filter-close {
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    border: 0;
+    background: #f4f5f7;
+    color: #6b7785;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+body.os-body .os-main .sn-tg-filter-clear {
+    color: #0d99ff;
+    font-size: 14px;
+    font-weight: 700;
     text-decoration: none;
 }
 
