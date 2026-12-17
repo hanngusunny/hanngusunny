@@ -763,6 +763,9 @@
         }
 
         function closeDrawer() {
+            if (window.TemplateUI && typeof window.TemplateUI.closeDrawer === 'function') {
+                window.TemplateUI.closeDrawer();
+            }
             if (!drawerRoot || drawerRoot.hidden) return;
             closeConfirmModal();
             drawerRoot.classList.remove('is-open');
@@ -776,9 +779,11 @@
 
         // Open drawer triggers on table rows
         page.addEventListener('click', function (ev) {
-            const trigger = ev.target.closest('[data-open-drawer]');
+            const trigger = ev.target.closest('[data-tc-open-drawer], [data-open-drawer]');
             if (!trigger) return;
-            const url = trigger.getAttribute('data-open-drawer');
+            ev.preventDefault();
+            ev.stopPropagation();
+            const url = trigger.getAttribute('data-tc-open-drawer') || trigger.getAttribute('data-open-drawer');
             if (url) openDrawer(url);
         });
 

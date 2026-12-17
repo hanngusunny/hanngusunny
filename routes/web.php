@@ -237,10 +237,13 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/hoc-vien/{userId}/go', [CourseMemberController::class, 'destroy'])->name('members.destroy');
         Route::post('/{id}/thoi-gian-hoc/luu', [CourseScheduleController::class, 'save'])->name('schedule.save');
         Route::get('/{id}/thoi-gian-hoc/buoi', [CourseScheduleController::class, 'sessionRows'])->name('schedule.sessions');
+        Route::get('/{id}/thoi-gian-hoc/buoi/kiem-tra', [CourseScheduleController::class, 'checkSessionConflict'])->name('schedule.session.check');
+        Route::get('/{id}/thoi-gian-hoc/lui-lich/xem-truoc', [CourseScheduleController::class, 'previewShift'])->name('schedule.shift.preview');
         Route::post('/{id}/thoi-gian-hoc/lui-lich', [CourseScheduleController::class, 'shift'])->name('schedule.shift');
         Route::get('/{id}/thoi-gian-hoc/buoi-bu/xem-truoc', [CourseScheduleController::class, 'previewMakeup'])->name('schedule.makeup.preview');
         Route::post('/{id}/thoi-gian-hoc/buoi-bu', [CourseScheduleController::class, 'makeup'])->name('schedule.makeup');
         Route::post('/{id}/thoi-gian-hoc/buoi/{sessionId}/luu', [CourseScheduleController::class, 'updateSession'])->name('schedule.session.update');
+        Route::post('/{id}/thoi-gian-hoc/bai-kiem-tra/{assessmentId}/dat-lich', [CourseScheduleController::class, 'saveAssessmentWindow'])->name('schedule.assessment.window');
         Route::post('/{id}/thoi-gian-hoc/bai-kiem-tra/{assessmentId}/luu', [CourseScheduleController::class, 'updateAssessment'])->name('schedule.assessment.update');
         Route::post('/{id}/thoi-gian-hoc/bai-kiem-tra/{assessmentId}/khung-gio', [CourseScheduleController::class, 'storeAssessmentSlot'])->name('schedule.assessmentSlots.store');
         Route::post('/{id}/thoi-gian-hoc/bai-kiem-tra/{assessmentId}/khung-gio/{slotId}/luu', [CourseScheduleController::class, 'updateAssessmentSlot'])->name('schedule.assessmentSlots.update');

@@ -2,28 +2,29 @@
 
 @section('title', 'Tạo khóa học')
 
-@section('subnav')
-    <a href="{{ route('admin.courses.index') }}" class="os-tab">Danh sách</a>
-    <a href="{{ route('admin.courses.create') }}" class="os-tab is-on">Tạo khóa học</a>
-@endsection
+@push('styles-late')
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-courses-figma.css') }}?v={{ @filemtime(public_path('assets/css/admin-courses-figma.css')) }}">
+@endpush
 
 @section('content')
-<div class="op-stack">
-    <x-page-title kicker="Khóa học" icon="fa-plus" title="Tạo khóa học mới" />
-    <section class="op-panel">
-        <div class="op-panel-head is-static">
-            <span class="op-panel-ico"><i class="fa-solid fa-plus"></i></span>
-            <span class="op-panel-title">Thông tin &amp; lịch tuần</span>
+<div class="ac-page">
+    <form class="ac-card" method="post" action="{{ route('admin.courses.store') }}" id="acCreateForm" novalidate style="max-width:760px">
+        @csrf
+        <div class="ac-detail-title-row">
+            <a href="{{ route('admin.courses.index') }}" class="ac-back-btn" aria-label="Về danh sách khóa học">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            </a>
+            <h1 class="ac-title">Tạo khóa học</h1>
         </div>
-        <div class="op-panel-body" style="padding:20px">
-            <form method="post" action="{{ route('admin.courses.store') }}" class="max-w-3xl">
-                @csrf
-                @include('admin.courses.partials.course-fields', ['course' => null, 'disabled' => false])
-                <div class="mt-6">
-                    <x-button type="submit">Tạo khóa học</x-button>
-                </div>
-            </form>
+        @include('admin.courses.partials.ac-course-form', ['course' => null, 'readonly' => false, 'lockProgram' => false])
+        <div class="ac-form-actions">
+            <a href="{{ route('admin.courses.index') }}" class="ac-btn ac-btn-outline">Hủy</a>
+            <button type="submit" class="ac-btn ac-btn-primary">Tạo khóa học</button>
         </div>
-    </section>
+    </form>
 </div>
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('assets/js/admin-courses-figma.js') }}?v={{ @filemtime(public_path('assets/js/admin-courses-figma.js')) }}"></script>
+@endpush

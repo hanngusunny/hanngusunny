@@ -1050,18 +1050,7 @@ body.os-body .os-main .sn-tc-search-input::placeholder,
     box-shadow: 0 2px 6px rgba(23, 28, 34, 0.08);
 }
 
-.sn-tc-dd-menu--wide .sn-tc-drawer-name,
-.sn-tc-commit-title,
-.sn-tc-commit-value,
-.sn-tc-modal-title {
-    font-weight: 700 !important;
-}
-
-.sn-tc-modal-actions {
-    justify-content: flex-end !important;
-}
-
-.sn-tc-dd-list {
+.sn-tc-dd-menu--wide .sn-tc-dd-list {
     gap: 8px;
     max-height: 320px;
     overflow-y: auto;
@@ -1109,6 +1098,7 @@ body.os-body .os-main .sn-tc-search-input::placeholder,
 
 .sn-tc-drawer-name,
 .sn-tc-commit-title,
+.sn-tc-commit-val,
 .sn-tc-commit-value,
 .sn-tc-modal-title {
     font-weight: 700 !important;

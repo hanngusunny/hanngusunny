@@ -29,26 +29,28 @@ class CourseMemberController extends Controller
         }
 
         $q = trim((string) $request->query('q', ''));
-        if (mb_strlen($q) < 2) {
-            return response()->json(['ok' => true, 'items' => []]);
-        }
 
         $busyIds = CourseMember::query()
             ->where('status', CourseMember::STATUS_ACTIVE)
             ->pluck('course_id', 'user_id');
 
-        $users = User::query()
+        $usersQuery = User::query()
             ->where('status', 'active')
-            ->whereIn('role', UserRole::learnerRoles())
-            ->where(function ($query) use ($q) {
+            ->whereIn('role', UserRole::learnerRoles());
+
+        if ($q !== '') {
+            $usersQuery->where(function ($query) use ($q) {
                 $query->where('full_name', 'like', "%{$q}%")
                     ->orWhere('username', 'like', "%{$q}%")
                     ->orWhere('phone', 'like', "%{$q}%")
                     ->orWhere('student_code', 'like', "%{$q}%")
                     ->orWhere('email', 'like', "%{$q}%");
-            })
+            });
+        }
+
+        $users = $usersQuery
             ->orderBy('full_name')
-            ->limit(12)
+            ->limit(20)
             ->get();
 
         $busyTitles = Course::query()
@@ -133,8 +135,10 @@ class CourseMemberController extends Controller
                 ->with('error', $result['message'] ?? 'Không chuyển được học viên.');
         }
 
+        $studentName = User::query()->find($userId)?->name ?: 'học viên';
+
         return redirect()->route('admin.courses.show', ['id' => $id, 'tab' => 'members'])
-            ->with('success', 'Đã chuyển học viên sang khóa "'.$to->title.'".');
+            ->with('success', 'Đã chuyển '.$studentName.' sang '.$to->publicCode().' · dữ liệu tại '.$course->publicCode().' vẫn được lưu.');
     }
 
     public function destroy(int $id, int $userId): RedirectResponse

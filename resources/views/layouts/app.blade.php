@@ -244,7 +244,7 @@
     @yield('drawer')
 
     <script src="{{ asset('assets/js/form-validation-vi.js') }}"></script>
-    <script src="{{ asset('assets/js/template-ui.js') }}?v=3"></script>
+    <script src="{{ asset('assets/js/template-ui.js') }}?v=4"></script>
     @auth
         <script>
             window.ACTIVITY_PULSE_URL = @json(route('activity.pulse'));

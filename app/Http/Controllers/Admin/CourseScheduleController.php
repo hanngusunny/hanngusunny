@@ -132,7 +132,83 @@ class CourseScheduleController extends Controller
         ]);
     }
 
-    public function shift(Request $request, int $id): RedirectResponse
+    public function checkSessionConflict(Request $request, int $id): JsonResponse
+    {
+        $course = $this->guardActiveCourse($id);
+        if ($course instanceof RedirectResponse || $course instanceof JsonResponse) {
+            return response()->json(['ok' => false, 'message' => 'Không thể kiểm tra lịch cho khóa học này.'], 422);
+        }
+
+        $sessionId = (int) $request->query('session_id', 0);
+        $date = trim((string) $request->query('session_date', ''));
+        $startRaw = trim((string) $request->query('start_time', ''));
+        $endRaw = trim((string) $request->query('end_time', ''));
+
+        if ($date === '' || preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            return response()->json(['ok' => false, 'field' => 'session_date', 'message' => 'Vui lòng chọn ngày học hợp lệ.'], 422);
+        }
+
+        $start = $this->schedule->normalizeClock($startRaw);
+        $end = $this->schedule->normalizeClock($endRaw);
+        if ($start === null) {
+            return response()->json(['ok' => false, 'field' => 'start_time', 'message' => 'Nhập giờ bắt đầu theo định dạng 24h (HH:mm).'], 422);
+        }
+        if ($end === null) {
+            return response()->json(['ok' => false, 'field' => 'end_time', 'message' => 'Nhập giờ kết thúc theo định dạng 24h (HH:mm).'], 422);
+        }
+
+        $startShort = substr($start, 0, 5);
+        $endShort = substr($end, 0, 5);
+        if ($end <= $start) {
+            return response()->json([
+                'ok' => false,
+                'field' => 'end_time',
+                'message' => "Giờ kết thúc phải sau giờ bắt đầu ({$startShort}).",
+            ], 422);
+        }
+
+        $conflict = $this->schedule->findTeacherConflict($course, $date, $start, $end);
+        if ($conflict !== null) {
+            return response()->json([
+                'ok' => false,
+                'field' => 'session_date',
+                'message' => $conflict['message'],
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'session_id' => $sessionId,
+            'formatted_date' => $this->schedule->formatVietnameseDateLabel($date, true),
+            'time_range' => "{$startShort} – {$endShort}",
+        ]);
+    }
+
+    public function previewShift(Request $request, int $id): JsonResponse
+    {
+        $course = $this->guardActiveCourse($id);
+        if ($course instanceof RedirectResponse || $course instanceof JsonResponse) {
+            return response()->json(['ok' => false, 'message' => 'Không thể lùi lịch cho khóa học này.'], 422);
+        }
+
+        $fromSessionId = (int) $request->query('from_session_id', 0);
+        $shiftDate = trim((string) $request->query('shift_date', ''));
+        if ($fromSessionId <= 0 || $shiftDate === '') {
+            return response()->json(['ok' => false, 'message' => 'Vui lòng chọn buổi học và ngày mới.'], 422);
+        }
+
+        $preview = $this->schedule->previewShiftSessionsFrom($course, $fromSessionId, $shiftDate);
+        if (! $preview['ok']) {
+            return response()->json([
+                'ok' => false,
+                'message' => $preview['error'] ?? 'Không thể xếp lịch với ngày đã chọn.',
+            ], 422);
+        }
+
+        return response()->json($preview);
+    }
+
+    public function shift(Request $request, int $id): RedirectResponse|JsonResponse
     {
         $course = $this->guardActiveCourse($id);
         if ($course instanceof RedirectResponse || $course instanceof JsonResponse) {
@@ -142,24 +218,41 @@ class CourseScheduleController extends Controller
         $fromSessionId = (int) $request->input('from_session_id', 0);
         $shiftDate = trim((string) $request->input('shift_date', ''));
         if ($fromSessionId <= 0) {
-            return redirect()->route('admin.courses.show', ['id' => $id, 'tab' => 'schedule'])
-                ->with('error', 'Vui lòng chọn buổi học bắt đầu lùi.');
+            return $this->scheduleReply($request, $id, 'Vui lòng chọn buổi học bắt đầu lùi.', false);
         }
 
         $result = $this->schedule->shiftSessionsFrom($course, $fromSessionId, $shiftDate);
         if (isset($result['error'])) {
-            return redirect()->route('admin.courses.show', ['id' => $id, 'tab' => 'schedule'])
-                ->with('error', $result['error']);
+            return $this->scheduleReply($request, $id, $result['error'], false);
         }
 
         $updated = (int) ($result['updated'] ?? 0);
         if ($updated <= 0) {
-            return redirect()->route('admin.courses.show', ['id' => $id, 'tab' => 'schedule'])
-                ->with('error', 'Không có buổi học nào được cập nhật.');
+            return $this->scheduleReply($request, $id, 'Không có buổi học nào được cập nhật.', false);
         }
 
-        return redirect()->route('admin.courses.show', ['id' => $id, 'tab' => 'schedule'])
-            ->with('success', 'Đã lùi lịch từ buổi '.($result['from_session_no'] ?? '').' — cập nhật '.$updated.' buổi học theo lịch tuần.');
+        $msg = 'Đã lùi lịch từ Buổi '.($result['from_session_no'] ?? '').' · '.$updated.' buổi học đã dời theo lịch tuần.';
+        $firstNewMonth = isset($result['changes'][0]['date']) ? substr((string) $result['changes'][0]['date'], 0, 7) : null;
+
+        if ($request->expectsJson() || $request->ajax()) {
+            session()->flash('success', $msg);
+
+            return response()->json([
+                'ok' => true,
+                'message' => $msg,
+                'redirect_url' => route('admin.courses.show', array_filter([
+                    'id' => $id,
+                    'tab' => 'schedule',
+                    'month' => $firstNewMonth,
+                ])),
+            ]);
+        }
+
+        return redirect()->route('admin.courses.show', array_filter([
+            'id' => $id,
+            'tab' => 'schedule',
+            'month' => $firstNewMonth,
+        ]))->with('success', $msg);
     }
 
     public function previewMakeup(Request $request, int $id): JsonResponse
@@ -169,60 +262,78 @@ class CourseScheduleController extends Controller
             return response()->json(['ok' => false, 'message' => 'Không thể thêm buổi bù cho khóa học này.'], 422);
         }
 
-        $data = $request->validate([
-            'date' => ['required', 'date', 'after_or_equal:today'],
-            'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
-        ], [
-            'date.after_or_equal' => 'Chỉ chọn ngày hôm nay trở đi.',
-            'end_time.after' => 'Giờ kết thúc phải sau giờ bắt đầu.',
-        ]);
-        $plan = $this->makeupPlan($course, $data['date'], $data['start_time'], $data['end_time']);
+        $date = trim((string) $request->query('date', ''));
+        $startRaw = trim((string) $request->query('start_time', ''));
+        $endRaw = trim((string) $request->query('end_time', ''));
 
-        if (isset($plan['error'])) {
-            return response()->json(['ok' => false, 'message' => $plan['error']], 422);
+        if ($date === '' || preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            return response()->json(['ok' => false, 'field' => 'date', 'message' => 'Vui lòng chọn ngày học bù hợp lệ.'], 422);
+        }
+        $startNorm = $this->schedule->normalizeClock($startRaw);
+        $endNorm = $this->schedule->normalizeClock($endRaw);
+        if ($startNorm === null || $endNorm === null) {
+            return response()->json(['ok' => false, 'field' => 'start_time', 'message' => 'Nhập giờ theo định dạng 24h (HH:mm).'], 422);
+        }
+        $startShort = substr($startNorm, 0, 5);
+        $endShort = substr($endNorm, 0, 5);
+        if ($endNorm <= $startNorm) {
+            return response()->json([
+                'ok' => false,
+                'field' => 'end_time',
+                'message' => "Giờ kết thúc phải sau giờ bắt đầu ({$startShort}).",
+            ], 422);
         }
 
-        return response()->json([
-            'ok' => true,
-            'message' => $plan['message'],
-            'changes' => $plan['changes'],
-            'end_date' => $plan['end_date'],
-        ]);
+        $plan = $this->makeupPlan($course, $date, $startShort, $endShort);
+        if (isset($plan['error'])) {
+            return response()->json(['ok' => false, 'field' => 'date', 'message' => $plan['error']], 422);
+        }
+
+        return response()->json(array_merge(['ok' => true], $plan));
     }
 
-    public function makeup(Request $request, int $id): RedirectResponse
+    public function makeup(Request $request, int $id): RedirectResponse|JsonResponse
     {
         $course = $this->guardActiveCourse($id);
         if ($course instanceof RedirectResponse || $course instanceof JsonResponse) {
-            return redirect()->route('admin.courses.index')->with('error', 'Không thể thêm buổi bù cho khóa học này.');
+            return $course;
         }
 
-        $data = $request->validate([
-            'date' => ['required', 'date', 'after_or_equal:today'],
-            'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
-        ], [
-            'date.after_or_equal' => 'Chỉ chọn ngày hôm nay trở đi.',
-            'end_time.after' => 'Giờ kết thúc phải sau giờ bắt đầu.',
-        ]);
-        $plan = $this->makeupPlan($course, $data['date'], $data['start_time'], $data['end_time']);
+        $date = trim((string) $request->input('date', ''));
+        $startNorm = $this->schedule->normalizeClock((string) $request->input('start_time', ''));
+        $endNorm = $this->schedule->normalizeClock((string) $request->input('end_time', ''));
+
+        if ($date === '' || $startNorm === null || $endNorm === null || $endNorm <= $startNorm) {
+            $errMsg = ($startNorm !== null && $endNorm !== null && $endNorm <= $startNorm)
+                ? 'Giờ kết thúc phải sau giờ bắt đầu ('.substr($startNorm, 0, 5).').'
+                : 'Thông tin ngày giờ buổi bù chưa hợp lệ.';
+
+            return $this->scheduleReply($request, $id, $errMsg, false);
+        }
+
+        $startShort = substr($startNorm, 0, 5);
+        $endShort = substr($endNorm, 0, 5);
+        $plan = $this->makeupPlan($course, $date, $startShort, $endShort);
 
         if (isset($plan['error'])) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['ok' => false, 'message' => $plan['error']], 422);
+            }
+
             return redirect()->route('admin.courses.show', [
                 'id' => $id,
                 'tab' => 'schedule',
-                'month' => substr($data['date'], 0, 7),
+                'month' => substr($date, 0, 7),
             ])->withInput()->with('error', $plan['error']);
         }
 
-        DB::transaction(function () use ($plan, $data): void {
+        DB::transaction(function () use ($plan, $startShort, $endShort): void {
             foreach ($plan['changes'] as $index => $change) {
                 $session = CourseSession::query()->findOrFail($change['id']);
                 $payload = ['session_date' => $change['date']];
                 if ($index === 0) {
-                    $payload['start_time'] = $data['start_time'];
-                    $payload['end_time'] = $data['end_time'];
+                    $payload['start_time'] = $startShort.':00';
+                    $payload['end_time'] = $endShort.':00';
                     $payload['is_makeup'] = true;
                 }
                 $session->update($payload);
@@ -230,62 +341,101 @@ class CourseScheduleController extends Controller
         });
 
         $this->rooms->ensure($course->fresh() ?? $course);
-
-        return redirect()->route('admin.courses.show', [
+        $redirectUrl = route('admin.courses.show', [
             'id' => $id,
             'tab' => 'schedule',
-            'month' => substr($data['date'], 0, 7),
-        ])->with('success', $plan['message']);
+            'month' => substr($date, 0, 7),
+        ]);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            session()->flash('success', $plan['message']);
+
+            return response()->json([
+                'ok' => true,
+                'message' => $plan['message'],
+                'redirect_url' => $redirectUrl,
+            ]);
+        }
+
+        return redirect()->to($redirectUrl)->with('success', $plan['message']);
     }
 
-    /** @return array{error?: string, changes?: list<array{id: int, title: string, old_date: string, date: string, makeup: bool}>, end_date?: string, message?: string} */
+    /** @return array<string, mixed> */
     private function makeupPlan(Course $course, string $date, string $startTime, string $endTime): array
     {
-        $sessions = $course->sessions()->whereNotNull('session_date')->get()
+        $allOrdered = $course->sessions()->get()->values();
+        $globalNos = [];
+        foreach ($allOrdered as $gIdx => $gRow) {
+            $globalNos[(int) $gRow->id] = $gIdx + 1;
+        }
+
+        $sessions = $allOrdered->filter(static fn (CourseSession $s): bool => $s->dateForInput() !== '')
             ->sortBy(static fn (CourseSession $session): string => $session->dateForInput())
             ->values();
-        $sameDay = $sessions->first(static fn (CourseSession $session): bool => $session->dateForInput() === $date);
-        if ($sameDay) {
-            return ['error' => 'Ngày này đã có buổi học. Hãy chọn một ngày trống trong tuần.'];
+
+        if ($sessions->isEmpty()) {
+            return ['error' => 'Khóa học chưa có lịch buổi học để thêm buổi bù.'];
         }
 
         $weekdays = $this->schedule->resolveWeekdaysForCourse($course, $sessions->all());
+        $emptyPhpDays = array_values(array_diff([1, 2, 3, 4, 5, 6, 0], $weekdays));
+        $emptyLabels = $emptyPhpDays !== [] ? $this->schedule->formatWeekdayLabels($emptyPhpDays) : 'ngày khác';
+        $pickedShort = $this->schedule->formatVietnameseDateLabel($date, false);
+
+        $sameDay = $sessions->first(static fn (CourseSession $session): bool => $session->dateForInput() === $date);
+        if ($sameDay) {
+            return ['error' => "{$pickedShort} đã có lịch học của lớp · hãy chọn ngày trống trong tuần ({$emptyLabels})."];
+        }
+
         $dateObject = new \DateTimeImmutable($date);
         if (in_array((int) $dateObject->format('w'), $weekdays, true)) {
-            $labels = $this->schedule->formatWeekdayLabels($weekdays);
-            return ['error' => "Ngày đã chọn trùng lịch học của lớp ({$labels}). Hãy chọn ngày trống trong tuần."];
+            return ['error' => "{$pickedShort} đã có lịch học của lớp · hãy chọn ngày trống trong tuần ({$emptyLabels})."];
         }
 
-        $targetIndex = $sessions->search(static fn (CourseSession $session): bool => $session->dateForInput() > $date);
+        $lastEnded = $sessions->filter(static fn (CourseSession $s): bool => $s->livePhase() === 'ended')->last();
+        if ($lastEnded && $date <= $lastEnded->dateForInput()) {
+            $lastNo = $globalNos[(int) $lastEnded->id] ?? '';
+            $lastLbl = $this->schedule->formatVietnameseDateLabel($lastEnded->dateForInput(), true);
+
+            return ['error' => "Ngày bù phải sau Buổi {$lastNo} ({$lastLbl}) đã học."];
+        }
+
+        $targetIndex = $sessions->search(static fn (CourseSession $session): bool => $session->livePhase() !== 'ended' && $session->dateForInput() > $date);
         if ($targetIndex === false) {
-            return ['error' => 'Không còn buổi học sắp tới để chuyển sang ngày bù.'];
+            return ['error' => 'Không còn buổi học sắp tới phía sau ngày này để dồn lên buổi bù.'];
         }
-        $target = $sessions[$targetIndex];
-        $targetDate = $target->dateForInput();
-        $targetWeek = (new \DateTimeImmutable($targetDate))->format('o-W');
-        if ($dateObject->format('o-W') !== $targetWeek) {
-            return ['error' => 'Chọn ngày trống trong cùng tuần với buổi học sắp tới.'];
-        }
-
         if ($weekdays === []) {
             return ['error' => 'Chưa có lịch học tuần cố định để dồn các buổi sau.'];
         }
 
+        $oldLastDate = $sessions->last()->dateForInput();
+        $target = $sessions[$targetIndex];
+        $targetDate = $target->dateForInput();
+        $targetNo = $globalNos[(int) $target->id] ?? ($targetIndex + 1);
+
         $changes = [[
             'id' => (int) $target->id,
+            'session_no' => $targetNo,
             'title' => (string) $target->title,
             'old_date' => $targetDate,
             'date' => $date,
+            'old_short_label' => $this->schedule->formatVietnameseDateLabel($targetDate, false),
+            'new_full_label' => $this->schedule->formatVietnameseDateLabel($date, true).' (bù)',
             'makeup' => true,
         ]];
+
         $previousDate = $date;
         foreach ($sessions->slice($targetIndex + 1) as $session) {
             $nextDate = $this->nextScheduledDate($previousDate, $weekdays);
+            $sNo = $globalNos[(int) $session->id] ?? 0;
             $changes[] = [
                 'id' => (int) $session->id,
+                'session_no' => $sNo,
                 'title' => (string) $session->title,
                 'old_date' => $session->dateForInput(),
                 'date' => $nextDate,
+                'old_short_label' => $this->schedule->formatVietnameseDateLabel($session->dateForInput(), false),
+                'new_full_label' => $this->schedule->formatVietnameseDateLabel($nextDate, true),
                 'makeup' => false,
             ];
             $previousDate = $nextDate;
@@ -293,25 +443,37 @@ class CourseScheduleController extends Controller
 
         foreach ($changes as $index => $change) {
             $session = $sessions->firstWhere('id', $change['id']);
-            $sessionStart = $index === 0 ? $startTime : $session->timeForInput($session->start_time);
-            $sessionEnd = $index === 0 ? $endTime : $session->timeForInput($session->end_time);
-            if ($this->teacherHasScheduleConflict($course, $change['date'], $sessionStart, $sessionEnd)) {
-                return ['error' => "Giáo viên đã có lớp khác vào ngày {$change['date']} trong khung giờ này."];
+            $sessionStart = $index === 0 ? $startTime : ($session?->timeForInput($session->start_time) ?: $startTime);
+            $sessionEnd = $index === 0 ? $endTime : ($session?->timeForInput($session->end_time) ?: $endTime);
+            $conflict = $this->schedule->findTeacherConflict($course, $change['date'], $sessionStart, $sessionEnd);
+            if ($conflict !== null) {
+                return ['error' => 'Buổi '.$change['session_no'].' ('.$this->schedule->formatVietnameseDateLabel($change['date'], true).'): '.$conflict['message']];
             }
         }
 
-        $lastDate = $changes === [] ? $date : $changes[count($changes) - 1]['date'];
-        $makeupDateLabel = $dateObject->format('d/m/Y');
-        $movedCount = max(0, count($changes) - 1);
-        $message = "Đã thêm buổi bù {$makeupDateLabel} · {$target->title}";
-        if ($movedCount > 0) {
-            $message .= " · {$movedCount} buổi sau đã dồn lên";
-        }
-        $message .= ' · khóa kết thúc '.date('d/m/Y', strtotime($lastDate)).'.';
+        $lastDate = $changes[count($changes) - 1]['date'];
+        $endDateFormatted = date('d/m/Y', strtotime($lastDate));
+        $oldEndDdMm = $oldLastDate !== '' ? date('d/m', strtotime($oldLastDate)) : '';
+        $newEndDdMm = date('d/m', strtotime($lastDate));
+        $movedNos = array_map(static fn (array $c): int => (int) $c['session_no'], $changes);
+        $movedNosText = count($movedNos) > 3
+            ? ('Buổi '.$movedNos[0].' – '.end($movedNos))
+            : ('Buổi '.implode(', ', $movedNos));
+
+        $previewNote = "Buổi bù {$pickedShort} nhận nội dung Buổi {$targetNo} · {$target->title} + BTVN"
+            .(count($changes) > 1 ? ' · '.(count($changes) - 1).' buổi sau dồn lên' : '')
+            .($oldEndDdMm !== '' ? " · ngày kết thúc khóa {$oldEndDdMm} → {$newEndDdMm}." : '.');
+
+        $message = "Đã thêm buổi bù {$pickedShort} · {$movedNosText} dồn lên · khóa kết thúc {$endDateFormatted}.";
 
         return [
             'changes' => $changes,
+            'makeup_short_label' => $pickedShort,
+            'time_range' => "{$startTime} – {$endTime}",
+            'old_end_date' => $oldLastDate,
             'end_date' => $lastDate,
+            'end_date_formatted' => $endDateFormatted,
+            'preview_note' => $previewNote,
             'message' => $message,
         ];
     }
@@ -368,8 +530,107 @@ class CourseScheduleController extends Controller
         }
 
         $this->rooms->ensure($course->fresh() ?? $course);
+        $orderedIds = $course->sessions()->pluck('course_sessions.id')->map(static fn ($v): int => (int) $v)->values()->all();
+        $pos = array_search($sessionId, $orderedIds, true);
+        $sessionNo = $pos !== false ? ($pos + 1) : '';
+        $msg = $sessionNo !== ''
+            ? "Đã lưu lịch buổi {$sessionNo} · đã thông báo cho học viên và giáo viên."
+            : 'Đã lưu thời gian buổi học.';
 
-        return $this->scheduleReply($request, $id, 'Đã lưu thời gian buổi học.');
+        return $this->scheduleReply($request, $id, $msg);
+    }
+
+    public function saveAssessmentWindow(Request $request, int $id, int $assessmentId): RedirectResponse|JsonResponse
+    {
+        $course = $this->guardActiveCourse($id);
+        if ($course instanceof RedirectResponse || $course instanceof JsonResponse) {
+            return $course;
+        }
+
+        $assessment = $this->findCourseAssessment($course, $assessmentId);
+        if (! $assessment) {
+            return $this->scheduleReply($request, $id, 'Không tìm thấy bài thi.', false);
+        }
+
+        $openDate = trim((string) $request->input('open_date', ''));
+        $openTimeNorm = $this->schedule->normalizeClock((string) $request->input('open_time', ''));
+        $closeDate = trim((string) $request->input('close_date', '')) ?: $openDate;
+        $closeTimeNorm = $this->schedule->normalizeClock((string) $request->input('close_time', ''));
+
+        if ($openDate === '' || preg_match('/^\d{4}-\d{2}-\d{2}$/', $openDate) !== 1 || $openTimeNorm === null) {
+            return $this->scheduleReply($request, $id, 'Vui lòng nhập đầy đủ ngày mở và giờ mở (24h).', false);
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $closeDate) !== 1 || $closeTimeNorm === null) {
+            return $this->scheduleReply($request, $id, 'Vui lòng nhập đầy đủ ngày đóng và giờ đóng (24h).', false);
+        }
+
+        $openShort = substr($openTimeNorm, 0, 5);
+        $closeShort = substr($closeTimeNorm, 0, 5);
+        $openTs = strtotime($openDate.' '.$openTimeNorm);
+        $closeTs = strtotime($closeDate.' '.$closeTimeNorm);
+
+        if ($openTs === false || $closeTs === false || $closeTs <= $openTs) {
+            return $this->scheduleReply($request, $id, 'Thời gian đóng bài thi phải sau thời gian mở.', false);
+        }
+
+        $startDay = new \DateTimeImmutable($openDate);
+        $endDay = new \DateTimeImmutable($closeDate);
+        $diffDays = (int) $startDay->diff($endDay)->format('%a');
+        if ($diffDays > 30) {
+            return $this->scheduleReply($request, $id, 'Khung giờ mở bài thi tối đa 30 ngày.', false);
+        }
+
+        DB::transaction(function () use ($assessment, $startDay, $diffDays, $openTimeNorm, $closeTimeNorm): void {
+            $assessment->slots()->delete();
+
+            if ($diffDays === 0) {
+                $assessment->slots()->create([
+                    'slot_date' => $startDay->format('Y-m-d'),
+                    'start_time' => $openTimeNorm,
+                    'end_time' => $closeTimeNorm,
+                    'sort_order' => 1,
+                ]);
+            } else {
+                for ($d = 0; $d <= $diffDays; $d++) {
+                    $cur = $startDay->modify("+{$d} day")->format('Y-m-d');
+                    $sTime = $d === 0 ? $openTimeNorm : '00:00:00';
+                    $eTime = $d === $diffDays ? $closeTimeNorm : '23:59:00';
+                    $assessment->slots()->create([
+                        'slot_date' => $cur,
+                        'start_time' => $sTime,
+                        'end_time' => $eTime,
+                        'sort_order' => $d + 1,
+                    ]);
+                }
+            }
+
+            $assessment->update(['is_selected' => true]);
+            $assessment->unsetRelation('slots');
+            $assessment->syncScheduleFromSlots();
+        });
+
+        $openDm = date('d/m', $openTs);
+        $closeDmy = date('d/m/Y', $closeTs);
+        $windowLabel = $openDate === $closeDate
+            ? "{$openShort} → {$closeShort} · {$closeDmy}"
+            : "{$openShort} · {$openDm} → {$closeShort} · {$closeDmy}";
+
+        $msg = "Đã đặt lịch {$assessment->title} · mở {$windowLabel}.";
+
+        if ($request->expectsJson() || $request->ajax()) {
+            session()->flash('success', $msg);
+
+            return response()->json([
+                'ok' => true,
+                'message' => $msg,
+                'window_label' => $windowLabel,
+                'redirect_url' => route('admin.courses.show', ['id' => $id, 'tab' => 'exams']),
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.courses.show', ['id' => $id, 'tab' => 'exams'])
+            ->with('success', $msg);
     }
 
     public function updateAssessment(Request $request, int $id, int $assessmentId): RedirectResponse|JsonResponse
@@ -560,11 +821,15 @@ class CourseScheduleController extends Controller
             && substr($end, 0, 5) === $session->timeForInput($session->end_time)) {
             return null;
         }
-        if ($end <= $start) {
-            return 'Giờ kết thúc phải sau giờ bắt đầu.';
+        if ($session->livePhase() === 'ended') {
+            return 'Buổi đã học bị khóa · không thể sửa thời gian.';
         }
-        if ($this->teacherHasScheduleConflict($course, $date, $start, $end)) {
-            return 'Giáo viên đã có lớp khác trong khung giờ này. Hãy chọn ngày hoặc giờ khác.';
+        if ($end <= $start) {
+            return 'Giờ kết thúc phải sau giờ bắt đầu ('.substr($start, 0, 5).').';
+        }
+        $conflict = $this->schedule->findTeacherConflict($course, $date, $start, $end);
+        if ($conflict !== null) {
+            return $conflict['message'];
         }
 
         return null;

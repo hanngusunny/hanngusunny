@@ -1,37 +1,39 @@
 @php
     $sessions = $sessions ?? collect();
-    $course = $course ?? null;
-    $indexStart = (int) ($indexStart ?? 0);
+    $sessionGlobalNos = $sessionGlobalNos ?? [];
+    $svc = app(\App\Services\CourseScheduleService::class);
 @endphp
-@foreach ($sessions as $offset => $session)
-    @php $index = $indexStart + (int) $offset; @endphp
-    <tr class="js-schedule-autosave" data-autosave-type="session" data-autosave-url="{{ route('admin.courses.schedule.session.update', [$course->id, $session->id]) }}">
-        <td class="px-3 py-2">
-            <input type="hidden" name="sessions[{{ $index }}][id]" value="{{ $session->id }}">
-            <div class="flex items-center gap-2">
-                @if ($session->is_makeup)
-                    <span class="rounded-lg bg-orange-50 px-2 py-1 text-xs font-bold text-orange-700">Buổi bù</span>
-                @else
-                    <span class="rounded-lg bg-sky-50 px-2 py-1 text-xs font-bold text-sky-700">Buổi {{ $session->sort_order }}</span>
-                @endif
-                <p class="min-w-0 truncate font-medium text-slate-900">{{ $session->title }}</p>
+@foreach ($sessions as $session)
+    @php
+        $no = $sessionGlobalNos[(int) $session->id] ?? $session->sort_order;
+        $date = $session->dateForInput();
+        $start = $session->timeForInput($session->start_time);
+        $end = $session->timeForInput($session->end_time);
+        $phase = $session->livePhase();
+        $ended = $phase === 'ended';
+        if ($ended) { [$pl, $pt] = ['Đã học', 'neutral']; }
+        elseif ($phase === 'live') { [$pl, $pt] = ['Đang học', 'success']; }
+        elseif ($session->is_makeup) { [$pl, $pt] = ['Buổi bù', 'makeup']; }
+        else { [$pl, $pt] = ['Sắp tới', 'info']; }
+    @endphp
+    <div class="ac-session-item" data-ac-session
+        data-id="{{ $session->id }}" data-no="{{ $no }}" data-date="{{ $date }}"
+        data-start="{{ $start }}" data-end="{{ $end }}" data-ended="{{ $ended ? '1' : '0' }}"
+        data-update-url="{{ route('admin.courses.schedule.session.update', [$course->id, $session->id]) }}">
+        <div class="ac-session-row" data-ac-row>
+            <span class="ac-session-no">Buổi {{ $no }}</span>
+            <span class="ac-session-date" data-ac-date-label>{{ $date !== '' ? $svc->formatVietnameseDateLabel($date, true) : 'Chưa xếp' }}</span>
+            <span class="ac-session-time">{{ $start !== '' ? $start.' – '.$end : '—' }}</span>
+            <span class="ac-session-title">{{ $session->title }}</span>
+            <span class="ac-pill ac-pill--{{ $pt }}" data-ac-pill data-orig-label="{{ $pl }}" data-orig-tone="{{ $pt }}">{{ $pl }}</span>
+            <div class="ac-row-actions">
+                <button type="button" class="ac-icon-btn" data-ac-shift title="Lùi lịch" aria-label="Lùi lịch" @disabled($ended || $date === '')>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </button>
+                <button type="button" class="ac-icon-btn" data-ac-edit title="Sửa" aria-label="Sửa buổi" @disabled($ended)>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                </button>
             </div>
-        </td>
-        <td class="px-3 py-2"><input type="date" name="sessions[{{ $index }}][session_date]" data-field="session_date" value="{{ $session->dateForInput() }}" class="w-full min-w-[9.5rem] rounded-lg bg-slate-100 px-2 py-1.5"></td>
-        <td class="px-3 py-2"><input type="time" name="sessions[{{ $index }}][start_time]" data-field="start_time" value="{{ $session->timeForInput($session->start_time) }}" class="w-full rounded-lg bg-slate-100 px-2 py-1.5"></td>
-        <td class="px-3 py-2"><input type="time" name="sessions[{{ $index }}][end_time]" data-field="end_time" value="{{ $session->timeForInput($session->end_time) }}" class="w-full rounded-lg bg-slate-100 px-2 py-1.5"></td>
-        <td class="px-3 py-2"><input type="url" name="sessions[{{ $index }}][record_video_url]" data-field="record_video_url" value="{{ $session->record_video_url }}" placeholder="https://…" class="w-full min-w-[12rem] rounded-lg bg-slate-100 px-2 py-1.5"></td>
-        <td class="px-3 py-2">
-            <button type="button" class="js-session-edit inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600"
-                data-id="{{ $session->id }}"
-                data-title="{{ $session->title }}"
-                data-date="{{ $session->dateForInput() }}"
-                data-start="{{ $session->timeForInput($session->start_time) }}"
-                data-end="{{ $session->timeForInput($session->end_time) }}"
-                data-record="{{ $session->record_video_url }}"
-                data-action="{{ route('admin.courses.schedule.session.update', [$course->id, $session->id]) }}">
-                <i class="fa-solid fa-pen"></i>
-            </button>
-        </td>
-    </tr>
+        </div>
+    </div>
 @endforeach

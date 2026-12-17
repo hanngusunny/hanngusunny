@@ -108,7 +108,7 @@
             return;
         }
         const openBtn = event.target.closest('[data-open-drawer]');
-        if (openBtn) {
+        if (openBtn && !openBtn.closest('#snTcDetailPage')) {
             openDrawer({
                 title: openBtn.dataset.openDrawer || 'Chi tiết',
                 html: document.getElementById(openBtn.dataset.drawerTarget)?.innerHTML || '<div class="p-5 text-sm text-slate-600">Nội dung mẫu.</div>',

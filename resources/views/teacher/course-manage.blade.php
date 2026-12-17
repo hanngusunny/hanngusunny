@@ -69,7 +69,7 @@
 @section('title', ($course?->title ?? 'Khóa học').' · Quản lý khóa học')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=5">
     @if ($canEnterRoom && $liveSessionModal !== null)
         <link rel="stylesheet" href="{{ asset('assets/css/teacher-overview.css') }}?v=2">
     @endif
@@ -488,7 +488,7 @@
                                                 <button
                                                     type="button"
                                                     class="sn-tc-student-cell"
-                                                    data-open-drawer="{{ $row['drawer_url'] }}"
+                                                    data-tc-open-drawer="{{ $row['drawer_url'] }}"
                                                     data-student-id="{{ (int) $row['user_id'] }}"
                                                 >
                                                     <span class="sn-tc-avatar sn-tc-avatar--{{ $row['avatar_tone'] }}">
@@ -536,7 +536,7 @@
                                                 <button
                                                     type="button"
                                                     class="sn-tc-view-btn"
-                                                    data-open-drawer="{{ $row['drawer_url'] }}"
+                                                    data-tc-open-drawer="{{ $row['drawer_url'] }}"
                                                     data-student-id="{{ (int) $row['user_id'] }}"
                                                 >Xem</button>
                                             </td>
@@ -625,7 +625,7 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=3"></script>
+    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=4"></script>
     @if ($canEnterRoom && $liveSessionModal !== null)
         <script src="{{ asset('assets/js/teacher-overview.js') }}?v=1" defer></script>
     @endif

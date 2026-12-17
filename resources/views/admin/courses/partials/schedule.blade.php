@@ -1,379 +1,194 @@
 @php
     $sessions = $sessions ?? collect();
     $assessments = $assessments ?? collect();
-    $room = $onlineRoom ?? null;
-    $shiftSessions = $shiftSessions ?? $sessions;
     $sessionTotal = (int) ($sessionTotal ?? $sessions->count());
-    $sessionChunk = (int) ($sessionChunk ?? $sessions->count());
-    $sessionRowsUrl = (string) ($sessionRowsUrl ?? '');
     $examAssessments = $examAssessments ?? $assessments->filter(static fn ($a) => $a->isExam())->values();
     $testAssessments = $testAssessments ?? $assessments->filter(static fn ($a) => ! $a->isExam())->values();
-    $selectedExamCount = $examAssessments->filter(static fn ($a) => $a->isSelected())->count();
+    $allCourseSessions = $allCourseSessions ?? collect();
+    $code = $course->publicCode();
+    $defStart = $course->default_start_time ? substr((string) $course->default_start_time, 0, 5) : '19:30';
+    $defEnd = $course->default_end_time ? substr((string) $course->default_end_time, 0, 5) : '21:30';
+
+    $calSessions = $allCourseSessions->map(static function ($s, $i) {
+        return [
+            'no' => $i + 1,
+            'date' => $s->dateForInput(),
+            'start' => $s->timeForInput($s->start_time),
+            'end' => $s->timeForInput($s->end_time),
+            'title' => (string) $s->title,
+        ];
+    })->filter(static fn ($r) => $r['date'] !== '')->values();
 @endphp
-<section class="op-panel">
-    @if ($tab === 'schedule')
-    <div class="op-panel-head is-static">
-        <span class="op-panel-ico"><i class="fa-solid fa-clock"></i></span>
-        <span class="op-panel-title">Lịch học</span>
-        @if ($weekdayLabels)
-            <span class="text-sm text-slate-500">Lịch tuần: {{ $weekdayLabels }}</span>
-        @endif
-        <span class="js-schedule-save-status text-sm font-medium text-emerald-700" hidden>Đã lưu</span>
-    </div>
-    <div class="op-panel-body" style="padding:20px">
-        @if ($room)
-            <p class="mb-4 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">
-                Phòng online: <strong>{{ $room->title }}</strong>
-                · {{ $room->statusLabel() }}
-                @if ($room->room_code)
-                    · mã <code>{{ $room->room_code }}</code>
-                @endif
-            </p>
-        @endif
 
-        <div class="mb-4 flex flex-wrap items-center gap-2">
-            <form method="get" action="{{ route('admin.courses.show', $course->id) }}" class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                <input type="hidden" name="tab" value="schedule">
-                <input type="search" name="q" value="{{ $scheduleSearch ?? '' }}" placeholder="Tìm buổi số hoặc tên bài..." class="min-w-[14rem] flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm">
-                <label class="sr-only" for="courseScheduleMonth">Tháng</label>
-                <select id="courseScheduleMonth" name="month" onchange="this.form.submit()" class="rounded-xl border border-slate-200 px-3 py-3 text-sm">
-                    @forelse ($scheduleMonths ?? [] as $monthOption)
-                        <option value="{{ $monthOption }}" @selected(($scheduleMonth ?? '') === $monthOption)>Tháng {{ substr($monthOption, 5, 2) }}/{{ substr($monthOption, 0, 4) }}</option>
-                    @empty
-                        <option value="{{ $scheduleMonth ?? now()->format('Y-m') }}">Tháng {{ substr($scheduleMonth ?? now()->format('Y-m'), 5, 2) }}/{{ substr($scheduleMonth ?? now()->format('Y-m'), 0, 4) }}</option>
-                    @endforelse
-                </select>
-                <button type="submit" class="op-btn"><i class="fa-solid fa-magnifying-glass"></i><span class="sr-only">Tìm buổi học</span></button>
-            </form>
-            <button type="button" class="op-btn" id="courseMakeupToggle"><i class="fa-solid fa-calendar-plus"></i> Thêm buổi bù</button>
-        </div>
-
-        <form id="courseMakeupForm" method="post" action="{{ route('admin.courses.schedule.makeup', $course->id) }}" class="mb-5 hidden rounded-xl border border-sky-200 bg-sky-50 p-4" data-preview-url="{{ route('admin.courses.schedule.makeup.preview', $course->id) }}" data-confirm-message="Bạn có chắc muốn thêm buổi bù và dồn các buổi sau lên sớm không?">
-            @csrf
-            <div class="flex flex-wrap items-end gap-3">
-                <label class="min-w-[11rem] flex-1 text-sm font-semibold">Ngày học bù
-                    <input type="date" name="date" min="{{ now()->format('Y-m-d') }}" value="{{ old('date') }}" required class="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-normal">
-                </label>
-                <label class="w-28 text-sm font-semibold">Bắt đầu
-                    <input type="time" name="start_time" value="{{ old('start_time', $course->default_start_time ? substr((string) $course->default_start_time, 0, 5) : '19:30') }}" required class="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-normal">
-                </label>
-                <label class="w-28 text-sm font-semibold">Kết thúc
-                    <input type="time" name="end_time" value="{{ old('end_time', $course->default_end_time ? substr((string) $course->default_end_time, 0, 5) : '21:30') }}" required class="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-normal">
-                </label>
-                <button type="button" class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-sky-700" id="courseMakeupCancel">Hủy</button>
-                <button type="submit" class="op-btn" id="courseMakeupSubmit" disabled>Thêm buổi bù</button>
+@if ($tab === 'schedule')
+    @php
+        $monthLabel = static fn (string $m): string => 'Tháng '.substr($m, 5, 2).'/'.substr($m, 0, 4);
+        $curMonth = $scheduleMonth ?? now()->format('Y-m');
+        $nos = $sessions->map(fn ($s) => $sessionGlobalNos[(int) $s->id] ?? null)->filter();
+    @endphp
+    <div id="acSchedule"
+        data-check-url="{{ route('admin.courses.schedule.session.check', $course->id) }}"
+        data-shift-preview-url="{{ route('admin.courses.schedule.shift.preview', $course->id) }}"
+        data-shift-url="{{ route('admin.courses.schedule.shift', $course->id) }}"
+        data-makeup-preview-url="{{ route('admin.courses.schedule.makeup.preview', $course->id) }}"
+        data-makeup-url="{{ route('admin.courses.schedule.makeup', $course->id) }}"
+        data-def-start="{{ $defStart }}" data-def-end="{{ $defEnd }}"
+        style="display:flex;flex-direction:column;gap:16px">
+        <form class="ac-toolbar" method="get" action="{{ route('admin.courses.show', $course->id) }}">
+            <input type="hidden" name="tab" value="schedule">
+            <input type="hidden" name="month" value="{{ $curMonth }}">
+            <label class="ac-search-box">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input type="search" name="q" class="ac-search-input" value="{{ $scheduleSearch ?? '' }}" placeholder="Tìm buổi số hoặc tên bài…" autocomplete="off">
+            </label>
+            <div class="ac-dd" data-ac-dd>
+                <button type="button" class="ac-dd-btn" data-ac-dd-btn>
+                    <span class="ac-dd-copy"><small>Tháng</small><strong>{{ $monthLabel($curMonth) }}</strong></span>
+                    <svg class="ac-dd-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="ac-dd-menu" hidden>
+                    @foreach (($scheduleMonths ?? collect())->sort()->values() as $m)
+                        <a class="ac-dd-opt {{ $m === $curMonth ? 'is-selected' : '' }}" href="{{ route('admin.courses.show', array_filter(['id' => $course->id, 'tab' => 'schedule', 'month' => $m, 'q' => $scheduleSearch ?: null])) }}">{{ $monthLabel($m) }}</a>
+                    @endforeach
+                </div>
             </div>
-            <p class="mt-2 text-xs text-slate-500" id="courseMakeupPreview">Chọn ngày trống trong cùng tuần với buổi học sắp tới. Nội dung và bài tập của buổi tiếp theo sẽ chuyển sang ngày bù; các buổi sau được dồn lên.</p>
-            <p class="mt-1 hidden text-sm text-red-600" id="courseMakeupError" role="alert"></p>
+            <button type="button" class="ac-btn ac-btn-blue ac-btn--lg" id="acMakeupToggle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                Thêm buổi bù
+            </button>
         </form>
 
-        @if ($sessionTotal > 0)
-            <form method="post" action="{{ route('admin.courses.schedule.shift', $course->id) }}" class="mb-5 flex flex-wrap items-end gap-2 rounded-xl border border-slate-100 p-3">
-                @csrf
-                <label class="text-sm">Lùi lịch từ buổi
-                    <select name="from_session_id" class="mt-1 block rounded-lg bg-slate-100 px-3 py-2" required>
-                        @foreach ($shiftSessions as $session)
-                            <option value="{{ $session->id }}">{{ $session->title }}</option>
-                        @endforeach
-                    </select>
-                </label>
-                <label class="text-sm">Ngày mới
-                    <input type="date" name="shift_date" class="mt-1 block rounded-lg bg-slate-100 px-3 py-2" required>
-                </label>
-                <button class="op-btn" type="submit">Lùi lịch tuần</button>
-            </form>
+        @if ($sessions->isEmpty())
+            <div class="ac-empty">
+                <span class="ac-empty-ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+                <strong>Không tìm thấy buổi học</strong>
+                <p>{{ ($scheduleSearch ?? '') !== '' ? 'Không có buổi nào khớp "'.$scheduleSearch.'" trong '.mb_strtolower($monthLabel($curMonth)).'. Thử tìm theo số buổi hoặc tên bài.' : mb_convert_case($monthLabel($curMonth), MB_CASE_TITLE).' chưa có buổi học.' }}</p>
+            </div>
+        @else
+            <h3 class="ac-schedule-group-title">{{ $monthLabel($curMonth) }}{{ $nos->isNotEmpty() ? ' · Buổi '.$nos->min().' – '.$nos->max() : '' }}</h3>
         @endif
 
-        <form method="post" action="{{ route('admin.courses.schedule.save', $course->id) }}">
-            @csrf
-            <input type="hidden" name="return_tab" value="schedule">
-            <p class="mb-2 text-xs font-semibold text-slate-500">Tháng {{ substr($scheduleMonth ?? now()->format('Y-m'), 5, 2) }}/{{ substr($scheduleMonth ?? now()->format('Y-m'), 0, 4) }} · {{ $sessionTotal }} buổi</p>
-            <div class="overflow-x-auto rounded-xl border border-slate-100">
-                <table class="min-w-full text-left text-sm">
-                    <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                        <tr>
-                            <th class="px-3 py-3 font-medium">Buổi</th>
-                            <th class="px-3 py-3 font-medium">Ngày</th>
-                            <th class="px-3 py-3 font-medium">Bắt đầu</th>
-                            <th class="px-3 py-3 font-medium">Kết thúc</th>
-                            <th class="px-3 py-3 font-medium">Video ghi hình</th>
-                            <th class="px-3 py-3 font-medium"></th>
-                        </tr>
-                    </thead>
-                    <tbody
-                        class="divide-y divide-slate-100 js-schedule-session-body"
-                        data-rows-url="{{ $sessionRowsUrl }}"
-                        data-offset="{{ $sessions->count() }}"
-                        data-total="{{ $sessionTotal }}"
-                        data-limit="{{ $sessionChunk }}"
-                    >
-                        @if ($sessions->isEmpty())
-                            <tr class="js-schedule-empty">
-                                <td colspan="6" class="px-4 py-8 text-center text-slate-500">{{ ($scheduleSearch ?? '') !== '' ? 'Không tìm thấy buổi học phù hợp trong tháng đã chọn.' : 'Tháng này chưa có buổi học.' }}</td>
-                            </tr>
-                        @else
-                            @include('admin.courses.partials.schedule-session-rows', [
-                                'sessions' => $sessions,
-                                'course' => $course,
-                                'indexStart' => 0,
-                            ])
-                        @endif
-                    </tbody>
-                </table>
-            </div>
-            <p class="js-schedule-more-status mt-2 text-sm text-slate-500" @if ($sessions->count() >= $sessionTotal) hidden @endif>
-                Đang tải thêm buổi học… <span class="js-schedule-more-count">{{ $sessions->count() }}</span>/{{ $sessionTotal }}
-            </p>
-        </form>
-    </div>
-    @endif
-
-    @if ($tab === 'exams')
-        <div class="op-panel-head is-static">
-            <span class="op-panel-ico"><i class="fa-solid fa-file-circle-check"></i></span>
-            <span class="op-panel-title">Kiểm tra &amp; thi</span>
+        <div class="ac-session-list" id="acSessionList">
+            @include('admin.courses.partials.schedule-session-rows', ['sessions' => $sessions, 'course' => $course, 'sessionGlobalNos' => $sessionGlobalNos ?? []])
         </div>
-        <div class="op-panel-body" style="padding:20px">
-        <form method="post" action="{{ route('admin.courses.schedule.save', $course->id) }}">
-            @csrf
-            <input type="hidden" name="return_tab" value="exams">
-    @endif
-            {{-- Mục 1: Chọn Bài thi áp dụng cho khóa học & khung giờ thi --}}
-    @if ($tab === 'exams')
-            <div class="mt-6 js-course-exam-selector" data-exam-selection-url="{{ route('admin.courses.schedule.exams.selection', $course->id) }}">
-                <input type="hidden" name="has_exam_selection" value="1">
-                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h3 class="text-sm font-semibold text-slate-900">Bài thi áp dụng cho khóa học</h3>
-                        <span class="inline-flex items-center rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-semibold text-orange-700 js-course-exam-selected-badge">
-                            {{ $selectedExamCount }}/{{ $examAssessments->count() }} đang áp dụng
-                        </span>
+    </div>
+@endif
+
+@if ($tab === 'exams')
+    @php
+        $phaseMap = [
+            'closed' => ['Đã tổ chức', 'neutral'],
+            'open' => ['Đang mở', 'success'],
+            'upcoming' => ['Đã đặt lịch', 'info'],
+        ];
+        $examEvents = [];
+    @endphp
+    <div id="acExams" data-sessions='@json($calSessions)' data-code="{{ $code }}" data-title="{{ $course->title }}" style="display:flex;flex-direction:column;gap:16px">
+        <div class="ac-notice-banner">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span>Bài thi riêng của lớp này, soạn và đặt lịch ở Chương trình › Bài thi. Học viên chỉ làm bài trong khung giờ mở – đóng (24 giờ).</span>
+        </div>
+
+        <div class="ac-info-head">
+            <h3 class="ac-section-title">Bài thi · {{ $examAssessments->count() }}</h3>
+            <button type="button" class="ac-btn ac-btn-outline ac-btn--sm" data-ac-fullcal-toggle>📅 Xem lịch lớp</button>
+        </div>
+
+        <div class="ac-fullcal" id="acFullCal" hidden></div>
+
+        @if ($examAssessments->isEmpty())
+            <div class="ac-empty">
+                <span class="ac-empty-ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg></span>
+                <strong>Lớp chưa có bài thi</strong>
+                <p>Soạn bài thi trong chương trình học, sau đó quay lại đây để đặt lịch mở – đóng.</p>
+                <a href="{{ route('admin.programs.show', $course->program_id) }}" class="ac-btn ac-btn-primary">Tạo bài thi</a>
+            </div>
+        @else
+            <div class="ac-exam-list">
+                @foreach ($examAssessments as $assessment)
+                    @php
+                        $slots = $assessment->completeSlots()->sortBy(fn ($s) => $s->dateForInput().' '.$s->start_time)->values();
+                        $first = $slots->first();
+                        $last = $slots->last();
+                        $openDate = $first?->dateForInput() ?: '';
+                        $openTime = $first ? substr((string) $first->start_time, 0, 5) : $defStart;
+                        $closeDate = $last?->dateForInput() ?: '';
+                        $closeTime = $last ? substr((string) $last->end_time, 0, 5) : '23:59';
+                        $scheduled = $openDate !== '';
+                        [$pLabel, $pTone] = $scheduled ? ($phaseMap[$assessment->timePhase()] ?? ['Đã đặt lịch', 'info']) : ['Chưa đặt lịch', 'warning'];
+                        $windowLabel = $scheduled
+                            ? $openTime.' · '.date('d/m', strtotime($openDate)).' → '.$closeTime.' · '.date('d/m/Y', strtotime($closeDate))
+                            : 'Chưa có khung giờ mở – đóng';
+                        if ($scheduled) {
+                            $examEvents[] = ['title' => (string) $assessment->title, 'open' => $openDate, 'close' => $closeDate, 'open_time' => $openTime, 'close_time' => $closeTime];
+                        }
+                    @endphp
+                    <div class="ac-exam-card" data-ac-exam>
+                        <div class="ac-exam-main">
+                            <span class="ac-exam-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg></span>
+                            <div class="ac-exam-info">
+                                <strong>{{ $assessment->title }}</strong>
+                                <span>{{ (int) ($assessment->questions_count ?? 0) }} câu · {{ (int) ($assessment->duration_minutes ?? 0) }} phút</span>
+                            </div>
+                            <span class="ac-exam-window-txt">{{ $windowLabel }}</span>
+                            <span class="ac-pill ac-pill--{{ $pTone }}">{{ $pLabel }}</span>
+                            @if ($scheduled)
+                                <button type="button" class="ac-icon-btn" data-ac-exam-edit title="Sửa lịch" aria-label="Sửa lịch">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                                </button>
+                            @else
+                                <button type="button" class="ac-btn ac-btn-blue ac-btn--sm" data-ac-exam-edit>Đặt lịch</button>
+                            @endif
+                        </div>
+                        <form class="ac-inline-row" data-ac-exam-form action="{{ route('admin.courses.schedule.assessment.window', [$course->id, $assessment->id]) }}" hidden>
+                            <label class="ac-inline-field"><small>Ngày mở</small><input type="date" name="open_date" class="ac-inline-input ac-inline-input--date" value="{{ $openDate }}"></label>
+                            <label class="ac-inline-field"><small>Giờ mở</small><input type="text" name="open_time" class="ac-inline-input ac-inline-input--time" value="{{ $openTime }}" data-ac-time maxlength="5" placeholder="19:30"></label>
+                            <label class="ac-inline-field"><small>Ngày đóng</small><input type="date" name="close_date" class="ac-inline-input ac-inline-input--date" value="{{ $closeDate }}"></label>
+                            <label class="ac-inline-field"><small>Đóng lúc</small><input type="text" name="close_time" class="ac-inline-input ac-inline-input--time" value="{{ $closeTime }}" data-ac-time maxlength="5" placeholder="23:59"></label>
+                            <span class="ac-inline-spacer"></span>
+                            <div class="ac-inline-actions">
+                                <button type="button" class="ac-btn ac-btn-outline ac-btn--sm" data-ac-exam-cancel>Hủy</button>
+                                <button type="submit" class="ac-btn ac-btn-primary ac-btn--sm">Lưu lịch</button>
+                            </div>
+                            <div style="flex-basis:100%">
+                                <p class="ac-mini-cal-warn" data-ac-exam-warn hidden></p>
+                                <p class="ac-inline-note is-error" data-ac-exam-error hidden></p>
+                            </div>
+                        </form>
                     </div>
-                    <a
-                        href="{{ route('admin.exercises.index', ['program' => $course->program_id, 'mode' => 'exam']) }}"
-                        class="text-xs font-semibold text-orange-600 hover:underline"
-                    >
-                        + Quản lý bài thi chương trình
-                    </a>
-                </div>
-                <p class="mb-2 text-xs text-slate-500">Tích chọn để bật/tắt bài thi hiển thị tại trang <strong>Bài thi</strong> của học viên. Thay đổi được lưu tự động.</p>
-                <div class="overflow-x-auto rounded-xl border border-slate-100">
-                    <table class="min-w-full text-left text-sm">
-                        <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                            <tr>
-                                <th class="w-16 px-3 py-3 text-center font-medium">Chọn</th>
-                                <th class="px-3 py-3 font-medium">Bài thi</th>
-                                <th class="px-3 py-3 font-medium">Khung giờ thi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            @forelse ($examAssessments as $index => $assessment)
-                                @php $isOn = $assessment->isSelected(); @endphp
-                                <tr class="js-course-exam-row {{ $isOn ? '' : 'bg-slate-50/70 opacity-60' }}">
-                                    <td class="px-3 py-3 text-center align-top">
-                                        <input
-                                            type="checkbox"
-                                            name="selected_exam_ids[]"
-                                            value="{{ $assessment->id }}"
-                                            class="js-course-exam-toggle mt-1 h-4 w-4 cursor-pointer rounded border-slate-300 text-orange-600 focus:ring-orange-500"
-                                            aria-label="Áp dụng bài thi {{ $assessment->title }}"
-                                            @checked($isOn)
-                                        >
-                                    </td>
-                                    <td class="px-3 py-2 align-top">
-                                        <input type="hidden" name="assessments[exam_{{ $index }}][id]" value="{{ $assessment->id }}">
-                                        <p class="font-medium text-slate-900">
-                                            {{ $assessment->title }}
-                                            <span class="ml-1 inline-flex items-center rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">
-                                                Bài thi
-                                            </span>
-                                            <span class="js-exam-state-pill ml-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold {{ $isOn ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">
-                                                {{ $isOn ? 'Đang áp dụng' : 'Đã tắt' }}
-                                            </span>
-                                        </p>
-                                        <p class="mt-1 text-xs text-slate-500">
-                                            {{ $assessment->duration_minutes ? $assessment->duration_minutes.' phút · ' : '' }}Học viên vào thi toàn màn hình trong khung giờ mở.
-                                        </p>
-                                    </td>
-                                    <td class="px-3 py-2">
-                                        <div class="js-assessment-slots space-y-2">
-                                            @foreach ($assessment->slotModels() as $slot)
-                                                @include('admin.courses.partials.schedule-assessment-slot-row', [
-                                                    'course' => $course,
-                                                    'assessment' => $assessment,
-                                                    'slot' => $slot,
-                                                ])
-                                            @endforeach
-                                        </div>
-                                        <button type="button"
-                                            class="js-assessment-slot-add mt-2 text-sm font-medium text-orange-700"
-                                            data-url="{{ route('admin.courses.schedule.assessmentSlots.store', [$course->id, $assessment->id]) }}">
-                                            + Thêm khung giờ
-                                        </button>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="3" class="px-4 py-6 text-center text-slate-500">
-                                        Chương trình chưa có bài thi nào.
-                                        <a href="{{ route('admin.exercises.index', ['program' => $course->program_id, 'mode' => 'exam']) }}" class="font-medium text-orange-600 hover:underline">Tạo bài thi ngay →</a>
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+                @endforeach
             </div>
+        @endif
+        <script type="application/json" id="acExamEvents">@json($examEvents)</script>
 
-            {{-- Mục 2: Bài kiểm tra trong khóa học --}}
-            <h3 class="mb-2 mt-6 text-sm font-semibold text-slate-900">Bài kiểm tra trong khóa học</h3>
-            <div class="overflow-x-auto rounded-xl border border-slate-100">
-                <table class="min-w-full text-left text-sm">
-                    <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                        <tr>
-                            <th class="px-3 py-3 font-medium">Bài kiểm tra</th>
-                            <th class="px-3 py-3 font-medium">Khung giờ làm bài</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @forelse ($testAssessments as $index => $assessment)
+        @if ($testAssessments->isNotEmpty())
+            <div class="ac-divider"></div>
+            <h3 class="ac-section-title">Bài kiểm tra trong khóa · {{ $testAssessments->count() }}</h3>
+            <div class="ac-table-wrap">
+                <table class="ac-table">
+                    <thead><tr><th>Bài kiểm tra</th><th>Khung giờ làm bài</th></tr></thead>
+                    <tbody>
+                        @foreach ($testAssessments as $assessment)
                             <tr>
-                                <td class="px-3 py-2 align-top">
-                                    <input type="hidden" name="assessments[test_{{ $index }}][id]" value="{{ $assessment->id }}">
-                                    <p class="font-medium">
-                                        {{ $assessment->title }}
-                                        <span class="ml-1 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700">
-                                            {{ $assessment->assessmentKindLabel() }}
-                                        </span>
-                                    </p>
-                                    <p class="mt-1 text-xs text-slate-500">Hiển thị trong màn Khóa học của học viên khi đang trong khung giờ.</p>
+                                <td style="vertical-align:top">
+                                    <div class="ac-cell-primary">
+                                        <strong>{{ $assessment->title }}</strong>
+                                        <span class="ac-cell-code">{{ $assessment->assessmentKindLabel() }}</span>
+                                    </div>
                                 </td>
-                                <td class="px-3 py-2">
-                                    <div class="js-assessment-slots space-y-2">
+                                <td>
+                                    <div class="js-assessment-slots" style="display:flex;flex-direction:column;gap:8px">
                                         @foreach ($assessment->slotModels() as $slot)
-                                            @include('admin.courses.partials.schedule-assessment-slot-row', [
-                                                'course' => $course,
-                                                'assessment' => $assessment,
-                                                'slot' => $slot,
-                                            ])
+                                            @include('admin.courses.partials.schedule-assessment-slot-row', ['course' => $course, 'assessment' => $assessment, 'slot' => $slot])
                                         @endforeach
                                     </div>
-                                    <button type="button"
-                                        class="js-assessment-slot-add mt-2 text-sm font-medium text-orange-700"
-                                        data-url="{{ route('admin.courses.schedule.assessmentSlots.store', [$course->id, $assessment->id]) }}">
-                                        + Thêm khung giờ
-                                    </button>
+                                    <button type="button" class="js-assessment-slot-add ac-btn ac-btn-ghost ac-btn--sm" style="margin-top:8px" data-url="{{ route('admin.courses.schedule.assessmentSlots.store', [$course->id, $assessment->id]) }}">+ Thêm khung giờ</button>
                                 </td>
                             </tr>
-                        @empty
-                            <tr>
-                                <td colspan="2" class="px-4 py-6 text-center text-slate-500">Chưa có bài kiểm tra trong khóa.</td>
-                            </tr>
-                        @endforelse
+                        @endforeach
                     </tbody>
                 </table>
             </div>
-            <div class="mt-4">
-                <button type="submit" class="op-btn">Lưu lịch thi</button>
-            </div>
-        </form>
-        </div>
-    @endif
-        <div id="courseMakeupConfirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="courseMakeupConfirmTitle">
-            <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-                <h2 id="courseMakeupConfirmTitle" class="text-lg font-bold text-slate-900">Xác nhận thêm buổi bù</h2>
-                <p class="mt-3 text-sm text-slate-600">Nội dung buổi tiếp theo sẽ chuyển sang ngày bù. Các buổi sau sẽ dồn lên:</p>
-                <div id="courseMakeupConfirmRows" class="mt-3 space-y-2 rounded-xl bg-slate-50 p-3 text-sm"></div>
-                <p id="courseMakeupConfirmEnd" class="mt-3 text-xs text-slate-500"></p>
-                <div class="mt-5 flex justify-end gap-2">
-                    <button type="button" id="courseMakeupConfirmCancel" class="rounded-xl border border-slate-200 bg-white px-5 py-3 font-semibold text-sky-700">Quay lại</button>
-                    <button type="button" id="courseMakeupConfirmSubmit" class="op-btn">Thêm buổi bù</button>
-                </div>
-            </div>
-        </div>
-        <script>
-            (() => {
-                const form = document.getElementById('courseMakeupForm');
-                if (!form) return;
-                const toggle = document.getElementById('courseMakeupToggle');
-                const cancel = document.getElementById('courseMakeupCancel');
-                const date = form.querySelector('[name="date"]');
-                const start = form.querySelector('[name="start_time"]');
-                const end = form.querySelector('[name="end_time"]');
-                const submit = document.getElementById('courseMakeupSubmit');
-                const preview = document.getElementById('courseMakeupPreview');
-                const error = document.getElementById('courseMakeupError');
-                const confirmDialog = document.getElementById('courseMakeupConfirm');
-                const confirmRows = document.getElementById('courseMakeupConfirmRows');
-                const confirmEnd = document.getElementById('courseMakeupConfirmEnd');
-                const confirmCancel = document.getElementById('courseMakeupConfirmCancel');
-                const confirmSubmit = document.getElementById('courseMakeupConfirmSubmit');
-                let requestId = 0;
-                let currentPlan = null;
-                const formatDate = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString('vi-VN') : '';
-                const fetchPreview = async () => {
-                    const currentRequest = ++requestId;
-                    submit.disabled = true;
-                    error.classList.add('hidden');
-                    if (!date.value) return;
-                    const url = new URL(form.dataset.previewUrl, window.location.origin);
-                    url.searchParams.set('date', date.value);
-                    url.searchParams.set('start_time', start.value);
-                    url.searchParams.set('end_time', end.value);
-                    try {
-                        const response = await fetch(url, { headers: { Accept: 'application/json' } });
-                        const data = await response.json();
-                        if (currentRequest !== requestId) return;
-                        const validationMessage = data.errors ? Object.values(data.errors).flat()[0] : null;
-                        if (!response.ok || !data.ok) throw new Error(validationMessage || data.message || 'Không thể xem trước buổi bù.');
-                        const changes = data.changes || [];
-                        currentPlan = data;
-                        preview.textContent = changes.map((change) => `${change.title}: ${formatDate(change.old_date)} → ${formatDate(change.date)}${change.makeup ? ' (buổi bù)' : ''}`).join(' · ') + ` · Khóa kết thúc ${formatDate(data.end_date)}.`;
-                        form.dataset.confirmMessage = data.message;
-                        submit.disabled = false;
-                    } catch (err) {
-                        if (currentRequest !== requestId) return;
-                        error.textContent = err.message;
-                        error.classList.remove('hidden');
-                        preview.textContent = 'Ngày đã chọn chưa hợp lệ. Hãy chọn một ngày trống trong cùng tuần với buổi tiếp theo.';
-                    }
-                };
-                toggle?.addEventListener('click', () => {
-                    form.classList.toggle('hidden');
-                    if (!form.classList.contains('hidden')) {
-                        date.focus();
-                        if (date.value) fetchPreview();
-                    }
-                });
-                cancel?.addEventListener('click', () => {
-                    form.classList.add('hidden');
-                    date.value = '';
-                    submit.disabled = true;
-                    error.classList.add('hidden');
-                });
-                [date, start, end].forEach((input) => input?.addEventListener('change', fetchPreview));
-                form.addEventListener('submit', (event) => {
-                    event.preventDefault();
-                    if (!currentPlan || submit.disabled) return;
-                    confirmRows.replaceChildren();
-                    (currentPlan.changes || []).forEach((change) => {
-                        const row = document.createElement('p');
-                        row.className = 'flex justify-between gap-3 border-b border-slate-200 py-1.5 last:border-0';
-                        row.textContent = `${change.title} · ${formatDate(change.old_date)} → ${formatDate(change.date)}${change.makeup ? ' (buổi bù)' : ''}`;
-                        confirmRows.appendChild(row);
-                    });
-                    confirmEnd.textContent = `Ngày kết thúc khóa: ${formatDate(currentPlan.end_date)}. Giờ học ${start.value}–${end.value}.`;
-                    confirmDialog.classList.remove('hidden');
-                    confirmDialog.classList.add('flex');
-                });
-                confirmCancel?.addEventListener('click', () => {
-                    confirmDialog.classList.add('hidden');
-                    confirmDialog.classList.remove('flex');
-                });
-                confirmDialog?.addEventListener('click', (event) => {
-                    if (event.target === confirmDialog) confirmCancel?.click();
-                });
-                confirmSubmit?.addEventListener('click', () => HTMLFormElement.prototype.submit.call(form));
-            })();
-        </script>
-</section>
+        @endif
+    </div>
+@endif
