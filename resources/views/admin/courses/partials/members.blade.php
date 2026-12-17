@@ -123,7 +123,7 @@
 {{-- D02/D05 Chuyển khóa (Figma #1673:122796 & #1721:960) --}}
 <div class="ac-overlay" id="acTransferModal" hidden>
     <div class="ac-backdrop" data-ac-close></div>
-    <form class="ac-modal" method="post" id="acTransferForm" style="width:min(520px,100%)">
+    <form class="ac-modal" method="post" id="acTransferForm" style="width:min(520px,100%);overflow:visible">
         @csrf
         <h3 class="ac-modal-title">Chuyển khóa cho <span data-fill="name"></span></h3>
         <input type="hidden" name="target_course_id" value="">

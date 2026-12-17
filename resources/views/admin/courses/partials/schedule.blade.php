@@ -85,13 +85,6 @@
         $examCount = $examAssessments->count();
     @endphp
     <div id="acExams" class="ac-tab-panel" data-sessions='@json($calSessions)' data-code="{{ $code }}" data-title="{{ $course->title }}">
-        @if ($examCount > 0)
-            <div class="ac-notice-banner ac-notice-banner--blue">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 12l2 2 4-4"/></svg>
-                <span>Bài thi riêng của lớp này, soạn và đặt lịch ở Chương trình › Bài thi. Học viên chỉ làm bài trong khung giờ mở – đóng (24 giờ).</span>
-            </div>
-        @endif
-
         <div class="ac-fullcal" id="acFullCal" hidden></div>
 
         <div class="ac-schedule-box">

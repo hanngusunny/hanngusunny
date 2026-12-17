@@ -552,6 +552,9 @@
             };
             q.addEventListener('focus', () => { render(); box.hidden = false; });
             q.addEventListener('input', () => { render(); box.hidden = false; });
+            tForm.addEventListener('click', (e) => {
+                if (!e.target.closest('[data-ac-course-q]') && !e.target.closest('[data-ac-course-results]')) box.hidden = true;
+            });
             box.addEventListener('click', (e) => {
                 const b = e.target.closest('[data-id]'); if (!b) return;
                 const c = courses.find((x) => String(x.id) === b.dataset.id);
@@ -565,7 +568,7 @@
                 const b = e.target.closest('[data-ac-transfer]'); if (!b) return;
                 tForm.action = b.dataset.action; tForm.target_course_id.value = ''; label.textContent = 'Chưa chọn'; submit.disabled = true; q.value = '';
                 $$('[data-fill="name"]', tForm).forEach((n) => { n.textContent = b.dataset.name; });
-                render(); box.hidden = false; openLayer($('#acTransferModal'));
+                render(); box.hidden = true; openLayer($('#acTransferModal'));
             });
         }
 
