@@ -418,13 +418,20 @@
         exams.addEventListener('click', (e) => {
             const card = e.target.closest('[data-ac-exam]');
             if (e.target.closest('[data-ac-exam-edit]') && card) {
-                $$('[data-ac-exam]', exams).forEach((c) => { c.classList.remove('is-editing'); $('[data-ac-exam-form]', c).hidden = true; });
+                $$('[data-ac-exam]', exams).forEach((c) => {
+                    c.classList.remove('is-editing');
+                    const v = $('[data-ac-exam-view]', c); if (v) v.hidden = false;
+                    $('[data-ac-exam-form]', c).hidden = true;
+                });
                 card.classList.add('is-editing');
+                const view = $('[data-ac-exam-view]', card); if (view) view.hidden = true;
                 const form = $('[data-ac-exam-form]', card); form.hidden = false; conflictWarn(form);
                 return;
             }
             if (e.target.closest('[data-ac-exam-cancel]') && card) {
-                card.classList.remove('is-editing'); $('[data-ac-exam-form]', card).hidden = true; draft = null; renderCal();
+                card.classList.remove('is-editing');
+                const view = $('[data-ac-exam-view]', card); if (view) view.hidden = false;
+                $('[data-ac-exam-form]', card).hidden = true; draft = null; renderCal();
                 return;
             }
             if (e.target.closest('[data-ac-fullcal-toggle]')) {
@@ -543,17 +550,22 @@
                 box.innerHTML = `<div class="ac-course-picker-head">${hits.length} kết quả · khóa đang học hoặc sắp khai giảng</div>` + hits.map((c) =>
                     `<button type="button" class="ac-dd-opt ${String(c.id) === sel ? 'is-selected' : ''}" data-id="${c.id}"><span><strong>${esc(c.code)}</strong> · ${esc(c.title)}<br><small class="ac-cell-code">${esc(c.program)} · ${esc(c.status)}</small></span>${String(c.id) === sel ? '✓' : ''}</button>`).join('');
             };
-            q.addEventListener('input', render);
+            q.addEventListener('focus', () => { render(); box.hidden = false; });
+            q.addEventListener('input', () => { render(); box.hidden = false; });
             box.addEventListener('click', (e) => {
                 const b = e.target.closest('[data-id]'); if (!b) return;
                 const c = courses.find((x) => String(x.id) === b.dataset.id);
-                tForm.target_course_id.value = c.id; label.textContent = `${c.code} · ${c.title}`; submit.disabled = false; render();
+                tForm.target_course_id.value = c.id;
+                label.textContent = `${c.code} · ${c.program || c.title}`;
+                q.value = `${c.code} · ${c.title}`;
+                submit.disabled = false;
+                box.hidden = true;
             });
             members.addEventListener('click', (e) => {
                 const b = e.target.closest('[data-ac-transfer]'); if (!b) return;
                 tForm.action = b.dataset.action; tForm.target_course_id.value = ''; label.textContent = 'Chưa chọn'; submit.disabled = true; q.value = '';
                 $$('[data-fill="name"]', tForm).forEach((n) => { n.textContent = b.dataset.name; });
-                render(); openLayer($('#acTransferModal'));
+                render(); box.hidden = false; openLayer($('#acTransferModal'));
             });
         }
 

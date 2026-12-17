@@ -165,8 +165,8 @@
 }
 
 .ac-back-btn {
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
     border: 0;
     background: var(--ac-surface-soft);
@@ -187,8 +187,8 @@
 .ac-tabs-bar {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px;
+    gap: 8px;
+    padding: 8px;
     background: var(--ac-surface-soft);
     border-radius: 999px;
     flex-wrap: wrap;
@@ -196,14 +196,14 @@
 }
 
 .ac-tab-item {
-    height: 42px;
-    padding: 0 20px;
+    padding: 12px 20px;
     border-radius: 999px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
-    font-weight: 700;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 24px;
     color: var(--ac-body);
     text-decoration: none;
     transition: background-color 0.15s ease, color 0.15s ease;
@@ -1031,13 +1031,13 @@
 }
 
 .ac-exam-card {
-    padding: 12px 14px;
+    padding: 12px;
     border-radius: 12px;
-    border: 1px solid var(--ac-border-soft);
+    border: 1px solid transparent;
     background: var(--ac-surface-sub);
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
 }
 
 .ac-exam-card.is-editing {
@@ -1048,17 +1048,14 @@
 .ac-exam-main {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
     flex-wrap: wrap;
 }
 
 .ac-exam-ico {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    background: #FFFFFF;
-    border: 1px solid var(--ac-border-soft);
-    color: var(--ac-primary);
+    width: 20px;
+    height: 20px;
+    color: var(--ac-body);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1067,28 +1064,87 @@
 
 .ac-exam-info {
     flex: 1;
-    min-width: 180px;
+    min-width: 170px;
     display: flex;
     flex-direction: column;
     gap: 2px;
 }
 
 .ac-exam-info strong {
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 700;
     color: var(--ac-title);
 }
 
 .ac-exam-info span {
-    font-size: 13px;
+    font-size: 12px;
+    font-weight: 400;
     color: var(--ac-subtitle);
 }
 
 .ac-exam-window-txt {
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 700;
     color: var(--ac-body);
     font-variant-numeric: tabular-nums;
+}
+
+.ac-exam-edit-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.ac-exam-edit-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1 1 200px;
+    min-width: 180px;
+}
+
+.ac-exam-edit-fields {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.ac-close-combo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ac-exam-edit-feedback {
+    flex-basis: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ac-exam-edit-feedback:empty {
+    display: none;
+}
+
+.ac-link-cta {
+    margin-top: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ac-primary);
+    font-size: 14px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    align-self: flex-start;
+}
+
+.ac-link-cta:hover {
+    text-decoration: underline;
 }
 
 /* C07 Mini DatePicker with Class Dots */
@@ -1487,20 +1543,21 @@
     color: var(--ac-blue-text);
 }
 
-/* Transfer Modal Cards (D02 & D05) */
+/* Transfer Modal Cards (D02 & D05, Figma #1673:122796) */
 .ac-transfer-pair {
     display: flex;
-    flex-direction: column;
-    gap: 8px;
+    flex-direction: row;
+    gap: 12px;
     align-items: center;
 }
 
 .ac-transfer-box {
-    width: 100%;
-    padding: 10px 14px;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 12px;
     border-radius: 12px;
     background: var(--ac-surface-sub);
-    border: 1px solid var(--ac-border-soft);
+    border: 1px solid transparent;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -1508,7 +1565,7 @@
 
 .ac-transfer-box--target {
     background: var(--ac-blue-soft);
-    border-color: #BAE0FF;
+    border-color: var(--ac-blue);
 }
 
 .ac-transfer-box small {
@@ -1517,9 +1574,13 @@
 }
 
 .ac-transfer-box strong {
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 700;
     color: var(--ac-title);
+}
+
+.ac-transfer-box--target strong {
+    color: var(--ac-blue-text);
 }
 
 .ac-info-note {
@@ -1529,8 +1590,10 @@
     padding: 12px;
     border-radius: 12px;
     background: #FFF8E6;
+    border: 1px solid #FCB102;
     color: #8A5A00;
     font-size: 13px;
+    font-weight: 500;
     line-height: 1.45;
 }
 

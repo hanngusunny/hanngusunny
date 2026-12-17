@@ -25,12 +25,9 @@
         <div class="ac-detail-head">
             <div class="ac-detail-title-row">
                 <a href="{{ route('admin.courses.index') }}" class="ac-back-btn" title="Về danh sách khóa học" aria-label="Về danh sách khóa học">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                 </a>
-                <div class="ac-header-copy">
-                    <h1 class="ac-title">{{ $course->title }}</h1>
-                    <p class="ac-subtitle">{{ $code }} · {{ $course->program?->title ?: 'Chưa gắn chương trình' }} · {{ $course->teacher?->name ?: '—' }}</p>
-                </div>
+                <h1 class="ac-title">{{ $course->title }}</h1>
                 <span class="ac-pill ac-pill--{{ $course->lifecycleTone() }}">{{ $course->lifecycleLabel() }}</span>
             </div>
         </div>

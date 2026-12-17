@@ -127,7 +127,7 @@
                             }
                         @endphp
                         <div class="ac-exam-card" data-ac-exam>
-                            <div class="ac-exam-main">
+                            <div class="ac-exam-main" data-ac-exam-view>
                                 <span class="ac-exam-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 12l2 2 4-4"/></svg></span>
                                 <div class="ac-exam-info">
                                     <strong>{{ $assessment->title }}</strong>
@@ -142,21 +142,37 @@
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
                                     </button>
                                 @else
-                                    <button type="button" class="ac-btn ac-btn-blue" data-ac-exam-edit>Đặt lịch</button>
+                                    <button type="button" class="ac-btn ac-btn-blue ac-btn--lg" data-ac-exam-edit>Đặt lịch</button>
                                 @endif
                             </div>
-                            <form class="ac-inline-row" data-ac-exam-form action="{{ route('admin.courses.schedule.assessment.window', [$course->id, $assessment->id]) }}" hidden>
-                                <label class="ac-inline-field"><small>Ngày mở</small><input type="date" name="open_date" class="ac-inline-input ac-inline-input--date" value="{{ $openDate }}"></label>
-                                <label class="ac-inline-field"><small>Giờ mở</small><input type="text" name="open_time" class="ac-inline-input ac-inline-input--time" value="{{ $openTime }}" data-ac-time maxlength="5" placeholder="19:30"></label>
-                                <label class="ac-inline-field"><small>Ngày đóng</small><input type="date" name="close_date" class="ac-inline-input ac-inline-input--date" value="{{ $closeDate }}"></label>
-                                <label class="ac-inline-field"><small>Đóng lúc</small><input type="text" name="close_time" class="ac-inline-input ac-inline-input--time" value="{{ $closeTime }}" data-ac-time maxlength="5" placeholder="23:59"></label>
-                                <button type="button" class="ac-btn ac-btn-outline ac-btn--sm" data-ac-fullcal-toggle>Xem lịch lớp</button>
-                                <span class="ac-inline-spacer"></span>
-                                <div class="ac-inline-actions">
-                                    <button type="button" class="ac-btn ac-btn-outline" data-ac-exam-cancel>Hủy</button>
-                                    <button type="submit" class="ac-btn ac-btn-primary">Lưu lịch</button>
+                            <form class="ac-exam-edit-row" data-ac-exam-form action="{{ route('admin.courses.schedule.assessment.window', [$course->id, $assessment->id]) }}" hidden>
+                                <div class="ac-exam-edit-left">
+                                    <span class="ac-exam-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 12l2 2 4-4"/></svg></span>
+                                    <div class="ac-exam-info">
+                                        <strong>{{ $assessment->title }}</strong>
+                                        <span>{{ (int) ($assessment->questions_count ?? 0) }} câu · {{ (int) ($assessment->duration_minutes ?? 0) }} phút</span>
+                                        <button type="button" class="ac-link-cta" data-ac-fullcal-toggle>
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                                            <span>Xem lịch lớp</span>
+                                        </button>
+                                    </div>
                                 </div>
-                                <div style="flex-basis:100%">
+                                <div class="ac-exam-edit-fields">
+                                    <label class="ac-inline-field"><small>Ngày mở</small><input type="date" name="open_date" class="ac-inline-input ac-inline-input--date" value="{{ $openDate }}"></label>
+                                    <label class="ac-inline-field"><small>Giờ mở</small><input type="text" name="open_time" class="ac-inline-input ac-inline-input--time" value="{{ $openTime }}" data-ac-time maxlength="5" placeholder="19:30"></label>
+                                    <div class="ac-inline-field">
+                                        <small>Đóng lúc</small>
+                                        <div class="ac-close-combo">
+                                            <input type="text" name="close_time" class="ac-inline-input ac-inline-input--time" style="width:82px" value="{{ $closeTime }}" data-ac-time maxlength="5" placeholder="23:59">
+                                            <input type="date" name="close_date" class="ac-inline-input ac-inline-input--date" style="width:146px" value="{{ $closeDate }}">
+                                        </div>
+                                    </div>
+                                    <div class="ac-inline-actions">
+                                        <button type="button" class="ac-btn ac-btn-outline ac-btn-outline--blue ac-btn--lg" data-ac-exam-cancel>Hủy</button>
+                                        <button type="submit" class="ac-btn ac-btn-primary ac-btn--lg">Lưu lịch</button>
+                                    </div>
+                                </div>
+                                <div class="ac-exam-edit-feedback">
                                     <p class="ac-mini-cal-warn" data-ac-exam-warn hidden></p>
                                     <p class="ac-inline-note is-error" data-ac-exam-error hidden></p>
                                 </div>
