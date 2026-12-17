@@ -2306,16 +2306,53 @@
     const openCtxMenu = (triggerBtn, sessionId) => {
         if (!ctxMenu) return;
         st.ctxSessionId = Number(sessionId);
-        const legacyLink = ctxMenu.querySelector('[data-pg-ctx-legacy]');
-        if (legacyLink) {
-            legacyLink.href = `/chuong-trinh-hoc/${st.program.id}/buoi-hoc/${sessionId}`;
-        }
+        const lv = (st.levels || []).find((l) => (l.sessions || []).some((s) => Number(s.id) === Number(sessionId)));
+        const idx = lv ? lv.sessions.findIndex((s) => Number(s.id) === Number(sessionId)) : -1;
+        const upBtn = ctxMenu.querySelector('[data-pg-ctx-up]');
+        const downBtn = ctxMenu.querySelector('[data-pg-ctx-down]');
+        if (upBtn) upBtn.disabled = idx <= 0;
+        if (downBtn) downBtn.disabled = !lv || idx < 0 || idx >= lv.sessions.length - 1;
         const rect = triggerBtn.getBoundingClientRect();
         ctxMenu.hidden = false;
-        const top = Math.min(window.innerHeight - 150, rect.bottom + 4);
+        const top = Math.min(window.innerHeight - 180, rect.bottom + 4);
         const left = Math.min(window.innerWidth - 224, Math.max(12, rect.right - 210));
         ctxMenu.style.top = `${top}px`;
         ctxMenu.style.left = `${left}px`;
+    };
+
+    const moveSessionBy = async (sessionId, delta) => {
+        const lv = (st.levels || []).find((l) => (l.sessions || []).some((s) => Number(s.id) === Number(sessionId)));
+        if (!lv) return;
+        const idx = lv.sessions.findIndex((s) => Number(s.id) === Number(sessionId));
+        const targetIdx = idx + delta;
+        if (idx < 0 || targetIdx < 0 || targetIdx >= lv.sessions.length) return;
+        const arr = lv.sessions.slice();
+        const [moved] = arr.splice(idx, 1);
+        arr.splice(targetIdx, 0, moved);
+        const order = arr.map((s) => Number(s.id));
+        try {
+            const res = await apiJson(st.endpoints.sessionReorder, {
+                method: 'POST',
+                body: { level_id: Number(lv.id), order, moved_id: Number(sessionId) },
+            });
+            if (res && res.ok) {
+                if (Array.isArray(res.levels)) st.levels = res.levels;
+                else lv.sessions = arr;
+                renderNavList();
+                if (st.detail && Number(st.detail.id) === Number(sessionId)) {
+                    const fresh = findFlatSession(sessionId);
+                    if (fresh && fresh.number) {
+                        st.detail.number = fresh.number;
+                        renderSessionInfoCard();
+                    }
+                }
+                showToast('success', res.message || 'Đã cập nhật thứ tự buổi học.');
+            } else {
+                showToast('error', (res && res.message) || 'Không thể đổi thứ tự buổi học.');
+            }
+        } catch (err) {
+            showToast('error', 'Không thể đổi thứ tự buổi học.');
+        }
     };
 
     /* ------------------------------------------------------------------------
@@ -2392,6 +2429,20 @@
                     selectSession(sid, true);
                 }
             }
+            return;
+        }
+
+        if (e.target.closest('[data-pg-ctx-up]')) {
+            const sid = st.ctxSessionId;
+            closeCtxMenu();
+            if (sid) moveSessionBy(sid, -1);
+            return;
+        }
+
+        if (e.target.closest('[data-pg-ctx-down]')) {
+            const sid = st.ctxSessionId;
+            closeCtxMenu();
+            if (sid) moveSessionBy(sid, 1);
             return;
         }
 

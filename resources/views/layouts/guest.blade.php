@@ -22,6 +22,7 @@
         .ga-alert.is-success { background: #e8f8ef; color: #027a48; border: 1px solid #a6f4c5; }
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
     </style>
+<link rel="stylesheet" href="{{ asset('assets/css/sunny-inputs.css') }}?v={{ @filemtime(public_path('assets/css/sunny-inputs.css')) }}">
 </head>
 <body class="ga-body">
     @yield('content')

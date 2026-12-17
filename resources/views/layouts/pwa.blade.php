@@ -27,6 +27,7 @@
         .pwa-loading-brand strong{font:800 16px/1.3 Inter,"Inter Tight",sans-serif;color:#2b2a33}
     </style>
     @stack('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/sunny-inputs.css') }}?v={{ @filemtime(public_path('assets/css/sunny-inputs.css')) }}">
 </head>
 <body class="pwa-body {{ $body_class ?? '' }}">
     @yield('content')

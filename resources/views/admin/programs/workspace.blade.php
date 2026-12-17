@@ -84,7 +84,7 @@
 
             <div class="sn-pg-head-actions" id="snPgTopActions" @if ($totalSessions === 0 && count($exams) === 0) hidden @endif>
                 <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-open-exams>
-                    <span>Bài kiểm tra / Bài thi</span>
+                    <span>Thêm bài thi</span>
                     <svg class="sn-pg-ico-24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <circle cx="12" cy="12" r="9.25" fill="#0D99FF"/>
                         <path d="M12 8.25V15.75M8.25 12H15.75" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
@@ -100,13 +100,6 @@
                         </svg>
                     </button>
                 @endunless
-                <button type="button" class="sn-pg-icon-circle" data-pg-open-settings title="Cài đặt chương trình & Trình độ" aria-label="Cài đặt chương trình">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <circle cx="6" cy="12" r="1.75" fill="#313B47"/>
-                        <circle cx="12" cy="12" r="1.75" fill="#313B47"/>
-                        <circle cx="18" cy="12" r="1.75" fill="#313B47"/>
-                    </svg>
-                </button>
             </div>
         </header>
 
@@ -241,19 +234,23 @@
         </div>
     </section>
 
-    {{-- Floating Context Menu cho nút ⋯ của từng buổi --}}
+    {{-- Floating Context Menu cho nút ⋯ của từng buổi (Figma #798:99628) --}}
     <div id="snPgSessionMenuPop" class="sn-pg-float-menu" hidden role="menu">
         <button type="button" class="sn-pg-more-item" data-pg-ctx-edit>
             <i class="fa-regular fa-pen-to-square"></i>
-            <span>Sửa tên &amp; mục tiêu</span>
+            <span>Đổi tên</span>
         </button>
-        <a href="#" class="sn-pg-more-item" data-pg-ctx-legacy>
-            <i class="fa-solid fa-sliders"></i>
-            <span>Soạn tài liệu HTML nâng cao</span>
-        </a>
+        <button type="button" class="sn-pg-more-item" data-pg-ctx-up>
+            <i class="fa-solid fa-arrow-up"></i>
+            <span>Di chuyển lên</span>
+        </button>
+        <button type="button" class="sn-pg-more-item" data-pg-ctx-down>
+            <i class="fa-solid fa-arrow-down"></i>
+            <span>Di chuyển xuống</span>
+        </button>
         <button type="button" class="sn-pg-more-item sn-pg-more-item--danger" data-pg-ctx-delete>
             <i class="fa-regular fa-trash-can"></i>
-            <span>Xóa buổi học</span>
+            <span>Xóa buổi</span>
         </button>
     </div>
 </div>

@@ -51,6 +51,7 @@
         .os-main textarea { font-size: 16px; }
     </style>
     @stack('styles-late')
+    <link rel="stylesheet" href="{{ asset('assets/css/sunny-inputs.css') }}?v={{ @filemtime(public_path('assets/css/sunny-inputs.css')) }}">
 </head>
 <body class="os-body antialiased">
     @php

@@ -16,19 +16,6 @@
                 <p class="sn-pg-subtitle">Giáo trình mẫu theo trình độ. Soạn một lần, dùng lại cho nhiều khóa học.</p>
             </div>
             <div class="sn-pg-head-actions">
-                @if ($stats['archived'] > 0 || $filters['status'] === 'archived')
-                    <a
-                        href="{{ $filters['status'] === 'archived' ? route('admin.programs.index') : route('admin.programs.index', ['status' => 'archived']) }}"
-                        class="sn-pg-btn sn-pg-btn--white sn-pg-btn--sm"
-                        title="{{ $filters['status'] === 'archived' ? 'Xem chương trình đang dùng' : 'Xem chương trình đã lưu trữ' }}"
-                    >
-                        @if ($filters['status'] === 'archived')
-                            <span>Đang dùng ({{ $stats['active'] }})</span>
-                        @else
-                            <span>Đã lưu trữ ({{ $stats['archived'] }})</span>
-                        @endif
-                    </a>
-                @endif
                 <button type="button" class="sn-pg-btn sn-pg-btn--orange" data-pg-open-create>
                     <span>Thêm chương trình</span>
                     <svg class="sn-pg-ico-24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -59,9 +46,6 @@
                     <div class="sn-pg-row-info">
                         <div class="sn-pg-row-title-line">
                             <a href="{{ route('admin.programs.show', $program->id) }}" class="sn-pg-row-title">{{ $program->title }}</a>
-                            @if ($program->isArchived())
-                                <span class="sn-pg-pill sn-pg-pill--gray">Đã lưu trữ</span>
-                            @endif
                         </div>
                         <p class="sn-pg-row-meta">{{ $sessionsCount }} buổi · {{ $coursePart }} · Cập nhật {{ $updatedLabel }}</p>
                     </div>
@@ -85,15 +69,6 @@
                                         <span>Sao chép chương trình</span>
                                     </button>
                                 </form>
-                                @if ($program->isActive())
-                                    <form method="post" action="{{ route('admin.programs.archive', $program->id) }}" onsubmit="return confirm('Lưu trữ chương trình này? Sau khi lưu trữ sẽ chỉ xem và không chỉnh sửa được.');">
-                                        @csrf
-                                        <button type="submit" class="sn-pg-more-item sn-pg-more-item--danger" role="menuitem">
-                                            <i class="fa-solid fa-box-archive"></i>
-                                            <span>Lưu trữ chương trình</span>
-                                        </button>
-                                    </form>
-                                @endif
                             </div>
                         </details>
                     </div>
@@ -109,23 +84,17 @@
                             <rect x="38" y="65" width="24" height="3.5" rx="1.75" fill="#DCE4F0"/>
                         </svg>
                     </div>
-                    <h2 class="sn-pg-empty-title">
-                        {{ $filters['status'] === 'archived' ? 'Không có chương trình đã lưu trữ' : 'Chưa có chương trình nào' }}
-                    </h2>
+                    <h2 class="sn-pg-empty-title">Chưa có chương trình nào</h2>
                     <p class="sn-pg-empty-desc">
-                        {{ $filters['status'] === 'archived'
-                            ? 'Các chương trình bạn lưu trữ sẽ xuất hiện tại đây.'
-                            : 'Tạo chương trình đầu tiên để xây dựng lộ trình buổi học, tài liệu và bài tập dùng chung cho nhiều khóa.' }}
+                        Tạo chương trình đầu tiên để xây dựng lộ trình buổi học, tài liệu và bài tập dùng chung cho nhiều khóa.
                     </p>
-                    @if ($filters['status'] !== 'archived')
-                        <button type="button" class="sn-pg-btn sn-pg-btn--orange" data-pg-open-create>
-                            <span>Thêm chương trình</span>
-                            <svg class="sn-pg-ico-24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                <circle cx="12" cy="12" r="9.25" fill="#FFFFFF"/>
-                                <path d="M12 8.25V15.75M8.25 12H15.75" stroke="#FF7614" stroke-width="2.1" stroke-linecap="round"/>
-                            </svg>
-                        </button>
-                    @endif
+                    <button type="button" class="sn-pg-btn sn-pg-btn--orange" data-pg-open-create>
+                        <span>Thêm chương trình</span>
+                        <svg class="sn-pg-ico-24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9.25" fill="#FFFFFF"/>
+                            <path d="M12 8.25V15.75M8.25 12H15.75" stroke="#FF7614" stroke-width="2.1" stroke-linecap="round"/>
+                        </svg>
+                    </button>
                 </div>
             @endforelse
 

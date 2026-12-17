@@ -264,7 +264,7 @@
         <header class="sn-pg-drawer-head">
             <div class="sn-pg-drawer-head-text">
                 <h2 id="snPgSettingsTitle" class="sn-pg-drawer-title">Cài đặt chương trình</h2>
-                <p class="sn-pg-drawer-sub">{{ $program->title }} · Quản lý thông tin, trình độ &amp; đồng bộ khóa học</p>
+                <p class="sn-pg-drawer-sub">{{ $program->title }} · Quản lý thông tin &amp; trình độ</p>
             </div>
             <button type="button" class="sn-pg-close-btn" data-pg-close-drawer="settings" aria-label="Đóng">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -348,34 +348,6 @@
                 @empty
                     <p class="sn-pg-muted-sm">Chưa có bài ôn tập kiến thức nào.</p>
                 @endforelse
-            </section>
-
-            <section class="sn-pg-settings-sec">
-                <h3>Đồng bộ &amp; Lưu trữ</h3>
-                <div class="sn-pg-settings-actions">
-                    @unless ($isArchived)
-                        <form method="post" action="{{ route('admin.programs.refresh', $program->id) }}" onsubmit="return confirm('Đồng bộ lại cấu trúc buổi học xuống toàn bộ khóa đang dùng chương trình này?');">
-                            @csrf
-                            <button type="submit" class="sn-pg-btn sn-pg-btn--white sn-pg-btn--sm">
-                                <i class="fa-solid fa-arrows-rotate"></i> Đồng bộ lại khóa học
-                            </button>
-                        </form>
-                    @endunless
-                    <form method="post" action="{{ route('admin.programs.copy', $program->id) }}" onsubmit="return confirm('Tạo bản sao toàn bộ chương trình này?');">
-                        @csrf
-                        <button type="submit" class="sn-pg-btn sn-pg-btn--white sn-pg-btn--sm">
-                            <i class="fa-regular fa-copy"></i> Nhân bản chương trình
-                        </button>
-                    </form>
-                    @unless ($isArchived)
-                        <form method="post" action="{{ route('admin.programs.archive', $program->id) }}" onsubmit="return confirm('Lưu trữ chương trình này? Sau khi lưu trữ sẽ chỉ xem và không chỉnh sửa được.');">
-                            @csrf
-                            <button type="submit" class="sn-pg-btn sn-pg-btn--danger sn-pg-btn--sm">
-                                <i class="fa-solid fa-box-archive"></i> Lưu trữ
-                            </button>
-                        </form>
-                    @endunless
-                </div>
             </section>
         </div>
 
