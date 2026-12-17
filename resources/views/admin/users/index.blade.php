@@ -3,7 +3,7 @@
 @section('title', 'Thành viên')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-members-figma.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-members-figma.css') }}?v={{ @filemtime(public_path('assets/css/admin-members-figma.css')) }}">
 @endpush
 
 @php
@@ -49,7 +49,7 @@
                 <p class="mb-subtitle">{{ $tabMeta['subtitle'] }}</p>
             </div>
             <button type="button" class="mb-btn mb-btn--primary" data-mb-open-create>
-                Thêm thành viên
+                {{ $tabMeta['create_title'] }}
             </button>
         </header>
 
@@ -94,10 +94,10 @@
                         </svg>
                     </span>
                     <input
-                        type="text"
+                        type="search"
                         name="q"
                         id="mb-search-input"
-                        class="mb-search-input"
+                        class="mb-search-input sn-search-input-bare"
                         value="{{ $filters['search'] }}"
                         placeholder="{{ $tabMeta['search_placeholder'] }}"
                         autocomplete="off"
@@ -499,5 +499,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/admin-members-figma.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/admin-members-figma.js') }}?v={{ @filemtime(public_path('assets/js/admin-members-figma.js')) }}"></script>
 @endpush

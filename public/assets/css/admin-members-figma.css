@@ -172,13 +172,13 @@
     box-shadow: 0 2px 0 0 #D93820;
 }
 
-/* Role Segmented Pill Tabs */
+/* Role Segmented Pill Tabs (Figma #1325:69002) */
 .mb-role-tabs {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
     background: var(--mb-surface-soft);
-    padding: 5px;
+    padding: 8px;
     border-radius: 999px;
     align-self: flex-start;
     max-width: 100%;
@@ -189,14 +189,14 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 40px;
-    padding: 0 26px;
+    padding: 12px 20px;
     border-radius: 999px;
-    font-size: 15px;
-    font-weight: 700;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 24px;
     color: var(--mb-body);
     text-decoration: none;
-    transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    transition: background-color 0.16s ease, color 0.16s ease;
     white-space: nowrap;
 }
 
@@ -208,13 +208,12 @@
 .mb-role-tab.is-active {
     background: var(--mb-blue);
     color: #FFFFFF;
-    box-shadow: 0 2px 8px rgba(13, 153, 255, 0.28);
 }
 
 /* Inner Gray Surface */
 .mb-surface {
     background: var(--mb-surface-soft);
-    border-radius: 16px;
+    border-radius: 20px;
     padding: 16px;
     display: flex;
     flex-direction: column;
@@ -224,7 +223,7 @@
 /* Filter Toolbar */
 .mb-toolbar {
     display: flex;
-    align-items: stretch;
+    align-items: center;
     gap: 12px;
     flex-wrap: wrap;
 }
@@ -233,18 +232,19 @@
     flex: 1 1 320px;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     height: 48px;
-    padding: 0 14px 0 16px;
-    background: #FFFFFF;
-    border: 1.5px solid var(--mb-border);
-    border-radius: 999px;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    padding: 0 16px;
+    background: #FAFAFA;
+    border: 2px solid var(--mb-border);
+    border-radius: 9999px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .mb-search-box:focus-within {
     border-color: var(--mb-blue);
-    box-shadow: 0 0 0 3px rgba(13, 153, 255, 0.12);
+    background: #EFF5FD;
+    box-shadow: none;
 }
 
 .mb-search-ico {
@@ -318,7 +318,9 @@
 
 .mb-filter-pill:hover,
 .mb-filter-pill[aria-expanded="true"] {
-    border-color: var(--mb-blue);
+    border: 2px solid var(--mb-blue);
+    background: #EFF5FD;
+    box-shadow: none;
 }
 
 .mb-filter-pill-text {
