@@ -71,7 +71,7 @@ class QuestionParser
         'category_sort' => 'Phân loại từ',
         'memory_match' => 'Lật thẻ ghép từ – ảnh',
         'fill' => 'Tự luận',
-        'phat_am' => 'Đọc và ghi âm',
+        'phat_am' => 'Đọc hiểu',
         'listening' => 'Nghe và trả lời',
     ];
 
@@ -115,7 +115,7 @@ class QuestionParser
             ['code' => '09', 'number' => '09', 'group' => 'auto', 'label' => 'Lật thẻ ghép từ – ảnh', 'short_label' => 'Lật thẻ ghép từ – ảnh', 'desc' => 'Lật thẻ tìm cặp từ – ảnh', 'db_type' => 'memory_match'],
             ['code' => '10', 'number' => '10', 'group' => 'teacher', 'label' => 'Tự luận', 'short_label' => 'Tự luận', 'desc' => 'Viết câu trả lời ngắn / đoạn văn', 'db_type' => 'fill'],
             ['code' => '11', 'number' => '11', 'group' => 'teacher', 'label' => 'Tự luận · Dịch nhiều câu', 'short_label' => 'Tự luận · Dịch nhiều câu', 'desc' => 'Dịch từng câu Việt → Hàn', 'db_type' => 'fill'],
-            ['code' => '12', 'number' => '12', 'group' => 'teacher', 'label' => 'Đọc và ghi âm', 'short_label' => 'Đọc và ghi âm', 'desc' => 'Đọc to và ghi âm', 'db_type' => 'phat_am'],
+            ['code' => '12', 'number' => '12', 'group' => 'teacher', 'label' => 'Đọc hiểu', 'short_label' => 'Đọc hiểu', 'desc' => 'Đọc đoạn văn và trả lời câu hỏi', 'db_type' => 'phat_am'],
             ['code' => '13', 'number' => '13', 'group' => 'teacher', 'label' => 'Nghe và trả lời', 'short_label' => 'Nghe và trả lời', 'desc' => 'Nghe audio rồi trả lời', 'db_type' => 'listening'],
         ];
     }
@@ -577,6 +577,7 @@ public function decodePairOptionsBundle(array $row): array
             'word_translate'    => $this->defaultWordTranslateData(),
             'phat_am'           => $this->defaultPhatAmData(),
             'essay_translate'   => $this->defaultEssayTranslateData(),
+            'figma_question'    => ['prompt' => '', 'content' => ''],
         ];
 
         if (empty($row['options_json'])) {
@@ -633,6 +634,10 @@ public function decodePairOptionsBundle(array $row): array
             $bundle['essay_translate'] = $this->normalizeEssayTranslateData($decoded['essay_translate']);
         }
 
+        if (isset($decoded['figma_question']) && is_array($decoded['figma_question'])) {
+            $bundle['figma_question'] = $this->normalizeFigmaQuestionFields($decoded['figma_question']);
+        }
+
         if ($bundle['memory_pairs'] === [] && $bundle['word_link_pairs'] === [] && $bundle['word_order'] === [] && $bundle['listening']['text'] === '' && trim((string) ($bundle['listening']['audio'] ?? '')) === '' && ! $this->hasPlayableCategorySort($bundle['category_sort']) && ! $this->hasPlayableFillBlanks($bundle['fill_blanks']) && isset($decoded['pairs']) && is_array($decoded['pairs'])) {
             foreach ($decoded['pairs'] as $pair) {
                 if (! is_array($pair)) {
@@ -663,7 +668,15 @@ private function mergePairBundleFromPost(array $item, ?array $existingRow = null
     {
         $bundle = $existingRow !== null
             ? $this->decodePairOptionsBundle($existingRow)
-            : ['memory_pairs' => [], 'word_link_pairs' => [], 'word_order' => [], 'listening' => $this->defaultListeningData(), 'true_false_items' => [], 'multi_choice_items' => [], 'category_sort' => $this->defaultCategorySortData(), 'fill_blanks' => $this->defaultFillBlanksData(), 'word_translate' => $this->defaultWordTranslateData(), 'phat_am' => $this->defaultPhatAmData(), 'essay_translate' => $this->defaultEssayTranslateData()];
+            : ['memory_pairs' => [], 'word_link_pairs' => [], 'word_order' => [], 'listening' => $this->defaultListeningData(), 'true_false_items' => [], 'multi_choice_items' => [], 'category_sort' => $this->defaultCategorySortData(), 'fill_blanks' => $this->defaultFillBlanksData(), 'word_translate' => $this->defaultWordTranslateData(), 'phat_am' => $this->defaultPhatAmData(), 'essay_translate' => $this->defaultEssayTranslateData(), 'figma_question' => ['prompt' => '', 'content' => '']];
+
+        $figmaQuestionJson = trim((string) ($item['figma_question_json'] ?? ''));
+        if ($figmaQuestionJson !== '') {
+            $decoded = json_decode($figmaQuestionJson, true);
+            if (is_array($decoded)) {
+                $bundle['figma_question'] = $this->normalizeFigmaQuestionFields($decoded);
+            }
+        }
 
         $memoryJson = trim((string) ($item['memory_pairs_json'] ?? ''));
 
@@ -834,6 +847,9 @@ private function hasListeningDraftContent(array $pairBundle, array $options): bo
 
 private function resolveOptionsJson(string $type, array $options, array $pairBundle, ?array $existingRow = null): ?string
     {
+        $figmaQuestion = $this->normalizeFigmaQuestionFields($pairBundle['figma_question'] ?? []);
+        $hasFigmaQuestion = $figmaQuestion['prompt'] !== '' || $figmaQuestion['content'] !== '';
+
         if ($this->isWordTranslateType($type)) {
             $normalized = $this->normalizeWordTranslateData($pairBundle['word_translate']);
 
@@ -863,9 +879,14 @@ private function resolveOptionsJson(string $type, array $options, array $pairBun
                 return null;
             }
 
-            return json_encode([
+            $payload = [
                 'fill_blanks' => $pairBundle['fill_blanks'],
-            ], JSON_UNESCAPED_UNICODE);
+            ];
+            if ($hasFigmaQuestion) {
+                $payload['figma_question'] = $figmaQuestion;
+            }
+
+            return json_encode($payload, JSON_UNESCAPED_UNICODE);
         }
 
         if ($this->isCategorySortType($type)) {
@@ -926,6 +947,13 @@ private function resolveOptionsJson(string $type, array $options, array $pairBun
         }
 
         if ($options !== []) {
+            if ($hasFigmaQuestion) {
+                return json_encode([
+                    'options' => array_values($options),
+                    'figma_question' => $figmaQuestion,
+                ], JSON_UNESCAPED_UNICODE);
+            }
+
             return json_encode($options, JSON_UNESCAPED_UNICODE);
         }
 
@@ -1377,6 +1405,28 @@ public function normalizeQuestionRowForEdit(array $row): array
         return $row;
     }
 
+public function normalizeFigmaQuestionFields(array $data): array
+    {
+        return [
+            'prompt' => trim((string) ($data['prompt'] ?? '')),
+            'content' => trim((string) ($data['content'] ?? '')),
+        ];
+    }
+
+public function decodeFigmaQuestionFields(array $row): array
+    {
+        if (empty($row['options_json'])) {
+            return ['prompt' => '', 'content' => ''];
+        }
+
+        $decoded = json_decode((string) $row['options_json'], true);
+        if (! is_array($decoded) || ! is_array($decoded['figma_question'] ?? null)) {
+            return ['prompt' => '', 'content' => ''];
+        }
+
+        return $this->normalizeFigmaQuestionFields($decoded['figma_question']);
+    }
+
 private function inferQuestionTypeFromOptionsJson(array $row): ?string
     {
         if (empty($row['options_json'])) {
@@ -1494,6 +1544,7 @@ public function normalizeEssayTranslateData(array $data): array
                 $sentences[] = [
                     'prompt'    => $prompt,
                     'reference' => $reference,
+                    'points'    => $this->normalizeOptionalItemPoints($row['points'] ?? null),
                 ];
             }
         }
@@ -1915,6 +1966,7 @@ public function defaultPhatAmData(): array
             'questions'            => [$this->defaultPhatAmQuestion()],
             'require_recording'    => true,
             'max_duration_seconds' => 60,
+            'recording_points'     => null,
         ];
     }
 
@@ -2000,6 +2052,7 @@ public function normalizePhatAmData(array $data): array
     {
         $requireRecording = $this->normalizePhatAmRequireRecording($data['require_recording'] ?? true);
         $maxDuration      = $this->normalizePhatAmMaxDuration($data['max_duration_seconds'] ?? 60);
+        $recordingPoints  = $this->normalizeOptionalItemPoints($data['recording_points'] ?? null);
 
         if (isset($data['questions']) && is_array($data['questions'])) {
             $questions = [];
@@ -2021,6 +2074,7 @@ public function normalizePhatAmData(array $data): array
                 'questions'            => $questions,
                 'require_recording'    => $requireRecording,
                 'max_duration_seconds' => $maxDuration,
+                'recording_points'     => $recordingPoints,
             ];
         }
 
@@ -2052,6 +2106,7 @@ public function normalizePhatAmData(array $data): array
                 'questions'            => $questions,
                 'require_recording'    => $requireRecording,
                 'max_duration_seconds' => $maxDuration,
+                'recording_points'     => $recordingPoints,
             ];
         }
 
@@ -2065,6 +2120,7 @@ public function normalizePhatAmData(array $data): array
                 'questions'            => [$this->normalizePhatAmQuestion($legacyItem)],
                 'require_recording'    => $requireRecording,
                 'max_duration_seconds' => $maxDuration,
+                'recording_points'     => $recordingPoints,
             ];
         }
 
@@ -2182,6 +2238,7 @@ public function decodePhatAmBundle(array $row): array
             'questions'            => $questions,
             'require_recording'    => $this->normalizePhatAmRequireRecording($phatAm['require_recording'] ?? true),
             'max_duration_seconds' => $this->normalizePhatAmMaxDuration($phatAm['max_duration_seconds'] ?? 60),
+            'recording_points'     => $this->normalizeOptionalItemPoints($phatAm['recording_points'] ?? null),
         ];
     }
 
@@ -3929,7 +3986,18 @@ public function compositeItemsForRow(array $row): array
         $type = (string) ($row['question_type'] ?? '');
 
         if ($type === 'phat_am') {
-            return $this->decodePhatAmQuestions($row);
+            $bundle = $this->decodePhatAmBundle($row);
+            $items = $this->decodePhatAmQuestions($row);
+            $recordingPoints = $this->normalizeOptionalItemPoints($bundle['recording_points'] ?? null);
+            if (! empty($bundle['require_recording']) && $recordingPoints !== null) {
+                $items[] = [
+                    'answer_mode' => 'recording',
+                    'choice_question' => 'Bản ghi đọc đoạn văn',
+                    'points' => $recordingPoints,
+                ];
+            }
+
+            return $items;
         }
 
         if ($type === 'listening') {

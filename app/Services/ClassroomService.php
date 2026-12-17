@@ -1286,6 +1286,10 @@ class ClassroomService
             return [];
         }
 
+        if (is_array($options['options'] ?? null)) {
+            $options = $options['options'];
+        }
+
         return array_values(array_filter(
             array_map(fn ($opt): string => $this->plainText((string) $opt), $options),
             static fn (string $opt): bool => $opt !== ''

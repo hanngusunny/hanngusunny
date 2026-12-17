@@ -7,6 +7,7 @@
 /** @var string $phatAmPrompt */
 /** @var list<array<string, mixed>> $phatAmQuestions */
 /** @var bool $phatAmRequireRecording */
+/** @var float|null $phatAmRecordingPoints */
 /** @var list<array<string, mixed>> $phatAmSubmittedAnswers */
 /** @var string $phatAmRecordingPath */
 /** @var bool $teacherReviewMode */
@@ -27,6 +28,7 @@ $teacherFeedbackUrl = $teacherFeedbackPath !== ''
 $hasTeacherFeedback = $teacherGraded && $questionPairModel->hasPhatAmTeacherReviewContent((string) ($answerRow['teacher_comment'] ?? ''));
 $phatAmPrompt = trim((string) ($phatAmPrompt ?? ''));
 $phatAmRequireRecording = ($phatAmRequireRecording ?? true) !== false;
+$phatAmRecordingPoints = $questionPairModel->normalizeOptionalItemPoints($phatAmRecordingPoints ?? null);
 $phatAmRecordingPath = trim((string) ($phatAmRecordingPath ?? ''));
 $richTextModel = $richTextModel ?? model(\App\Models\CourseMonthlyEvaluationModel::class);
 $recordingUrl = $phatAmRecordingPath !== '' ? $questionPairModel->resolvePhatAmRecordingUrl($phatAmRecordingPath) : '';
@@ -54,7 +56,20 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
 
 <?php if ($phatAmRequireRecording || $recordingUrl !== ''): ?>
 <div class="session-phat-am-result-block session-phat-am-result-block--recording session-phat-am-result-block--shared">
-  <span class="session-phat-am-result-label"><i class="bi bi-mic-fill"></i> <?= $teacherReviewMode ? 'Bản ghi học viên' : 'Bản ghi của bạn' ?></span>
+  <div class="session-phat-am-student-item-head">
+    <span class="session-phat-am-result-label"><i class="bi bi-mic-fill"></i> <?= $teacherReviewMode ? 'Bản ghi học viên' : 'Bản ghi của bạn' ?></span>
+    <?php if ($phatAmRequireRecording && $phatAmRecordingPoints !== null): ?>
+      <?= view('courses/_session_composite_item_grade_field', [
+          'itemIndex'               => count($phatAmQuestions),
+          'itemMax'                 => (float) ($compositeItemWeights[count($phatAmQuestions)] ?? $phatAmRecordingPoints),
+          'itemEarned'              => (float) ($compositeItemEarned[count($phatAmQuestions)] ?? 0),
+          'showCompositeItemGrade'  => $showCompositeItemGrade,
+          'showItemMaxPoints'       => $showItemMaxPoints,
+          'answerModel'             => $answerModel,
+          'compositeFormId'         => (string) ($compositeFormId ?? ''),
+      ]) ?>
+    <?php endif ?>
+  </div>
   <?php if ($recordingUrl !== ''): ?>
     <?= view('courses/_session_phat_am_audio_player', ['audioUrl' => $recordingUrl, 'standalone' => true]) ?>
   <?php else: ?>

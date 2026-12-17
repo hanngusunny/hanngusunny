@@ -1,6 +1,7 @@
 <?php
 /** @var int $qIndex */
 /** @var array<string, mixed> $question */
+/** @var array<string, string> $figmaQuestionFields */
 /** @var string $questionType */
 /** @var object $richTextModel */
 /** @var string $resultPill */
@@ -14,9 +15,15 @@ $qNo          = (int) $qIndex + 1;
 $questionType = (string) ($questionType ?? 'choice');
 $showPoints   = ! empty($showPoints);
 $answerRow    = is_array($answerRow ?? null) ? $answerRow : null;
+$figmaQuestionFields = is_array($figmaQuestionFields ?? null) ? $figmaQuestionFields : ['prompt' => '', 'content' => ''];
+$figmaQuestionPrompt = trim((string) ($figmaQuestionFields['prompt'] ?? ''));
+$questionTitle = $figmaQuestionPrompt !== '' ? $figmaQuestionPrompt : (string) ($question['question_text'] ?? '');
 ?>
 <div class="session-quiz-result-head">
-  <div class="session-quiz-item-title session-quiz-question"><?= sessionQuizRenderTitleHtml($qNo, $questionType, (string) ($question['question_text'] ?? ''), $richTextModel) ?></div>
+  <div class="session-quiz-item-title session-quiz-question"><?= sessionQuizRenderTitleHtml($qNo, $questionType, $questionTitle, $richTextModel) ?></div>
+  <?php if ($figmaQuestionPrompt !== ''): ?>
+    <div class="session-quiz-question-content course-rich-content"><?= $richTextModel->renderComment(sessionQuizPrepareRichContent((string) ($question['question_text'] ?? ''))) ?></div>
+  <?php endif ?>
   <?php if ($showPoints && $answerModel !== null): ?>
     <?php
       $maxPoints    = $answerModel->questionPoints($question);

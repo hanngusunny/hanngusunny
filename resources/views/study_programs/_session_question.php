@@ -574,7 +574,7 @@ if ($showChoiceMarks && ! $isMultiSelectType && ! in_array($correctAnswer, ['a',
             }
             $typeOptions['fill'] = ['label' => $fillTypeLabel . ' (GV chấm)', 'icon' => 'bi-pencil-square'];
             if ($hasExtendedTypes) {
-                $typeOptions['phat_am'] = ['label' => 'Đọc và ghi âm (GV chấm)', 'icon' => 'bi-mic'];
+                $typeOptions['phat_am'] = ['label' => 'Đọc hiểu (GV chấm)', 'icon' => 'bi-mic'];
                 $typeOptions['listening'] = ['label' => 'Nghe và trả lời (GV chấm)', 'icon' => 'bi-headphones'];
             }
           ?>

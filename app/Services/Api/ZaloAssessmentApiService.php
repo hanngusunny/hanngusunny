@@ -497,7 +497,11 @@ class ZaloAssessmentApiService
 
         $decoded = json_decode($raw, true);
 
-        return is_array($decoded) ? $decoded : [];
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        return is_array($decoded['options'] ?? null) ? $decoded['options'] : $decoded;
     }
 
     /**

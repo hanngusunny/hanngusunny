@@ -31,7 +31,7 @@ class StudentResultsService
         'category_sort' => 'Phân loại từ',
         'word_translate' => 'Dịch từ',
         'memory_match' => 'Lật thẻ ghép cặp',
-        'phat_am' => 'Đọc và ghi âm',
+        'phat_am' => 'Đọc hiểu',
         'listening' => 'Nghe và trả lời',
     ];
 
@@ -874,6 +874,10 @@ class StudentResultsService
         $decoded = json_decode((string) ($question['options_json'] ?? ''), true);
         if (! is_array($decoded)) {
             return [];
+        }
+
+        if (is_array($decoded['options'] ?? null)) {
+            $decoded = $decoded['options'];
         }
 
         $out = [];

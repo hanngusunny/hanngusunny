@@ -27,7 +27,7 @@ class SaveClassroomRequest extends FormRequest
                 }),
             ],
             'scheduled_start' => ['nullable', 'date'],
-            'scheduled_end' => ['nullable', 'date'],
+            'scheduled_end' => ['nullable', 'date', 'after:scheduled_start'],
             'status' => ['required', Rule::in(array_keys(OnlineRoom::statusLabels()))],
             'access_type' => ['required', Rule::in(array_keys(OnlineRoom::accessTypeLabels()))],
             'max_participants' => ['required', 'integer', 'min:1', 'max:200'],
@@ -47,6 +47,7 @@ class SaveClassroomRequest extends FormRequest
             'status.required' => 'Vui lòng chọn trạng thái phòng.',
             'access_type.required' => 'Vui lòng chọn quyền truy cập.',
             'max_participants.required' => 'Vui lòng nhập số người tối đa.',
+            'scheduled_end.after' => 'Thời gian kết thúc phải sau thời gian bắt đầu.',
         ];
     }
 }

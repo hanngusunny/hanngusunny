@@ -58,11 +58,12 @@ class ClassroomController extends Controller
         $data = $request->validate([
             'course_id' => ['required', 'integer', 'exists:courses,id'],
             'description' => ['nullable', 'string', 'max:2000'],
-            'scheduled_start' => ['required', 'date'],
+            'scheduled_start' => ['required', 'date', 'after:now'],
             'scheduled_end' => ['required', 'date', 'after:scheduled_start'],
         ], [
             'course_id.required' => 'Vui lòng chọn lớp học.',
             'scheduled_start.required' => 'Vui lòng chọn thời gian bắt đầu.',
+            'scheduled_start.after' => 'Thời gian bắt đầu phải sau hiện tại.',
             'scheduled_end.required' => 'Vui lòng chọn thời gian kết thúc.',
             'scheduled_end.after' => 'Thời gian kết thúc phải sau thời gian bắt đầu.',
         ]);

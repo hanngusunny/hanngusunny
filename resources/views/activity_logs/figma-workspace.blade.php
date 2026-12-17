@@ -3,7 +3,7 @@
 @section('title', 'Lịch sử hoạt động')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-activity-figma.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-activity-figma.css') }}?v=2">
 @endpush
 
 @php
@@ -310,7 +310,7 @@
                         </thead>
                         <tbody>
                             @foreach ($rows as $r)
-                                <tr class="act-clickable-row" data-act-open-access="{{ $r['session_id'] }}">
+                                <tr class="act-clickable-row" tabindex="0" data-act-open-access="{{ $r['session_id'] }}">
                                     <td>
                                         <div class="act-user-cell">
                                             @if ($r['avatar_url'])
@@ -356,7 +356,7 @@
                         </thead>
                         <tbody>
                             @foreach ($rows as $r)
-                                <tr class="act-clickable-row" data-act-open-comment-kind="{{ $r['kind'] }}" data-act-open-comment-id="{{ $r['id'] }}">
+                                <tr class="act-clickable-row" tabindex="0" data-act-open-comment-kind="{{ $r['kind'] }}" data-act-open-comment-id="{{ $r['id'] }}">
                                     <td>
                                         <div class="act-user-cell">
                                             @if ($r['teacher_avatar'])
@@ -412,7 +412,7 @@
                         </thead>
                         <tbody>
                             @foreach ($rows as $r)
-                                <tr class="act-clickable-row" data-act-open-feedback="{{ $r['id'] }}">
+                                <tr class="act-clickable-row" tabindex="0" data-act-open-feedback="{{ $r['id'] }}">
                                     <td>
                                         <div class="act-user-cell">
                                             @if ($r['avatar_url'])
@@ -458,7 +458,7 @@
                         </thead>
                         <tbody>
                             @foreach ($rows as $r)
-                                <tr class="act-clickable-row" data-act-open-attendance="{{ $r['session_id'] }}">
+                                <tr class="act-clickable-row" tabindex="0" data-act-open-attendance="{{ $r['session_id'] }}">
                                     <td>
                                         <span class="act-user-name">{{ $r['course_title'] }}</span>
                                     </td>
@@ -562,5 +562,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/admin-activity-figma.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/admin-activity-figma.js') }}?v=2"></script>
 @endpush

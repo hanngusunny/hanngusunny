@@ -5,11 +5,13 @@
 /** @var string $phatAmPrompt */
 /** @var list<array<string, mixed>> $phatAmQuestions */
 /** @var bool $phatAmRequireRecording */
+/** @var int $phatAmMaxDurationSeconds */
 /** @var array<string, string> $answerLabels */
 
 $phatAmPrompt = trim((string) ($phatAmPrompt ?? ''));
 $phatAmQuestions = $phatAmQuestions ?? [];
 $phatAmRequireRecording = ($phatAmRequireRecording ?? true) !== false;
+$phatAmMaxDurationSeconds = max(15, (int) ($phatAmMaxDurationSeconds ?? 60));
 $questionCount = count($phatAmQuestions);
 $richTextModel = $richTextModel ?? model(\App\Models\CourseMonthlyEvaluationModel::class);
 $savedRecording = $questionPairModel->decodePhatAmStudentRecording((string) ($savedRaw ?? ''));
@@ -51,7 +53,7 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
   <div class="session-phat-am-record-section session-phat-am-record-section--shared">
     <p class="session-phat-am-record-intro">
       <i class="bi bi-mic"></i>
-      Ghi âm phát âm theo câu mẫu
+      Ghi âm bài đọc
     </p>
     <?= view('courses/_session_phat_am_recorder', [
         'uploadUrl'        => base_url('khoa-hoc-cua-toi/upload-ghi-am'),
@@ -64,6 +66,7 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
         'statusIdleHint'   => 'Bấm Ghi âm rồi đọc theo câu mẫu phía trên.',
         'existingAudioUrl' => $savedRecordingUrl,
         'boardClass'       => 'session-phat-am-board--student',
+        'maxSeconds'       => $phatAmMaxDurationSeconds,
     ]) ?>
   </div>
   <?php endif ?>

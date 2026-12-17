@@ -71,6 +71,7 @@ class AdminExerciseStudioTest extends TestCase
         // Type 01 with 5 options (A-E) selecting E
         $postItem01 = $studio->toQuestionParserPostItem('01', [
             'prompt' => 'Chọn đáp án đúng',
+            'content' => '문장에 알맞은 답을 고르세요.',
             'options' => ['A1', 'B2', 'C3', 'D4', 'E5'],
             'correct_index' => 4,
             'explanation' => 'Đáp án E đúng',
@@ -79,14 +80,18 @@ class AdminExerciseStudioTest extends TestCase
         $this->assertSame('choice', $resolved01['question_type']);
         $this->assertSame('e', $resolved01['correct_answer']);
         $this->assertSame('01', $parser->resolveFigmaTypeCode($resolved01));
+        $this->assertSame(
+            ['prompt' => 'Chọn đáp án đúng', 'content' => '문장에 알맞은 답을 고르세요.'],
+            $parser->decodeFigmaQuestionFields($resolved01)
+        );
 
         // Type 11 (Tự luận · Dịch nhiều câu) round trip
         $postItem11 = $studio->toQuestionParserPostItem('11', [
             'prompt' => 'Dịch những câu sau sang tiếng Hàn.',
             'grammar_note' => 'Sử dụng đuôi câu -아/어요',
             'sentences' => [
-                ['prompt' => 'Tôi đi học lúc 7 giờ.', 'reference' => '저는 7시에 학교에 가요.'],
-                ['prompt' => 'Hôm nay trời đẹp.', 'reference' => '오늘 날씨가 좋아요.'],
+                ['prompt' => 'Tôi đi học lúc 7 giờ.', 'reference' => '저는 7시에 학교에 가요.', 'points' => 2.5],
+                ['prompt' => 'Hôm nay trời đẹp.', 'reference' => '오늘 날씨가 좋아요.', 'points' => 2.5],
             ],
         ]);
         $resolved11 = $parser->resolveQuestionFromPost($postItem11, 'post_practice');
@@ -99,6 +104,21 @@ class AdminExerciseStudioTest extends TestCase
         $this->assertSame('Sử dụng đuôi câu -아/어요', $extracted11['grammar_note']);
         $this->assertCount(2, $extracted11['sentences']);
         $this->assertSame('Tôi đi học lúc 7 giờ.', $extracted11['sentences'][0]['prompt']);
+        $this->assertSame(5.0, $postItem11['points']);
+        $this->assertSame(2.5, $extracted11['sentences'][0]['points']);
+        $this->assertSame(2.5, $extracted11['sentences'][1]['points']);
+
+        // Type 03 keeps the instruction separate from the fill-in passage.
+        $postItem03 = $studio->toQuestionParserPostItem('03', [
+            'prompt' => 'Điền tiểu từ phù hợp vào chỗ trống.',
+            'content' => '저는 학교[에] 가요.',
+            'blanks' => [['answer' => '에', 'alternative' => '']],
+        ]);
+        $resolved03 = $parser->resolveQuestionFromPost($postItem03, 'post_practice');
+        $this->assertSame(
+            ['prompt' => 'Điền tiểu từ phù hợp vào chỗ trống.', 'content' => '저는 학교[에] 가요.'],
+            $parser->decodeFigmaQuestionFields($resolved03)
+        );
     }
 
     public function test_studio_validation_matches_figma_error_rules(): void
@@ -114,10 +134,22 @@ class AdminExerciseStudioTest extends TestCase
         $this->assertFalse($v01['valid']);
         $this->assertArrayHasKey('correct', $v01['errors']);
 
+        $v01Quiz = $studio->validateStudioPayload('01', [
+            'prompt' => 'Câu hỏi?',
+            'content' => 'Nội dung câu hỏi.',
+            'options' => ['A', 'B'],
+            'correct_index' => null,
+        ], 'quiz');
+        $this->assertFalse($v01Quiz['valid']);
+        $this->assertArrayHasKey('correct', $v01Quiz['errors']);
+
         // Type 03: no blanks
-        $v03 = $studio->validateStudioPayload('03', ['prompt' => 'Không có ngoặc vuông nào']);
+        $v03 = $studio->validateStudioPayload('03', [
+            'prompt' => 'Điền từ hoặc tiểu từ vào chỗ trống.',
+            'content' => 'Không có ngoặc vuông nào',
+        ]);
         $this->assertFalse($v03['valid']);
-        $this->assertArrayHasKey('prompt', $v03['errors']);
+        $this->assertArrayHasKey('content', $v03['errors']);
 
         // Type 04: missing answer for word
         $v04 = $studio->validateStudioPayload('04', [
@@ -185,17 +217,29 @@ class AdminExerciseStudioTest extends TestCase
         $studio = new AdminExerciseStudioService($parser);
 
         $item12 = $studio->toQuestionParserPostItem('12', [
+            'prompt' => 'Đọc đoạn văn rồi trả lời câu hỏi.',
             'reading_text' => '우리 가족은 네 명이에요.',
+            'require_recording' => true,
             'max_duration_seconds' => 90,
+            'recording_points' => 2,
             'sub_questions' => [
-                ['prompt' => '가족은 몇 명이에요?', 'mode' => 'choice', 'options' => ['세 명', '네 명', '다섯 명', '두 명'], 'correct_index' => 1],
+                ['prompt' => '가족은 몇 명이에요?', 'mode' => 'choice', 'options' => ['세 명', '네 명', '다섯 명', '두 명'], 'correct_index' => 1, 'points' => 4],
+                ['prompt' => '어떻게 학교에 가요?', 'mode' => 'fill', 'reference' => '버스로 가요.', 'points' => 4],
             ],
         ]);
         $resolved12 = $parser->resolveQuestionFromPost($item12, 'post_practice');
         $dto12 = $studio->extractStudioDataFromRow($resolved12, '12');
         $this->assertSame(90, $dto12['max_duration_seconds']);
         $this->assertSame('우리 가족은 네 명이에요.', $dto12['reading_text']);
-        $this->assertCount(1, $dto12['sub_questions']);
+        $this->assertSame('Đọc đoạn văn rồi trả lời câu hỏi.', $dto12['prompt']);
+        $this->assertTrue($dto12['require_recording']);
+        $this->assertSame(2.0, $dto12['recording_points']);
+        $this->assertCount(2, $dto12['sub_questions']);
+        $this->assertSame(10.0, $parser->resolveCompositeParentPoints($resolved12, (float) $item12['points']));
+        $compositeItems12 = $parser->compositeItemsForRow($resolved12);
+        $this->assertCount(3, $compositeItems12);
+        $this->assertSame('recording', $compositeItems12[2]['answer_mode']);
+        $this->assertSame(2.0, $compositeItems12[2]['points']);
 
         $item13 = $studio->toQuestionParserPostItem('13', [
             'prompt' => 'Nghe đoạn hội thoại.',

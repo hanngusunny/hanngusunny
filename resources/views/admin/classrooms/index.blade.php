@@ -46,6 +46,7 @@
                     <button type="button" data-room-filter="live" aria-pressed="false">Đang live</button>
                     <button type="button" data-room-filter="scheduled" aria-pressed="false">Sắp diễn ra</button>
                 </div>
+                <span class="cr-sr-only" data-room-results aria-live="polite" aria-atomic="true"></span>
             </div>
             <div class="cr-card-grid" data-room-grid>
                 @foreach ($openRooms as $room)
@@ -115,7 +116,7 @@
     @endif
 </div>
 
-<div class="cr-dialog-backdrop" data-delete-dialog hidden>
+<div class="cr-dialog-backdrop" data-delete-dialog hidden aria-hidden="true">
     <section class="cr-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="cr-delete-title" aria-describedby="cr-delete-description">
         <h2 id="cr-delete-title">Xóa phòng học?</h2>
         <p id="cr-delete-description">Phòng <strong data-delete-room-name></strong> (<span data-delete-room-code></span>) sẽ bị xóa. Giáo viên và học viên không thể vào phòng này nữa.</p>

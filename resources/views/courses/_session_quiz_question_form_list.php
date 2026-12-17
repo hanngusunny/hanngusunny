@@ -14,6 +14,7 @@
                   $questionType = (string) ($question['question_type'] ?? 'choice');
                   $questionType = $questionType === 'text' ? 'fill' : $questionType;
                   $questionType = $questionType === 'essay' ? 'fill' : $questionType;
+                  $figmaQuestionFields = $questionPairModel->decodeFigmaQuestionFields($question);
                   $options = [];
                   $memoryPairs = $questionType === 'word_link'
                       ? $questionPairModel->decodePlayableWordLinkPairs($question)
@@ -60,6 +61,7 @@
                   $phatAmPrompt = trim((string) ($phatAmBundle['prompt'] ?? ''));
                   $phatAmQuestions = $phatAmBundle['questions'] ?? [];
                   $phatAmRequireRecording = $questionPairModel->normalizePhatAmRequireRecording($phatAmBundle['require_recording'] ?? true);
+                  $phatAmMaxDurationSeconds = $questionPairModel->normalizePhatAmMaxDuration($phatAmBundle['max_duration_seconds'] ?? 60);
                   $phatAmAnswerMode = (string) (($phatAmQuestions[0] ?? [])['answer_mode'] ?? 'choice');
                   $savedRaw = trim((string) ($savedAnswers[$questionId] ?? ''));
                   $hasSavedDraft = $savedRaw !== '';
@@ -68,6 +70,7 @@
                   <?= view('courses/_session_quiz_legend', [
                       'qIndex'        => $qIndex,
                       'question'        => $question,
+                      'figmaQuestionFields' => $figmaQuestionFields,
                       'questionType'    => $questionType,
                       'richTextModel'   => $richTextModel,
                       'showPoints'      => $showPoints,
@@ -170,6 +173,8 @@
                       data-listening-text="<?= esc($listeningLegacyText, 'attr') ?>"
                       data-listening-lang="<?= esc((string) ($listeningConfig['lang'] ?? 'ko-KR'), 'attr') ?>"
                       data-listening-audio-url="<?= esc($listeningAudioUrl, 'attr') ?>"
+                      data-listening-max-plays="<?= esc((string) ($listeningConfig['max_plays'] ?? 0), 'attr') ?>"
+                      data-listening-question-id="<?= esc((string) $questionId, 'attr') ?>"
                     >
                       <div class="session-listening-player">
                         <div class="session-listening-audio-bar" data-listening-audio-bar>
@@ -355,6 +360,7 @@
                         'phatAmPrompt'           => $phatAmPrompt,
                         'phatAmQuestions'        => $phatAmQuestions,
                         'phatAmRequireRecording' => $phatAmRequireRecording,
+                        'phatAmMaxDurationSeconds' => $phatAmMaxDurationSeconds,
                         'answerLabels'           => $answerLabels,
                         'savedRaw'               => $savedRaw,
                     ]) ?>

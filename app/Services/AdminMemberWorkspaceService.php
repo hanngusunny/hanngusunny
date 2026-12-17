@@ -30,7 +30,7 @@ class AdminMemberWorkspaceService
         'fill' => 'Tự luận',
         'fill_blanks' => 'Điền chỗ trống',
         'listening' => 'Nghe và trả lời',
-        'phat_am' => 'Đọc và ghi âm',
+        'phat_am' => 'Đọc hiểu',
         'word_link' => 'Nối từ / Nối ảnh – từ',
         'word_order' => 'Sắp xếp câu',
         'word_translate' => 'Dịch từ',

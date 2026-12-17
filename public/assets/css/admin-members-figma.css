@@ -43,6 +43,12 @@
     font-family: var(--mb-font);
 }
 
+.mb-page :focus-visible,
+.mb-overlay :focus-visible {
+    outline: 3px solid rgba(13, 153, 255, 0.72);
+    outline-offset: 3px;
+}
+
 /* Override legacy layouts/app.blade.php typography inflation inside .mb-page */
 .os-main .mb-page table,
 .os-main .mb-page table td,

@@ -16,7 +16,7 @@
         </div>
 
         @if ($errors->any())
-            <div class="cr-errors" role="alert">Có {{ $errors->count() }} trường bắt buộc chưa điền hoặc chưa hợp lệ. Kiểm tra các ô được đánh dấu đỏ.</div>
+            <div class="cr-errors" role="alert" tabindex="-1">Có {{ $errors->count() }} trường bắt buộc chưa điền hoặc chưa hợp lệ. Kiểm tra các ô được đánh dấu đỏ.</div>
         @endif
 
         <div class="cr-quick-layout">
@@ -25,14 +25,14 @@
                     <h2><span><i class="fa-regular fa-circle-exclamation"></i></span>Thông tin buổi họp</h2>
                     <label class="cr-quick-field" for="quick-course">
                         <span>Lớp học <em>*</em></span>
-                        <select id="quick-course" name="course_id" required class="{{ $errors->has('course_id') ? 'is-invalid' : '' }}" data-course-select>
+                        <select id="quick-course" name="course_id" required class="{{ $errors->has('course_id') ? 'is-invalid' : '' }}" @if($errors->has('course_id')) aria-invalid="true" aria-describedby="quick-course-error" @endif data-course-select>
                             <option value="">Chọn lớp</option>
                             @foreach ($courses as $course)
                                 <option value="{{ $course->id }}" data-teacher="{{ $course->teacher?->name ?: $course->teacher?->full_name ?: '—' }}" data-members="{{ (int) $course->active_members_count }}" @selected((string) old('course_id') === (string) $course->id)>{{ $course->title }}</option>
                             @endforeach
                         </select>
-                        @error('course_id')<small class="is-error">{{ $message }}</small>@enderror
-                        <small data-course-summary hidden></small>
+                        @error('course_id')<small class="is-error" id="quick-course-error">{{ $message }}</small>@enderror
+                        <small data-course-summary role="status" aria-live="polite" hidden></small>
                     </label>
                     <label class="cr-quick-field" for="quick-description"><span>Mô tả</span>
                         <textarea id="quick-description" name="description" rows="3" placeholder="Nội dung buổi họp (không bắt buộc)">{{ old('description') }}</textarea>
@@ -45,8 +45,8 @@
                 <section class="cr-quick-section">
                     <h2><span><i class="fa-regular fa-calendar-days"></i></span>Thời gian</h2>
                     <div class="cr-time-grid">
-                        <label class="cr-quick-field" for="quick-start"><span>Thời gian bắt đầu <em>*</em></span><input id="quick-start" type="datetime-local" name="scheduled_start" value="{{ old('scheduled_start') }}" required class="{{ $errors->has('scheduled_start') ? 'is-invalid' : '' }}">@error('scheduled_start')<small class="is-error">{{ $message }}</small>@enderror</label>
-                        <label class="cr-quick-field" for="quick-end"><span>Thời gian kết thúc <em>*</em></span><input id="quick-end" type="datetime-local" name="scheduled_end" value="{{ old('scheduled_end') }}" required class="{{ $errors->has('scheduled_end') ? 'is-invalid' : '' }}">@error('scheduled_end')<small class="is-error">{{ $message }}</small>@enderror</label>
+                        <label class="cr-quick-field" for="quick-start"><span>Thời gian bắt đầu <em>*</em></span><input id="quick-start" type="datetime-local" name="scheduled_start" value="{{ old('scheduled_start') }}" required class="{{ $errors->has('scheduled_start') ? 'is-invalid' : '' }}" @if($errors->has('scheduled_start')) aria-invalid="true" aria-describedby="quick-start-error" @endif>@error('scheduled_start')<small class="is-error" id="quick-start-error">{{ $message }}</small>@enderror</label>
+                        <label class="cr-quick-field" for="quick-end"><span>Thời gian kết thúc <em>*</em></span><input id="quick-end" type="datetime-local" name="scheduled_end" value="{{ old('scheduled_end') }}" required class="{{ $errors->has('scheduled_end') ? 'is-invalid' : '' }}" @if($errors->has('scheduled_end')) aria-invalid="true" aria-describedby="quick-end-error" @endif>@error('scheduled_end')<small class="is-error" id="quick-end-error">{{ $message }}</small>@enderror</label>
                     </div>
                     <p class="cr-date-hint">Thời gian hiển thị theo múi giờ địa phương. Phòng sẽ tự đóng khi hết giờ đã đặt.</p>
                 </section>

@@ -330,6 +330,7 @@ class AdminExerciseStudioService
         $letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
         if ($figmaCode === '01') {
+            $figmaFields = $this->parser->decodeFigmaQuestionFields($row);
             $options = $this->parser->decodeChoiceOptions($row);
             while (count($options) < 4) {
                 $options[] = '';
@@ -338,7 +339,8 @@ class AdminExerciseStudioService
             $correctIdx = array_search($correctLetter, $letters, true);
 
             return [
-                'prompt' => $promptPlain,
+                'prompt' => $figmaFields['prompt'] !== '' ? $figmaFields['prompt'] : 'Chọn một đáp án đúng.',
+                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : $promptPlain,
                 'options' => array_values($options),
                 'correct_index' => $correctIdx === false ? null : (int) $correctIdx,
                 'explanation' => $explanation,
@@ -346,6 +348,7 @@ class AdminExerciseStudioService
         }
 
         if ($figmaCode === '02') {
+            $figmaFields = $this->parser->decodeFigmaQuestionFields($row);
             $options = $this->parser->decodeChoiceOptions($row);
             while (count($options) < 4) {
                 $options[] = '';
@@ -360,7 +363,8 @@ class AdminExerciseStudioService
             }
 
             return [
-                'prompt' => $promptPlain,
+                'prompt' => $figmaFields['prompt'] !== '' ? $figmaFields['prompt'] : 'Chọn tất cả đáp án đúng.',
+                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : $promptPlain,
                 'options' => array_values($options),
                 'correct_indices' => $indices,
                 'explanation' => $explanation,
@@ -368,6 +372,7 @@ class AdminExerciseStudioService
         }
 
         if ($figmaCode === '03') {
+            $figmaFields = $this->parser->decodeFigmaQuestionFields($row);
             $fb = $this->parser->decodeFillBlanksData($row);
             $template = (string) ($fb['template'] ?? '');
             $answers = $fb['answers'] ?? [];
@@ -385,7 +390,8 @@ class AdminExerciseStudioService
             }
 
             return [
-                'prompt' => $bracketText,
+                'prompt' => $figmaFields['prompt'] !== '' ? $figmaFields['prompt'] : 'Điền từ hoặc tiểu từ vào chỗ trống.',
+                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : $bracketText,
                 'blanks' => $blanks,
                 'explanation' => $explanation,
             ];
@@ -555,10 +561,16 @@ class AdminExerciseStudioService
         if ($figmaCode === '12') {
             $pa = $this->parser->decodePhatAmBundle($row);
             $subQuestions = $this->extractSubQuestions($pa['questions'] ?? []);
+            $storedPrompt = trim((string) ($pa['prompt'] ?? ''));
+            $questionPrompt = trim($promptPlain);
 
             return [
-                'reading_text' => trim((string) ($pa['prompt'] ?? '')),
+                // Older studio questions stored the reading passage in both fields.
+                'prompt' => $questionPrompt === $storedPrompt ? '' : $questionPrompt,
+                'reading_text' => $storedPrompt,
+                'require_recording' => (bool) ($pa['require_recording'] ?? false),
                 'max_duration_seconds' => (int) ($pa['max_duration_seconds'] ?? 60),
+                'recording_points' => $pa['recording_points'] ?? null,
                 'sub_questions' => $subQuestions,
             ];
         }
@@ -577,7 +589,7 @@ class AdminExerciseStudioService
                 'audio' => $audio,
                 'audio_url' => $audio !== '' ? $this->parser->resolveListeningAudioUrl($audio) : '',
                 'audio_name' => $audioName,
-                'max_plays' => (int) ($ls['max_plays'] ?? 2),
+                'max_plays' => $this->parser->normalizeListeningMaxPlays($ls['max_plays'] ?? 0),
                 'sub_questions' => $subQuestions,
             ];
         }
@@ -613,16 +625,17 @@ class AdminExerciseStudioService
                 if ($prompt === '') {
                     $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
+                if (trim((string) ($data['content'] ?? '')) === '') {
+                    $fail('content', 'Nhập nội dung câu hỏi trước khi lưu.', 'Chưa lưu được: thiếu nội dung câu hỏi.');
+                }
                 $options = array_map(static fn ($v) => trim((string) $v), (array) ($data['options'] ?? []));
                 $nonEmpty = array_filter($options, static fn ($v) => $v !== '');
                 if (count($nonEmpty) < 2) {
                     $fail('options', 'Nhập ít nhất 2 đáp án.', 'Chưa lưu được: cần ít nhất 2 đáp án.');
                 }
                 $correctIdx = $data['correct_index'] ?? null;
-                if ($group !== 'quiz') {
-                    if ($correctIdx === null || $correctIdx === '' || ! is_numeric($correctIdx) || ! isset($options[(int) $correctIdx]) || $options[(int) $correctIdx] === '') {
-                        $fail('correct', 'Chưa chọn đáp án đúng. Bấm nút tròn bên trái đáp án đúng.', 'Chưa lưu được: chưa chọn đáp án đúng.');
-                    }
+                if ($correctIdx === null || $correctIdx === '' || ! is_numeric($correctIdx) || ! isset($options[(int) $correctIdx]) || $options[(int) $correctIdx] === '') {
+                    $fail('correct', 'Chưa chọn đáp án đúng. Bấm nút tròn bên trái đáp án đúng.', 'Chưa lưu được: chưa chọn đáp án đúng.');
                 }
                 break;
 
@@ -630,6 +643,9 @@ class AdminExerciseStudioService
                 $prompt = trim((string) ($data['prompt'] ?? ''));
                 if ($prompt === '') {
                     $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+                }
+                if (trim((string) ($data['content'] ?? '')) === '') {
+                    $fail('content', 'Nhập nội dung câu hỏi trước khi lưu.', 'Chưa lưu được: thiếu nội dung câu hỏi.');
                 }
                 $options = array_map(static fn ($v) => trim((string) $v), (array) ($data['options'] ?? []));
                 $nonEmpty = array_filter($options, static fn ($v) => $v !== '');
@@ -648,12 +664,16 @@ class AdminExerciseStudioService
             case '03':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
                 if ($prompt === '') {
-                    $fail('prompt', 'Nhập đề bài có chứa ô trống [đáp án].', 'Chưa lưu được: thiếu đề bài.');
+                    $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+                }
+                $content = trim((string) ($data['content'] ?? ''));
+                if ($content === '') {
+                    $fail('content', 'Nhập nội dung có chứa ô trống [đáp án].', 'Chưa lưu được: thiếu nội dung câu hỏi.');
                 } else {
-                    $parsed = $this->parser->parseFillBlanksBracketTemplate($prompt);
+                    $parsed = $this->parser->parseFillBlanksBracketTemplate($content);
                     $blanksInput = is_array($data['blanks'] ?? null) ? array_values($data['blanks']) : [];
                     if (count($parsed['answers']) < 1) {
-                        $fail('prompt', 'Chưa có ô trống. Đặt đáp án trong dấu [ ] để tạo ô trống.', 'Chưa lưu được: chưa có ô trống trong đề bài.');
+                        $fail('content', 'Chưa có ô trống. Đặt đáp án trong dấu [ ] để tạo ô trống.', 'Chưa lưu được: chưa có ô trống trong nội dung.');
                     } else {
                         foreach ($parsed['answers'] as $idx => $detectedAns) {
                             $overrideAns = trim((string) ($blanksInput[$idx]['answer'] ?? ''));
@@ -882,9 +902,17 @@ class AdminExerciseStudioService
                 break;
 
             case '12':
+                $prompt = trim((string) ($data['prompt'] ?? ''));
+                if ($prompt === '') {
+                    $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+                }
                 $reading = trim((string) ($data['reading_text'] ?? ''));
+                $hasSubQuestions = count(array_filter((array) ($data['sub_questions'] ?? []), 'is_array')) > 0;
                 if ($reading === '') {
-                    $fail('reading_text', 'Nhập đoạn cần đọc trước khi lưu.', 'Chưa lưu được: thiếu đoạn cần đọc.');
+                    $fail('reading_text', 'Nhập đoạn văn trước khi lưu.', 'Chưa lưu được: '.($hasSubQuestions ? 'thiếu đoạn văn.' : 'thiếu đoạn văn và câu hỏi nhỏ.'));
+                }
+                if (! $hasSubQuestions) {
+                    $fail('sub_questions', 'Thêm ít nhất 1 câu hỏi nhỏ trước khi lưu.', 'Chưa lưu được: '.($reading !== '' ? 'thiếu câu hỏi nhỏ.' : 'thiếu đoạn văn và câu hỏi nhỏ.'));
                 }
                 $this->validateSubQuestions((array) ($data['sub_questions'] ?? []), $fail, '1');
                 break;
@@ -895,8 +923,12 @@ class AdminExerciseStudioService
                     $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $audio = trim((string) ($data['audio'] ?? ''));
+                $hasSubQuestions = count(array_filter((array) ($data['sub_questions'] ?? []), 'is_array')) > 0;
                 if ($audio === '') {
-                    $fail('audio', 'Chưa có tệp nghe. Tải tệp lên trước khi lưu.', 'Chưa lưu được: chưa có tệp nghe.');
+                    $fail('audio', 'Chưa có tệp nghe. Tải tệp lên trước khi lưu.', 'Chưa lưu được: '.($hasSubQuestions ? 'chưa có file audio.' : 'thiếu file audio và câu hỏi nhỏ.'));
+                }
+                if (! $hasSubQuestions) {
+                    $fail('sub_questions', 'Thêm ít nhất 1 câu hỏi nhỏ trước khi lưu.', 'Chưa lưu được: '.($audio !== '' ? 'thiếu câu hỏi nhỏ.' : 'thiếu file audio và câu hỏi nhỏ.'));
                 }
                 $this->validateSubQuestions((array) ($data['sub_questions'] ?? []), $fail, '');
                 break;
@@ -952,10 +984,14 @@ class AdminExerciseStudioService
                 }
                 $item += [
                     'question_type' => 'choice',
-                    'question_text' => trim((string) ($data['prompt'] ?? '')),
+                    'question_text' => trim((string) ($data['content'] ?? '')),
                     'options' => $options,
                     'correct_answer' => $correctLetter,
                     'answer_explanation' => trim((string) ($data['explanation'] ?? '')),
+                    'figma_question_json' => json_encode([
+                        'prompt' => trim((string) ($data['prompt'] ?? '')),
+                        'content' => trim((string) ($data['content'] ?? '')),
+                    ], JSON_UNESCAPED_UNICODE),
                 ];
                 break;
 
@@ -976,15 +1012,19 @@ class AdminExerciseStudioService
                 }
                 $item += [
                     'question_type' => 'multi_select',
-                    'question_text' => trim((string) ($data['prompt'] ?? '')),
+                    'question_text' => trim((string) ($data['content'] ?? '')),
                     'options' => $options,
                     'correct_answer' => implode(',', $correctLetters),
                     'answer_explanation' => trim((string) ($data['explanation'] ?? '')),
+                    'figma_question_json' => json_encode([
+                        'prompt' => trim((string) ($data['prompt'] ?? '')),
+                        'content' => trim((string) ($data['content'] ?? '')),
+                    ], JSON_UNESCAPED_UNICODE),
                 ];
                 break;
 
             case '03':
-                $prompt = trim((string) ($data['prompt'] ?? ''));
+                $prompt = trim((string) ($data['content'] ?? ''));
                 $parsed = $this->parser->parseFillBlanksBracketTemplate($prompt);
                 $blanksInput = is_array($data['blanks'] ?? null) ? array_values($data['blanks']) : [];
                 $answers = [];
@@ -1003,6 +1043,10 @@ class AdminExerciseStudioService
                         'alternatives' => $alternatives,
                     ], JSON_UNESCAPED_UNICODE),
                     'answer_explanation' => trim((string) ($data['explanation'] ?? '')),
+                    'figma_question_json' => json_encode([
+                        'prompt' => trim((string) ($data['prompt'] ?? '')),
+                        'content' => $prompt,
+                    ], JSON_UNESCAPED_UNICODE),
                 ];
                 break;
 
@@ -1160,7 +1204,8 @@ class AdminExerciseStudioService
                         continue;
                     }
                     $n = count($sentences) + 1;
-                    $sentences[] = ['prompt' => $text, 'reference' => $ref];
+                    $sentencePoints = $this->parser->normalizeOptionalItemPoints($row['points'] ?? null);
+                    $sentences[] = ['prompt' => $text, 'reference' => $ref, 'points' => $sentencePoints];
                     $questionLines[] = "({$n}) {$text}";
                     if ($ref !== '') {
                         $refLines[] = "({$n}) {$ref}";
@@ -1175,19 +1220,37 @@ class AdminExerciseStudioService
                         'sentences' => $sentences,
                     ], JSON_UNESCAPED_UNICODE),
                 ];
+                $sentencePoints = array_values(array_filter(array_map(
+                    fn ($sentence) => $this->parser->normalizeOptionalItemPoints($sentence['points'] ?? null),
+                    $sentences
+                ), static fn ($value) => $value !== null));
+                if ($sentencePoints !== [] && count($sentencePoints) === count($sentences)) {
+                    $item['points'] = array_sum($sentencePoints);
+                }
                 break;
 
             case '12':
+                $prompt = trim((string) ($data['prompt'] ?? ''));
                 $reading = trim((string) ($data['reading_text'] ?? ''));
                 $maxDuration = $this->parser->normalizePhatAmMaxDuration($data['max_duration_seconds'] ?? 60);
+                $requireRecording = $this->parser->normalizePhatAmRequireRecording($data['require_recording'] ?? false);
+                $recordingPoints = $this->parser->normalizeOptionalItemPoints($data['recording_points'] ?? null);
                 $subQuestions = $this->buildCompositeSubQuestions((array) ($data['sub_questions'] ?? []));
+                if ($requireRecording && $recordingPoints !== null) {
+                    $scoreParts = array_merge(
+                        [$recordingPoints],
+                        array_map(fn ($question) => $this->parser->normalizeOptionalItemPoints($question['points'] ?? null), $subQuestions)
+                    );
+                    $item['points'] = array_sum(array_filter($scoreParts, static fn ($value) => $value !== null));
+                }
                 $item += [
                     'question_type' => 'phat_am',
-                    'question_text' => $reading,
+                    'question_text' => $prompt,
                     'phat_am_json' => json_encode([
                         'prompt' => $reading,
-                        'require_recording' => true,
+                        'require_recording' => $requireRecording,
                         'max_duration_seconds' => $maxDuration,
+                        'recording_points' => $recordingPoints,
                         'questions' => $subQuestions,
                     ], JSON_UNESCAPED_UNICODE),
                 ];
@@ -1197,7 +1260,7 @@ class AdminExerciseStudioService
                 $prompt = trim((string) ($data['prompt'] ?? ''));
                 $audio = trim((string) ($data['audio'] ?? ''));
                 $audioName = trim((string) ($data['audio_name'] ?? ''));
-                $maxPlays = $this->parser->normalizeListeningMaxPlays($data['max_plays'] ?? 2);
+                $maxPlays = $this->parser->normalizeListeningMaxPlays($data['max_plays'] ?? 0);
                 $subQuestions = $this->buildCompositeSubQuestions((array) ($data['sub_questions'] ?? []));
                 $item += [
                     'question_type' => 'listening',
@@ -1271,8 +1334,9 @@ class AdminExerciseStudioService
                 'prompt' => $prompt,
                 'mode' => $mode,
                 'options' => $mode === 'choice' ? $options : [],
-                'correct_index' => $correctIdx === false ? 0 : (int) $correctIdx,
+                'correct_index' => $correctIdx === false ? null : (int) $correctIdx,
                 'reference' => $ref,
+                'points' => $this->parser->normalizeOptionalItemPoints($q['points'] ?? null),
             ];
         }
 
@@ -1303,7 +1367,7 @@ class AdminExerciseStudioService
 
             if ($mode === 'choice') {
                 $options = [];
-                $correctLetter = 'a';
+                $correctLetter = '';
                 $origIdx = (int) ($sq['correct_index'] ?? 0);
                 foreach ($rawOpts as $i => $optText) {
                     if ($optText === '') {
@@ -1321,6 +1385,7 @@ class AdminExerciseStudioService
                     'options' => $options,
                     'correct' => $correctLetter,
                     'correct_text' => '',
+                    'points' => $this->parser->normalizeOptionalItemPoints($sq['points'] ?? null),
                 ];
             } else {
                 $out[] = [
@@ -1329,6 +1394,7 @@ class AdminExerciseStudioService
                     'options' => [],
                     'correct' => 'a',
                     'correct_text' => $ref,
+                    'points' => $this->parser->normalizeOptionalItemPoints($sq['points'] ?? null),
                 ];
             }
         }
@@ -1350,20 +1416,26 @@ class AdminExerciseStudioService
             }
             $prompt = trim((string) ($sq['prompt'] ?? ''));
             $mode = (string) ($sq['mode'] ?? 'choice') === 'fill' ? 'fill' : 'choice';
-            $options = array_values(array_filter(
-                array_map(static fn ($v) => trim((string) $v), (array) ($sq['options'] ?? [])),
-                static fn ($v) => $v !== ''
-            ));
-            $ref = trim((string) ($sq['reference'] ?? ''));
-
-            if ($prompt === '' && $options === [] && $ref === '') {
-                continue;
-            }
-
+            $rawOptions = array_map(static fn ($v) => trim((string) $v), (array) ($sq['options'] ?? []));
+            $options = array_values(array_filter($rawOptions, static fn ($v) => $v !== ''));
             $tag = $labelPrefix.($letters[$idx] ?? (string) ($idx + 1));
 
             if ($prompt === '') {
                 $fail("sub_prompt_{$idx}", "Nhập nội dung câu hỏi {$tag}.", "Chưa lưu được: câu hỏi {$tag} chưa có nội dung.");
+                continue;
+            }
+
+            if ($mode === 'choice') {
+                if (count($options) < 2) {
+                    $fail("sub_options_{$idx}", "Nhập ít nhất 2 đáp án cho câu hỏi {$tag}.", "Chưa lưu được: câu hỏi {$tag} cần ít nhất 2 đáp án.");
+                    continue;
+                }
+
+                $correctIndex = $sq['correct_index'] ?? null;
+                if ($correctIndex === null || $correctIndex === '' || ! is_numeric($correctIndex)
+                    || ! isset($rawOptions[(int) $correctIndex]) || $rawOptions[(int) $correctIndex] === '') {
+                    $fail("sub_correct_{$idx}", "Chọn đáp án đúng cho câu hỏi {$tag}.", "Chưa lưu được: câu hỏi {$tag} chưa có đáp án đúng.");
+                }
             }
         }
     }
@@ -1374,10 +1446,10 @@ class AdminExerciseStudioService
     private function buildPreviewLine(string $figmaCode, string $promptPlain, array $data): string
     {
         $source = $promptPlain;
-        if ($figmaCode === '12' && trim((string) ($data['reading_text'] ?? '')) !== '') {
-            $source = trim((string) $data['reading_text']);
-        } elseif ($figmaCode === '03' && trim((string) ($data['prompt'] ?? '')) !== '') {
-            $source = trim((string) $data['prompt']);
+        if ($figmaCode === '12') {
+            $source = trim((string) ($data['prompt'] ?? '')) ?: trim((string) ($data['reading_text'] ?? ''));
+        } elseif (in_array($figmaCode, ['01', '02', '03'], true) && trim((string) ($data['content'] ?? '')) !== '') {
+            $source = trim((string) $data['content']);
         }
 
         $source = trim((string) (preg_replace('/\s+/u', ' ', $source) ?? $source));

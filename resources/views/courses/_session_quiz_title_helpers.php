@@ -19,7 +19,7 @@ if (! function_exists('sessionQuizPlainText')) {
             'category_sort'     => 'Phân loại từ',
             'fill_blanks'       => 'Điền chỗ trống',
             'word_translate'    => 'Dịch từ',
-            'phat_am'           => 'Đọc và ghi âm',
+            'phat_am'           => 'Đọc hiểu',
             'multi_select'      => 'Nhiều đáp án',
             default             => '',
         };

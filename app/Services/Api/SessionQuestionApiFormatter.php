@@ -18,7 +18,7 @@ class SessionQuestionApiFormatter
         'category_sort'  => 'Phân loại từ',
         'memory_match'   => 'Lật thẻ ghép từ – ảnh',
         'fill'           => 'Tự luận',
-        'phat_am'        => 'Đọc và ghi âm',
+        'phat_am'        => 'Đọc hiểu',
         'listening'      => 'Nghe và trả lời',
     ];
 
@@ -60,6 +60,7 @@ class SessionQuestionApiFormatter
 
             $rawQuestionText      = (string) ($question['question_text'] ?? '');
             $renderedQuestionHtml = $this->bankModel->renderQuestionText($rawQuestionText);
+            $figmaQuestionFields = $this->questionModel->decodeFigmaQuestionFields($question);
 
             $item = [
                 'id'                      => $questionId,
@@ -73,6 +74,10 @@ class SessionQuestionApiFormatter
                 'choice_options'          => $choiceOpts,
                 'has_answer'              => $hasAnswer,
             ];
+
+            if (trim((string) ($figmaQuestionFields['prompt'] ?? '')) !== '') {
+                $item['question_prompt'] = $this->bankModel->renderQuestionText((string) $figmaQuestionFields['prompt']);
+            }
 
             $this->appendChoiceOptionsLabeled($item, $choiceOpts, $answerLabels);
             $this->appendTypeConfig($item, $question, $questionType, $showResults);
@@ -1633,6 +1638,10 @@ class SessionQuestionApiFormatter
 
         $decoded = json_decode($raw, true);
 
-        return is_array($decoded) ? $decoded : [];
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        return is_array($decoded['options'] ?? null) ? $decoded['options'] : $decoded;
     }
 }

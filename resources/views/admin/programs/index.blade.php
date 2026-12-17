@@ -3,7 +3,7 @@
 @section('title', 'Chương trình')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=2">
 @endpush
 
 @section('content')
@@ -107,7 +107,7 @@
 </div>
 
 {{-- Drawer Thêm chương trình (560px) chuẩn Figma #901:120636 & #1026:91860 --}}
-<div id="snPgCreateOverlay" class="sn-pg-drawer-overlay" @if (! $errors->any()) hidden aria-hidden="true" @endif>
+<div id="snPgCreateOverlay" class="sn-pg-drawer-overlay" @if ($errors->any()) aria-hidden="false" @else hidden aria-hidden="true" @endif>
     <div class="sn-pg-backdrop" data-pg-close-create></div>
     <aside class="sn-pg-drawer sn-pg-drawer--560" role="dialog" aria-modal="true" aria-labelledby="snPgCreateTitle">
         <header class="sn-pg-drawer-head">
@@ -168,5 +168,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=3"></script>
 @endpush

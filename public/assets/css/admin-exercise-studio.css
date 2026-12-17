@@ -1608,7 +1608,13 @@
 .sn-ex-sent-top {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
+}
+
+.sn-ex-sent-top > [data-sent-prompt] {
+    flex: 1 1 240px;
+    min-width: 160px;
 }
 
 .sn-ex-sent-num {
@@ -1689,10 +1695,109 @@
     gap: 10px;
 }
 
+.sn-ex-recording-setting {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid #e5ebf3;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.sn-ex-switch-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    width: fit-content;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sn-ex-switch-row input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.sn-ex-switch {
+    position: relative;
+    width: 40px;
+    height: 22px;
+    border-radius: 999px;
+    background: #d7dee8;
+    transition: background-color .15s ease;
+}
+
+.sn-ex-switch::after {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .2);
+    content: "";
+    transition: transform .15s ease;
+}
+
+.sn-ex-switch-row input:checked + .sn-ex-switch {
+    background: #0d99ff;
+}
+
+.sn-ex-switch-row input:checked + .sn-ex-switch::after {
+    transform: translateX(18px);
+}
+
+.sn-ex-switch-row input:focus-visible + .sn-ex-switch {
+    outline: 3px solid rgba(13, 153, 255, .22);
+}
+
+.sn-ex-recording-duration {
+    max-width: 280px;
+}
+
+.sn-ex-recording-points {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
 .sn-ex-subq-top {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
+}
+
+.sn-ex-subq-point-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    color: #8092a8;
+    font-size: 12px;
+}
+
+.sn-ex-subq-points {
+    width: 58px;
+    height: 32px;
+    padding: 0 6px;
+    border: 1px solid #e4e8ed;
+    border-radius: 8px;
+    background: #fff;
+    color: #313b47;
+    font: inherit;
+    text-align: center;
+}
+
+.sn-ex-subq-top > [data-sub-prompt] {
+    flex: 1 1 220px;
+    min-width: 150px;
 }
 
 .sn-ex-subq-mode {
@@ -2047,6 +2152,12 @@
     font-size: 13px;
     font-weight: 700;
     color: #9a3412;
+}
+
+.sn-ex-points-bar > span {
+    color: #9a3412;
+    font-size: 13px;
+    font-weight: 700;
 }
 
 .sn-ex-points-bar input {

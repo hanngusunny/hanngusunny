@@ -34,6 +34,11 @@
         const form = document.getElementById('snPgCreateForm');
         const nameInput = document.getElementById('snPgCreateName');
         const submitBtn = document.getElementById('snPgCreateSubmit');
+        let createReturnFocus = null;
+
+        const focusableIn = (root) => Array.from(root?.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ) || []).filter((el) => !el.hidden && el.getClientRects().length > 0);
 
         const syncSubmitState = () => {
             if (!submitBtn || !nameInput) return;
@@ -42,6 +47,7 @@
 
         const openCreate = () => {
             if (!overlay) return;
+            createReturnFocus = document.activeElement;
             overlay.hidden = false;
             overlay.setAttribute('aria-hidden', 'false');
             document.body.style.overflow = 'hidden';
@@ -54,6 +60,7 @@
             overlay.hidden = true;
             overlay.setAttribute('aria-hidden', 'true');
             document.body.style.overflow = '';
+            if (createReturnFocus instanceof HTMLElement && createReturnFocus.isConnected) createReturnFocus.focus();
         };
 
         document.querySelectorAll('[data-pg-open-create]').forEach((btn) => {
@@ -100,10 +107,30 @@
         });
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && overlay && !overlay.hidden) {
+            if (!overlay || overlay.hidden) return;
+            if (e.key === 'Tab') {
+                const focusable = focusableIn(overlay);
+                if (!focusable.length) return;
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                if (e.shiftKey && (document.activeElement === first || !overlay.contains(document.activeElement))) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && (document.activeElement === last || !overlay.contains(document.activeElement))) {
+                    e.preventDefault();
+                    first.focus();
+                }
+                return;
+            }
+            if (e.key === 'Escape') {
                 closeCreate();
             }
         });
+
+        if (overlay && !overlay.hidden) {
+            document.body.style.overflow = 'hidden';
+            window.setTimeout(() => nameInput?.focus(), 60);
+        }
     }
 
     /* ========================================================================
@@ -155,6 +182,20 @@
     };
 
     const $ = (id) => document.getElementById(id);
+    const overlayFocusReturn = new WeakMap();
+
+    const focusableWithin = (root) => Array.from(root?.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])'
+    ) || []).filter((el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0);
+
+    const rememberOverlayFocus = (overlay) => {
+        if (overlay?.hidden) overlayFocusReturn.set(overlay, document.activeElement);
+    };
+
+    const restoreOverlayFocus = (overlay) => {
+        const target = overlay && overlayFocusReturn.get(overlay);
+        if (target instanceof HTMLElement && target.isConnected) target.focus();
+    };
 
     /* ------------------------------------------------------------------------
        Toast Helper
@@ -227,9 +268,11 @@
     const openDrawer = (key) => {
         const el = drawers[key];
         if (!el) return;
+        rememberOverlayFocus(el);
         el.hidden = false;
         el.setAttribute('aria-hidden', 'false');
         syncBodyScrollLock();
+        window.setTimeout(() => focusableWithin(el.querySelector('[role="dialog"]'))[0]?.focus(), 0);
     };
 
     const closeDrawer = (key) => {
@@ -238,6 +281,7 @@
         el.hidden = true;
         el.setAttribute('aria-hidden', 'true');
         syncBodyScrollLock();
+        restoreOverlayFocus(el);
     };
 
     document.querySelectorAll('[data-pg-close-drawer]').forEach((el) => {
@@ -268,6 +312,9 @@
     const renderNavList = () => {
         const navEl = $('snPgNavList');
         if (!navEl) return;
+        const scrollTop = navEl.scrollTop;
+        const collapsedLevels = new Set(Array.from(navEl.querySelectorAll('[data-pg-toggle-level][aria-expanded="false"]'))
+            .map((button) => String(button.dataset.pgToggleLevel)));
         const multiLevel = st.levels.length > 1;
         const activeId = st.detail ? Number(st.detail.id) : 0;
 
@@ -310,16 +357,17 @@
 
                 return `
                 <div class="sn-pg-level-group" data-level-group="${lv.id}">
-                    <button type="button" class="sn-pg-level-head${multiLevel ? ' is-collapsible' : ''}" data-pg-toggle-level="${lv.id}" aria-expanded="true">
+                    <button type="button" class="sn-pg-level-head${multiLevel ? ' is-collapsible' : ''}" data-pg-toggle-level="${lv.id}" aria-expanded="${collapsedLevels.has(String(lv.id)) ? 'false' : 'true'}">
                         <span class="sn-pg-level-name">${esc(lv.title)}</span>
                         <span class="sn-pg-level-count" data-level-count="${lv.id}">${(lv.sessions || []).length} buổi</span>
                     </button>
-                    <div class="sn-pg-session-list" data-level-list="${lv.id}">${itemsHtml}</div>
+                    <div class="sn-pg-session-list" data-level-list="${lv.id}"${collapsedLevels.has(String(lv.id)) ? ' hidden' : ''}>${itemsHtml}</div>
                 </div>`;
             })
             .join('');
 
         navEl.innerHTML = `${html}<div id="snPgSearchEmpty" class="sn-pg-nav-empty" hidden>Không tìm thấy buổi học phù hợp.</div>`;
+        navEl.scrollTop = scrollTop;
         bindNavDragAndDrop();
         applySessionSearchFilter();
     };
@@ -346,7 +394,12 @@
             });
             group.hidden = q !== '' && visibleInGroup === 0;
             const list = group.querySelector('.sn-pg-session-list');
-            if (q !== '' && list) list.hidden = false;
+            const toggle = group.querySelector('[data-pg-toggle-level]');
+            if (list) {
+                list.hidden = q !== '' && visibleInGroup > 0
+                    ? false
+                    : q === '' && toggle?.getAttribute('aria-expanded') === 'false';
+            }
         });
 
         if (emptyEl) emptyEl.hidden = !(q !== '' && visibleTotal === 0);
@@ -1374,11 +1427,12 @@
         renderLinkPopover();
         const ov = $('snPgLinkPopoverOverlay');
         if (ov) {
+            rememberOverlayFocus(ov);
             ov.hidden = false;
             ov.setAttribute('aria-hidden', 'false');
             positionLinkPopover(triggerEl);
             syncBodyScrollLock();
-            ov.querySelector('input[data-lnk-input]')?.focus();
+            window.setTimeout(() => focusableWithin(ov.querySelector('[role="dialog"]'))[0]?.focus(), 0);
         }
     };
 
@@ -1388,6 +1442,7 @@
             ov.hidden = true;
             ov.setAttribute('aria-hidden', 'true');
             syncBodyScrollLock();
+            restoreOverlayFocus(ov);
         }
     };
 
@@ -2263,9 +2318,11 @@
         if (btn) btn.textContent = confirmLabel || 'Xóa';
         st.pendingDeleteAction = onConfirm;
         if (modal) {
+            rememberOverlayFocus(modal);
             modal.hidden = false;
             modal.setAttribute('aria-hidden', 'false');
             syncBodyScrollLock();
+            window.setTimeout(() => modal.querySelector('[data-pg-del-cancel]')?.focus(), 0);
         }
     };
 
@@ -2276,6 +2333,7 @@
             modal.hidden = true;
             modal.setAttribute('aria-hidden', 'true');
             syncBodyScrollLock();
+            restoreOverlayFocus(modal);
         }
     };
 
@@ -2313,9 +2371,11 @@
             })
             .join('');
 
+        rememberOverlayFocus(modal);
         modal.hidden = false;
         modal.setAttribute('aria-hidden', 'false');
         syncBodyScrollLock();
+        window.setTimeout(() => modal.querySelector('.sn-pg-close-btn')?.focus(), 0);
     };
 
     const closeVideoPreview = () => {
@@ -2326,6 +2386,7 @@
             modal.hidden = true;
             modal.setAttribute('aria-hidden', 'true');
             syncBodyScrollLock();
+            restoreOverlayFocus(modal);
         }
     };
     document.querySelectorAll('[data-pg-preview-close]').forEach((el) => el.addEventListener('click', closeVideoPreview));
@@ -2767,9 +2828,31 @@
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') return;
         const exOverlay = $('snExDrawerOverlay');
         if (exOverlay && !exOverlay.hidden) return; // Let Exercise Studio handle its own Escape
+
+        const activeProgramOverlay = Array.from(document.querySelectorAll('.sn-pg-drawer-overlay, .sn-pg-modal-overlay'))
+            .filter((overlay) => !overlay.hidden)
+            .pop();
+        if (e.key === 'Tab' && activeProgramOverlay) {
+            const dialog = activeProgramOverlay.querySelector('[role="dialog"]');
+            const focusable = focusableWithin(dialog);
+            if (!focusable.length) {
+                e.preventDefault();
+                return;
+            }
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+                e.preventDefault();
+                first.focus();
+            }
+            return;
+        }
+        if (e.key !== 'Escape') return;
 
         if ($('snPgDeleteModal') && !$('snPgDeleteModal').hidden) {
             closeDeleteConfirm();

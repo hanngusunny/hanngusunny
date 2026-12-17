@@ -53,7 +53,7 @@ trait ManagesStudyPrograms
             ['slug' => 'phan-loai', 'label' => 'Phân loại từ', 'group' => 'auto', 'icon' => 'fa-table-columns', 'desc' => 'Kéo thả từ vào đúng nhóm', 'type' => 'category_sort'],
             ['slug' => 'lat-anh', 'label' => 'Lật thẻ ghép từ – ảnh', 'group' => 'auto', 'icon' => 'fa-images', 'desc' => 'Lật thẻ tìm cặp từ – ảnh', 'type' => 'memory_match'],
             ['slug' => 'tu-luan', 'label' => 'Tự luận', 'group' => 'teacher', 'icon' => 'fa-pencil', 'desc' => 'Học viên viết câu trả lời / dịch nhiều câu (GV chấm)', 'type' => 'fill'],
-            ['slug' => 'phat-am', 'label' => 'Đọc và ghi âm', 'group' => 'teacher', 'icon' => 'fa-microphone', 'desc' => 'Đọc to và ghi âm (GV chấm)', 'type' => 'phat_am'],
+            ['slug' => 'phat-am', 'label' => 'Đọc hiểu', 'group' => 'teacher', 'icon' => 'fa-microphone', 'desc' => 'Đọc đoạn văn và trả lời câu hỏi (GV chấm)', 'type' => 'phat_am'],
             ['slug' => 'nghe-dap', 'label' => 'Nghe và trả lời', 'group' => 'teacher', 'icon' => 'fa-headphones', 'desc' => 'Nghe audio và trả lời (GV chấm)', 'type' => 'listening'],
         ];
     }

@@ -14,6 +14,13 @@
     box-sizing: border-box;
 }
 
+.sn-pg-page :focus-visible,
+.sn-pg-drawer-overlay :focus-visible,
+.sn-pg-modal-overlay :focus-visible {
+    outline: 3px solid rgb(13 153 255 / 72%);
+    outline-offset: 2px;
+}
+
 .sn-pg-page {
     width: 100%;
     color: #171C22;

@@ -586,7 +586,7 @@ class TeacherGradingService
             'word_order' => 'Sắp xếp câu',
             'category_sort' => 'Phân loại từ',
             'fill' => 'Tự luận',
-            'phat_am' => 'Đọc và ghi âm',
+            'phat_am' => 'Đọc hiểu',
             'listening' => 'Nghe và trả lời',
             default => 'Câu hỏi',
         };

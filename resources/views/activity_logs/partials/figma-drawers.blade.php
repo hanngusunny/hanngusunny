@@ -16,7 +16,7 @@
             </div>
         </header>
 
-        <div class="act-drawer-body" id="act-drawer-body">
+        <div class="act-drawer-body" id="act-drawer-body" aria-live="polite" aria-busy="false">
             {{-- Rendered dynamically by admin-activity-figma.js --}}
         </div>
 

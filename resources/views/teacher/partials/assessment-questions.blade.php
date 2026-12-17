@@ -21,7 +21,7 @@
             'category_sort' => 'Phân loại từ',
             'fill_blanks' => 'Điền chỗ trống',
             'word_translate' => 'Dịch từ',
-            'phat_am' => 'Đọc và ghi âm',
+            'phat_am' => 'Đọc hiểu',
             'multi_select' => 'Nhiều đáp án',
             default => '',
         };
@@ -476,7 +476,19 @@
             @endif
             @if ($phatAmRequireRecording || $recordingUrl !== '')
                 <div class="session-phat-am-result-block session-phat-am-result-block--shared">
-                    <span class="session-phat-am-result-label"><i class="fa-solid fa-microphone"></i> Bản ghi học viên</span>
+                    <div class="session-phat-am-student-item-head">
+                        <span class="session-phat-am-result-label"><i class="fa-solid fa-microphone"></i> Bản ghi học viên</span>
+                        @if ($phatAmRequireRecording && ($phatAmBundle['recording_points'] ?? null) !== null)
+                            @include('teacher.partials.assessment-composite-points', [
+                                'itemIndex' => count($phatAmQuestions),
+                                'itemMax' => (float) ($compositeState['weights'][count($phatAmQuestions)] ?? $phatAmBundle['recording_points']),
+                                'itemEarned' => (float) ($compositeState['earned'][count($phatAmQuestions)] ?? 0),
+                                'showCompositeItemGrade' => $useCompositeGrade,
+                                'showItemMaxPoints' => true,
+                                'compositeFormId' => $useCompositeGrade ? $compositeFormId : '',
+                            ])
+                        @endif
+                    </div>
                     @if ($recordingUrl !== '')
                         @include('teacher.partials.phat-am-player', ['audioUrl' => $recordingUrl])
                     @else

@@ -8,6 +8,7 @@
 /** @var string $statusIdle */
 /** @var string $existingAudioUrl */
 /** @var string $boardClass */
+/** @var int $maxSeconds */
 
 $uploadUrl       = trim((string) ($uploadUrl ?? ''));
 $inputName       = trim((string) ($inputName ?? ''));
@@ -19,6 +20,7 @@ $statusIdleTitle = trim((string) ($statusIdleTitle ?? 'Sẵn sàng ghi âm'));
 $statusIdleHint  = trim((string) ($statusIdleHint ?? $statusIdle ?? 'Bấm Ghi âm rồi đọc theo câu mẫu phía trên.'));
 $existingAudioUrl = trim((string) ($existingAudioUrl ?? ''));
 $boardClass      = trim((string) ($boardClass ?? ''));
+$maxSeconds      = max(0, (int) ($maxSeconds ?? 0));
 
 if ($uploadUrl === '') {
     return;
@@ -34,6 +36,7 @@ if ($uploadUrl === '') {
   data-csrf-hash="<?= esc(csrf_token(), 'attr') ?>"
   data-phat-am-idle-title="<?= esc($statusIdleTitle, 'attr') ?>"
   data-phat-am-idle-hint="<?= esc($statusIdleHint, 'attr') ?>"
+  data-phat-am-max-seconds="<?= esc((string) $maxSeconds, 'attr') ?>"
   <?= $existingAudioUrl !== '' ? 'data-phat-am-existing-url="' . esc($existingAudioUrl, 'attr') . '"' : '' ?>
 >
   <div class="session-phat-am-recorder">

@@ -4,6 +4,7 @@
         const search = hub.querySelector('[data-room-search]');
         const cards = [...hub.querySelectorAll('[data-room-card]')];
         const empty = hub.querySelector('[data-room-empty]');
+        const resultStatus = hub.querySelector('[data-room-results]');
         let status = 'all';
 
         const updateCards = () => {
@@ -17,6 +18,7 @@
                 if (show) visible += 1;
             });
             if (empty) empty.hidden = visible > 0;
+            if (resultStatus) resultStatus.textContent = `${visible} phòng học phù hợp`;
         };
 
         search?.addEventListener('input', updateCards);
@@ -31,6 +33,7 @@
                 updateCards();
             });
         });
+        updateCards();
     }
 
     document.querySelectorAll('[data-copy-room]').forEach((button) => {
@@ -39,12 +42,6 @@
             if (!value) return;
             try {
                 await navigator.clipboard.writeText(value);
-                button.setAttribute('aria-label', 'Đã sao chép liên kết phòng');
-                button.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i>';
-                window.setTimeout(() => {
-                    button.setAttribute('aria-label', 'Sao chép liên kết phòng');
-                    button.innerHTML = '<i class="fa-regular fa-copy" aria-hidden="true"></i>';
-                }, 1600);
             } catch (_) {
                 const input = document.createElement('textarea');
                 input.value = value;
@@ -52,9 +49,17 @@
                 input.style.opacity = '0';
                 document.body.append(input);
                 input.select();
-                document.execCommand('copy');
+                const copied = document.execCommand('copy');
                 input.remove();
+                if (!copied) return;
             }
+
+            button.setAttribute('aria-label', 'Đã sao chép liên kết phòng');
+            button.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i>';
+            window.setTimeout(() => {
+                button.setAttribute('aria-label', 'Sao chép liên kết phòng');
+                button.innerHTML = '<i class="fa-regular fa-copy" aria-hidden="true"></i>';
+            }, 1600);
         });
     });
 
@@ -62,14 +67,21 @@
     if (dialog) {
         let activeForm = null;
         let previousFocus = null;
+        let previousOverflow = '';
         const name = dialog.querySelector('[data-delete-room-name]');
         const code = dialog.querySelector('[data-delete-room-code]');
         const cancel = dialog.querySelector('[data-delete-cancel]');
         const confirm = dialog.querySelector('[data-delete-confirm]');
         const close = () => {
             dialog.hidden = true;
+            dialog.setAttribute('aria-hidden', 'true');
+            document.body.style.overflow = previousOverflow;
+            if (confirm) {
+                confirm.disabled = false;
+                confirm.textContent = 'Xóa phòng';
+            }
             activeForm = null;
-            previousFocus?.focus();
+            if (previousFocus?.isConnected) previousFocus.focus();
         };
 
         document.querySelectorAll('[data-delete-room]').forEach((button) => {
@@ -78,18 +90,47 @@
                 previousFocus = button;
                 if (name) name.textContent = `“${button.dataset.deleteTitle || ''}”`;
                 if (code) code.textContent = `ID ${button.dataset.deleteRoom} · ${button.dataset.deleteCode || ''}`;
+                previousOverflow = document.body.style.overflow;
+                document.body.style.overflow = 'hidden';
                 dialog.hidden = false;
+                dialog.setAttribute('aria-hidden', 'false');
                 cancel?.focus();
             });
         });
 
         cancel?.addEventListener('click', close);
-        confirm?.addEventListener('click', () => activeForm?.requestSubmit());
+        confirm?.addEventListener('click', () => {
+            if (!activeForm || confirm.disabled) return;
+            confirm.disabled = true;
+            confirm.textContent = 'Đang xóa…';
+            activeForm.requestSubmit();
+        });
         dialog.addEventListener('click', (event) => {
             if (event.target === dialog) close();
         });
         document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && !dialog.hidden) close();
+            if (dialog.hidden) return;
+            if (event.key === 'Escape') {
+                close();
+                return;
+            }
+            if (event.key !== 'Tab') return;
+            const focusable = Array.from(dialog.querySelectorAll('button:not([disabled]), a[href], input:not([disabled])'))
+                .filter((element) => element.getClientRects().length > 0);
+            if (!focusable.length) {
+                event.preventDefault();
+                dialog.querySelector('[role="dialog"]')?.focus();
+                return;
+            }
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+                event.preventDefault();
+                first.focus();
+            }
         });
     }
 
@@ -108,4 +149,7 @@
     };
     courseSelect?.addEventListener('change', updateCourseSummary);
     updateCourseSummary();
+
+    const quickForm = document.querySelector('[data-quick-room-form]');
+    quickForm?.querySelector('.cr-errors')?.focus();
 })();

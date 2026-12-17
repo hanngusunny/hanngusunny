@@ -109,14 +109,27 @@
     const drawerBody = document.getElementById('act-drawer-body');
     const drawerNote = document.getElementById('act-drawer-note');
     const drawerLegacyLink = document.getElementById('act-drawer-legacy-link');
+    const drawerFocusReturn = new WeakMap();
+    let activeDetailRequest = null;
+    let detailRequestId = 0;
 
-    function openDrawer(initialTitle) {
+    function drawerFocusableElements() {
+        if (!drawerOverlay) return [];
+        return Array.from(drawerOverlay.querySelectorAll(
+            'a[href]:not([hidden]), button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"]):not([hidden])'
+        )).filter((element) => element.getClientRects().length > 0);
+    }
+
+    function openDrawer(initialTitle, returnTarget = document.activeElement) {
         if (!drawerOverlay) return;
+        if (activeDetailRequest) activeDetailRequest.abort();
+        drawerFocusReturn.set(drawerOverlay, returnTarget);
         if (drawerTitle && initialTitle) drawerTitle.textContent = initialTitle;
         if (drawerLegacyLink) drawerLegacyLink.hidden = true;
         if (drawerBody) {
+            drawerBody.setAttribute('aria-busy', 'true');
             drawerBody.innerHTML = `
-                <div class="act-loading">
+                <div class="act-loading" role="status" aria-label="Đang tải chi tiết">
                     <div class="act-skeleton"></div>
                     <div class="act-skeleton"></div>
                 </div>
@@ -125,13 +138,21 @@
         drawerOverlay.hidden = false;
         drawerOverlay.setAttribute('aria-hidden', 'false');
         document.body.style.overflow = 'hidden';
+        drawerOverlay.querySelector('.act-close-btn')?.focus();
     }
 
     function closeDrawer() {
         if (!drawerOverlay) return;
+        detailRequestId++;
+        if (activeDetailRequest) {
+            activeDetailRequest.abort();
+            activeDetailRequest = null;
+        }
         drawerOverlay.hidden = true;
         drawerOverlay.setAttribute('aria-hidden', 'true');
         document.body.style.overflow = '';
+        const returnTarget = drawerFocusReturn.get(drawerOverlay);
+        if (returnTarget instanceof HTMLElement && returnTarget.isConnected) returnTarget.focus();
     }
 
     function renderInfoCard(infoRows) {
@@ -293,25 +314,35 @@
         drawerBody.innerHTML = renderInfoCard(data.info) + secondCardHtml;
     }
 
-    async function fetchDetail(url, fallbackTitle) {
-        openDrawer(fallbackTitle);
+    async function fetchDetail(url, fallbackTitle, returnTarget) {
+        openDrawer(fallbackTitle, returnTarget);
+        const requestId = ++detailRequestId;
+        const controller = new AbortController();
+        activeDetailRequest = controller;
         try {
             const resp = await fetch(url, {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                signal: controller.signal,
             });
             const data = await resp.json();
             if (!resp.ok || !data.ok) {
                 throw new Error(data.message || 'Không tải được dữ liệu chi tiết.');
             }
+            if (requestId !== detailRequestId || drawerOverlay?.hidden) return;
             renderDrawerPayload(data);
+            if (drawerBody) drawerBody.setAttribute('aria-busy', 'false');
         } catch (err) {
+            if (err.name === 'AbortError' || requestId !== detailRequestId || drawerOverlay?.hidden) return;
             if (drawerBody) {
+                drawerBody.setAttribute('aria-busy', 'false');
                 drawerBody.innerHTML = `
                     <section class="act-detail-card">
-                        <p class="act-sub-item-desc">${esc(err.message || 'Đã xảy ra lỗi khi tải dữ liệu.')}</p>
+                        <p class="act-sub-item-desc" role="alert">${esc(err.message || 'Đã xảy ra lỗi khi tải dữ liệu.')}</p>
                     </section>
                 `;
             }
+        } finally {
+            if (requestId === detailRequestId) activeDetailRequest = null;
         }
     }
 
@@ -321,7 +352,7 @@
             e.stopPropagation();
             const id = el.getAttribute('data-act-open-access');
             if (id) {
-                fetchDetail(`${config.routes.accessDetailBase}/${encodeURIComponent(id)}/chi-tiet`, 'Chi tiết truy cập');
+                fetchDetail(`${config.routes.accessDetailBase}/${encodeURIComponent(id)}/chi-tiet`, 'Chi tiết truy cập', el);
             }
         });
     });
@@ -334,7 +365,8 @@
             if (id) {
                 fetchDetail(
                     `${config.routes.commentDetail}?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`,
-                    'Chi tiết nhận xét'
+                    'Chi tiết nhận xét',
+                    el
                 );
             }
         });
@@ -345,7 +377,7 @@
             e.stopPropagation();
             const id = el.getAttribute('data-act-open-feedback');
             if (id) {
-                fetchDetail(`${config.routes.feedbackDetailBase}/${encodeURIComponent(id)}/chi-tiet`, 'Chi tiết phản hồi');
+                fetchDetail(`${config.routes.feedbackDetailBase}/${encodeURIComponent(id)}/chi-tiet`, 'Chi tiết phản hồi', el);
             }
         });
     });
@@ -355,7 +387,7 @@
             e.stopPropagation();
             const id = el.getAttribute('data-act-open-attendance');
             if (id) {
-                fetchDetail(`${config.routes.attendanceDetailBase}/${encodeURIComponent(id)}/chi-tiet`, 'Chi tiết điểm danh');
+                fetchDetail(`${config.routes.attendanceDetailBase}/${encodeURIComponent(id)}/chi-tiet`, 'Chi tiết điểm danh', el);
             }
         });
     });
@@ -365,10 +397,41 @@
     });
 
     document.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.act-clickable-row[tabindex="0"]')) {
+            e.preventDefault();
+            e.target.click();
+            return;
+        }
+
+        if (e.key === 'Tab' && drawerOverlay && !drawerOverlay.hidden) {
+            const focusable = drawerFocusableElements();
+            if (focusable.length === 0) {
+                e.preventDefault();
+                drawerOverlay.querySelector('[role="dialog"]')?.focus();
+                return;
+            }
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey && (document.activeElement === first || !drawerOverlay.contains(document.activeElement))) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && (document.activeElement === last || !drawerOverlay.contains(document.activeElement))) {
+                e.preventDefault();
+                first.focus();
+            }
+            return;
+        }
+
         if (e.key === 'Escape') {
             closeAllDropdowns(null);
             if (drawerOverlay && !drawerOverlay.hidden) {
                 closeDrawer();
+            } else {
+                const openMenu = document.querySelector('[data-act-dropdown-menu]:not([hidden])');
+                if (openMenu) {
+                    const wrap = openMenu.closest('[data-act-dropdown]');
+                    wrap?.querySelector('[data-act-dropdown-trigger]')?.focus();
+                }
             }
         }
     });

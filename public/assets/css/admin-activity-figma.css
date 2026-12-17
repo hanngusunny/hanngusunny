@@ -38,6 +38,16 @@
     font-family: var(--act-font);
 }
 
+.act-page :focus-visible,
+.act-overlay :focus-visible {
+    outline: 3px solid rgba(13, 153, 255, 0.72);
+    outline-offset: 2px;
+}
+
+.act-clickable-row:focus-visible {
+    outline-offset: -3px;
+}
+
 .os-main .act-page table,
 .os-main .act-page table td,
 .os-main .act-page table th,

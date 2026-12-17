@@ -94,6 +94,8 @@
     const lang = board.dataset.listeningLang || "ko-KR";
     const voiceUri = (board.dataset.listeningVoice || "").trim();
     const audioUrl = (board.dataset.listeningAudioUrl || "").trim();
+    const maxPlaysValue = Number.parseInt(board.dataset.listeningMaxPlays || "0", 10);
+    const maxPlays = Number.isFinite(maxPlaysValue) && maxPlaysValue > 0 ? maxPlaysValue : 0;
     const playBtn = board.querySelector("[data-listening-play]");
     const replayBtn = board.querySelector("[data-listening-replay]");
     const status = board.querySelector("[data-listening-status]");
@@ -123,6 +125,36 @@
     let ttsStartedAt = 0;
     let ttsTimer = null;
     let ttsEstimatedDuration = 0;
+    const playCountKey = `sunny-listening-plays:${board.dataset.listeningQuestionId || audioUrl || text}`;
+    let playsUsed = 0;
+    try {
+      const savedPlays = Number.parseInt(window.sessionStorage.getItem(playCountKey) || "0", 10);
+      playsUsed = Number.isFinite(savedPlays) && savedPlays > 0 ? savedPlays : 0;
+    } catch {
+      playsUsed = 0;
+    }
+    const savePlaysUsed = () => {
+      try {
+        if (playsUsed > 0) window.sessionStorage.setItem(playCountKey, String(playsUsed));
+        else window.sessionStorage.removeItem(playCountKey);
+      } catch {
+        // Storage may be disabled; the in-memory limit still applies until navigation.
+      }
+    };
+
+    const playLimitReached = () => maxPlays > 0 && playsUsed >= maxPlays;
+    const updatePlayControls = () => {
+      const canStartAgain = !playLimitReached();
+      if (playBtn) playBtn.disabled = !canStartAgain && playbackState === "idle";
+      if (replayBtn) replayBtn.disabled = !canStartAgain;
+    };
+    const releaseFailedPlay = () => {
+      if (maxPlays > 0 && playsUsed > 0) {
+        playsUsed -= 1;
+        savePlaysUsed();
+      }
+      updatePlayControls();
+    };
 
     const estimateTtsDuration = (value) => Math.max(4, value.length * 0.07);
 
@@ -177,7 +209,7 @@
 
       if (!playBtn) return;
 
-      playBtn.disabled = false;
+      playBtn.disabled = playLimitReached() && state === "idle";
       playBtn.innerHTML =
         state === "playing"
           ? '<i class="bi bi-pause-fill" aria-hidden="true"></i>'
@@ -192,7 +224,13 @@
         updateProgressUi(audioEl.duration, audioEl.duration);
       }
       setPlaybackState("idle");
-      if (status) status.textContent = "Bạn có thể nghe lại trước khi nộp bài.";
+      if (status) {
+        status.textContent = playLimitReached()
+          ? `Đã dùng hết ${maxPlays} lượt nghe.`
+          : maxPlays > 0
+            ? `Bạn có thể nghe lại trước khi nộp bài. Còn ${maxPlays - playsUsed} lượt.`
+            : "Bạn có thể nghe lại trước khi nộp bài.";
+      }
     };
 
     const startTts = () => {
@@ -215,12 +253,24 @@
       setPlaybackState("playing");
       if (status) status.textContent = "Đang phát file MP3 — hãy lắng nghe kỹ.";
       audioEl.play().catch(() => {
+        releaseFailedPlay();
         setPlaybackState("idle");
         if (status) status.textContent = "Không phát được file âm thanh.";
       });
     };
 
     const startFromBeginning = () => {
+      if (playLimitReached()) {
+        if (status) status.textContent = `Đã dùng hết ${maxPlays} lượt nghe.`;
+        updatePlayControls();
+        return;
+      }
+
+      if (maxPlays > 0) {
+        playsUsed += 1;
+        savePlaysUsed();
+      }
+      updatePlayControls();
       stopTts();
       clearTtsTimer();
       ttsElapsed = 0;
@@ -320,6 +370,7 @@
     replayBtn?.addEventListener("click", startFromBeginning);
 
     if (seekInput) seekInput.disabled = useTts;
+    updatePlayControls();
     resetProgressUi();
   });
 })();

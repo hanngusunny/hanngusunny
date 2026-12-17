@@ -23,6 +23,7 @@
                 $questionType = (string) ($question['question_type'] ?? 'choice');
                 $questionType = $questionType === 'text' ? 'fill' : $questionType;
                 $questionType = $questionType === 'essay' ? 'fill' : $questionType;
+                $figmaQuestionFields = $questionPairModel->decodeFigmaQuestionFields($question);
                 $answerRow  = $quizAnswerMap[$questionId] ?? [];
                 $isCorrect  = ! empty($answerRow['is_correct']);
                 $selected   = (string) ($answerRow['selected_answer'] ?? '');
@@ -63,6 +64,7 @@
                 $phatAmPrompt = trim((string) ($phatAmBundle['prompt'] ?? ''));
                 $phatAmQuestions = $phatAmBundle['questions'] ?? [];
                 $phatAmRequireRecording = $questionPairModel->normalizePhatAmRequireRecording($phatAmBundle['require_recording'] ?? true);
+                $phatAmRecordingPoints = $questionPairModel->normalizeOptionalItemPoints($phatAmBundle['recording_points'] ?? null);
                 $phatAmAnswerMode = (string) (($phatAmQuestions[0] ?? [])['answer_mode'] ?? 'choice');
                 $phatAmSubmittedAnswers = $questionType === 'phat_am'
                     ? $questionPairModel->decodePhatAmStudentAnswersPayload($selected)
@@ -194,6 +196,7 @@
                 <?= view('courses/_session_quiz_result_head', [
                     'qIndex'        => $qIndex,
                     'question'        => $question,
+                    'figmaQuestionFields' => $figmaQuestionFields,
                     'questionType'    => $questionType,
                     'richTextModel'   => $richTextModel,
                     'resultPill'      => $resultPill,
@@ -638,7 +641,7 @@
                         && $useAssessmentGradeForm
                         && $assessmentGradeUrl !== ''
                         && $answerRow !== []
-                        && count($phatAmQuestions) > 1;
+                        && count($questionPairModel->compositeItemsForRow($question)) > 1;
                     $compositeState = ['weights' => [], 'earned' => [], 'has_saved' => false];
                     if ($useCompositeGrade || ($showPoints && $phatAmQuestions !== [])) {
                         $parentPoints = $answerModel !== null
@@ -678,6 +681,7 @@
                         'phatAmPrompt'                 => $phatAmPrompt,
                         'phatAmQuestions'              => $phatAmQuestions,
                         'phatAmRequireRecording'       => $phatAmRequireRecording,
+                        'phatAmRecordingPoints'        => $phatAmRecordingPoints,
                         'phatAmSubmittedAnswers'       => $phatAmSubmittedAnswers,
                         'phatAmRecordingPath'          => $phatAmRecordingPath,
                         'teacherReviewMode'            => $teacherReviewMode,

@@ -21,6 +21,7 @@
         editingUserId: null,
         deletingUserId: null,
     };
+    const overlayFocusReturn = new WeakMap();
 
     /* ----------------------------------------------------------------------
      * Helpers
@@ -61,9 +62,16 @@
 
     function openOverlay(el) {
         if (!el) return;
+        if (el.hidden) {
+            overlayFocusReturn.set(el, document.activeElement);
+        }
         el.hidden = false;
         el.setAttribute('aria-hidden', 'false');
         document.body.style.overflow = 'hidden';
+
+        const dialog = el.querySelector('[role="dialog"]');
+        const firstFocusable = getFocusableElements(dialog)[0];
+        if (firstFocusable) firstFocusable.focus();
     }
 
     function closeOverlay(el) {
@@ -74,6 +82,18 @@
         if (!anyOpen) {
             document.body.style.overflow = '';
         }
+
+        const returnTarget = overlayFocusReturn.get(el);
+        if (returnTarget instanceof HTMLElement && returnTarget.isConnected && !anyOpen) {
+            returnTarget.focus();
+        }
+    }
+
+    function getFocusableElements(container) {
+        if (!container) return [];
+        return Array.from(container.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )).filter((element) => !element.hidden && element.getAttribute('aria-hidden') !== 'true' && element.getClientRects().length > 0);
     }
 
     function closeAllDropdowns(exceptWrap) {
@@ -442,7 +462,13 @@
 
     function clearFormErrors() {
         if (!memberForm) return;
-        memberForm.querySelectorAll('.mb-field.is-invalid').forEach((f) => f.classList.remove('is-invalid'));
+        memberForm.querySelectorAll('.mb-field.is-invalid').forEach((f) => {
+            f.classList.remove('is-invalid');
+            f.querySelectorAll('[aria-invalid="true"]').forEach((control) => {
+                control.removeAttribute('aria-invalid');
+                control.removeAttribute('aria-describedby');
+            });
+        });
         memberForm.querySelectorAll('[data-error-for]').forEach((p) => {
             p.textContent = '';
             p.hidden = true;
@@ -462,13 +488,20 @@
 
             if (fieldWrap) {
                 fieldWrap.classList.add('is-invalid');
-                if (!firstBadInput) {
-                    firstBadInput = fieldWrap.querySelector('input, select, button');
+                const control = fieldWrap.querySelector('input:not([type="checkbox"]), select, textarea, button');
+                if (control) {
+                    control.setAttribute('aria-invalid', 'true');
+                    if (errEl) {
+                        if (!errEl.id) errEl.id = `mb-error-${fieldKey.replace(/[^a-z0-9_-]/gi, '-')}`;
+                        control.setAttribute('aria-describedby', errEl.id);
+                    }
+                    if (!firstBadInput && !fieldWrap.hidden) firstBadInput = control;
                 }
             }
             if (errEl && msgs[0]) {
                 errEl.textContent = msgs[0];
                 errEl.hidden = false;
+                errEl.setAttribute('role', 'alert');
             }
         });
 
@@ -571,17 +604,23 @@
 
     if (memberForm) {
         memberForm.querySelectorAll('input, select').forEach((inp) => {
-            inp.addEventListener('input', () => {
+            const clearFieldError = () => {
                 const wrap = inp.closest('.mb-field');
                 if (wrap && wrap.classList.contains('is-invalid')) {
                     wrap.classList.remove('is-invalid');
+                    wrap.querySelectorAll('[aria-invalid="true"]').forEach((control) => {
+                        control.removeAttribute('aria-invalid');
+                        control.removeAttribute('aria-describedby');
+                    });
                     const err = wrap.querySelector('[data-error-for]');
                     if (err) {
                         err.textContent = '';
                         err.hidden = true;
                     }
                 }
-            });
+            };
+            inp.addEventListener('input', clearFieldError);
+            inp.addEventListener('change', clearFieldError);
         });
 
         memberForm.addEventListener('submit', async (e) => {
@@ -741,15 +780,34 @@
     });
 
     document.addEventListener('keydown', (e) => {
+        const activeOverlay = document.querySelector('.mb-overlay:not([hidden])');
+
+        if (e.key === 'Tab' && activeOverlay) {
+            const dialog = activeOverlay.querySelector('[role="dialog"]');
+            const focusable = getFocusableElements(dialog);
+            if (focusable.length === 0) {
+                e.preventDefault();
+                dialog?.focus();
+                return;
+            }
+
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey && (document.activeElement === first || !dialog?.contains(document.activeElement))) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && (document.activeElement === last || !dialog?.contains(document.activeElement))) {
+                e.preventDefault();
+                first.focus();
+            }
+            return;
+        }
+
         if (e.key !== 'Escape') return;
         closeAllDropdowns(null);
-        if (deleteModal && !deleteModal.hidden) {
-            closeOverlay(deleteModal);
-        } else if (memberDrawer && !memberDrawer.hidden) {
-            closeOverlay(memberDrawer);
-        } else if (teacherDrawer && !teacherDrawer.hidden) {
-            closeOverlay(teacherDrawer);
-        }
+        if (deleteModal && !deleteModal.hidden) closeOverlay(deleteModal);
+        else if (memberDrawer && !memberDrawer.hidden) closeOverlay(memberDrawer);
+        else if (teacherDrawer && !teacherDrawer.hidden) closeOverlay(teacherDrawer);
     });
 
     if (config.initialToast) {
