@@ -1348,7 +1348,27 @@
     /* ------------------------------------------------------------------------
        Popover Chèn liên kết video (#1081:47344..#1081:54997)
        ------------------------------------------------------------------------ */
-    const openLinkPopover = (mode) => {
+    const positionLinkPopover = (triggerEl) => {
+        const pop = $('snPgLinkPopover');
+        if (!pop) return;
+        const popW = Math.min(440, window.innerWidth - 24);
+        if (triggerEl) {
+            const rect = triggerEl.getBoundingClientRect();
+            const left = Math.min(window.innerWidth - popW - 16, Math.max(12, rect.right - popW));
+            let top = rect.bottom + 8;
+            const estH = pop.offsetHeight || 290;
+            if (top + estH > window.innerHeight - 16) {
+                top = Math.max(16, rect.top - estH - 8);
+            }
+            pop.style.left = `${left}px`;
+            pop.style.top = `${top}px`;
+        } else {
+            pop.style.left = `${Math.max(12, window.innerWidth - popW - 24)}px`;
+            pop.style.top = '180px';
+        }
+    };
+
+    const openLinkPopover = (mode, triggerEl) => {
         st.linkPopMode = mode;
         st.linkRows = [{ id: uid('lnk'), url: '', status: 'idle', title: '', source_type: '', duration: '', error: '' }];
         renderLinkPopover();
@@ -1356,7 +1376,9 @@
         if (ov) {
             ov.hidden = false;
             ov.setAttribute('aria-hidden', 'false');
+            positionLinkPopover(triggerEl);
             syncBodyScrollLock();
+            ov.querySelector('input[data-lnk-input]')?.focus();
         }
     };
 
@@ -1427,6 +1449,10 @@
         const insertBtn = $('snPgLinkPopInsertBtn');
         if (!box) return;
 
+        const activeEl = document.activeElement;
+        const activeId = activeEl && activeEl.dataset ? activeEl.dataset.lnkInput : null;
+        const activeSel = activeId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
+
         box.innerHTML = st.linkRows
             .map((r, idx) => {
                 let statusIcon = '';
@@ -1440,16 +1466,16 @@
 
                 return `
                     <div class="sn-pg-pop-row">
-                        <label class="sn-pg-label" style="font-size:13.5px;">Liên kết video ${idx + 1}</label>
+                        <label class="sn-pg-label" style="font-size:15px;font-weight:500;color:#8092A8;">Liên kết video ${idx + 1}</label>
                         <div class="sn-pg-pop-input-wrap">
                             <input
                                 type="url"
                                 class="sn-pg-input${r.status === 'error' ? ' is-error' : ''}"
                                 data-lnk-input="${esc(r.id)}"
                                 value="${esc(r.url)}"
-                                placeholder="Dán link YouTube, Vimeo hoặc Google Drive..."
+                                placeholder="Dán liên kết video…"
                             >
-                            ${statusIcon ? `<span class="sn-pg-pop-status">${statusIcon}</span>` : ''}
+                            <span class="sn-pg-pop-status" style="width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${statusIcon}</span>
                             ${st.linkRows.length > 1 ? `
                                 <button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--sm sn-pg-sq-btn--danger" data-lnk-del="${esc(r.id)}" title="Xóa dòng">
                                     <i class="fa-regular fa-trash-can"></i>
@@ -1462,6 +1488,16 @@
                 `;
             })
             .join('');
+
+        if (activeId) {
+            const restored = box.querySelector(`[data-lnk-input="${activeId}"]`);
+            if (restored) {
+                restored.focus();
+                if (activeSel !== null) {
+                    try { restored.setSelectionRange(activeSel, activeSel); } catch (_) { /* noop */ }
+                }
+            }
+        }
 
         box.querySelectorAll('[data-lnk-input]').forEach((inp) => {
             inp.addEventListener('input', () => {
@@ -1502,8 +1538,8 @@
         }
     };
 
-    $('snPgVideoOpenLinkPop')?.addEventListener('click', () => openLinkPopover('pre'));
-    $('snPgRecordOpenLinkPop')?.addEventListener('click', () => openLinkPopover('record'));
+    $('snPgVideoOpenLinkPop')?.addEventListener('click', (e) => openLinkPopover('pre', e.currentTarget));
+    $('snPgRecordOpenLinkPop')?.addEventListener('click', (e) => openLinkPopover('record', e.currentTarget));
     document.querySelectorAll('[data-pg-close-link-pop]').forEach((el) => {
         el.addEventListener('click', closeLinkPopover);
     });

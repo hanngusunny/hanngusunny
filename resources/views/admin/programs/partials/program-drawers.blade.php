@@ -91,7 +91,7 @@
                     <circle cx="12" cy="12" r="9.25" stroke="#0364C6" stroke-width="1.8"/>
                     <path d="M12 11V16M12 8H12.01" stroke="#0364C6" stroke-width="2" stroke-linecap="round"/>
                 </svg>
-                <span>Số thứ tự 1.1, 1.2… (Từ vựng) và 2.1, 2.2… (Ngữ pháp) được tạo tự động theo thứ tự trong danh sách. Kéo để đổi thứ tự.</span>
+                <span>Tiêu đề tự lấy từ tên tệp hoặc liên kết, có thể sửa lại. Số thứ tự 1.1, 1.2… tự đánh theo thứ tự; kéo để đổi thứ tự.</span>
             </div>
 
             <div class="sn-pg-seg-tabs" role="tablist" aria-label="Nhóm video trước buổi">
@@ -104,7 +104,7 @@
                     <path d="M12 15V4M12 4L7.5 8.5M12 4L16.5 8.5M4 17V18.5C4 19.33 4.67 20 5.5 20H18.5C19.33 20 20 19.33 20 18.5V17" stroke="#313B47" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <p class="sn-pg-dropzone-title">Kéo thả nhiều video vào đây</p>
-                <p class="sn-pg-dropzone-sub">MP4, MOV, WEBM · tối đa 200 MB mỗi tệp · chọn được nhiều tệp cùng lúc</p>
+                <p class="sn-pg-dropzone-sub">MP4, MOV · tối đa 2 GB mỗi tệp · chọn được nhiều tệp cùng lúc</p>
                 <div class="sn-pg-dropzone-actions">
                     <input type="file" id="snPgVideoFileInput" accept="video/mp4,video/webm,video/quicktime,.m4v,.ogg" multiple hidden>
                     <button type="button" class="sn-pg-btn sn-pg-btn--blue" id="snPgVideoPickFile">
@@ -137,13 +137,17 @@
     </aside>
 </div>
 
-{{-- Popover Chèn liên kết video (dùng chung cho Trước buổi & Video record) — Figma #1081:47344..#1081:54997 --}}
-<div id="snPgLinkPopoverOverlay" class="sn-pg-modal-overlay" hidden aria-hidden="true">
-    <div class="sn-pg-modal-backdrop" data-pg-close-link-pop></div>
-    <div class="sn-pg-link-popover" role="dialog" aria-modal="true" aria-labelledby="snPgLinkPopTitle">
+{{-- Popover Chèn liên kết video (nổi ngay dưới nút Dán liên kết) — Figma #1081:48710 --}}
+<div id="snPgLinkPopoverOverlay" class="sn-pg-pop-layer" hidden aria-hidden="true">
+    <div class="sn-pg-pop-backdrop" data-pg-close-link-pop></div>
+    <div id="snPgLinkPopover" class="sn-pg-link-popover" role="dialog" aria-modal="true" aria-labelledby="snPgLinkPopTitle">
         <h3 id="snPgLinkPopTitle" class="sn-pg-pop-title">Chèn liên kết video</h3>
         <div id="snPgLinkPopRows" class="sn-pg-pop-rows"></div>
-        <button type="button" class="sn-pg-ghost-blue" id="snPgLinkPopAddRow">+ Thêm liên kết khác</button>
+        <button type="button" class="sn-pg-ghost-blue" id="snPgLinkPopAddRow" style="display:inline-flex;align-items:center;gap:8px;height:48px;padding:12px 24px 12px 0;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#0D99FF" stroke-width="2.2" stroke-linecap="round"/></svg>
+            <span>Thêm liên kết khác</span>
+        </button>
+        <div style="height:1px;background:#F4F5F7;width:100%;"></div>
         <div class="sn-pg-pop-actions">
             <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-link-pop>Hủy</button>
             <button type="button" class="sn-pg-btn sn-pg-btn--orange" id="snPgLinkPopInsertBtn" disabled>Chèn liên kết</button>
@@ -201,7 +205,7 @@
                     <path d="M12 15V4M12 4L7.5 8.5M12 4L16.5 8.5M4 17V18.5C4 19.33 4.67 20 5.5 20H18.5C19.33 20 20 19.33 20 18.5V17" stroke="#313B47" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <p class="sn-pg-dropzone-title">Kéo thả các phần ghi hình vào đây</p>
-                <p class="sn-pg-dropzone-sub">MP4, MOV, WEBM · tối đa 200 MB mỗi tệp · chọn được nhiều tệp cùng lúc</p>
+                <p class="sn-pg-dropzone-sub">MP4, MOV · tối đa 2 GB mỗi tệp · chọn được nhiều tệp cùng lúc</p>
                 <div class="sn-pg-dropzone-actions">
                     <input type="file" id="snPgRecordFileInput" accept="video/mp4,video/webm,video/quicktime,.m4v,.ogg" multiple hidden>
                     <button type="button" class="sn-pg-btn sn-pg-btn--blue" id="snPgRecordPickFile">
