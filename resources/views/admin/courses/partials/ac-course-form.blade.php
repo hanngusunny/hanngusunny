@@ -52,7 +52,7 @@
 
 <div class="ac-field">
     <label class="ac-label">Mô tả</label>
-    <textarea name="description" class="ac-input" rows="3" placeholder="Ghi chú ngắn về lớp" data-ac-editable {{ $dis }}>{{ old('description', $course?->description) }}</textarea>
+    <textarea name="description" class="ac-input" rows="3" placeholder="Nhập nội dung" data-ac-editable {{ $dis }}>{{ old('description', $course?->description) }}</textarea>
 </div>
 
 @if ($course)
@@ -75,7 +75,10 @@
 @endif
 
 <div class="ac-divider"></div>
-<h3 class="ac-section-title">Lịch học mặc định</h3>
+<div style="display:flex;flex-direction:column;gap:4px">
+    <h3 class="ac-section-title">Lịch học mặc định</h3>
+    <p class="ac-subtitle" style="font-size:13px">Dùng để xếp ngày cho các buổi sau khi gắn chương trình. Có thể chỉnh từng buổi ở tab Lịch học. Giờ theo định dạng 24 giờ.</p>
+</div>
 
 <div class="ac-grid-3">
     <div class="ac-field" data-ac-field="schedule_start_date">

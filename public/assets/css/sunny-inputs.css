@@ -8,8 +8,8 @@
    ========================================================================== */
 
 /* ---------- 1. Active state for every text-like input / select / textarea ---------- */
-/* Uses :where() so inner search inputs inside icon wrappers always win cleanly */
-html body :where(
+/* Specificity (1,0,2) beats office-page.css & module styles; inner search inputs use (2,x,x) to stay borderless */
+html:not(#_) body :where(
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]):not(:disabled):not([readonly]),
     select:not(:disabled),
     textarea:not(:disabled):not([readonly]),
@@ -76,11 +76,11 @@ html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i
     color: #313B47 !important;
 }
 
-/* Inner <input type="search"> inside wrapper: ALWAYS borderless, transparent, no radius (beats office-page.css & #drawer) */
-html:not(#_) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > input[type="search"],
-html:not(#_) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > input[type="search"]:hover,
-html:not(#_) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > input[type="search"]:focus,
-html:not(#_) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > input[type="search"]:focus-visible {
+/* Inner <input type="search"> inside wrapper: ALWAYS borderless, transparent, no radius (beats Rule 1 & office-page.css) */
+html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > input[type="search"],
+html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > input[type="search"]:hover,
+html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > input[type="search"]:focus,
+html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > input[type="search"]:focus-visible {
     flex: 1 1 auto !important;
     min-width: 0 !important;
     width: 100% !important;
