@@ -49,7 +49,7 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=2">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=3">
 @endpush
 
 @section('content')
@@ -83,13 +83,13 @@
             </div>
 
             <div class="sn-pg-head-actions" id="snPgTopActions" @if ($totalSessions === 0 && count($exams) === 0) hidden @endif>
-                <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-open-exams>
+                <a href="{{ route('admin.programs.exams.page', $program->id) }}" class="sn-pg-btn sn-pg-btn--white">
                     <span>Thêm bài thi</span>
                     <svg class="sn-pg-ico-24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <circle cx="12" cy="12" r="9.25" fill="#0D99FF"/>
                         <path d="M12 8.25V15.75M8.25 12H15.75" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
                     </svg>
-                </button>
+                </a>
                 @unless ($isArchived)
                     <button type="button" class="sn-pg-btn sn-pg-btn--blue" data-pg-open-record>
                         <span>Thêm video Record</span>

@@ -32,13 +32,14 @@ class StoreUserRequest extends FormRequest
             'email' => trim((string) $this->input('email', '')),
             'full_name' => trim((string) $this->input('full_name', '')),
             'student_code' => $studentCode !== '' ? $studentCode : null,
+            'course_id' => ((int) $this->input('course_id', 0)) > 0 ? (int) $this->input('course_id') : null,
             'course_ids' => $courseIds,
         ]);
     }
 
     public function rules(): array
     {
-        return [
+        $rules = [
             'full_name' => ['required', 'string', 'min:2', 'max:120'],
             'phone' => ['required', 'string', 'min:9', 'max:20', 'regex:/^[0-9+\-\s\.]+$/', 'unique:users,phone'],
             'username' => ['nullable', 'string', 'min:3', 'max:50', 'unique:users,username'],
@@ -47,9 +48,26 @@ class StoreUserRequest extends FormRequest
             'role' => ['required', Rule::in(UserRole::keys())],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'student_code' => ['nullable', 'string', 'max:32', 'unique:users,student_code'],
-            'course_ids' => ['nullable', 'array'],
             'course_ids.*' => ['integer', 'exists:courses,id'],
         ];
+
+        $role = (string) $this->input('role');
+        if (in_array($role, [UserRole::TEACHER, UserRole::LECTURER], true)) {
+            $rules['course_ids'] = ['required', 'array', 'min:1'];
+        } else {
+            $rules['course_ids'] = ['nullable', 'array'];
+        }
+
+        $courseExists = Rule::exists('courses', 'id')
+            ->where('status', 'active')
+            ->where('is_hidden', false);
+        if (in_array($role, UserRole::learnerRoles(), true)) {
+            $rules['course_id'] = ['required', 'integer', $courseExists];
+        } else {
+            $rules['course_id'] = ['nullable', 'integer', $courseExists];
+        }
+
+        return $rules;
     }
 
     public function messages(): array
@@ -69,6 +87,10 @@ class StoreUserRequest extends FormRequest
             'email.unique' => 'Email đã được sử dụng.',
             'password.required' => 'Mật khẩu tối thiểu 6 ký tự',
             'password.min' => 'Mật khẩu tối thiểu 6 ký tự',
+            'course_id.required' => 'Vui lòng chọn khóa học.',
+            'course_id.exists' => 'Khóa học được chọn không còn hoạt động.',
+            'course_ids.required' => 'Chọn ít nhất 1 khóa phụ trách',
+            'course_ids.min' => 'Chọn ít nhất 1 khóa phụ trách',
             'student_code.unique' => 'Mã học viên đã được sử dụng.',
             'course_ids.*.exists' => 'Khóa học được chọn không tồn tại.',
         ];

@@ -54,6 +54,7 @@
         </header>
 
         {{-- 3 Role Tabs --}}
+        @unless ($activeTab === 'teacher' && $totalCount === 0)
         <nav class="mb-role-tabs" aria-label="Phân loại vai trò thành viên">
             @foreach ($tabs as $tabKey => $tab)
                 @php
@@ -71,14 +72,54 @@
                 </a>
             @endforeach
         </nav>
+        @endunless
 
+        @if ($activeTab === 'teacher' && $totalCount === 0)
+            <section class="mb-overview" aria-label="Tổng quan thành viên">
+                <article class="mb-overview-card">
+                    <span class="mb-overview-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span>
+                    <span class="mb-overview-copy">
+                        <span class="mb-overview-label">Tổng thành viên</span>
+                        <span class="mb-overview-sub">Toàn bộ tài khoản</span>
+                    </span>
+                    <strong class="mb-overview-value">{{ $memberOverview['total'] }}</strong>
+                </article>
+                <article class="mb-overview-card">
+                    <span class="mb-overview-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+                    <span class="mb-overview-copy">
+                        <span class="mb-overview-label">Quản trị viên</span>
+                        <span class="mb-overview-sub">Có quyền admin</span>
+                    </span>
+                    <strong class="mb-overview-value">{{ $memberOverview['admins'] }}</strong>
+                </article>
+                <article class="mb-overview-card">
+                    <span class="mb-overview-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span>
+                    <span class="mb-overview-copy">
+                        <span class="mb-overview-label">Đang hoạt động</span>
+                        <span class="mb-overview-sub">Tài khoản mở</span>
+                    </span>
+                    <strong class="mb-overview-value">{{ $memberOverview['active'] }}</strong>
+                </article>
+                <article class="mb-overview-card">
+                    <span class="mb-overview-icon"><i class="fa-regular fa-clock" aria-hidden="true"></i></span>
+                    <span class="mb-overview-copy">
+                        <span class="mb-overview-label">Mới trong tháng</span>
+                        <span class="mb-overview-sub">{{ $memberOverview['month'] }}</span>
+                    </span>
+                    <strong class="mb-overview-value">{{ $memberOverview['new'] }}</strong>
+                </article>
+            </section>
+        @endif
         {{-- Main Filter + Table Surface --}}
-        <div class="mb-surface">
+        <div class="mb-surface {{ $activeTab === 'teacher' && $totalCount === 0 ? 'mb-surface--empty-teacher' : '' }}">
+            @if ($activeTab === 'teacher' && $totalCount === 0)
+                <p class="mb-teacher-filter-title">Title</p>
+            @endif
             {{-- Filter Toolbar --}}
             <form
                 method="get"
                 action="{{ route('admin.users.index') }}"
-                class="mb-toolbar"
+                class="mb-toolbar {{ $activeTab === 'teacher' && $totalCount === 0 ? 'mb-toolbar--empty-teacher' : '' }}"
                 id="mb-filter-form"
             >
                 <input type="hidden" name="tab" value="{{ $activeTab }}">
@@ -88,10 +129,16 @@
                 {{-- Search --}}
                 <div class="mb-search-box {{ $filters['search'] !== '' ? 'has-value' : '' }}" id="mb-search-box">
                     <span class="mb-search-ico" aria-hidden="true">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="11" cy="11" r="7.5"/>
-                            <line x1="20" y1="20" x2="16.4" y2="16.4"/>
-                        </svg>
+                        @if ($activeTab === 'teacher' && $totalCount === 0)
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.34 1.78.65 2.62a2 2 0 0 1-.45 2.11L8.04 9.72a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.84.31 1.72.53 2.62.65a2 2 0 0 1 1.96 2.27z"/>
+                            </svg>
+                        @else
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="7.5"/>
+                                <line x1="20" y1="20" x2="16.4" y2="16.4"/>
+                            </svg>
+                        @endif
                     </span>
                     <input
                         type="search"
@@ -117,6 +164,21 @@
                     </button>
                 </div>
 
+                @if ($activeTab === 'teacher' && $totalCount === 0)
+                    <div class="mb-dropdown-wrap mb-dropdown-wrap--static-role" role="group" aria-label="Vai trò: Giáo viên">
+                        <div class="mb-filter-pill mb-filter-pill--role">
+                            <span class="mb-filter-pill-text">
+                                <span class="mb-filter-caption">Vai trò</span>
+                                <span class="mb-filter-value">Giáo viên</span>
+                            </span>
+                            <span class="mb-filter-chevron" aria-hidden="true">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="6 9 12 15 18 9"/>
+                                </svg>
+                            </span>
+                        </div>
+                    </div>
+                @endif
                 {{-- Status Popover Dropdown --}}
                 <div class="mb-dropdown-wrap" data-mb-dropdown="status">
                     <button type="button" class="mb-filter-pill" data-mb-dropdown-trigger="status" aria-expanded="false">
@@ -180,6 +242,9 @@
                     </div>
                 </div>
             </form>
+            @if ($activeTab === 'teacher' && $totalCount === 0)
+                <p class="mb-teacher-filter-hint">Hint text</p>
+            @endif
 
             {{-- Result Counter --}}
             <div class="mb-count-line">
@@ -190,26 +255,34 @@
                 @endif
             </div>
 
+            @if ($totalCount === 0 && $activeTab !== 'teacher')
+                </div>
+            @endif
+
             {{-- Table or Empty State --}}
             @if ($totalCount === 0)
-                <div class="mb-empty-state">
-                    <div class="mb-empty-ico" aria-hidden="true">
-                        <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
-                            <circle cx="36" cy="36" r="36" fill="#E9F2FE"/>
-                            <rect x="22" y="18" width="28" height="36" rx="5" fill="#FFFFFF"/>
-                            <circle cx="36" cy="34" r="10" fill="#2A7BF6"/>
-                            <path d="M32.5 30.5L39.5 37.5M39.5 30.5L32.5 37.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
-                            <rect x="27" y="48" width="18" height="2.6" rx="1.3" fill="#D5E4FB"/>
-                        </svg>
+                <div class="mb-empty-state {{ $activeTab === 'teacher' ? 'mb-empty-state--teacher' : '' }}">
+                    <img
+                        src="{{ asset('assets/images/classroom-empty-state.svg') }}"
+                        alt=""
+                        width="100"
+                        height="100"
+                        class="mb-empty-ico"
+                    >
+                    <div class="mb-empty-copy">
+                        <h2 class="mb-empty-title">{{ $tabMeta['empty_title'] }}</h2>
+                        <p class="mb-empty-desc">
+                            @if ($filters['search'] !== '')
+                                @if ($activeTab === 'teacher')
+                                    Không có giáo viên nào khớp với “{{ $filters['search'] }}”. Thử tìm theo SĐT, email hoặc kiểm tra bộ lọc Trạng thái và Tuần.
+                                @else
+                                    Không có {{ $tabMeta['unit'] }} nào khớp với “{{ $filters['search'] }}”. Thử tìm theo SĐT, email hoặc kiểm tra bộ lọc Trạng thái và Tuần.
+                                @endif
+                            @else
+                                Chưa có {{ $tabMeta['unit'] }} nào phù hợp với bộ lọc hiện tại.
+                            @endif
+                        </p>
                     </div>
-                    <h2 class="mb-empty-title">{{ $tabMeta['empty_title'] }}</h2>
-                    <p class="mb-empty-desc">
-                        @if ($filters['search'] !== '')
-                            Không có {{ $tabMeta['unit'] }} nào khớp với “{{ $filters['search'] }}”. Thử tìm theo SĐT, email hoặc kiểm tra bộ lọc Trạng thái và Tuần.
-                        @else
-                            Chưa có {{ $tabMeta['unit'] }} nào phù hợp với bộ lọc hiện tại.
-                        @endif
-                    </p>
                 </div>
             @elseif ($activeTab === 'teacher')
                 {{-- TEACHER TABLE (5 Columns — Weekly Quality View) --}}
@@ -482,7 +555,9 @@
                     </nav>
                 </div>
             @endif
-        </div>
+        @if ($totalCount > 0 || $activeTab === 'teacher')
+            </div>
+        @endif
     </section>
 </div>
 

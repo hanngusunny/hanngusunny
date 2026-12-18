@@ -22,13 +22,9 @@ class SchoolRuleController extends Controller
                 ->with('error', 'Module nội quy chưa sẵn sàng.');
         }
 
-        if ($this->rules->canEdit($request->user())) {
-            return redirect()->route('school-rules.edit');
-        }
-
         return view('school_rules.show', [
             'rules' => $this->rules->current(),
-            'canEdit' => false,
+            'canEdit' => $this->rules->canEdit($request->user()),
             'preview' => false,
         ]);
     }
@@ -51,13 +47,21 @@ class SchoolRuleController extends Controller
 
     public function update(UpdateSchoolRuleRequest $request): RedirectResponse
     {
-        $this->rules->save(
-            (string) $request->validated('title'),
-            (string) $request->validated('content'),
-            $request->user()
-        );
+        try {
+            $this->rules->save(
+                (string) $request->validated('title'),
+                (string) $request->validated('content'),
+                $request->user()
+            );
+        } catch (\Throwable $exception) {
+            report($exception);
 
-        return redirect()->route('school-rules.edit')->with('success', 'Đã cập nhật nội quy.');
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Không thể lưu nội quy do mất kết nối. Kiểm tra mạng rồi bấm "Lưu thay đổi" lại.');
+        }
+
+        return redirect()->route('school-rules.show')->with('success', 'Đã lưu nội quy.');
     }
 
     public function preview(Request $request): View|RedirectResponse

@@ -62,10 +62,14 @@ class ClassroomController extends Controller
             'scheduled_end' => ['required', 'date', 'after:scheduled_start'],
         ], [
             'course_id.required' => 'Vui lòng chọn lớp học.',
+            'course_id.exists' => 'Lớp học đã chọn không hợp lệ.',
             'scheduled_start.required' => 'Vui lòng chọn thời gian bắt đầu.',
+            'scheduled_start.date' => 'Vui lòng chọn thời gian bắt đầu hợp lệ.',
             'scheduled_start.after' => 'Thời gian bắt đầu phải sau hiện tại.',
             'scheduled_end.required' => 'Vui lòng chọn thời gian kết thúc.',
+            'scheduled_end.date' => 'Vui lòng chọn thời gian kết thúc hợp lệ.',
             'scheduled_end.after' => 'Thời gian kết thúc phải sau thời gian bắt đầu.',
+            'description.max' => 'Mô tả không được dài hơn 2.000 ký tự.',
         ]);
 
         $course = Course::query()
@@ -78,7 +82,7 @@ class ClassroomController extends Controller
             return back()->withInput()->withErrors(['course_id' => 'Lớp học không còn khả dụng.']);
         }
 
-        DB::transaction(function () use ($course, $data) {
+        $room = DB::transaction(function () use ($course, $data) {
             $room = $this->classrooms->create([
                 'title' => $course->title.' · Họp nhanh',
                 'description' => trim((string) ($data['description'] ?? '')),
@@ -95,10 +99,13 @@ class ClassroomController extends Controller
             ]);
 
             $course->forceFill(['online_room_id' => $room->id])->save();
+
+            return $room;
         });
 
         return redirect()->route('admin.classrooms.index', ['tab' => 'manage'])
-            ->with('success', 'Đã mở phòng họp nhanh cho lớp học.');
+            ->with('success', 'Đã mở phòng họp nhanh')
+            ->with('created_room_id', $room->id);
     }
 
     public function create(): View
@@ -121,7 +128,7 @@ class ClassroomController extends Controller
 
     public function edit(int $id): View|RedirectResponse
     {
-        $room = OnlineRoom::query()->find($id);
+        $room = OnlineRoom::query()->with('courses')->find($id);
 
         if ($room === null) {
             return redirect()->route('admin.classrooms.index')->with('error', 'Không tìm thấy phòng học.');
@@ -146,7 +153,7 @@ class ClassroomController extends Controller
 
         $this->classrooms->update($room, $this->payload($request));
 
-        return redirect()->route('admin.classrooms.index')->with('success', 'Đã cập nhật phòng học.');
+        return redirect()->route('admin.classrooms.index', ['tab' => 'manage'])->with('success', 'Đã cập nhật phòng học.');
     }
 
     public function destroy(int $id): RedirectResponse
@@ -157,9 +164,11 @@ class ClassroomController extends Controller
             return redirect()->route('admin.classrooms.index')->with('error', 'Không tìm thấy phòng học.');
         }
 
+        $title = $room->title;
         $this->classrooms->delete($room);
 
-        return redirect()->route('admin.classrooms.index')->with('success', 'Đã xóa phòng học.');
+        return redirect()->route('admin.classrooms.index', ['tab' => 'manage'])
+            ->with('success', 'Đã xóa phòng “'.$title.'”.');
     }
 
     /**
@@ -171,8 +180,13 @@ class ClassroomController extends Controller
         $data['scheduled_start'] = $this->normalizeDateTime($data['scheduled_start'] ?? null);
         $data['scheduled_end'] = $this->normalizeDateTime($data['scheduled_end'] ?? null);
         $data['room_password'] = trim((string) ($data['room_password'] ?? ''));
-        $data['waiting_room'] = $request->boolean('waiting_room');
-        $data['presets'] = is_array($request->input('presets')) ? $request->input('presets') : [];
+        if ($request->exists('waiting_room_present')) {
+            $data['waiting_room'] = $request->boolean('waiting_room');
+        }
+
+        if ($request->exists('presets_present')) {
+            $data['presets'] = is_array($request->input('presets')) ? $request->input('presets') : [];
+        }
 
         return $data;
     }

@@ -128,11 +128,13 @@ class AdminClassroomService
             'status' => $data['status'] ?? $room->status,
             'access_type' => $data['access_type'] ?? $room->access_type,
             'max_participants' => (int) ($data['max_participants'] ?? $room->max_participants ?? 50),
-            'waiting_room' => ! empty($data['waiting_room']),
+            'waiting_room' => array_key_exists('waiting_room', $data) ? ! empty($data['waiting_room']) : $room->waiting_room,
             'room_password' => $password !== '' ? $password : $room->room_password,
         ]);
         $room->save();
-        $this->replacePresets((int) $room->id, $data['presets'] ?? []);
+        if (array_key_exists('presets', $data)) {
+            $this->replacePresets((int) $room->id, $data['presets']);
+        }
 
         return $room->fresh(['host']) ?? $room;
     }

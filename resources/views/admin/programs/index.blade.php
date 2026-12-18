@@ -3,7 +3,7 @@
 @section('title', 'Chương trình')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=3">
 @endpush
 
 @section('content')
@@ -143,7 +143,7 @@
                     @enderror
                 </div>
 
-                <div class="sn-pg-field">
+                <div class="sn-pg-field sn-pg-field--textarea">
                     <label for="snPgCreateDesc" class="sn-pg-label">Mô tả</label>
                     <textarea
                         id="snPgCreateDesc"

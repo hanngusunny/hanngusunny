@@ -5,7 +5,7 @@
 {{-- 1. Drawer Thêm buổi học (560px) — Figma #1035:27033 & #1035:27380 --}}
 <div id="snPgAddSessionOverlay" class="sn-pg-drawer-overlay" hidden aria-hidden="true">
     <div class="sn-pg-backdrop" data-pg-close-drawer="addSession"></div>
-    <aside class="sn-pg-drawer sn-pg-drawer--560" role="dialog" aria-modal="true" aria-labelledby="snPgAddSessionTitle">
+    <aside class="sn-pg-drawer sn-pg-drawer--520" role="dialog" aria-modal="true" aria-labelledby="snPgAddSessionTitle">
         <header class="sn-pg-drawer-head">
             <div class="sn-pg-drawer-head-text">
                 <h2 id="snPgAddSessionTitle" class="sn-pg-drawer-title">Thêm buổi · {{ $program->title }}</h2>
@@ -45,7 +45,7 @@
                     <p class="sn-pg-error-msg" id="snPgAddSessionErr" hidden></p>
                 </div>
 
-                <div class="sn-pg-field">
+                <div class="sn-pg-field sn-pg-field--textarea">
                     <label for="snPgAddSessionDesc" class="sn-pg-label">Mục tiêu buổi học</label>
                     <textarea
                         id="snPgAddSessionDesc"
@@ -287,7 +287,7 @@
                         <label for="snPgSetTitle" class="sn-pg-label">Tên chương trình *</label>
                         <input id="snPgSetTitle" name="title" type="text" required minlength="3" maxlength="255" value="{{ $program->title }}" class="sn-pg-input" @disabled($isArchived)>
                     </div>
-                    <div class="sn-pg-field">
+                    <div class="sn-pg-field sn-pg-field--textarea">
                         <label for="snPgSetDesc" class="sn-pg-label">Mô tả</label>
                         <textarea id="snPgSetDesc" name="description" rows="3" class="sn-pg-textarea" @disabled($isArchived)>{{ $program->description }}</textarea>
                     </div>

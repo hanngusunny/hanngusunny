@@ -2087,13 +2087,13 @@
                     </div>
                 </div>
 
-                <div class="sn-pg-field">
+                <div class="sn-pg-field sn-pg-field--textarea">
                     <label class="sn-pg-label sn-pg-label--strong" for="snPgExPrep">Chuẩn bị trước khi bắt đầu</label>
                     <textarea id="snPgExPrep" maxlength="1000" rows="6" class="sn-pg-textarea">${esc(f.preparation_notes)}</textarea>
                     <span class="sn-pg-char-count" id="snPgExPrepCount">${(f.preparation_notes || '').length} / 1000 ký tự</span>
                 </div>
 
-                <div class="sn-pg-field">
+                <div class="sn-pg-field sn-pg-field--textarea">
                     <label class="sn-pg-label sn-pg-label--strong" for="snPgExImp">Lưu ý</label>
                     <textarea id="snPgExImp" maxlength="300" rows="3" class="sn-pg-textarea">${esc(f.important_notes)}</textarea>
                     <span class="sn-pg-char-count" id="snPgExImpCount">${(f.important_notes || '').length} / 300 ký tự</span>

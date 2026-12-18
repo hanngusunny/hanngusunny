@@ -9,11 +9,15 @@ use App\Http\Requests\Admin\SaveProgramSessionInlineRequest;
 use App\Http\Requests\Admin\SaveProgramSessionVideosRequest;
 use App\Http\Requests\Admin\StoreStudyProgramRequest;
 use App\Http\Requests\Admin\UpdateStudyProgramRequest;
+use App\Models\Course;
+use App\Models\CourseAssessment;
 use App\Models\CourseSession;
 use App\Models\StudyProgram;
+use App\Models\StudyProgramAssessment;
 use App\Models\StudyProgramLevel;
 use App\Models\StudyProgramSession;
 use App\Services\AdminProgramWorkspaceService;
+use App\Services\CourseScheduleService;
 use App\Services\ProgramCourseSyncService;
 use App\Services\StudyProgramCopyService;
 use App\Support\Questions\QuestionUploader;
@@ -104,6 +108,114 @@ class StudyProgramController extends Controller
         $payload['openDrawer'] = $openDrawer;
 
         return view('admin.programs.workspace', $payload);
+    }
+
+
+    public function examsPage(Request $request, int $id, CourseScheduleService $schedule): View|RedirectResponse
+    {
+        $program = $this->findProgram($id);
+        if (! $program) {
+            return redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy chương trình.');
+        }
+        $courseChoices = $program->courses()
+            ->where('status', '!=', Course::STATUS_CANCELLED)
+            ->orderBy('title')
+            ->get()
+            ->map(function (Course $course) use ($schedule): array {
+                $days = $schedule->decodeWeekdays($course->weekly_schedule_days);
+                if ($days === []) {
+                    $days = $schedule->resolveWeekdaysForCourse($course, $course->sessions()->get()->all());
+                }
+                $title = preg_replace('/^\\s*[A-Z]{2,5}-\\d{3,6}\\s*[·|–—-]?\\s*/u', '', (string) $course->title) ?: (string) $course->title;
+                $weekdays = '';
+                if ($days !== [] && preg_match('/\b(Sáng|Chiều|Tối)\b/u', $title) !== 1) {
+                    $hour = (int) substr((string) ($course->default_start_time ?? ''), 0, 2);
+                    $period = $hour >= 17 ? 'Tối' : ($hour >= 12 ? 'Chiều' : 'Sáng');
+                    $dayLabels = array_map(static fn (int $day): string => $day === 0 ? 'CN' : (string) $day, $days);
+                    $weekdays = $period.' thứ '.implode(', ', $dayLabels);
+                }
+                return ['course' => $course, 'label' => $course->publicCode().' · '.trim($title).($weekdays !== '' ? ' · '.$weekdays : '')];
+            })->values();
+
+        $selectedId = (int) ($request->query('lop') ?: old('course_id', 0));
+        $selectedChoice = $courseChoices->first(static fn (array $item): bool => (int) $item['course']->id === $selectedId);
+        $selectedCourse = $selectedChoice['course'] ?? null;
+        $exams = collect();
+        if ($selectedCourse) {
+            $this->sync->ensureMissingAssessmentsForCourse((int) $selectedCourse->id, (int) $program->id);
+            $exams = $selectedCourse->assessments()
+                ->where('assessment_kind', StudyProgramAssessment::KIND_EXAM)
+                ->with('slots')
+                ->withCount('questions')
+                ->get();
+        }
+        return view('admin.programs.exams', [
+            'program' => $program, 'courseChoices' => $courseChoices, 'selectedChoice' => $selectedChoice,
+            'selectedCourse' => $selectedCourse, 'exams' => $exams,
+            'maxExams' => AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM,
+        ]);
+    }
+
+    public function storeCourseExam(Request $request, int $id, CourseScheduleService $schedule): RedirectResponse
+    {
+        $program = $this->findProgram($id);
+        $course = $program?->courses()
+            ->whereKey((int) $request->input('course_id', 0))
+            ->where('status', '!=', Course::STATUS_CANCELLED)
+            ->first();
+        if (! $program || ! $course) {
+            return redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy lớp thuộc chương trình.');
+        }
+        if ($program->isArchived()) {
+            return redirect()->route('admin.programs.exams.page', ['id' => $program->id, 'lop' => $course->id])
+                ->with('error', 'Chương trình đã lưu trữ, không thể tạo bài thi.');
+        }
+
+        $data = $request->validate([
+            'course_id' => ['required', 'integer'], 'title' => ['required', 'string', 'min:3', 'max:255'],
+            'duration_minutes' => ['required', 'integer', 'min:1', 'max:600'],
+            'open_date' => ['required', 'date_format:Y-m-d'], 'open_time' => ['required', 'date_format:H:i'],
+            'close_date' => ['required', 'date_format:Y-m-d'], 'close_time' => ['required', 'date_format:H:i'],
+        ]);
+        $openAt = strtotime($data['open_date'].' '.$data['open_time']);
+        $closeAt = strtotime($data['close_date'].' '.$data['close_time']);
+        if ($openAt === false || $closeAt === false || $closeAt <= $openAt) {
+            return back()->withErrors(['close_time' => 'Thời gian đóng phải sau thời gian mở.'])->withInput()->with('open_exam_drawer', true);
+        }
+        $days = (int) (new \DateTimeImmutable($data['open_date']))->diff(new \DateTimeImmutable($data['close_date']))->format('%a');
+        if ($days > 30) {
+            return back()->withErrors(['close_date' => 'Khung giờ mở bài thi tối đa 30 ngày.'])->withInput()->with('open_exam_drawer', true);
+        }
+        if ($program->assessments()->where('assessment_kind', StudyProgramAssessment::KIND_EXAM)->count() >= AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM) {
+            return redirect()->route('admin.programs.exams.page', ['id' => $program->id, 'lop' => $course->id])->with('error', 'Mỗi lớp tối đa 3 bài thi.');
+        }
+
+        $assessment = DB::transaction(function () use ($program, $course, $data, $schedule, $days): StudyProgramAssessment {
+            $assessment = $program->assessments()->create([
+                'title' => $data['title'], 'duration_minutes' => (int) $data['duration_minutes'],
+                'exam_type' => 'midterm', 'assessment_kind' => StudyProgramAssessment::KIND_EXAM,
+                'sort_order' => ((int) $program->assessments()->max('sort_order')) + 1,
+            ]);
+            $this->sync->syncAssessment($assessment);
+            $courseAssessment = CourseAssessment::query()
+                ->where('course_id', $course->id)->where('program_assessment_id', $assessment->id)->firstOrFail();
+            $courseAssessment->slots()->delete();
+            $openTime = $schedule->normalizeClock($data['open_time']) ?: $data['open_time'].':00';
+            $closeTime = $schedule->normalizeClock($data['close_time']) ?: $data['close_time'].':00';
+            $openDay = new \DateTimeImmutable($data['open_date']);
+            for ($day = 0; $day <= $days; $day++) {
+                $date = $openDay->modify("+{$day} day")->format('Y-m-d');
+                $courseAssessment->slots()->create([
+                    'slot_date' => $date, 'start_time' => $day === 0 ? $openTime : '00:00:00',
+                    'end_time' => $day === $days ? $closeTime : '23:59:00', 'sort_order' => $day + 1,
+                ]);
+            }
+            $courseAssessment->update(['is_selected' => true]);
+            $courseAssessment->syncScheduleFromSlots();
+            return $assessment;
+        });
+        return redirect()->route('admin.programs.assessments.show', [$program->id, $assessment->id])
+            ->with('success', 'Đã tạo bài thi. Tiếp tục soạn câu hỏi.');
     }
 
     public function sessionDetail(int $id, int $sessionId): JsonResponse

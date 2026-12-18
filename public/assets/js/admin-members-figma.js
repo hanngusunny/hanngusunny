@@ -37,25 +37,33 @@
 
     function showToast(type, message) {
         if (!message) return;
-        if (window.TemplateUI && typeof window.TemplateUI.toast === 'function') {
-            window.TemplateUI.toast(type === 'error' ? 'error' : (type || 'success'), message);
-            return;
-        }
         const root = document.getElementById('mb-toast-root');
         if (!root) return;
 
+        const visibleDrawer = document.querySelector('.mb-overlay:not([hidden]) .mb-drawer');
+        root.classList.toggle('is-drawer-open', Boolean(visibleDrawer));
+        if (visibleDrawer) {
+            root.style.setProperty('--mb-toast-drawer-width', String(visibleDrawer.offsetWidth) + 'px');
+        } else {
+            root.style.removeProperty('--mb-toast-drawer-width');
+        }
+
+        const isError = type === 'error';
+        root.setAttribute('aria-live', isError ? 'assertive' : 'polite');
+
         const el = document.createElement('div');
-        el.className = 'mb-toast' + (type === 'error' ? ' mb-toast--error' : '');
-        const ico = type === 'error'
-            ? '<i class="fa-solid fa-circle-exclamation"></i>'
-            : '<i class="fa-solid fa-check"></i>';
-        el.innerHTML = `<span class="mb-toast-ico">${ico}</span><span>${esc(message)}</span>`;
+        el.className = 'mb-toast' + (isError ? ' mb-toast--error' : '');
+        el.setAttribute('role', isError ? 'alert' : 'status');
+        const ico = isError
+            ? '<i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>'
+            : '<i class="fa-solid fa-circle-check" aria-hidden="true"></i>';
+        el.innerHTML = '<span class="mb-toast-ico">' + ico + '</span><span>' + esc(message) + '</span>';
         root.appendChild(el);
 
         setTimeout(() => {
             el.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
             el.style.opacity = '0';
-            el.style.transform = 'translateY(8px)';
+            el.style.transform = 'translateY(-8px)';
             setTimeout(() => el.remove(), 260);
         }, 4000);
     }
@@ -454,7 +462,15 @@
     const formSubmit = document.getElementById('mb-form-submit');
     const passwordLabel = document.getElementById('mb-f-password-label');
     const roleSelect = document.getElementById('mb-f-role');
+    const roleField = memberForm?.querySelector('[data-field="role"]');
+    const roleStatusGrid = document.getElementById('mb-role-status-grid');
+    const fullNameField = memberForm?.querySelector('[data-field="full_name"]');
+    const passwordField = memberForm?.querySelector('[data-field="password"]');
     const coursesField = document.getElementById('mb-courses-field');
+    const studentCourseField = document.getElementById('mb-student-course-field');
+    const studentCourseSelect = document.getElementById('mb-f-course-id');
+    const studentCourseHint = document.getElementById('mb-student-course-hint');
+    const adminNote = document.getElementById('mb-admin-note');
     const studentCodeField = document.getElementById('mb-student-code-field');
     const courseTrigger = document.getElementById('mb-course-trigger');
     const courseTriggerText = document.getElementById('mb-course-trigger-text');
@@ -528,9 +544,24 @@
         const role = roleSelect.value;
         const isTeacher = TEACHER_ROLES.includes(role);
         const isStudent = STUDENT_ROLES.includes(role);
+        const isEdit = Boolean(state.editingUserId);
+        const isAdmin = !isTeacher && !isStudent;
 
+        if (roleField) roleField.hidden = !isEdit;
+        if (roleStatusGrid) {
+            roleStatusGrid.classList.toggle('is-status-only', !isEdit);
+            if (isEdit) {
+                passwordField?.after(roleStatusGrid);
+            } else if (fullNameField) {
+                fullNameField.before(roleStatusGrid);
+            }
+        }
         if (coursesField) coursesField.hidden = !isTeacher;
+        if (studentCourseField) studentCourseField.hidden = !(isStudent && !isEdit);
+        if (studentCourseSelect) studentCourseSelect.required = isStudent && !isEdit;
+        if (studentCourseHint) studentCourseHint.hidden = !(isStudent && !isEdit);
         if (studentCodeField) studentCodeField.hidden = !isStudent;
+        if (adminNote) adminNote.hidden = !isAdmin;
     }
 
     function openMemberForm(isEdit, data = {}) {
@@ -566,6 +597,7 @@
         memberForm.elements.role.value = data.role || config.defaultRole || 'student';
         memberForm.elements.status.value = data.status || 'active';
         memberForm.elements.student_code.value = data.studentCode || '';
+        if (studentCourseSelect) studentCourseSelect.value = '';
 
         // Reset & pre-check teacher courses
         const selectedIds = (Array.isArray(data.courseIds)
@@ -585,7 +617,7 @@
         syncRoleConditionalFields();
 
         openOverlay(memberDrawer);
-        setTimeout(() => (roleSelect || memberForm.elements.full_name)?.focus(), 60);
+        setTimeout(() => (isEdit ? roleSelect : memberForm.elements.full_name)?.focus(), 60);
     }
 
     if (roleSelect) {
@@ -644,6 +676,15 @@
 
                 if (resp.status === 422 && payload.errors) {
                     applyFormErrors(payload.errors);
+                    const invalidFields = new Set(Object.keys(payload.errors).map((key) => key.split('.')[0]));
+                    const role = roleSelect?.value || config.defaultRole || '';
+                    let summary = 'Chưa tạo được: còn ' + invalidFields.size + ' trường cần sửa.';
+                    if (STUDENT_ROLES.includes(role) && invalidFields.has('phone') && invalidFields.has('course_id')) {
+                        summary = 'Chưa tạo được: kiểm tra SĐT và chọn khóa học.';
+                    } else if (TEACHER_ROLES.includes(role) && invalidFields.has('email') && invalidFields.has('course_ids')) {
+                        summary = 'Chưa tạo được: thiếu email và khóa phụ trách.';
+                    }
+                    showToast('error', summary);
                     if (formSubmit) formSubmit.disabled = false;
                     return;
                 }

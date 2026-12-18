@@ -9,7 +9,7 @@
     $rulesTitle = trim((string) ($rules?->title ?? '')) ?: 'Nội quy lớp học';
     $subtitle = $preview
         ? 'Chế độ xem trước · Hiển thị như học viên'
-        : 'Áp dụng cho các lớp trực tuyến · Quy định chung của Hàn ngữ SUNNY';
+        : 'Áp dụng cho các lớp trực tuyến · Học viên xem nội dung này ở mục Nội quy';
 
     $metaParts = [];
     if ($editor !== '') {
@@ -22,13 +22,13 @@
         $metaParts[] = $updated->format('d/m/Y');
     }
     $metaLine = implode(' · ', $metaParts);
-    $badgeLabel = $preview ? 'Xem trước' : 'Áp dụng hiện hành';
+    $badgeLabel = $preview ? 'Xem trước' : 'Phiên bản hiện hành';
 @endphp
 
 @section('title', $preview ? 'Xem trước nội quy' : $rulesTitle)
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/school-rules.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/school-rules.css') }}?v=3">
 @endpush
 
 @section('content')
@@ -53,7 +53,7 @@
             </div>
 
             @if ($canEdit)
-                <a class="sn-rules-btn-primary" href="{{ route('school-rules.edit') }}">Chỉnh sửa</a>
+                <a class="sn-rules-btn-primary" href="{{ route('school-rules.edit') }}">Chỉnh sửa nội quy</a>
             @endif
         </header>
 

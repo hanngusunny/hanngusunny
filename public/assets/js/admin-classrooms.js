@@ -2,13 +2,17 @@
     const hub = document.querySelector('[data-classroom-hub]');
     if (hub) {
         const search = hub.querySelector('[data-room-search]');
+        const clearSearch = hub.querySelector('[data-room-clear]');
         const cards = [...hub.querySelectorAll('[data-room-card]')];
         const empty = hub.querySelector('[data-room-empty]');
+        const emptyTitle = hub.querySelector('[data-room-empty-title]');
+        const emptyMessage = hub.querySelector('[data-room-empty-message]');
         const resultStatus = hub.querySelector('[data-room-results]');
         let status = 'all';
 
         const updateCards = () => {
-            const term = (search?.value || '').trim().toLocaleLowerCase('vi');
+            const rawTerm = (search?.value || '').trim();
+            const term = rawTerm.toLocaleLowerCase('vi');
             let visible = 0;
             cards.forEach((card) => {
                 const matchesStatus = status === 'all' || card.dataset.status === status;
@@ -18,10 +22,29 @@
                 if (show) visible += 1;
             });
             if (empty) empty.hidden = visible > 0;
+            if (clearSearch) clearSearch.hidden = rawTerm.length === 0;
+            if (emptyTitle && emptyMessage && visible === 0) {
+                if (rawTerm) {
+                    emptyTitle.textContent = 'Không tìm thấy phòng học';
+                    emptyMessage.textContent = `Không có phòng nào khớp "${rawTerm}". Thử tìm theo tên phòng hoặc tên giáo viên khác.`;
+                } else if (status !== 'all') {
+                    emptyTitle.textContent = 'Không tìm thấy phòng học';
+                    emptyMessage.textContent = 'Không có phòng nào ở trạng thái này. Chọn bộ lọc khác để xem thêm phòng.';
+                } else {
+                    emptyTitle.textContent = 'Chưa có phòng học đang mở';
+                    emptyMessage.textContent = 'Các phòng đã lên lịch hoặc đang diễn ra sẽ hiển thị tại đây.';
+                }
+            }
             if (resultStatus) resultStatus.textContent = `${visible} phòng học phù hợp`;
         };
 
         search?.addEventListener('input', updateCards);
+        clearSearch?.addEventListener('click', () => {
+            if (!search) return;
+            search.value = '';
+            search.focus();
+            updateCards();
+        });
         hub.querySelectorAll('[data-room-filter]').forEach((button) => {
             button.addEventListener('click', () => {
                 status = button.dataset.roomFilter || 'all';
@@ -151,5 +174,84 @@
     updateCourseSummary();
 
     const quickForm = document.querySelector('[data-quick-room-form]');
+    if (quickForm) {
+        const requiredFields = [
+            { input: quickForm.querySelector('[name="course_id"]'), message: 'Vui lòng chọn lớp học.' },
+            { input: quickForm.querySelector('[name="scheduled_start"]'), message: 'Vui lòng chọn thời gian bắt đầu.' },
+            { input: quickForm.querySelector('[name="scheduled_end"]'), message: 'Vui lòng chọn thời gian kết thúc.' },
+        ].filter((field) => field.input);
+
+        const showFieldError = (field, message) => {
+            field.input.classList.add('is-invalid');
+            field.input.setAttribute('aria-invalid', 'true');
+            let error = field.input.parentElement.querySelector('[data-quick-client-error]');
+            if (!error) {
+                error = document.createElement('small');
+                error.className = 'is-error';
+                error.dataset.quickClientError = 'true';
+                field.input.insertAdjacentElement('afterend', error);
+            }
+            error.textContent = message;
+        };
+
+        const clearFieldError = (input) => {
+            input.classList.remove('is-invalid');
+            input.removeAttribute('aria-invalid');
+            input.parentElement.querySelectorAll('.is-error').forEach((error) => error.remove());
+        };
+
+        requiredFields.forEach(({ input }) => {
+            input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => clearFieldError(input));
+            input.addEventListener('change', () => clearFieldError(input));
+        });
+
+        quickForm.addEventListener('submit', (event) => {
+            const missing = requiredFields.filter(({ input }) => !input.value.trim());
+            const start = quickForm.querySelector('[name="scheduled_start"]');
+            const end = quickForm.querySelector('[name="scheduled_end"]');
+            const invalid = [...missing];
+
+            missing.forEach((field) => showFieldError(field, field.message));
+            if (start?.value && new Date(start.value) <= new Date()) {
+                const field = requiredFields.find((item) => item.input === start);
+                if (field) {
+                    if (!invalid.includes(field)) invalid.push(field);
+                    showFieldError(field, 'Thời gian bắt đầu phải sau hiện tại.');
+                }
+            }
+            if (start?.value && end?.value && new Date(end.value) <= new Date(start.value)) {
+                const field = requiredFields.find((item) => item.input === end);
+                if (field) {
+                    if (!invalid.includes(field)) invalid.push(field);
+                    showFieldError(field, 'Thời gian kết thúc phải sau thời gian bắt đầu.');
+                }
+            }
+
+            let banner = quickForm.querySelector('.cr-errors');
+            if (invalid.length) {
+                event.preventDefault();
+                if (!banner) {
+                    banner = document.createElement('div');
+                    banner.className = 'cr-errors';
+                    banner.setAttribute('role', 'alert');
+                    banner.tabIndex = -1;
+                    quickForm.querySelector('.cr-quick-layout')?.before(banner);
+                }
+                banner.textContent = missing.length
+                    ? `Còn ${missing.length} trường bắt buộc chưa điền. Kiểm tra các ô được đánh dấu đỏ.`
+                    : 'Thông tin thời gian chưa hợp lệ. Kiểm tra các ô được đánh dấu đỏ.';
+                banner.focus();
+                return;
+            }
+
+            if (banner) banner.remove();
+            const submit = quickForm.querySelector('[type="submit"]');
+            if (submit) {
+                submit.disabled = true;
+                submit.textContent = 'Đang mở phòng…';
+            }
+        });
+    }
+
     quickForm?.querySelector('.cr-errors')?.focus();
 })();

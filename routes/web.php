@@ -274,6 +274,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/video-record/luu', [StudyProgramController::class, 'saveRecordVideos'])->name('records.save');
         Route::post('/{id}/video-record/xoa', [StudyProgramController::class, 'deleteRecordVideos'])->name('records.delete');
         Route::post('/{id}/video-record/upload', [StudyProgramController::class, 'uploadRecordVideo'])->name('records.upload');
+        Route::get('/{id}/bai-thi', [StudyProgramController::class, 'examsPage'])->name('exams.page');
+        Route::post('/{id}/bai-thi/tao', [StudyProgramController::class, 'storeCourseExam'])->name('exams.page.store');
         Route::get('/{id}/bai-thi/danh-sach', [StudyProgramController::class, 'listExams'])->name('exams.index');
         Route::post('/{id}/bai-thi/luu', [StudyProgramController::class, 'saveExam'])->name('exams.save');
         Route::post('/{id}/bai-thi/{assessmentId}/them-phan', [StudyProgramController::class, 'addExamSection'])->name('exams.sections.add');

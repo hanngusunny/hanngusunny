@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Course;
+use App\Models\CourseMember;
 use App\Models\CourseMonthlyEvaluation;
 use App\Models\User;
 use App\Support\UserRole;
@@ -50,7 +51,7 @@ class AdminMemberWorkspaceService
                 'unit' => 'quản trị viên',
                 'roles' => [UserRole::ADMIN, UserRole::ACCOUNTANT],
                 'default_role' => UserRole::ADMIN,
-                'subtitle' => 'Tạo và quản lý tài khoản quản trị viên trên hệ thống.',
+                'subtitle' => 'Tạo và quản lý tài khoản quản trị viên, giáo viên, học sinh trên hệ thống.',
                 'search_placeholder' => 'Tìm tên, SĐT, email quản trị viên…',
                 'create_title' => 'Thêm quản trị viên',
                 'empty_title' => 'Không tìm thấy quản trị viên',
@@ -61,7 +62,7 @@ class AdminMemberWorkspaceService
                 'unit' => 'giáo viên',
                 'roles' => [UserRole::TEACHER, UserRole::LECTURER],
                 'default_role' => UserRole::TEACHER,
-                'subtitle' => 'Tạo và quản lý tài khoản giáo viên, học sinh trên hệ thống.',
+                'subtitle' => 'Tạo và quản lý tài khoản quản trị viên, giáo viên, học sinh trên hệ thống.',
                 'search_placeholder' => 'Tìm tên, SĐT, email giáo viên…',
                 'create_title' => 'Thêm giáo viên',
                 'empty_title' => 'Không tìm thấy giáo viên',
@@ -72,7 +73,7 @@ class AdminMemberWorkspaceService
                 'unit' => 'học sinh',
                 'roles' => [UserRole::STUDENT, UserRole::STUDY_ABROAD_STUDENT],
                 'default_role' => UserRole::STUDENT,
-                'subtitle' => 'Tạo và quản lý tài khoản học sinh trên hệ thống.',
+                'subtitle' => 'Tạo và quản lý tài khoản quản trị viên, giáo viên, học sinh trên hệ thống.',
                 'search_placeholder' => 'Tìm tên, SĐT, email học sinh…',
                 'create_title' => 'Thêm học sinh',
                 'empty_title' => 'Không tìm thấy học sinh',
@@ -158,12 +159,14 @@ class AdminMemberWorkspaceService
         $activeCourses = Course::query()
             ->with(['teacher:id,full_name,username', 'program:id,title'])
             ->where('status', Course::STATUS_ACTIVE)
+            ->where('is_hidden', false)
             ->orderBy('title')
             ->orderBy('id')
             ->get()
             ->map(static function (Course $course): array {
                 return [
                     'id' => (int) $course->id,
+                    'code' => $course->publicCode(),
                     'title' => (string) $course->title,
                     'program_title' => (string) ($course->program?->title ?? ''),
                     'teacher_id' => (int) ($course->teacher_id ?? 0),
@@ -179,6 +182,19 @@ class AdminMemberWorkspaceService
             self::TAB_STUDENT => User::query()->whereIn('role', $tabs[self::TAB_STUDENT]['roles'])->count(),
         ];
 
+        $memberOverview = [];
+        if ($activeTab === self::TAB_TEACHER && $users->total() === 0) {
+            $memberRoles = array_values(array_unique(array_merge(...array_column($tabs, 'roles'))));
+            $monthStart = Carbon::now()->startOfMonth();
+            $monthEnd = Carbon::now()->endOfMonth();
+            $memberOverview = [
+                'total' => User::query()->whereIn('role', $memberRoles)->count(),
+                'admins' => User::query()->where('role', UserRole::ADMIN)->count(),
+                'active' => User::query()->whereIn('role', $memberRoles)->where('status', 'active')->count(),
+                'new' => User::query()->whereIn('role', $memberRoles)->whereBetween('created_at', [$monthStart, $monthEnd])->count(),
+                'month' => $monthStart->format('m/Y'),
+            ];
+        }
         $formRoles = [];
         foreach (UserRole::labels() as $roleKey => $roleLabel) {
             if ($roleKey === UserRole::GUEST) {
@@ -192,6 +208,7 @@ class AdminMemberWorkspaceService
             'activeTab' => $activeTab,
             'tabMeta' => $tabMeta,
             'tabCounts' => $tabCounts,
+            'memberOverview' => $memberOverview,
             'users' => $users,
             'teacherMetrics' => $teacherMetrics,
             'teacherCourseIdsMap' => $teacherCourseIdsMap,
@@ -807,9 +824,10 @@ class AdminMemberWorkspaceService
     public function createMember(array $data): array
     {
         $courseIds = is_array($data['course_ids'] ?? null) ? $data['course_ids'] : [];
-        unset($data['course_ids']);
+        $courseId = (int) ($data['course_id'] ?? 0);
+        unset($data['course_ids'], $data['course_id']);
 
-        $user = DB::transaction(function () use ($data, $courseIds): User {
+        $user = DB::transaction(function () use ($data, $courseIds, $courseId): User {
             $user = new User;
 
             if (($data['username'] ?? '') === '' && ! empty($data['phone'])) {
@@ -825,6 +843,17 @@ class AdminMemberWorkspaceService
                     ->whereIn('id', $courseIds)
                     ->where('status', Course::STATUS_ACTIVE)
                     ->update(['teacher_id' => (int) $user->id]);
+            }
+
+            if ($courseId > 0 && in_array((string) $user->role, UserRole::learnerRoles(), true)) {
+                $membership = new CourseMember([
+                    'course_id' => $courseId,
+                    'user_id' => (int) $user->id,
+                    'status' => CourseMember::STATUS_ACTIVE,
+                    'joined_at' => now(),
+                ]);
+                $membership->applyActiveUserKey();
+                $membership->save();
             }
 
             return $user;

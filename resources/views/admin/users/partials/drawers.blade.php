@@ -122,7 +122,7 @@
             <input type="hidden" name="current_week" value="{{ $selectedWeek['key'] }}">
 
             <div class="mb-drawer-body mb-form-body">
-                <div class="mb-field-grid">
+                <div class="mb-field-grid" id="mb-role-status-grid">
                     <div class="mb-field" data-field="role">
                         <label class="mb-label" for="mb-f-role">Vai trò <span class="mb-req">*</span></label>
                         <div class="mb-select-wrap">
@@ -190,7 +190,7 @@
 
                 {{-- Teacher-only: Multi-select Assigned Courses (#1328:71373, #1331:128222) --}}
                 <div class="mb-field" id="mb-courses-field" data-field="course_ids" hidden>
-                    <label class="mb-label">Khóa phụ trách</label>
+                    <label class="mb-label">Khóa phụ trách <span class="mb-req">*</span></label>
                     <div class="mb-multiselect" id="mb-course-multiselect">
                         <button type="button" class="mb-multiselect-trigger" id="mb-course-trigger" aria-expanded="false">
                             <span class="mb-multiselect-text is-placeholder" id="mb-course-trigger-text">
@@ -203,17 +203,9 @@
                         <div class="mb-multiselect-panel" id="mb-course-panel" hidden>
                             @forelse ($activeCourses as $c)
                                 <label class="mb-course-option">
-                                    <input type="checkbox" name="course_ids[]" value="{{ $c['id'] }}" data-course-title="{{ $c['title'] }}">
+                                    <input type="checkbox" name="course_ids[]" value="{{ $c['id'] }}" data-course-title="{{ $c['code'] }} · {{ $c['program_title'] !== '' ? $c['program_title'] : $c['title'] }}">
                                     <span class="mb-course-opt-body">
-                                        <span class="mb-course-opt-title">{{ $c['title'] }}</span>
-                                        @if ($c['program_title'] !== '' || $c['teacher_name'] !== '')
-                                            <span class="mb-course-opt-meta">
-                                                {{ $c['program_title'] }}
-                                                @if ($c['teacher_name'] !== '')
-                                                    {{ $c['program_title'] !== '' ? ' · ' : '' }}GV hiện tại: {{ $c['teacher_name'] }}
-                                                @endif
-                                            </span>
-                                        @endif
+                                        <span class="mb-course-opt-title">{{ $c['code'] }} · {{ $c['program_title'] !== '' ? $c['program_title'] : $c['title'] }}</span>
                                     </span>
                                 </label>
                             @empty
@@ -221,23 +213,48 @@
                             @endforelse
                         </div>
                     </div>
-                    <p class="mb-field-hint">Số liệu chất lượng giảng dạy xem tại Thành viên › lọc vai trò Giáo viên.</p>
+                    <p class="mb-field-hint" id="mb-teacher-course-hint">Chọn các khóa giáo viên phụ trách để hiện trong Lịch dạy và Chấm điểm.</p>
                     <p class="mb-field-error" data-error-for="course_ids" hidden></p>
                 </div>
 
                 {{-- Student-only: Student Code (#1328:73111, #1328:73955) --}}
+                <div class="mb-field" id="mb-student-course-field" data-field="course_id" hidden>
+                    <label class="mb-label" for="mb-f-course-id">Khóa học <span class="mb-req">*</span></label>
+                    <div class="mb-select-wrap">
+                        <select id="mb-f-course-id" name="course_id" class="mb-select" required>
+                            <option value="" selected disabled>Chọn khóa học của học sinh</option>
+                            @foreach ($activeCourses as $c)
+                                <option value="{{ $c['id'] }}">{{ $c['code'] }} · {{ $c['program_title'] !== '' ? $c['program_title'] : $c['title'] }}</option>
+                            @endforeach
+                        </select>
+                        <span class="mb-select-arrow" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"/>
+                            </svg>
+                        </span>
+                    </div>
+                    <p class="mb-field-error" data-error-for="course_id" hidden></p>
+                </div>
+
                 <div class="mb-field" id="mb-student-code-field" data-field="student_code" hidden>
                     <label class="mb-label" for="mb-f-student-code">Mã học viên</label>
                     <input
                         id="mb-f-student-code"
                         name="student_code"
                         type="text"
-                        class="mb-input"
-                        placeholder="VD: {{ $nextStudentCode }}"
+                        class="mb-input mb-input--readonly"
+                        placeholder="Tự tạo khi lưu · VD: {{ $nextStudentCode }}"
                         maxlength="32"
+                        readonly
                     >
                     <p class="mb-field-error" data-error-for="student_code" hidden></p>
                 </div>
+                <p class="mb-field-hint mb-student-course-hint" id="mb-student-course-hint" hidden>
+                    Học sinh được xếp vào khóa đã chọn để hiện lịch học và bài tập. Mã học viên tự tạo khi lưu.
+                </p>
+                <p class="mb-field-hint mb-admin-note" id="mb-admin-note" hidden>
+                    Quản trị viên có quyền quản lý chương trình, khóa học và thành viên.
+                </p>
             </div>
 
             <div class="mb-drawer-foot">

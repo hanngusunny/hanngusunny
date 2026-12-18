@@ -480,7 +480,7 @@
 
 /* Result Count */
 .mb-count-line {
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 700;
     color: var(--mb-subtitle);
     padding: 0 2px;
@@ -1676,5 +1676,567 @@
         left: 16px;
         right: 16px;
         bottom: 16px;
+    }
+}
+/* Figma alignment refinements — member list, empty state, drawers and notices. */
+.mb-card {
+    padding: 32px 20px 20px;
+    gap: 16px;
+    border: 0;
+    box-shadow: 0 4px 0 #E4E8ED;
+}
+
+.mb-title {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.mb-subtitle {
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.mb-btn {
+    height: 48px;
+    padding-right: 24px;
+    padding-left: 24px;
+    font-size: 16px;
+    line-height: 24px;
+}
+
+.mb-search-box {
+    height: 56px;
+}
+
+.mb-search-ico svg {
+    width: 24px;
+    height: 24px;
+}
+
+.mb-search-input {
+    font-size: 16px !important;
+}
+
+.mb-filter-pill {
+    height: 56px;
+    min-width: 216px;
+    padding: 4px 12px;
+    border: 2px solid var(--mb-border);
+    border-radius: 12px;
+}
+
+.mb-filter-pill--week {
+    width: 216px;
+    min-width: 216px;
+}
+
+.mb-filter-caption {
+    font-size: 14px;
+    line-height: 21px;
+    color: #62758D;
+}
+
+.mb-filter-value {
+    font-size: 16px;
+    line-height: 24px;
+    color: var(--mb-body);
+}
+
+.mb-filter-chevron svg {
+    width: 24px;
+    height: 24px;
+}
+
+.mb-dropdown-wrap[data-mb-dropdown="week"] {
+    width: 250px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    flex: 0 0 250px;
+}
+
+.mb-popover--week {
+    width: 494px;
+    max-width: min(494px, calc(100vw - 32px));
+}
+
+.mb-toolbar--empty-teacher .mb-dropdown-wrap--static-role {
+    width: 170px;
+    height: 56px;
+    flex: 0 0 170px;
+}
+
+.mb-toolbar--empty-teacher .mb-filter-pill--role,
+.mb-toolbar--empty-teacher [data-mb-dropdown="status"] .mb-filter-pill {
+    width: 170px;
+    min-width: 170px;
+}
+
+.mb-table-wrap {
+    border: 0;
+    border-radius: 16px;
+}
+
+.os-main .mb-table thead th {
+    height: 44px;
+    padding: 12px 16px;
+    font-size: 13px;
+}
+
+.os-main .mb-table tbody td {
+    padding-right: 16px;
+    padding-left: 16px;
+}
+
+.mb-user-cell {
+    gap: 10px;
+}
+
+.mb-avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 14px;
+}
+
+.mb-empty-state {
+    background: transparent;
+    border-radius: 0;
+    padding: 32px 12px 24px;
+    gap: 16px;
+}
+
+.mb-empty-ico {
+    display: block;
+    width: 100px;
+    height: 100px;
+    margin: 0;
+    object-fit: contain;
+}
+
+.mb-empty-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.mb-empty-title {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 30px;
+}
+
+.mb-empty-desc {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.mb-pagination-bar {
+    min-height: 48px;
+}
+
+.mb-pagination-summary {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.mb-page-btn {
+    min-width: 40px;
+    height: 40px;
+    border-radius: 12px;
+}
+
+.mb-drawer--wide {
+    width: 657px;
+}
+
+.mb-overview {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    width: 100%;
+}
+
+.mb-overview-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    background: #FFFFFF;
+    border-radius: 16px;
+}
+
+.mb-overview-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    border-radius: 12px;
+    background: #F4F5F7;
+    color: var(--mb-blue);
+    font-size: 20px;
+}
+
+.mb-overview-copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.mb-overview-label {
+    color: var(--mb-subtitle);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+}
+
+.mb-overview-sub {
+    overflow: hidden;
+    color: var(--mb-muted);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 17px;
+    text-overflow: ellipsis;
+}
+
+.mb-overview-value {
+    flex: 0 0 auto;
+    color: var(--mb-title);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.mb-toast-root {
+    top: 24px;
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: 420px;
+    max-width: calc(100vw - 32px);
+    gap: 10px;
+    transform: translateX(-50%);
+}
+
+.mb-toast-root.is-drawer-open {
+    left: calc((100vw - var(--mb-toast-drawer-width, 520px)) / 2);
+}
+
+.mb-toast {
+    width: 420px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 16px;
+    gap: 12px;
+    border: 0;
+    border-radius: 12px;
+    background: #E8FBF2;
+    box-shadow: 0 8px 24px rgba(23, 28, 34, 0.1);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 21px;
+}
+
+.mb-toast--error {
+    width: 413px;
+    background: #FCE9E9;
+}
+
+.mb-toast-ico {
+    width: 24px;
+    height: 24px;
+    background: transparent;
+    color: #1A7F42;
+    font-size: 20px;
+}
+
+.mb-toast--error .mb-toast-ico {
+    background: transparent;
+    color: #E24B4B;
+}
+
+@media (max-width: 900px) {
+    .mb-card {
+        padding: 20px 16px 16px;
+    }
+
+    .mb-filter-pill,
+    .mb-filter-pill--week {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .mb-dropdown-wrap[data-mb-dropdown="week"] {
+        width: auto;
+        flex: 1 1 180px;
+    }
+
+    .mb-overview {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .mb-toolbar--empty-teacher .mb-dropdown-wrap--static-role,
+    .mb-toolbar--empty-teacher [data-mb-dropdown="status"] {
+        flex: 1 1 170px;
+    }
+
+    .mb-toolbar--empty-teacher .mb-filter-pill--role,
+    .mb-toolbar--empty-teacher [data-mb-dropdown="status"] .mb-filter-pill {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+@media (max-width: 560px) {
+    .mb-overview {
+        grid-template-columns: 1fr;
+    }
+
+    .mb-toast-root {
+        top: 16px;
+        left: 16px;
+        right: 16px;
+        width: auto;
+        max-width: none;
+        transform: none;
+    }
+
+    .mb-toast,
+    .mb-toast--error {
+        width: 100%;
+    }
+}
+
+/* Member form fields and role-specific drawer flow from Figma. */
+.mb-drawer-head {
+    min-height: 85px;
+    padding: 20px;
+}
+
+.mb-drawer-head--teacher {
+    padding: 20px 22px 12px;
+}
+
+.mb-drawer-ico {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+}
+
+.mb-drawer-title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 27px;
+}
+
+.mb-form-body {
+    padding: 32px 24px 20px;
+    gap: 16px;
+}
+
+.mb-form-body .mb-field {
+    gap: 8px;
+}
+
+.mb-form-body .mb-label {
+    color: #8092A8;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 24px;
+}
+
+.mb-field-grid.is-status-only {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.mb-form-body .mb-input,
+.mb-form-body .mb-select {
+    height: 48px;
+    padding: 0 16px;
+    border: 2px solid var(--mb-border);
+    border-radius: 12px;
+    background: #FAFAFA;
+    color: #313B47;
+    font-size: 16px !important;
+    font-weight: 400;
+}
+
+.mb-form-body .mb-input::placeholder {
+    color: #8092A8;
+    font-weight: 400;
+}
+
+.mb-form-body .mb-input--readonly,
+.mb-form-body .mb-input--readonly:focus {
+    border-color: var(--mb-border);
+    background: #F4F5F7;
+    color: #9AA8BA;
+    box-shadow: none;
+    cursor: default;
+}
+
+.mb-form-body .mb-select-arrow svg {
+    width: 24px;
+    height: 24px;
+}
+
+.mb-form-body .mb-multiselect-trigger {
+    min-height: 48px;
+    padding: 0 16px;
+    border: 2px solid var(--mb-border);
+    border-radius: 12px;
+    background: #FAFAFA;
+    color: #313B47;
+    font-size: 16px;
+    font-weight: 400;
+}
+
+.mb-form-body .mb-multiselect-trigger > svg {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+}
+
+.mb-form-body .mb-multiselect-text {
+    font-size: 16px;
+    font-weight: 400;
+}
+
+.mb-form-body .mb-field-hint {
+    margin: 0;
+    color: #8092A8;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 19.5px;
+}
+
+.mb-drawer-foot {
+    min-height: 81px;
+    padding: 16px 24px;
+    gap: 12px;
+}
+
+.mb-toast--error {
+    align-self: center;
+}
+
+@media (max-width: 560px) {
+    .mb-form-body {
+        padding: 28px 20px 20px;
+    }
+
+    .mb-drawer-foot {
+        padding: 14px 20px;
+    }
+}
+
+/* Empty result layouts and teacher overview spacing from Figma. */
+.mb-empty-state {
+    padding: 0 12px;
+    gap: 16px;
+}
+
+.mb-empty-state--teacher {
+    padding: 0;
+}
+
+.mb-empty-desc {
+    max-width: none;
+}
+
+.mb-surface--empty-teacher {
+    gap: 0;
+}
+
+.mb-teacher-filter-title {
+    margin: 0 0 4px;
+    color: #8092A8;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 21px;
+}
+
+.mb-surface--empty-teacher .mb-toolbar {
+    margin-bottom: 8px;
+}
+
+.mb-teacher-filter-hint {
+    margin: 0 0 8px;
+    color: #159DFF;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 18px;
+}
+
+.mb-surface--empty-teacher .mb-count-line {
+    margin: 0 0 14px;
+}
+
+.mb-overview {
+    width: auto;
+    margin: 16px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+}
+
+.mb-overview-card {
+    min-height: 44px;
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+    gap: 12px;
+}
+
+.mb-overview-card:nth-child(1) .mb-overview-icon {
+    color: #1596F4;
+}
+
+.mb-overview-card:nth-child(2) .mb-overview-icon {
+    color: #6545C6;
+}
+
+.mb-overview-card:nth-child(3) .mb-overview-icon {
+    color: #078842;
+}
+
+.mb-overview-card:nth-child(4) .mb-overview-icon {
+    color: #EF9900;
+}
+
+@media (max-width: 900px) {
+    .mb-overview {
+        margin: 12px 0;
+        gap: 12px;
+    }
+}
+
+.mb-search-box.has-value {
+    border-color: var(--mb-blue);
+    background: #EFF5FD;
+}
+
+.mb-overview {
+    grid-template-columns: repeat(4, minmax(0, 224px));
+    justify-content: space-between;
+}
+
+@media (max-width: 900px) {
+    .mb-overview {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        justify-content: stretch;
+    }
+}
+
+@media (max-width: 560px) {
+    .mb-overview {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
