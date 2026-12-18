@@ -376,7 +376,9 @@
                                             @endif
                                             <div class="act-user-stack">
                                                 <span class="act-user-name">{{ $r['student_name'] }}</span>
-                                                <span class="act-user-sub">{{ $r['course_title'] }}</span>
+                                                @if ($r['student_code'])
+                                                    <span class="act-user-sub">{{ $r['student_code'] }}</span>
+                                                @endif
                                             </div>
                                         </div>
                                     </td>

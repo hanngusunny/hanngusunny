@@ -256,6 +256,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/store', [StudyProgramController::class, 'store'])->name('store');
         Route::post('/{id}/sao-chep', [StudyProgramController::class, 'copy'])->name('copy');
         Route::get('/{id}', [StudyProgramController::class, 'show'])->name('show');
+        Route::get('/{id}/video-record', [StudyProgramController::class, 'videoRecordPage'])->name('records.page');
+        Route::post('/{id}/video-record/luu-tat-ca', [StudyProgramController::class, 'saveRecordVideoLinks'])->name('records.save-all');
         Route::post('/{id}/update', [StudyProgramController::class, 'update'])->name('update');
         Route::post('/{id}/luu-tru', [StudyProgramController::class, 'archive'])->name('archive');
         Route::post('/{id}/cap-nhat-lai', [StudyProgramController::class, 'refresh'])->name('refresh');
@@ -273,12 +275,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/kiem-tra-lien-ket-video', [StudyProgramController::class, 'inspectVideoLink'])->name('videos.inspect-link');
         Route::post('/{id}/video-record/luu', [StudyProgramController::class, 'saveRecordVideos'])->name('records.save');
         Route::post('/{id}/video-record/xoa', [StudyProgramController::class, 'deleteRecordVideos'])->name('records.delete');
-        Route::post('/{id}/video-record/upload', [StudyProgramController::class, 'uploadRecordVideo'])->name('records.upload');
         Route::get('/{id}/bai-thi', [StudyProgramController::class, 'examsPage'])->name('exams.page');
         Route::post('/{id}/bai-thi/tao', [StudyProgramController::class, 'storeCourseExam'])->name('exams.page.store');
         Route::get('/{id}/bai-thi/danh-sach', [StudyProgramController::class, 'listExams'])->name('exams.index');
         Route::post('/{id}/bai-thi/luu', [StudyProgramController::class, 'saveExam'])->name('exams.save');
         Route::post('/{id}/bai-thi/{assessmentId}/them-phan', [StudyProgramController::class, 'addExamSection'])->name('exams.sections.add');
+        Route::post('/{id}/bai-thi/{assessmentId}/phan', [StudyProgramController::class, 'updateExamSection'])->name('exams.sections.update');
         Route::post('/{id}/bai-thi/{assessmentId}/xoa-nhanh', [StudyProgramController::class, 'deleteExam'])->name('exams.destroy');
         Route::get('/{id}/buoi-hoc/{sessionId}', [StudyProgramSessionController::class, 'show'])->name('sessions.show');
         Route::post('/{id}/buoi-hoc/{sessionId}/luu', [StudyProgramSessionController::class, 'update'])->name('sessions.update');
@@ -295,6 +297,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/bai-kiem-tra', [StudyProgramAssessmentController::class, 'store'])->name('assessments.store');
         Route::post('/{id}/bai-kiem-tra/sap-xep', [StudyProgramAssessmentController::class, 'reorder'])->name('assessments.reorder');
         Route::get('/{id}/bai-kiem-tra/{assessmentId}', [StudyProgramAssessmentController::class, 'show'])->name('assessments.show');
+        Route::post('/{id}/bai-kiem-tra/{assessmentId}/thong-tin', [StudyProgramAssessmentController::class, 'updateExamDetails'])->name('assessments.details.update');
         Route::post('/{id}/bai-kiem-tra/{assessmentId}/luu', [StudyProgramAssessmentController::class, 'update'])->name('assessments.update');
         Route::post('/{id}/bai-kiem-tra/{assessmentId}/xoa', [StudyProgramAssessmentController::class, 'destroy'])->name('assessments.destroy');
         Route::post('/{id}/bai-kiem-tra/{assessmentId}/upload-anh-cap', [StudyProgramAssessmentController::class, 'uploadPairImage'])->name('assessments.upload.image');

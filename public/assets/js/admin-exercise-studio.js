@@ -2534,6 +2534,7 @@
                 targetTitle: openPickerBtn.dataset.targetTitle,
                 allowAll: openPickerBtn.dataset.allowAll !== '0',
                 showPoints: openPickerBtn.dataset.showPoints === '1',
+                sectionKey: openPickerBtn.dataset.sectionKey || null,
             });
             return;
         }
@@ -2549,6 +2550,7 @@
                 targetTitle: openEditBtn.dataset.targetTitle,
                 allowAll: openEditBtn.dataset.allowAll !== '0',
                 showPoints: openEditBtn.dataset.showPoints === '1',
+                sectionKey: openEditBtn.dataset.sectionKey || null,
             });
             return;
         }

@@ -134,10 +134,7 @@
                                 <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.34 1.78.65 2.62a2 2 0 0 1-.45 2.11L8.04 9.72a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.84.31 1.72.53 2.62.65a2 2 0 0 1 1.96 2.27z"/>
                             </svg>
                         @else
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <circle cx="11" cy="11" r="7.5"/>
-                                <line x1="20" y1="20" x2="16.4" y2="16.4"/>
-                            </svg>
+                            <img src="{{ asset('assets/images/admin-member-search.svg') }}" width="24" height="24" alt="">
                         @endif
                     </span>
                     <input
@@ -171,11 +168,7 @@
                                 <span class="mb-filter-caption">Vai trò</span>
                                 <span class="mb-filter-value">Giáo viên</span>
                             </span>
-                            <span class="mb-filter-chevron" aria-hidden="true">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <polyline points="6 9 12 15 18 9"/>
-                                </svg>
-                            </span>
+                            <span class="mb-filter-chevron" aria-hidden="true"><img src="{{ asset('assets/images/admin-member-chevron.svg') }}" width="13.5" height="7.29289" alt=""></span>
                         </div>
                     </div>
                 @endif
@@ -186,11 +179,7 @@
                             <span class="mb-filter-caption">Trạng thái</span>
                             <span class="mb-filter-value">{{ $currentStatusLabel }}</span>
                         </span>
-                        <span class="mb-filter-chevron" aria-hidden="true">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"/>
-                            </svg>
-                        </span>
+                        <span class="mb-filter-chevron" aria-hidden="true"><img src="{{ asset('assets/images/admin-member-chevron.svg') }}" width="13.5" height="7.29289" alt=""></span>
                     </button>
                     <div class="mb-popover mb-popover--status" data-mb-dropdown-menu="status" hidden>
                         @foreach ($statusLabels as $stKey => $stLabel)
@@ -215,11 +204,7 @@
                             <span class="mb-filter-caption">{{ $selectedWeek['caption'] }}</span>
                             <span class="mb-filter-value">{{ $selectedWeek['short_label'] }}</span>
                         </span>
-                        <span class="mb-filter-chevron" aria-hidden="true">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"/>
-                            </svg>
-                        </span>
+                        <span class="mb-filter-chevron" aria-hidden="true"><img src="{{ asset('assets/images/admin-member-chevron.svg') }}" width="13.5" height="7.29289" alt=""></span>
                     </button>
                     <div class="mb-popover mb-popover--week" data-mb-dropdown-menu="week" hidden>
                         <div class="mb-popover-head">Danh sách tuần</div>
@@ -442,10 +427,7 @@
                                                 data-student-code="{{ $user->student_code }}"
                                                 data-course-ids=""
                                             >
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                    <path d="M12 20h9"/>
-                                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
-                                                </svg>
+                                                <img src="{{ asset('assets/images/admin-member-edit.svg') }}" width="18" height="18" alt="">
                                             </button>
 
                                             @if (! $isSelf)
@@ -464,10 +446,7 @@
                                                             <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
                                                         </svg>
                                                     @else
-                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                                                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                                                        </svg>
+                                                        <img src="{{ asset('assets/images/admin-member-lock.svg') }}" width="18" height="18" alt="">
                                                     @endif
                                                 </button>
 
@@ -479,13 +458,7 @@
                                                     data-mb-open-delete="{{ $user->id }}"
                                                     data-user-name="{{ $user->full_name ?: $user->username }}"
                                                 >
-                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                        <polyline points="3 6 5 6 21 6"/>
-                                                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-                                                        <path d="M10 11v6"/>
-                                                        <path d="M14 11v6"/>
-                                                        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
-                                                    </svg>
+                                                <img src="{{ asset('assets/images/admin-member-trash.svg') }}" width="18" height="18" alt="">
                                                 </button>
                                             @endif
                                         </div>
@@ -513,11 +486,11 @@
                     <nav class="mb-pagination" aria-label="Phân trang danh sách thành viên">
                         @if ($users->onFirstPage())
                             <span class="mb-page-btn is-disabled" aria-disabled="true">
-                                <i class="fa-solid fa-chevron-left"></i>
+                                <img src="{{ asset('assets/images/admin-member-page-prev.svg') }}" width="18" height="18" alt="">
                             </span>
                         @else
                             <a href="{{ $users->previousPageUrl() }}" class="mb-page-btn" aria-label="Trang trước">
-                                <i class="fa-solid fa-chevron-left"></i>
+                                <img src="{{ asset('assets/images/admin-member-page-prev.svg') }}" width="18" height="18" alt="">
                             </a>
                         @endif
 
@@ -545,11 +518,11 @@
 
                         @if ($users->hasMorePages())
                             <a href="{{ $users->nextPageUrl() }}" class="mb-page-btn" aria-label="Trang sau">
-                                <i class="fa-solid fa-chevron-right"></i>
+                                <img src="{{ asset('assets/images/admin-member-page-next.svg') }}" width="18" height="18" alt="">
                             </a>
                         @else
                             <span class="mb-page-btn is-disabled" aria-disabled="true">
-                                <i class="fa-solid fa-chevron-right"></i>
+                                <img src="{{ asset('assets/images/admin-member-page-next.svg') }}" width="18" height="18" alt="">
                             </span>
                         @endif
                     </nav>

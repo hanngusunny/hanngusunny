@@ -150,4 +150,4 @@
     if (overlay && !overlay.hidden) document.body.classList.add('sn-pg-drawer-open');
 })();
 </script>
-@endsection
+@endpush

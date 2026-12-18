@@ -2298,3 +2298,85 @@
     .mb-td-week-btn .mb-filter-value { font-size: 14px; }
 }
 .mb-td-section { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+
+/* Exact admin-list details from Figma node 1325:68997. */
+.mb-search-ico img {
+    display: block;
+}
+
+.mb-filter-chevron {
+    width: 24px;
+    height: 24px;
+    align-items: center;
+    justify-content: center;
+}
+
+.mb-filter-chevron img {
+    display: block;
+}
+
+.mb-count-line {
+    font-size: 16px;
+    font-weight: 500;
+    color: #63758D;
+    padding: 0;
+}
+
+.os-main .mb-user-name {
+    font-size: 15px;
+}
+
+.os-main .mb-user-handle,
+.os-main .mb-contact-email {
+    font-size: 13px;
+}
+
+.os-main .mb-contact-phone {
+    font-size: 14px;
+}
+
+.os-main .mb-badge--admin {
+    height: auto;
+    padding: 2px 6px;
+    border-radius: 9999px;
+    background: #FFF8E6;
+    color: #8A5A00;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+}
+
+.mb-icon-btn {
+    width: 36px;
+    height: 36px;
+}
+
+.mb-icon-btn img {
+    display: block;
+}
+
+.mb-icon-btn--lock {
+    border-color: #FDE7B0;
+}
+
+.mb-icon-btn--delete {
+    background: #FFF1EE;
+    border-color: #FFD2C9;
+}
+
+.mb-pagination {
+    gap: 8px;
+}
+
+.mb-page-btn {
+    box-shadow: none;
+}
+
+.mb-page-btn.is-active {
+    border-color: #0D99FF;
+    box-shadow: none;
+}
+
+.mb-page-btn.is-disabled {
+    opacity: 1;
+}

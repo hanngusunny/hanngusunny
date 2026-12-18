@@ -623,6 +623,82 @@ class AdminProgramWorkspaceService
     }
 
     /**
+     * Data for the dedicated Video Record screen, organized by course and program session.
+     *
+     * @return array{courses: list<array<string, mixed>>, sessions: list<array<string, mixed>>}
+     */
+    public function buildVideoRecordPagePayload(StudyProgram $program): array
+    {
+        $workspace = $this->buildWorkspacePayload($program);
+        $courses = $workspace['courses'];
+        $sessions = $workspace['flatSessions'];
+        $courseIds = $courses->pluck('id')->map(static fn ($id) => (int) $id)->all();
+        $sessionIds = $sessions->pluck('id')->map(static fn ($id) => (int) $id)->all();
+
+        foreach ($courses as $course) {
+            $this->sync->ensureMissingSessionsForCourse((int) $course->id, (int) $program->id);
+        }
+
+        $courseSessions = CourseSession::query()
+            ->whereIn('course_id', $courseIds ?: [0])
+            ->whereIn('program_session_id', $sessionIds ?: [0])
+            ->where('status', '!=', 'cancelled')
+            ->get()
+            ->keyBy(static fn (CourseSession $row): string => $row->course_id.':'.$row->program_session_id);
+
+        $rowsByCourse = [];
+        $scheduleService = app(CourseScheduleService::class);
+        foreach ($courses as $course) {
+            $courseTitle = trim((string) $course->title);
+            $weekdays = $scheduleService->decodeWeekdays($course->weekly_schedule_days);
+            if ($weekdays !== [] && preg_match('/\b(Sáng|Chiều|Tối)\b/u', $courseTitle) !== 1) {
+                $hour = (int) substr((string) ($course->default_start_time ?? ''), 0, 2);
+                $period = $hour >= 17 ? 'Tối' : ($hour >= 12 ? 'Chiều' : 'Sáng');
+                $dayLabels = array_map(static fn (int $day): string => $day === 0 ? 'CN' : (string) $day, $weekdays);
+                $courseTitle .= ' · '.$period.' thứ '.implode(', ', $dayLabels);
+            }
+            $rows = [];
+            foreach ($sessions->reverse() as $session) {
+                /** @var ?CourseSession $courseSession */
+                $courseSession = $courseSessions->get($course->id.':'.$session->id);
+                $display = $courseSession?->studentDisplay() ?? [];
+                $phase = $courseSession?->livePhase() ?? 'upcoming';
+                $hasSchedule = (bool) ($display['hasSchedule'] ?? false);
+                $videos = $courseSession?->decodedRecordVideos() ?? [];
+                $locked = $hasSchedule && $phase !== 'ended';
+                $date = $hasSchedule ? (string) ($display['dateLabel'] ?? '') : '';
+                $time = (string) ($display['timeLabel'] ?? '');
+                $status = $videos !== [] ? 'Đã có link' : ($locked ? 'Chưa diễn ra' : 'Chờ record');
+                $rows[] = [
+                    'session_id' => (int) $session->id,
+                    'number' => (int) $session->display_number,
+                    'title' => (string) $session->title,
+                    'date' => $date !== '' ? $date : 'Chưa lên lịch',
+                    'time' => $time !== '' ? $time : '—',
+                    'url' => (string) ($videos[0]['url'] ?? ''),
+                    'status' => $status,
+                    'locked' => $locked,
+                    'lock_hint' => $locked ? 'Mở khi buổi học kết thúc' : '',
+                ];
+            }
+            $rowsByCourse[] = [
+                'id' => (int) $course->id,
+                'title' => $courseTitle,
+                'rows' => $rows,
+            ];
+        }
+
+        return [
+            'courses' => $rowsByCourse,
+            'sessions' => $sessions->map(static fn (StudyProgramSession $session): array => [
+                'id' => (int) $session->id,
+                'number' => (int) $session->display_number,
+                'title' => (string) $session->title,
+            ])->values()->all(),
+        ];
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public function buildExamListPayload(StudyProgram $program): array
@@ -747,7 +823,6 @@ class AdminProgramWorkspaceService
         if ($sections === [] && ($isNew || $hasSectionsInput)) {
             $sections = [
                 ['id' => 'sec_1', 'title' => 'Phần 1 · Nghe'],
-                ['id' => 'sec_2', 'title' => 'Phần 2 · Đọc'],
             ];
         }
 

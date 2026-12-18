@@ -33,17 +33,11 @@
         const overlay = document.getElementById('snPgCreateOverlay');
         const form = document.getElementById('snPgCreateForm');
         const nameInput = document.getElementById('snPgCreateName');
-        const submitBtn = document.getElementById('snPgCreateSubmit');
         let createReturnFocus = null;
 
         const focusableIn = (root) => Array.from(root?.querySelectorAll(
             'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         ) || []).filter((el) => !el.hidden && el.getClientRects().length > 0);
-
-        const syncSubmitState = () => {
-            if (!submitBtn || !nameInput) return;
-            submitBtn.disabled = nameInput.value.trim().length === 0;
-        };
 
         const openCreate = () => {
             if (!overlay) return;
@@ -51,7 +45,6 @@
             overlay.hidden = false;
             overlay.setAttribute('aria-hidden', 'false');
             document.body.style.overflow = 'hidden';
-            syncSubmitState();
             window.setTimeout(() => nameInput?.focus(), 60);
         };
 
@@ -74,7 +67,6 @@
             nameInput.classList.remove('is-error');
             const err = nameInput.parentElement?.querySelector('.sn-pg-error-msg');
             if (err) err.remove();
-            syncSubmitState();
         });
 
         form?.addEventListener('submit', (e) => {
@@ -96,8 +88,6 @@
                 nameInput?.focus();
             }
         });
-
-        syncSubmitState();
 
         // Close overflow menus when clicking outside
         document.addEventListener('click', (e) => {
@@ -165,14 +155,7 @@
         videoDraft: [],
         videoSaving: false,
         // Link Popover state
-        linkPopMode: 'pre', // 'pre' | 'record'
         linkRows: [],
-        // Record Drawer state
-        recordCourseId: 0,
-        recordSessionId: 0,
-        recordDetailCache: null,
-        recordDraft: [],
-        recordSaving: false,
         // Exam Drawer state
         examStage: 'list', // 'list' | 'form' | 'sections'
         examActiveId: null,
@@ -252,7 +235,6 @@
     const drawers = {
         addSession: $('snPgAddSessionOverlay'),
         video: $('snPgVideoOverlay'),
-        record: $('snPgRecordOverlay'),
         exam: $('snPgExamOverlay'),
         settings: $('snPgSettingsOverlay'),
     };
@@ -735,7 +717,7 @@
                     `;
                 } else if (r.status === 'waiting_record' && !st.archived) {
                     actionsHtml = `
-                        <button type="button" class="sn-pg-ghost-blue" data-pg-open-record-course="${r.course_id}">Tải record</button>
+                        <button type="button" class="sn-pg-ghost-blue" data-pg-open-record-course="${r.course_id}">Mở Video Record</button>
                     `;
                 }
 
@@ -934,7 +916,7 @@
         }
         updateAddSessionHint();
         if (submitBtn) {
-            submitBtn.disabled = true;
+            submitBtn.disabled = false;
             submitBtn.textContent = 'Thêm buổi';
         }
         openDrawer('addSession');
@@ -963,12 +945,11 @@
     $('snPgAddSessionLevel')?.addEventListener('change', updateAddSessionHint);
 
     $('snPgAddSessionName')?.addEventListener('input', (e) => {
-        const val = e.target.value.trim();
         e.target.classList.remove('is-error');
         const err = $('snPgAddSessionErr');
         if (err) err.hidden = true;
         const btn = $('snPgAddSessionSubmit');
-        if (btn) btn.disabled = val === '';
+        if (btn) btn.disabled = false;
     });
 
     $('snPgAddSessionForm')?.addEventListener('submit', async (e) => {
@@ -1063,30 +1044,16 @@
         const filtered = st.videoDraft.filter((v) => v.category === st.videoTab);
         const prefix = st.videoTab === 'grammar' ? '2' : '1';
         const totalAll = st.videoDraft.length;
-        const anyUploading = st.videoDraft.some((v) => v.uploading);
-
         if (countEl) countEl.textContent = `${filtered.length} video`;
         if (saveBtn) {
-            saveBtn.disabled = st.videoSaving || anyUploading || totalAll === 0;
+            saveBtn.disabled = st.videoSaving || totalAll === 0;
             saveBtn.textContent = st.videoSaving
                 ? 'Đang lưu...'
                 : (totalAll > 0 ? `Lưu ${totalAll} video` : 'Lưu video');
         }
 
         if (filtered.length === 0) {
-            container.innerHTML = `
-                <div class="sn-pg-drawer-empty">
-                    <svg width="88" height="88" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-                        <circle cx="50" cy="50" r="46" fill="#E9F0FA"/>
-                        <rect x="29" y="23" width="42" height="54" rx="8" fill="#FFFFFF"/>
-                        <circle cx="50" cy="46" r="13" fill="#2A7BF6"/>
-                        <path d="M45 41L55 51M55 41L45 51" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
-                        <rect x="38" y="65" width="24" height="3.5" rx="1.75" fill="#DCE4F0"/>
-                    </svg>
-                    <h3>Chưa có video nào</h3>
-                    <p>Thêm video đầu tiên để xây dựng danh sách video bài giảng cho chương trình học.</p>
-                </div>
-            `;
+            container.innerHTML = '';
             return;
         }
 
@@ -1103,20 +1070,11 @@
                                 <i class="fa-regular fa-trash-can"></i>
                             </button>
                         </div>
-                        ${item.uploading ? `
-                            <div class="sn-pg-vitem-bottom">
-                                <input type="text" class="sn-pg-input" value="${esc(item.file_name || 'Đang tải video...')}${item.file_size ? ` · ${esc(item.file_size)}` : ''}" readonly>
-                                <span style="color:#0D99FF;"><i class="fa-solid fa-spinner fa-spin"></i></span>
-                            </div>
-                            <div class="sn-pg-upload-bar"><span style="width:${item.progress || 5}%"></span></div>
-                            <p class="sn-pg-upload-hint">Đang tải lên ${item.progress || 0}% · có thể sửa tiêu đề trong lúc chờ</p>
-                        ` : `
-                            <div class="sn-pg-vitem-bottom">
-                                <input type="text" class="sn-pg-input${item.error ? ' is-error' : ''}" data-v-url="${esc(item.id)}" value="${esc(item.video_url)}" placeholder="Tải video hoặc dán liên kết YouTube, Vimeo, Google Drive...">
-                                <input type="text" class="sn-pg-vitem-dur" data-v-dur="${esc(item.id)}" value="${esc(item.duration || '')}" placeholder="00:00" title="Thời lượng (tuỳ chọn)">
-                            </div>
-                            ${item.error ? `<p class="sn-pg-error-msg" style="padding-left:24px;">${esc(item.error)}</p>` : ''}
-                        `}
+                        <div class="sn-pg-vitem-bottom">
+                            <input type="text" class="sn-pg-input${item.error ? ' is-error' : ''}" data-v-url="${esc(item.id)}" value="${esc(item.video_url)}" placeholder="Dán liên kết video YouTube, Vimeo hoặc Google Drive...">
+                            <input type="text" class="sn-pg-vitem-dur" data-v-dur="${esc(item.id)}" value="${esc(item.duration || '')}" placeholder="00:00" title="Thời lượng (tuỳ chọn)">
+                        </div>
+                        ${item.error ? `<p class="sn-pg-error-msg" style="padding-left:24px;">${esc(item.error)}</p>` : ''}
                     </div>
                 `;
             })
@@ -1186,130 +1144,6 @@
         });
     };
 
-    const uploadFilesWithProgress = (files, mode) => {
-        const list = Array.from(files || []);
-        if (!list.length) return;
-
-        list.forEach((file) => {
-            const cleanName = file.name.replace(/\.[^.]+$/, '');
-            const sizeMb = `${(file.size / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
-
-            if (mode === 'pre') {
-                const item = {
-                    id: uid('v'),
-                    category: st.videoTab,
-                    title: cleanName,
-                    video_url: '',
-                    source_type: 'upload',
-                    duration: '',
-                    file_name: file.name,
-                    file_size: sizeMb,
-                    visible: true,
-                    uploading: true,
-                    progress: 5,
-                    error: '',
-                };
-                st.videoDraft.push(item);
-                renderVideoDraftList();
-
-                const uploadUrl = buildUrl(st.endpoints.sessionVideoUpload, { session: st.detail.id });
-                const fd = new FormData();
-                fd.append('video', file);
-                fd.append('mode', 'multi');
-
-                const xhr = new XMLHttpRequest();
-                xhr.open('POST', uploadUrl, true);
-                xhr.setRequestHeader('X-CSRF-TOKEN', st.csrf);
-                xhr.setRequestHeader('Accept', 'application/json');
-                xhr.upload.onprogress = (ev) => {
-                    if (ev.lengthComputable) {
-                        item.progress = Math.min(95, Math.round((ev.loaded / ev.total) * 100));
-                        renderVideoDraftList();
-                    }
-                };
-                xhr.onload = () => {
-                    item.uploading = false;
-                    try {
-                        const json = JSON.parse(xhr.responseText || '{}');
-                        if (xhr.status >= 200 && xhr.status < 300 && json.ok && json.path) {
-                            item.video_url = json.path;
-                            item.progress = 100;
-                            if (json.size) item.file_size = json.size;
-                        } else {
-                            item.error = json.message || 'Không tải lên được tệp video.';
-                            showToast('error', item.error);
-                        }
-                    } catch {
-                        item.error = 'Lỗi khi tải tệp lên máy chủ.';
-                        showToast('error', item.error);
-                    }
-                    renderVideoDraftList();
-                };
-                xhr.onerror = () => {
-                    item.uploading = false;
-                    item.error = 'Lỗi kết nối khi tải video.';
-                    showToast('error', item.error);
-                    renderVideoDraftList();
-                };
-                xhr.send(fd);
-            } else {
-                const partNo = st.recordDraft.length + 1;
-                const rec = findRecordEntry(st.recordCourseId);
-                const item = {
-                    id: uid('rec'),
-                    title: `Phần ${partNo} · Buổi ${st.recordDetailCache?.number || st.detail?.number || ''} · ${rec?.course_title || ''}`,
-                    url: '',
-                    source_type: 'upload',
-                    duration: '',
-                    file_name: file.name,
-                    file_size: sizeMb,
-                    uploading: true,
-                    progress: 5,
-                    error: '',
-                };
-                st.recordDraft.push(item);
-                renderRecordDraftList();
-
-                const fd = new FormData();
-                fd.append('video', file);
-                const xhr = new XMLHttpRequest();
-                xhr.open('POST', st.endpoints.recordUpload, true);
-                xhr.setRequestHeader('X-CSRF-TOKEN', st.csrf);
-                xhr.setRequestHeader('Accept', 'application/json');
-                xhr.upload.onprogress = (ev) => {
-                    if (ev.lengthComputable) {
-                        item.progress = Math.min(95, Math.round((ev.loaded / ev.total) * 100));
-                        renderRecordDraftList();
-                    }
-                };
-                xhr.onload = () => {
-                    item.uploading = false;
-                    try {
-                        const json = JSON.parse(xhr.responseText || '{}');
-                        if (xhr.status >= 200 && xhr.status < 300 && json.ok && json.path) {
-                            item.url = json.path;
-                            item.progress = 100;
-                        } else {
-                            item.error = json.message || 'Không tải được video record.';
-                            showToast('error', item.error);
-                        }
-                    } catch {
-                        item.error = 'Lỗi khi tải tệp lên máy chủ.';
-                        showToast('error', item.error);
-                    }
-                    renderRecordDraftList();
-                };
-                xhr.onerror = () => {
-                    item.uploading = false;
-                    item.error = 'Lỗi kết nối khi tải video.';
-                    showToast('error', item.error);
-                    renderRecordDraftList();
-                };
-                xhr.send(fd);
-            }
-        });
-    };
-
     document.querySelectorAll('[data-pg-video-cat]').forEach((btn) => {
         btn.addEventListener('click', () => {
             st.videoTab = btn.dataset.pgVideoCat;
@@ -1318,35 +1152,6 @@
         });
     });
 
-    $('snPgVideoPickFile')?.addEventListener('click', () => $('snPgVideoFileInput')?.click());
-    $('snPgVideoFileInput')?.addEventListener('change', (e) => {
-        uploadFilesWithProgress(e.target.files, 'pre');
-        e.target.value = '';
-    });
-
-    const bindDropzone = (el, mode) => {
-        if (!el) return;
-        ['dragenter', 'dragover'].forEach((ev) => {
-            el.addEventListener(ev, (e) => {
-                e.preventDefault();
-                el.classList.add('is-dragover');
-            });
-        });
-        ['dragleave', 'drop'].forEach((ev) => {
-            el.addEventListener(ev, (e) => {
-                e.preventDefault();
-                el.classList.remove('is-dragover');
-            });
-        });
-        el.addEventListener('drop', (e) => {
-            if (e.dataTransfer?.files?.length) {
-                uploadFilesWithProgress(e.dataTransfer.files, mode);
-            }
-        });
-    };
-    bindDropzone($('snPgVideoDropzone'), 'pre');
-    bindDropzone($('snPgRecordDropzone'), 'record');
-
     $('snPgVideoSaveBtn')?.addEventListener('click', async () => {
         if (!st.detail || st.videoSaving) return;
 
@@ -1354,7 +1159,7 @@
         let missingCount = 0;
         st.videoDraft.forEach((v) => {
             if (!v.video_url || !v.video_url.trim()) {
-                v.error = 'Thêm liên kết hoặc tải video lên trước khi lưu.';
+                v.error = 'Thêm liên kết video trước khi lưu.';
                 missingCount++;
             } else {
                 v.error = '';
@@ -1362,7 +1167,7 @@
         });
         if (missingCount > 0) {
             renderVideoDraftList();
-            showToast('error', `Còn ${missingCount} video chưa có liên kết hoặc tệp.`);
+            showToast('error', `Còn ${missingCount} video chưa có liên kết.`);
             return;
         }
 
@@ -1422,7 +1227,6 @@
     };
 
     const openLinkPopover = (mode, triggerEl) => {
-        st.linkPopMode = mode;
         st.linkRows = [{ id: uid('lnk'), url: '', status: 'idle', title: '', source_type: '', duration: '', error: '' }];
         renderLinkPopover();
         const ov = $('snPgLinkPopoverOverlay');
@@ -1446,12 +1250,7 @@
         }
     };
 
-    const existingUrlsForMode = () => {
-        if (st.linkPopMode === 'pre') {
-            return st.videoDraft.map((v) => (v.video_url || '').trim().toLowerCase()).filter(Boolean);
-        }
-        return st.recordDraft.map((v) => (v.url || '').trim().toLowerCase()).filter(Boolean);
-    };
+    const existingUrlsForMode = () => st.videoDraft.map((v) => (v.video_url || '').trim().toLowerCase()).filter(Boolean);
 
     const validateLinkRow = async (row) => {
         const val = (row.url || '').trim();
@@ -1594,7 +1393,6 @@
     };
 
     $('snPgVideoOpenLinkPop')?.addEventListener('click', (e) => openLinkPopover('pre', e.currentTarget));
-    $('snPgRecordOpenLinkPop')?.addEventListener('click', (e) => openLinkPopover('record', e.currentTarget));
     document.querySelectorAll('[data-pg-close-link-pop]').forEach((el) => {
         el.addEventListener('click', closeLinkPopover);
     });
@@ -1605,262 +1403,24 @@
     $('snPgLinkPopInsertBtn')?.addEventListener('click', () => {
         const validRows = st.linkRows.filter((r) => r.status === 'valid');
         if (!validRows.length) return;
-
-        if (st.linkPopMode === 'pre') {
-            validRows.forEach((r) => {
-                st.videoDraft.push({
-                    id: uid('v'),
-                    category: st.videoTab,
-                    title: r.title || 'Video bài giảng',
-                    video_url: r.url,
-                    source_type: r.source_type || 'youtube',
-                    duration: r.duration || '',
-                    file_size: '',
-                    visible: true,
-                    uploading: false,
-                    progress: 100,
-                    error: '',
-                });
-            });
-            closeLinkPopover();
-            renderVideoDraftList();
-            showToast('success', `Đã chèn ${validRows.length} liên kết. Tiêu đề lấy tự động, có thể sửa.`);
-        } else {
-            const recEntry = findRecordEntry(st.recordCourseId);
-            const sessNo = st.recordDetailCache?.number || st.detail?.number || '';
-            validRows.forEach((r) => {
-                const partNo = st.recordDraft.length + 1;
-                st.recordDraft.push({
-                    id: uid('rec'),
-                    title: `Phần ${partNo} · Buổi ${sessNo} · ${recEntry?.course_title || ''}`,
-                    url: r.url,
-                    source_type: r.source_type || 'youtube',
-                    duration: r.duration || '',
-                    uploading: false,
-                    progress: 100,
-                    error: '',
-                });
-            });
-            closeLinkPopover();
-            renderRecordDraftList();
-            showToast('success', `Đã chèn ${validRows.length} liên kết video record.`);
-        }
-    });
-
-    /* ------------------------------------------------------------------------
-       Flow 6: Drawer Thêm Video Record theo khóa (#1451:82328..#1451:85593)
-       ------------------------------------------------------------------------ */
-    const findRecordEntry = (courseId) => {
-        const list = st.recordDetailCache?.course_records || st.detail?.course_records || [];
-        return list.find((r) => Number(r.course_id) === Number(courseId)) || null;
-    };
-
-    const openRecordDrawer = async (preselectCourseId = 0) => {
-        if (!st.detail || st.archived) return;
-        st.recordSessionId = Number(st.detail.id);
-        st.recordDetailCache = st.detail;
-        st.recordCourseId = Number(preselectCourseId || 0);
-
-        populateRecordSessionSelect();
-        populateRecordCourseSelect();
-        syncRecordCourseSelection();
-        openDrawer('record');
-    };
-
-    const populateRecordSessionSelect = () => {
-        const sel = $('snPgRecordSessionSelect');
-        if (!sel) return;
-        const opts = [];
-        st.levels.forEach((lv) => {
-            (lv.sessions || []).forEach((s) => {
-                opts.push(`<option value="${s.id}"${Number(s.id) === st.recordSessionId ? ' selected' : ''}>Buổi ${s.number} · ${esc(s.title)}</option>`);
-            });
-        });
-        sel.innerHTML = opts.join('');
-    };
-
-    const populateRecordCourseSelect = () => {
-        const sel = $('snPgRecordCourseSelect');
-        if (!sel) return;
-        const list = st.recordDetailCache?.course_records || [];
-        const sub = $('snPgRecordDrawerSub');
-        if (sub && st.recordDetailCache) {
-            sub.textContent = `${st.program.title} · Buổi ${st.recordDetailCache.number} · ${st.recordDetailCache.title}`;
-        }
-
-        if (list.length === 0) {
-            sel.innerHTML = '<option value="0">Chưa có khóa học áp dụng chương trình này</option>';
-            st.recordCourseId = 0;
-            return;
-        }
-
-        const options = ['<option value="0">Chọn khóa học</option>'].concat(
-            list.map((r) => `<option value="${r.course_id}"${Number(r.course_id) === st.recordCourseId ? ' selected' : ''}>${esc(r.dropdown_label)}</option>`)
-        );
-        sel.innerHTML = options.join('');
-    };
-
-    const syncRecordCourseSelection = () => {
-        const strip = $('snPgRecordScheduleStrip');
-        const stripTxt = $('snPgRecordScheduleText');
-        const stripPill = $('snPgRecordSchedulePill');
-        const warnEl = $('snPgRecordBlockedWarn');
-        const dropzone = $('snPgRecordDropzone');
-        const entry = findRecordEntry(st.recordCourseId);
-
-        if (!entry) {
-            if (strip) strip.hidden = true;
-            if (warnEl) warnEl.hidden = true;
-            dropzone?.classList.add('is-disabled');
-            st.recordDraft = [];
-            renderRecordDraftList();
-            return;
-        }
-
-        if (strip) strip.hidden = false;
-        if (stripTxt) stripTxt.textContent = entry.schedule_line;
-        if (stripPill) {
-            stripPill.textContent = entry.phase_pill;
-            stripPill.className = `sn-pg-pill ${entry.can_upload ? 'sn-pg-pill--green' : 'sn-pg-pill--gray'}`;
-        }
-
-        if (!entry.can_upload) {
-            if (warnEl) {
-                warnEl.textContent = entry.unlock_hint;
-                warnEl.hidden = false;
-            }
-            dropzone?.classList.add('is-disabled');
-            st.recordDraft = [];
-        } else {
-            if (warnEl) warnEl.hidden = true;
-            dropzone?.classList.remove('is-disabled');
-            st.recordDraft = (entry.videos || []).map((v) => ({
-                id: v.id || uid('rec'),
-                title: v.title || '',
-                url: v.url || '',
-                source_type: v.source_type || 'link',
-                duration: v.duration || '',
+        validRows.forEach((r) => {
+            st.videoDraft.push({
+                id: uid('v'),
+                category: st.videoTab,
+                title: r.title || 'Video bài giảng',
+                video_url: r.url,
+                source_type: r.source_type || 'youtube',
+                duration: r.duration || '',
+                file_size: '',
+                visible: true,
                 uploading: false,
                 progress: 100,
                 error: '',
-            }));
-        }
-
-        renderRecordDraftList();
-    };
-
-    const renderRecordDraftList = () => {
-        const container = $('snPgRecordListContainer');
-        const countEl = $('snPgRecordCountLabel');
-        const saveBtn = $('snPgRecordSaveBtn');
-        if (!container) return;
-
-        const entry = findRecordEntry(st.recordCourseId);
-        const total = st.recordDraft.length;
-        const anyUploading = st.recordDraft.some((x) => x.uploading);
-
-        if (countEl) countEl.textContent = `${total} video`;
-        if (saveBtn) {
-            saveBtn.disabled = !entry || !entry.can_upload || total === 0 || anyUploading || st.recordSaving;
-            saveBtn.textContent = st.recordSaving
-                ? 'Đang lưu...'
-                : (total > 0 ? `Lưu ${total} video` : 'Lưu video');
-        }
-
-        if (total === 0) {
-            container.innerHTML = '';
-            return;
-        }
-
-        container.innerHTML = st.recordDraft
-            .map((item, idx) => `
-                <div class="sn-pg-vitem${item.error ? ' is-error' : ''}" data-v-id="${esc(item.id)}" draggable="true">
-                    <div class="sn-pg-vitem-top">
-                        <span class="sn-pg-vitem-grip" title="Kéo để đổi thứ tự"><i class="fa-solid fa-grip-vertical"></i></span>
-                        <span class="sn-pg-vitem-badge">${idx + 1}</span>
-                        <input type="text" class="sn-pg-input" data-v-title="${esc(item.id)}" value="${esc(item.title)}" placeholder="Nhập tên phần record...">
-                        <button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--danger" data-v-remove="${esc(item.id)}" title="Xóa phần này">
-                            <i class="fa-regular fa-trash-can"></i>
-                        </button>
-                    </div>
-                    ${item.uploading ? `
-                        <div class="sn-pg-vitem-bottom">
-                            <input type="text" class="sn-pg-input" value="${esc(item.file_name || 'Đang tải...')} · ${esc(item.file_size || '')}" readonly>
-                            <span style="color:#0D99FF;"><i class="fa-solid fa-spinner fa-spin"></i></span>
-                        </div>
-                        <div class="sn-pg-upload-bar"><span style="width:${item.progress || 5}%"></span></div>
-                        <p class="sn-pg-upload-hint">Đang tải lên ${item.progress || 0}% · có thể sửa tiêu đề trong lúc chờ</p>
-                    ` : `
-                        <div class="sn-pg-vitem-bottom">
-                            <input type="text" class="sn-pg-input${item.error ? ' is-error' : ''}" data-v-url="${esc(item.id)}" value="${esc(item.url)}" placeholder="https://youtu.be/...">
-                            <input type="text" class="sn-pg-vitem-dur" data-v-dur="${esc(item.id)}" value="${esc(item.duration || '')}" placeholder="00:00">
-                        </div>
-                        ${item.error ? `<p class="sn-pg-error-msg" style="padding-left:24px;">${esc(item.error)}</p>` : ''}
-                    `}
-                </div>
-            `)
-            .join('');
-
-        bindDraftListEvents(container, st.recordDraft, renderRecordDraftList, 'record');
-    };
-
-    $('snPgRecordCourseSelect')?.addEventListener('change', (e) => {
-        st.recordCourseId = Number(e.target.value || 0);
-        syncRecordCourseSelection();
-    });
-
-    $('snPgRecordSessionSelect')?.addEventListener('change', async (e) => {
-        const nextId = Number(e.target.value || 0);
-        if (!nextId) return;
-        st.recordSessionId = nextId;
-        try {
-            const res = await apiJson(buildUrl(st.endpoints.sessionDetail, { session: nextId }));
-            st.recordDetailCache = res.detail;
-            populateRecordCourseSelect();
-            syncRecordCourseSelection();
-        } catch (err) {
-            showToast('error', err.message || 'Không tải được lịch buổi học.');
-        }
-    });
-
-    $('snPgRecordPickFile')?.addEventListener('click', () => $('snPgRecordFileInput')?.click());
-    $('snPgRecordFileInput')?.addEventListener('change', (e) => {
-        uploadFilesWithProgress(e.target.files, 'record');
-        e.target.value = '';
-    });
-
-    $('snPgRecordSaveBtn')?.addEventListener('click', async () => {
-        if (!st.recordCourseId || !st.recordSessionId || st.recordSaving) return;
-        st.recordSaving = true;
-        renderRecordDraftList();
-
-        try {
-            const res = await apiJson(st.endpoints.recordSave, {
-                method: 'POST',
-                body: {
-                    course_id: st.recordCourseId,
-                    program_session_id: st.recordSessionId,
-                    videos: st.recordDraft.map((v) => ({
-                        id: v.id,
-                        title: v.title,
-                        url: (v.url || '').trim(),
-                        source_type: v.source_type,
-                        duration: v.duration,
-                    })),
-                },
             });
-            st.recordSaving = false;
-            if (st.detail && Number(st.detail.id) === st.recordSessionId && res.course_records) {
-                st.detail.course_records = res.course_records;
-                renderRecordsCard();
-            }
-            closeDrawer('record');
-            showToast('success', res.message || 'Đã lưu video record.');
-        } catch (err) {
-            st.recordSaving = false;
-            renderRecordDraftList();
-            showToast('error', err.message || 'Không lưu được video record.');
-        }
+        });
+        closeLinkPopover();
+        renderVideoDraftList();
+        showToast('success', `Đã chèn ${validRows.length} liên kết. Tiêu đề lấy tự động, có thể sửa.`);
     });
 
     /* ------------------------------------------------------------------------
@@ -2580,13 +2140,11 @@
             openVideoDrawer();
             return;
         }
-        if (e.target.closest('[data-pg-open-record]')) {
-            openRecordDrawer(0);
-            return;
-        }
         const recCourseBtn = e.target.closest('[data-pg-open-record-course]');
         if (recCourseBtn) {
-            openRecordDrawer(Number(recCourseBtn.dataset.pgOpenRecordCourse));
+            const url = new URL(st.endpoints.recordPage, window.location.origin);
+            url.searchParams.set('course_id', recCourseBtn.dataset.pgOpenRecordCourse);
+            window.location.href = url.toString();
             return;
         }
         if (e.target.closest('[data-pg-open-exams]')) {

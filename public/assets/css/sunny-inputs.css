@@ -26,7 +26,7 @@ html:not(#_) body :where(
 }
 
 /* ---------- 2. Search: wrapper with icon (label/div > svg|i + input[type=search]) ---------- */
-html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) {
+html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > img, > span > svg, > span > i, > span > img) {
     display: flex !important;
     align-items: center !important;
     gap: 8px !important;
@@ -42,14 +42,16 @@ html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i
     transition: border-color .14s ease, background-color .14s ease;
 }
 
-html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i):focus-within {
+html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > img, > span > svg, > span > i, > span > img):focus-within {
     background: #EFF5FD !important;
     border-color: #0D99FF !important;
     box-shadow: none !important;
 }
 
-html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > svg,
-html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > span:has(> svg) {
+html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > img, > span > svg, > span > i, > span > img) > svg,
+html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > img, > span > svg, > span > i, > span > img) > img,
+html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > img, > span > svg, > span > i, > span > img) > span:has(> svg),
+html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > img, > span > svg, > span > i, > span > img) > span:has(> img) {
     position: static !important;
     transform: none !important;
     width: 24px !important;
@@ -61,12 +63,12 @@ html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i
     color: #313B47 !important;
 }
 
-html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > span > svg {
+html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > img, > span > svg, > span > i, > span > img) > span > svg {
     width: 24px !important;
     height: 24px !important;
 }
 
-html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > i {
+html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > img, > span > svg, > span > i, > span > img) > i {
     position: static !important;
     transform: none !important;
     width: 24px !important;
@@ -77,10 +79,10 @@ html body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i
 }
 
 /* Inner <input type="search"> inside wrapper: ALWAYS borderless, transparent, no radius (beats Rule 1 & office-page.css) */
-html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > input[type="search"],
-html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > input[type="search"]:hover,
-html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > input[type="search"]:focus,
-html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > span > svg, > span > i) > input[type="search"]:focus-visible {
+html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > img, > span > svg, > span > i, > span > img) > input[type="search"],
+html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > img, > span > svg, > span > i, > span > img) > input[type="search"]:hover,
+html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > img, > span > svg, > span > i, > span > img) > input[type="search"]:focus,
+html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"]):has(> svg, > i, > img, > span > svg, > span > i, > span > img) > input[type="search"]:focus-visible {
     flex: 1 1 auto !important;
     min-width: 0 !important;
     width: 100% !important;
@@ -105,7 +107,7 @@ html:not(#_):not(#__) body :is(label, div, form, span):has(> input[type="search"
 }
 
 /* ---------- 3. Search: standalone input (no icon wrapper) ---------- */
-html:not(#_) body input[type="search"]:not(:is(label, div, form, span):has(> svg, > i, > span > svg, > span > i) > input) {
+html:not(#_) body input[type="search"]:not(:is(label, div, form, span):has(> svg, > i, > img, > span > svg, > span > i, > span > img) > input) {
     height: 48px !important;
     padding: 0 16px 0 48px !important;
     border: 2px solid #E4E8ED !important;
@@ -124,7 +126,7 @@ html:not(#_) body input[type="search"]:not(:is(label, div, form, span):has(> svg
     color: #313B47 !important;
 }
 
-html:not(#_) body input[type="search"]:not(:is(label, div, form, span):has(> svg, > i, > span > svg, > span > i) > input):focus {
+html:not(#_) body input[type="search"]:not(:is(label, div, form, span):has(> svg, > i, > img, > span > svg, > span > i, > span > img) > input):focus {
     background-color: #EFF5FD !important;
     border-color: #0D99FF !important;
     box-shadow: none !important;

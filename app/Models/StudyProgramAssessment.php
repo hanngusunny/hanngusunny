@@ -120,7 +120,6 @@ class StudyProgramAssessment extends Model
 
         return [
             ['id' => 'sec_1', 'title' => 'Phần 1 · Nghe'],
-            ['id' => 'sec_2', 'title' => 'Phần 2 · Đọc'],
         ];
     }
 }

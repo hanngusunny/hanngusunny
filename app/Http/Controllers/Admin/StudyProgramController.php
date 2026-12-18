@@ -20,11 +20,9 @@ use App\Services\AdminProgramWorkspaceService;
 use App\Services\CourseScheduleService;
 use App\Services\ProgramCourseSyncService;
 use App\Services\StudyProgramCopyService;
-use App\Support\Questions\QuestionUploader;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -108,6 +106,94 @@ class StudyProgramController extends Controller
         $payload['openDrawer'] = $openDrawer;
 
         return view('admin.programs.workspace', $payload);
+    }
+
+    public function videoRecordPage(Request $request, int $id): View|RedirectResponse
+    {
+        $program = $this->findProgram($id);
+        if (! $program) {
+            return redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy chương trình.');
+        }
+
+        $payload = $this->workspace->buildVideoRecordPagePayload($program);
+        $selectedCourseId = (int) $request->query('course_id', 0);
+        if (! collect($payload['courses'])->contains(static fn (array $course): bool => $course['id'] === $selectedCourseId)) {
+            $selectedCourseId = 0;
+        }
+
+        return view('admin.programs.video-record', [
+            'program' => $program,
+            'recordData' => $payload,
+            'selectedCourseId' => $selectedCourseId,
+            'archived' => $program->isArchived(),
+        ]);
+    }
+
+    public function saveRecordVideoLinks(Request $request, int $id): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        if (! $program || $program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Không thể lưu video record.'], 422);
+        }
+
+        $data = $request->validate([
+            'course_id' => ['required', 'integer', 'min:1'],
+            'videos' => ['required', 'array', 'min:1'],
+            'videos.*.session_id' => ['required', 'integer', 'min:1'],
+            'videos.*.url' => ['nullable', 'string', 'max:2048'],
+        ]);
+        $course = Course::query()
+            ->where('program_id', $program->id)
+            ->where('status', '!=', Course::STATUS_CANCELLED)
+            ->whereKey((int) $data['course_id'])
+            ->first();
+        if (! $course) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy lớp đã chọn.'], 422);
+        }
+
+        $this->sync->ensureMissingSessionsForCourse((int) $course->id, (int) $program->id);
+        $updates = [];
+        foreach ($data['videos'] as $item) {
+            $session = $program->sessions()->whereKey((int) $item['session_id'])->first();
+            $courseSession = $session
+                ? CourseSession::query()->where('course_id', $course->id)->where('program_session_id', $session->id)->first()
+                : null;
+            if (! $session || ! $courseSession) {
+                return response()->json(['ok' => false, 'message' => 'Không tìm thấy buổi học trong lớp đã chọn.'], 422);
+            }
+
+            $url = trim((string) ($item['url'] ?? ''));
+            if ($url !== '' && (! str_starts_with(strtolower($url), 'https://') || filter_var($url, FILTER_VALIDATE_URL) === false)) {
+                return response()->json(['ok' => false, 'message' => 'Link video phải là URL hợp lệ bắt đầu bằng https://.'], 422);
+            }
+            if ($url !== '' && $courseSession->isTimed() && $courseSession->livePhase() !== 'ended') {
+                return response()->json(['ok' => false, 'message' => 'Chỉ có thể dán link sau khi buổi học kết thúc.'], 422);
+            }
+
+            $updates[] = [$courseSession, $session, $url];
+        }
+
+        DB::transaction(function () use ($updates, $program): void {
+            foreach ($updates as [$courseSession, $session, $url]) {
+                if ($url === '') {
+                    $courseSession->update(['record_videos' => null, 'record_video_url' => null]);
+                    continue;
+                }
+                $displayNumber = $this->workspace->resolveSessionDisplayNumber($program, (int) $session->id);
+                $courseSession->update([
+                    'record_videos' => json_encode([[
+                        'id' => 'rec_'.$courseSession->id,
+                        'title' => 'Video record · Buổi '.$displayNumber,
+                        'url' => $url,
+                        'source_type' => 'link',
+                        'duration' => '',
+                    ]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'record_video_url' => $url,
+                ]);
+            }
+        });
+
+        return response()->json(['ok' => true, 'message' => 'Đã lưu các link video record.']);
     }
 
 
@@ -382,32 +468,6 @@ class StudyProgramController extends Controller
         return response()->json($result, $result['ok'] ? 200 : 422);
     }
 
-    public function uploadRecordVideo(Request $request, int $id): JsonResponse
-    {
-        $program = $this->findProgram($id);
-        if (! $program || $program->isArchived()) {
-            return response()->json(['ok' => false, 'message' => 'Không thể tải video lên.'], 422);
-        }
-
-        $file = $request->file('video');
-        if (! $file instanceof UploadedFile) {
-            return response()->json(['ok' => false, 'message' => 'Thiếu tệp video tải lên.'], 422);
-        }
-
-        $path = app(QuestionUploader::class)->storeRecordVideo($file);
-        if (! $path) {
-            return response()->json(['ok' => false, 'message' => 'Tệp không hợp lệ (hỗ trợ MP4, MOV, WEBM · tối đa 200 MB).'], 422);
-        }
-
-        return response()->json([
-            'ok' => true,
-            'path' => $path,
-            'url' => asset($path),
-            'name' => $file->getClientOriginalName() ?: basename($path),
-            'size' => $this->formatBytes((int) ($file->getSize() ?: 0)),
-        ]);
-    }
-
     public function listExams(int $id): JsonResponse
     {
         $program = $this->findProgram($id);
@@ -444,6 +504,42 @@ class StudyProgramController extends Controller
         $result = $this->workspace->addExamSection($program, $assessmentId, (string) $request->input('title', ''));
 
         return response()->json($result, $result['ok'] ? 200 : 422);
+    }
+
+    public function updateExamSection(Request $request, int $id, int $assessmentId): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        $assessment = $program?->assessments()->whereKey($assessmentId)->first();
+        if (! $program || ! $assessment || $program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Không thể cập nhật phần thi.'], 422);
+        }
+
+        $sections = $assessment->decodedSections();
+        $sectionId = trim((string) $request->input('section_id', ''));
+        $action = (string) $request->input('action', 'rename');
+        $index = collect($sections)->search(fn ($section) => $section['id'] === $sectionId);
+        if ($index === false) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy phần thi.'], 404);
+        }
+
+        if ($action === 'delete') {
+            if (count($sections) <= 1) {
+                return response()->json(['ok' => false, 'message' => 'Bài thi cần có ít nhất một phần.'], 422);
+            }
+            $fallbackId = $sections[0]['id'] === $sectionId ? $sections[1]['id'] : $sections[0]['id'];
+            StudyProgramAssessmentQuestion::query()
+                ->where('assessment_id', $assessment->id)->where('section_key', $sectionId)
+                ->update(['section_key' => $fallbackId]);
+            array_splice($sections, (int) $index, 1);
+        } else {
+            $data = $request->validate(['title' => ['required', 'string', 'max:140']]);
+            $sections[$index]['title'] = trim($data['title']);
+        }
+
+        $assessment->update(['sections_json' => json_encode(array_values($sections), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        $this->sync->syncAssessment($assessment->fresh() ?? $assessment);
+
+        return response()->json(['ok' => true, 'sections' => $sections]);
     }
 
     public function deleteExam(int $id, int $assessmentId): JsonResponse
@@ -890,15 +986,4 @@ class StudyProgramController extends Controller
         return redirect()->route('admin.programs.show', $params);
     }
 
-    private function formatBytes(int $bytes): string
-    {
-        if ($bytes <= 0) {
-            return '';
-        }
-        if ($bytes >= 1024 * 1024) {
-            return number_format($bytes / (1024 * 1024), 1, ',', '.') . ' MB';
-        }
-
-        return number_format($bytes / 1024, 0, ',', '.') . ' KB';
-    }
 }

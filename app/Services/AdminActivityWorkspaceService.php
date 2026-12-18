@@ -333,7 +333,7 @@ class AdminActivityWorkspaceService
 
         $total = $paginator->total();
         $countSummary = $total > 0
-            ? "{$total} lượt truy cập trong tuần {$selectedWeek['week_year']}"
+            ? "{$total} lượt truy cập trong 7 ngày qua"
             : '0 lượt truy cập';
 
         return $this->basePayload(self::TAB_ACCESS, [
@@ -524,6 +524,7 @@ class AdminActivityWorkspaceService
                     $w->where('e.comment', 'like', "%{$search}%")
                         ->orWhere('stu.full_name', 'like', "%{$search}%")
                         ->orWhere('stu.username', 'like', "%{$search}%")
+                        ->orWhere('stu.student_code', 'like', "%{$search}%")
                         ->orWhere('tch.full_name', 'like', "%{$search}%")
                         ->orWhere('tch.username', 'like', "%{$search}%")
                         ->orWhere('c.title', 'like', "%{$search}%");
@@ -543,6 +544,7 @@ class AdminActivityWorkspaceService
                 'stu.full_name as student_name',
                 'stu.username as student_username',
                 'stu.avatar as student_avatar',
+                'stu.student_code',
                 'tch.id as teacher_id',
                 'tch.full_name as teacher_name',
                 'tch.username as teacher_username',
@@ -566,7 +568,8 @@ class AdminActivityWorkspaceService
                     (string) $r->course_title,
                     "Đánh giá tuần {$selectedWeek['week_num']}",
                     $plain,
-                    $ts
+                    $ts,
+                    $r->student_code
                 );
             }
         }
@@ -594,6 +597,7 @@ class AdminActivityWorkspaceService
                 $q->where(function ($w) use ($search) {
                     $w->where('a.teacher_comment', 'like', "%{$search}%")
                         ->orWhere('stu.full_name', 'like', "%{$search}%")
+                        ->orWhere('stu.student_code', 'like', "%{$search}%")
                         ->orWhere('tch.full_name', 'like', "%{$search}%")
                         ->orWhere('c.title', 'like', "%{$search}%");
                 });
@@ -609,6 +613,7 @@ class AdminActivityWorkspaceService
                 'stu.full_name as student_name',
                 'stu.username as student_username',
                 'stu.avatar as student_avatar',
+                'stu.student_code',
                 'tch.id as teacher_id',
                 'tch.full_name as teacher_name',
                 'tch.username as teacher_username',
@@ -628,7 +633,8 @@ class AdminActivityWorkspaceService
                     (string) $r->course_title,
                     'Chấm bài tập',
                     $plain,
-                    $ts
+                    $ts,
+                    $r->student_code
                 );
             }
         }
@@ -656,6 +662,7 @@ class AdminActivityWorkspaceService
                 $q->where(function ($w) use ($search) {
                     $w->where('a.teacher_comment', 'like', "%{$search}%")
                         ->orWhere('stu.full_name', 'like', "%{$search}%")
+                        ->orWhere('stu.student_code', 'like', "%{$search}%")
                         ->orWhere('tch.full_name', 'like', "%{$search}%")
                         ->orWhere('c.title', 'like', "%{$search}%");
                 });
@@ -671,6 +678,7 @@ class AdminActivityWorkspaceService
                 'stu.full_name as student_name',
                 'stu.username as student_username',
                 'stu.avatar as student_avatar',
+                'stu.student_code',
                 'tch.id as teacher_id',
                 'tch.full_name as teacher_name',
                 'tch.username as teacher_username',
@@ -690,7 +698,8 @@ class AdminActivityWorkspaceService
                     (string) $r->course_title,
                     'Chấm bài tập',
                     $plain,
-                    $ts
+                    $ts,
+                    $r->student_code
                 );
             }
         }
@@ -718,6 +727,7 @@ class AdminActivityWorkspaceService
                 $q->where(function ($w) use ($search) {
                     $w->where('a.teacher_comment', 'like', "%{$search}%")
                         ->orWhere('stu.full_name', 'like', "%{$search}%")
+                        ->orWhere('stu.student_code', 'like', "%{$search}%")
                         ->orWhere('tch.full_name', 'like', "%{$search}%")
                         ->orWhere('c.title', 'like', "%{$search}%");
                 });
@@ -733,6 +743,7 @@ class AdminActivityWorkspaceService
                 'stu.full_name as student_name',
                 'stu.username as student_username',
                 'stu.avatar as student_avatar',
+                'stu.student_code',
                 'tch.id as teacher_id',
                 'tch.full_name as teacher_name',
                 'tch.username as teacher_username',
@@ -752,7 +763,8 @@ class AdminActivityWorkspaceService
                     (string) $r->course_title,
                     'Bài kiểm tra',
                     $plain,
-                    $ts
+                    $ts,
+                    $r->student_code
                 );
             }
         }
@@ -1081,7 +1093,7 @@ class AdminActivityWorkspaceService
         $paginator = $query
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
-            ->paginate(self::PER_PAGE)
+            ->paginate(4)
             ->withQueryString();
 
         $rows = [];
@@ -1099,6 +1111,9 @@ class AdminActivityWorkspaceService
                     $text = $rating > 0 ? "Đánh giá buổi học {$rating}/5 sao." : 'Đã gửi phản hồi buổi học.';
                 }
             }
+            if ($rating > 0 && $text !== '') {
+                $text = "★ {$rating}/5 · {$text}";
+            }
             $dt = $ref->updated_at ?? $ref->created_at ?? now();
 
             $rows[] = [
@@ -1108,7 +1123,7 @@ class AdminActivityWorkspaceService
                 'initials' => User::initialsFrom($stuName),
                 'avatar_url' => $stu?->avatarUrl(),
                 'avatar_tone' => $this->avatarTone($uid),
-                'course_title' => (string) ($ref->session?->course?->title ?? '—'),
+                'course_title' => Str::before((string) ($ref->session?->course?->title ?? '—'), ' · '),
                 'content' => Str::limit($text, 120),
                 'date_label' => $dt->format('d/m/Y'),
             ];
@@ -1336,7 +1351,7 @@ class AdminActivityWorkspaceService
             $rows[] = [
                 'session_id' => $sid,
                 'course_id' => $cid,
-                'course_title' => (string) $item->course_title,
+                'course_title' => Str::before((string) $item->course_title, ' · '),
                 'session_label' => 'Buổi '.max(1, (int) ($item->session_order ?? 1)),
                 'time_label' => $timeLabel,
                 'present_count' => $present + $late,
@@ -1558,7 +1573,8 @@ class AdminActivityWorkspaceService
         string $courseTitle,
         string $typeLabel,
         string $content,
-        Carbon $timestamp
+        Carbon $timestamp,
+        ?string $studentCode = null
     ): array {
         $tUser = new User(['avatar' => $teacherAvatar, 'full_name' => $teacherName]);
         $sUser = new User(['avatar' => $studentAvatar, 'full_name' => $studentName]);
@@ -1574,6 +1590,7 @@ class AdminActivityWorkspaceService
             'student_initials' => User::initialsFrom($studentName),
             'student_avatar' => $sUser->avatarUrl(),
             'student_tone' => $this->avatarTone($studentId),
+            'student_code' => $studentCode,
             'course_title' => $courseTitle,
             'type_label' => $typeLabel,
             'content' => Str::limit($content, 110),

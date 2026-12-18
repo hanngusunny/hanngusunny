@@ -14,9 +14,8 @@
         'sessionVideosDelete' => url("/chuong-trinh-hoc/{$program->id}/buoi-hoc/__SESSION__/video-truoc-buoi/xoa"),
         'sessionVideoUpload' => url("/chuong-trinh-hoc/{$program->id}/buoi-hoc/__SESSION__/upload-video-truoc-buoi"),
         'inspectVideoLink' => route('admin.programs.videos.inspect-link', $program->id),
-        'recordSave' => route('admin.programs.records.save', $program->id),
         'recordDelete' => route('admin.programs.records.delete', $program->id),
-        'recordUpload' => route('admin.programs.records.upload', $program->id),
+        'recordPage' => route('admin.programs.records.page', $program->id),
         'examsIndex' => route('admin.programs.exams.index', $program->id),
         'examsSave' => route('admin.programs.exams.save', $program->id),
         'examsAddSection' => url("/chuong-trinh-hoc/{$program->id}/bai-thi/__EXAM__/them-phan"),
@@ -91,14 +90,14 @@
                     </svg>
                 </a>
                 @unless ($isArchived)
-                    <button type="button" class="sn-pg-btn sn-pg-btn--blue" data-pg-open-record>
+                    <a href="{{ route('admin.programs.records.page', $program->id) }}" class="sn-pg-btn sn-pg-btn--blue">
                         <span>Thêm video Record</span>
                         <svg class="sn-pg-ico-24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                             <rect x="2.75" y="4.75" width="14.5" height="14.5" rx="3.25" stroke="#FFFFFF" stroke-width="1.9"/>
                             <path d="M17.25 10.2L21.25 7.75V16.25L17.25 13.8" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
                             <path d="M10 9.5V14.5M7.5 12H12.5" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round"/>
                         </svg>
-                    </button>
+                    </a>
                 @endunless
             </div>
         </header>

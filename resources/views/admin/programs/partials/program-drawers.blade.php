@@ -91,35 +91,12 @@
                     <circle cx="12" cy="12" r="9.25" stroke="#0364C6" stroke-width="1.8"/>
                     <path d="M12 11V16M12 8H12.01" stroke="#0364C6" stroke-width="2" stroke-linecap="round"/>
                 </svg>
-                <span>Tiêu đề tự lấy từ tên tệp hoặc liên kết, có thể sửa lại. Số thứ tự 1.1, 1.2… tự đánh theo thứ tự; kéo để đổi thứ tự.</span>
+                <span>Bấm “Thêm liên kết video” để thêm từng video. Tiêu đề tự lấy từ liên kết, có thể sửa lại; số thứ tự 1.1, 1.2… tự đánh, kéo để đổi thứ tự.</span>
             </div>
 
             <div class="sn-pg-seg-tabs" role="tablist" aria-label="Nhóm video trước buổi">
                 <button type="button" class="sn-pg-seg-tab is-active" role="tab" aria-selected="true" data-pg-video-cat="vocab">Từ vựng</button>
                 <button type="button" class="sn-pg-seg-tab" role="tab" aria-selected="false" data-pg-video-cat="grammar">Ngữ pháp</button>
-            </div>
-
-            <div class="sn-pg-dropzone" id="snPgVideoDropzone">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M12 15V4M12 4L7.5 8.5M12 4L16.5 8.5M4 17V18.5C4 19.33 4.67 20 5.5 20H18.5C19.33 20 20 19.33 20 18.5V17" stroke="#313B47" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <p class="sn-pg-dropzone-title">Kéo thả nhiều video vào đây</p>
-                <p class="sn-pg-dropzone-sub">MP4, MOV · tối đa 2 GB mỗi tệp · chọn được nhiều tệp cùng lúc</p>
-                <div class="sn-pg-dropzone-actions">
-                    <input type="file" id="snPgVideoFileInput" accept="video/mp4,video/webm,video/quicktime,.m4v,.ogg" multiple hidden>
-                    <button type="button" class="sn-pg-btn sn-pg-btn--blue" id="snPgVideoPickFile">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M12 15V4M12 4L7.5 8.5M12 4L16.5 8.5M4 17V18.5C4 19.33 4.67 20 5.5 20H18.5C19.33 20 20 19.33 20 18.5V17" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                        <span>Chọn video từ máy</span>
-                    </button>
-                    <button type="button" class="sn-pg-btn sn-pg-btn--white" id="snPgVideoOpenLinkPop">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M10 13a5 5 0 007.54.54l2-2a5 5 0 00-7.07-7.07l-1.15 1.15M14 11a5 5 0 00-7.54-.54l-2 2a5 5 0 007.07 7.07l1.15-1.15" stroke="#0D99FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                        <span>Dán liên kết</span>
-                    </button>
-                </div>
             </div>
 
             <div class="sn-pg-list-head">
@@ -128,6 +105,13 @@
             </div>
 
             <div id="snPgVideoListContainer" class="sn-pg-video-list"></div>
+
+            <button type="button" class="sn-pg-btn sn-pg-btn--blue sn-pg-btn--full" id="snPgVideoOpenLinkPop">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <span>Thêm liên kết video</span>
+            </button>
         </div>
 
         <footer class="sn-pg-drawer-foot">
@@ -153,89 +137,6 @@
             <button type="button" class="sn-pg-btn sn-pg-btn--orange" id="snPgLinkPopInsertBtn" disabled>Chèn liên kết</button>
         </div>
     </div>
-</div>
-
-{{-- 3. Drawer Thêm video record (600px) — Figma #1451:82328..#1451:85593 --}}
-<div id="snPgRecordOverlay" class="sn-pg-drawer-overlay" hidden aria-hidden="true">
-    <div class="sn-pg-backdrop" data-pg-close-drawer="record"></div>
-    <aside class="sn-pg-drawer sn-pg-drawer--600" role="dialog" aria-modal="true" aria-labelledby="snPgRecordDrawerTitle">
-        <header class="sn-pg-drawer-head">
-            <div class="sn-pg-drawer-head-text">
-                <h2 id="snPgRecordDrawerTitle" class="sn-pg-drawer-title">Thêm video record</h2>
-                <p id="snPgRecordDrawerSub" class="sn-pg-drawer-sub"></p>
-            </div>
-            <button type="button" class="sn-pg-close-btn" data-pg-close-drawer="record" aria-label="Đóng">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9.25" stroke="#313B47" stroke-width="1.8"/>
-                    <path d="M9.2 9.2L14.8 14.8M14.8 9.2L9.2 14.8" stroke="#313B47" stroke-width="1.8" stroke-linecap="round"/>
-                </svg>
-            </button>
-        </header>
-
-        <div class="sn-pg-drawer-body">
-            <div class="sn-pg-info-banner">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink:0">
-                    <circle cx="12" cy="12" r="9.25" stroke="#0364C6" stroke-width="1.8"/>
-                    <path d="M12 11V16M12 8H12.01" stroke="#0364C6" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-                <span>Mỗi video record gắn với một khóa học. Thời gian buổi lấy theo lịch của khóa; chỉ tải được khi buổi đã kết thúc.</span>
-            </div>
-
-            <div class="sn-pg-two-col">
-                <div class="sn-pg-float-select">
-                    <label for="snPgRecordCourseSelect">Khóa học *</label>
-                    <select id="snPgRecordCourseSelect"></select>
-                </div>
-                <div class="sn-pg-float-select">
-                    <label for="snPgRecordSessionSelect">Buổi *</label>
-                    <select id="snPgRecordSessionSelect"></select>
-                </div>
-            </div>
-
-            <div id="snPgRecordScheduleStrip" class="sn-pg-schedule-strip" hidden>
-                <span class="sn-pg-schedule-ico" aria-hidden="true"><i class="fa-regular fa-calendar"></i></span>
-                <span id="snPgRecordScheduleText" class="sn-pg-schedule-text"></span>
-                <span id="snPgRecordSchedulePill" class="sn-pg-pill"></span>
-            </div>
-
-            <p id="snPgRecordBlockedWarn" class="sn-pg-error-msg" hidden></p>
-
-            <div class="sn-pg-dropzone" id="snPgRecordDropzone">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M12 15V4M12 4L7.5 8.5M12 4L16.5 8.5M4 17V18.5C4 19.33 4.67 20 5.5 20H18.5C19.33 20 20 19.33 20 18.5V17" stroke="#313B47" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <p class="sn-pg-dropzone-title">Kéo thả các phần ghi hình vào đây</p>
-                <p class="sn-pg-dropzone-sub">MP4, MOV · tối đa 2 GB mỗi tệp · chọn được nhiều tệp cùng lúc</p>
-                <div class="sn-pg-dropzone-actions">
-                    <input type="file" id="snPgRecordFileInput" accept="video/mp4,video/webm,video/quicktime,.m4v,.ogg" multiple hidden>
-                    <button type="button" class="sn-pg-btn sn-pg-btn--blue" id="snPgRecordPickFile">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M12 15V4M12 4L7.5 8.5M12 4L16.5 8.5M4 17V18.5C4 19.33 4.67 20 5.5 20H18.5C19.33 20 20 19.33 20 18.5V17" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                        <span>Chọn video từ máy</span>
-                    </button>
-                    <button type="button" class="sn-pg-btn sn-pg-btn--white" id="snPgRecordOpenLinkPop">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M10 13a5 5 0 007.54.54l2-2a5 5 0 00-7.07-7.07l-1.15 1.15M14 11a5 5 0 00-7.54-.54l-2 2a5 5 0 007.07 7.07l1.15-1.15" stroke="#0D99FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                        <span>Dán liên kết</span>
-                    </button>
-                </div>
-            </div>
-
-            <div class="sn-pg-list-head">
-                <strong>Danh sách video</strong>
-                <span id="snPgRecordCountLabel">0 video</span>
-            </div>
-
-            <div id="snPgRecordListContainer" class="sn-pg-video-list"></div>
-        </div>
-
-        <footer class="sn-pg-drawer-foot">
-            <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-drawer="record">Hủy</button>
-            <button type="button" id="snPgRecordSaveBtn" class="sn-pg-btn sn-pg-btn--orange" disabled>Lưu video</button>
-        </footer>
-    </aside>
 </div>
 
 {{-- 4. Drawer Bài thi của chương trình (3 stage: List 0/3..3/3 -> Form Tạo/Sửa -> Theo phần) — Figma #1457:82389..#1457:85818 & #1463:93485 --}}
