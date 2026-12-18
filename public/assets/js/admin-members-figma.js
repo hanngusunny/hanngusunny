@@ -186,7 +186,7 @@
      * Teacher Weekly Quality Detail Drawer
      * -------------------------------------------------------------------- */
     const teacherDrawer = document.getElementById('mb-teacher-drawer');
-    const tdAvatar = document.getElementById('mb-td-avatar');
+
     const tdName = document.getElementById('mb-td-name');
     const tdSub = document.getElementById('mb-td-sub');
     const tdEditBtn = document.getElementById('mb-td-edit-btn');
@@ -217,15 +217,16 @@
         const t = data.teacher || {};
         const w = data.week || {};
 
+        const tdAvatar = document.getElementById('mb-td-avatar');
         if (tdAvatar) {
             if (t.avatar_url) {
                 tdAvatar.outerHTML = `<img id="mb-td-avatar" src="${esc(t.avatar_url)}" alt="${esc(t.full_name)}" class="mb-avatar mb-avatar--lg mb-avatar--img">`;
             } else {
                 const cur = document.getElementById('mb-td-avatar');
                 if (cur && cur.tagName === 'IMG') {
-                    cur.outerHTML = `<span id="mb-td-avatar" class="mb-avatar mb-avatar--lg mb-avatar--${esc(t.avatar_tone || 'blue')}">${esc(t.initials || 'GV')}</span>`;
+                    cur.outerHTML = `<span id="mb-td-avatar" class="mb-avatar mb-avatar--lg mb-avatar--blue">${esc(t.initials || 'GV')}</span>`;
                 } else if (cur) {
-                    cur.className = `mb-avatar mb-avatar--lg mb-avatar--${esc(t.avatar_tone || 'blue')}`;
+                    cur.className = 'mb-avatar mb-avatar--lg mb-avatar--blue';
                     cur.textContent = t.initials || 'GV';
                 }
             }
@@ -297,10 +298,10 @@
         }
 
         const cardsHtml = students.map((stu, idx) => {
-            const isOpen = idx === 0;
+            const isOpen = idx === 1;
             const avatarHtml = stu.avatar_url
                 ? `<img src="${esc(stu.avatar_url)}" alt="${esc(stu.full_name)}" class="mb-avatar mb-avatar--img">`
-                : `<span class="mb-avatar mb-avatar--${esc(stu.avatar_tone || 'blue')}">${esc(stu.initials || 'HV')}</span>`;
+                : `<span class="mb-avatar mb-avatar--blue">${esc(stu.initials || 'HV')}</span>`;
 
             const itemsHtml = (stu.items || []).map((item) => `
                 <div class="mb-review-item">
@@ -310,7 +311,11 @@
                     </div>
                     <p class="mb-review-comment">${esc(item.comment || '')}</p>
                     <div class="mb-review-source">
-                        <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 7v14"/>
+                            <path d="M3 4h6a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H3z"/>
+                            <path d="M21 4h-6a3 3 0 0 0-3 3v14a3 3 0 0 1 3-3h6z"/>
+                        </svg>
                         <span>${esc(item.source_label || '')}</span>
                     </div>
                 </div>
@@ -343,8 +348,10 @@
         }).join('');
 
         tdBody.innerHTML = `
-            <h3 class="mb-td-section-title">Học sinh được đánh giá trong tuần (${stuCnt})</h3>
-            <div class="mb-stu-list">${cardsHtml}</div>
+            <div class="mb-td-section">
+                <h3 class="mb-td-section-title">Học sinh được đánh giá trong tuần (${stuCnt})</h3>
+                <div class="mb-stu-list">${cardsHtml}</div>
+            </div>
         `;
     }
 

@@ -10,86 +10,67 @@
                     <p class="mb-td-sub" id="mb-td-sub">Giáo viên</p>
                 </div>
             </div>
-            <div class="mb-td-head-actions">
-                <button type="button" class="mb-icon-btn mb-icon-btn--edit" id="mb-td-edit-btn" title="Sửa tài khoản giáo viên" hidden>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M12 20h9"/>
-                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
-                    </svg>
-                </button>
-                <button type="button" class="mb-icon-btn mb-icon-btn--lock" id="mb-td-lock-btn" title="Khóa / mở khóa tài khoản" hidden>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                    </svg>
-                </button>
-                <button type="button" class="mb-icon-btn mb-icon-btn--delete" id="mb-td-delete-btn" title="Xóa tài khoản giáo viên" hidden>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="3 6 5 6 21 6"/>
-                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-                        <path d="M10 11v6"/>
-                        <path d="M14 11v6"/>
-                        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
-                    </svg>
-                </button>
-                <button type="button" class="mb-close-btn" data-mb-close="teacher" aria-label="Đóng">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                        <circle cx="12" cy="12" r="9.5"/>
-                        <line x1="15" y1="9" x2="9" y2="15"/>
-                        <line x1="9" y1="9" x2="15" y2="15"/>
-                    </svg>
-                </button>
-            </div>
+            <button type="button" class="mb-close-btn" data-mb-close="teacher" aria-label="Đóng">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <circle cx="12" cy="12" r="9.5"/>
+                    <line x1="15" y1="9" x2="9" y2="15"/>
+                    <line x1="9" y1="9" x2="15" y2="15"/>
+                </svg>
+            </button>
         </div>
 
-        <div class="mb-td-top">
-            {{-- Week Picker inside Drawer --}}
-            <div class="mb-td-week-wrap">
-                <button type="button" class="mb-td-week-btn" id="mb-td-week-trigger" aria-expanded="false">
-                    <span class="mb-td-week-text">
-                        <span class="mb-filter-caption" id="mb-td-week-caption">{{ $selectedWeek['caption'] }}</span>
-                        <span class="mb-filter-value" id="mb-td-week-label">{{ $selectedWeek['full_label'] }}</span>
-                    </span>
-                    <span class="mb-filter-chevron" aria-hidden="true">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="6 9 12 15 18 9"/>
-                        </svg>
-                    </span>
-                </button>
-                <div class="mb-popover mb-popover--drawer-week" id="mb-td-week-menu" hidden>
-                    <div class="mb-popover-head">Chọn tuần xem đánh giá</div>
-                    <div class="mb-week-list" id="mb-td-week-list">
-                        @foreach ($weekOptions as $wk)
-                            <button
-                                type="button"
-                                class="mb-week-item {{ $wk['key'] === $selectedWeek['key'] ? 'is-selected' : '' }}"
-                                data-mb-td-pick-week="{{ $wk['key'] }}"
-                            >
-                                <span class="mb-week-item-sub">Tuần{{ $wk['is_current'] ? ' · Hiện tại' : '' }}</span>
-                                <span class="mb-week-item-main">{{ $wk['is_current'] ? "Tuần {$wk['week_num']} ({$wk['range_short']})" : $wk['full_label'] }}</span>
-                            </button>
-                        @endforeach
+        <div class="mb-td-scroll">
+            <div class="mb-td-content">
+                <div class="mb-td-top">
+                    {{-- Week Picker inside Drawer --}}
+                    <div class="mb-td-week-wrap">
+                        <button type="button" class="mb-td-week-btn" id="mb-td-week-trigger" aria-expanded="false">
+                            <span class="mb-td-week-text">
+                                <span class="mb-filter-caption" id="mb-td-week-caption">{{ $selectedWeek['caption'] }}</span>
+                                <span class="mb-filter-value" id="mb-td-week-label">{{ $selectedWeek['full_label'] }}</span>
+                            </span>
+                            <span class="mb-filter-chevron" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="6 9 12 15 18 9"/>
+                                </svg>
+                            </span>
+                        </button>
+                        <div class="mb-popover mb-popover--drawer-week" id="mb-td-week-menu" hidden>
+                            <div class="mb-popover-head">Chọn tuần xem đánh giá</div>
+                            <div class="mb-week-list" id="mb-td-week-list">
+                                @foreach ($weekOptions as $wk)
+                                    <button
+                                        type="button"
+                                        class="mb-week-item {{ $wk['key'] === $selectedWeek['key'] ? 'is-selected' : '' }}"
+                                        data-mb-td-pick-week="{{ $wk['key'] }}"
+                                    >
+                                        <span class="mb-week-item-sub">Tuần{{ $wk['is_current'] ? ' · Hiện tại' : '' }}</span>
+                                        <span class="mb-week-item-main">{{ $wk['is_current'] ? "Tuần {$wk['week_num']} ({$wk['range_short']})" : $wk['full_label'] }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- 2 KPI Summary Cards --}}
+                    <div class="mb-td-kpis">
+                        <div class="mb-td-kpi">
+                            <span class="mb-td-kpi-label">Bài đã đánh giá</span>
+                            <strong class="mb-td-kpi-val" id="mb-td-eval-count">0</strong>
+                            <span class="mb-td-kpi-sub" id="mb-td-students-sub">0 học sinh được đánh giá</span>
+                        </div>
+                        <div class="mb-td-kpi">
+                            <span class="mb-td-kpi-label">Bài kiểm tra đã chấm</span>
+                            <strong class="mb-td-kpi-val" id="mb-td-assess-count">0</strong>
+                            <span class="mb-td-kpi-sub">Tính riêng, không cộng vào bài đã đánh giá</span>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            {{-- 2 KPI Summary Cards --}}
-            <div class="mb-td-kpis">
-                <div class="mb-td-kpi">
-                    <span class="mb-td-kpi-label">Bài đã đánh giá</span>
-                    <strong class="mb-td-kpi-val" id="mb-td-eval-count">0</strong>
-                    <span class="mb-td-kpi-sub" id="mb-td-students-sub">0 học sinh được đánh giá</span>
-                </div>
-                <div class="mb-td-kpi">
-                    <span class="mb-td-kpi-label">Bài kiểm tra đã chấm</span>
-                    <strong class="mb-td-kpi-val" id="mb-td-assess-count">0</strong>
-                    <span class="mb-td-kpi-sub">Tính riêng, không cộng vào bài đã đánh giá</span>
+                <div class="mb-td-body" id="mb-td-body">
+                    {{-- Rendered dynamically by admin-members-figma.js --}}
                 </div>
             </div>
-        </div>
-
-        <div class="mb-drawer-body mb-td-body" id="mb-td-body">
-            {{-- Rendered dynamically by admin-members-figma.js --}}
         </div>
     </aside>
 </div>
