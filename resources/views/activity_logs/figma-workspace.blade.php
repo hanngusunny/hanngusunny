@@ -3,7 +3,7 @@
 @section('title', 'Lịch sử hoạt động')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-activity-figma.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-activity-figma.css') }}?v=4">
 @endpush
 
 @php
@@ -284,12 +284,12 @@
             @if ($totalCount === 0)
                 <div class="act-empty-state">
                     <div class="act-empty-ico" aria-hidden="true">
-                        <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
-                            <circle cx="36" cy="36" r="36" fill="#E9F2FE"/>
-                            <rect x="22" y="18" width="28" height="36" rx="5" fill="#FFFFFF"/>
-                            <circle cx="36" cy="34" r="10" fill="#2A7BF6"/>
-                            <path d="M32.5 30.5L39.5 37.5M39.5 30.5L32.5 37.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
-                            <rect x="27" y="48" width="18" height="2.6" rx="1.3" fill="#D5E4FB"/>
+                        <svg width="100" height="100" viewBox="0 0 100 100" fill="none">
+                            <circle cx="50" cy="50" r="50" fill="#E9F2FE"/>
+                            <rect x="31" y="25" width="38" height="50" rx="7" fill="#FFFFFF"/>
+                            <circle cx="50" cy="47" r="13" fill="#2A7BF6"/>
+                            <path d="M45.5 42.5L54.5 51.5M54.5 42.5L45.5 51.5" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+                            <rect x="37" y="67" width="26" height="3.5" rx="1.75" fill="#D5E4FB"/>
                         </svg>
                     </div>
                     <h2 class="act-empty-title">{{ $emptyTitle }}</h2>
@@ -314,7 +314,7 @@
                                     <td>
                                         <div class="act-user-cell">
                                             @if ($r['avatar_url'])
-                                                <img src="{{ $r['avatar_url'] }}" alt="{{ $r['full_name'] }}" class="act-avatar act-avatar--img">
+                                                <img src="{{ $r['avatar_url'] }}" alt="{{ $r['full_name'] }}" class="act-avatar act-avatar--img" data-avatar-fallback="{{ $r['initials'] }}" data-avatar-tone="{{ $r['avatar_tone'] }}">
                                             @else
                                                 <span class="act-avatar act-avatar--{{ $r['avatar_tone'] }}">{{ $r['initials'] }}</span>
                                             @endif
@@ -360,7 +360,7 @@
                                     <td>
                                         <div class="act-user-cell">
                                             @if ($r['teacher_avatar'])
-                                                <img src="{{ $r['teacher_avatar'] }}" alt="{{ $r['teacher_name'] }}" class="act-avatar act-avatar--img">
+                                                <img src="{{ $r['teacher_avatar'] }}" alt="{{ $r['teacher_name'] }}" class="act-avatar act-avatar--img" data-avatar-fallback="{{ $r['teacher_initials'] }}" data-avatar-tone="{{ $r['teacher_tone'] }}">
                                             @else
                                                 <span class="act-avatar act-avatar--{{ $r['teacher_tone'] }}">{{ $r['teacher_initials'] }}</span>
                                             @endif
@@ -370,7 +370,7 @@
                                     <td>
                                         <div class="act-user-cell">
                                             @if ($r['student_avatar'])
-                                                <img src="{{ $r['student_avatar'] }}" alt="{{ $r['student_name'] }}" class="act-avatar act-avatar--img">
+                                                <img src="{{ $r['student_avatar'] }}" alt="{{ $r['student_name'] }}" class="act-avatar act-avatar--img" data-avatar-fallback="{{ $r['student_initials'] }}" data-avatar-tone="{{ $r['student_tone'] }}">
                                             @else
                                                 <span class="act-avatar act-avatar--{{ $r['student_tone'] }}">{{ $r['student_initials'] }}</span>
                                             @endif
@@ -416,7 +416,7 @@
                                     <td>
                                         <div class="act-user-cell">
                                             @if ($r['avatar_url'])
-                                                <img src="{{ $r['avatar_url'] }}" alt="{{ $r['student_name'] }}" class="act-avatar act-avatar--img">
+                                                <img src="{{ $r['avatar_url'] }}" alt="{{ $r['student_name'] }}" class="act-avatar act-avatar--img" data-avatar-fallback="{{ $r['initials'] }}" data-avatar-tone="{{ $r['avatar_tone'] }}">
                                             @else
                                                 <span class="act-avatar act-avatar--{{ $r['avatar_tone'] }}">{{ $r['initials'] }}</span>
                                             @endif
@@ -562,5 +562,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/admin-activity-figma.js') }}?v=2"></script>
+    <script src="{{ asset('assets/js/admin-activity-figma.js') }}?v=3"></script>
 @endpush

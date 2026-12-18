@@ -349,7 +349,7 @@ class AdminActivityWorkspaceService
                 'course_id' => 0,
                 'week' => $selectedWeek['key'],
             ],
-            'searchPlaceholder' => 'Tìm kiếm học viên, giáo viên…',
+            'searchPlaceholder' => 'Tìm kiếm học viên',
             'countSummary' => $countSummary,
             'unitLabel' => 'lượt',
             'emptyTitle' => 'Chưa có lượt truy cập nào',
@@ -760,11 +760,12 @@ class AdminActivityWorkspaceService
         usort($allItems, static fn (array $a, array $b): int => $b['sort_ts'] <=> $a['sort_ts']);
 
         $total = count($allItems);
-        $slice = array_slice($allItems, ($page - 1) * self::PER_PAGE, self::PER_PAGE);
+        $perPage = 5;
+        $slice = array_slice($allItems, ($page - 1) * $perPage, $perPage);
         $paginator = new LengthAwarePaginator(
             $slice,
             $total,
-            self::PER_PAGE,
+            $perPage,
             $page,
             [
                 'path' => route('activity-comments.index'),
@@ -1270,7 +1271,7 @@ class AdminActivityWorkspaceService
             ->orderByDesc('cs.session_date')
             ->orderByDesc('cs.start_time')
             ->orderByDesc('cs.id')
-            ->paginate(self::PER_PAGE)
+            ->paginate(5)
             ->withQueryString();
 
         $sessionIds = array_map(static fn ($r): int => (int) $r->session_id, $paginator->items());

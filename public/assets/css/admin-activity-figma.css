@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Admin Activity History (Lịch sử hoạt động) — SUNNY Figma (#1322:150187)
+   Member Management / Access History — SUNNY Figma (#1335:87451)
    ========================================================================== */
 
 .act-page,
@@ -124,10 +124,21 @@
 
 /* Filter Toolbar */
 .act-toolbar {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 542fr) minmax(180px, 216fr) minmax(216px, 250fr);
     align-items: stretch;
     gap: 12px;
-    flex-wrap: wrap;
+}
+
+.act-toolbar:not(.act-toolbar--course-class) .act-dropdown-wrap:first-of-type,
+.act-toolbar:not(.act-toolbar--course-class) .act-filter-pill {
+    width: 100%;
+    max-width: none;
+}
+
+.act-toolbar:not(.act-toolbar--course-class) .act-dropdown-wrap:last-of-type .act-filter-pill {
+    width: min(216px, 100%);
+    min-width: 0;
 }
 
 .act-toolbar--course-class {
@@ -144,7 +155,8 @@
 }
 
 .act-search-box {
-    flex: 1 1 300px;
+    width: 100%;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -216,7 +228,7 @@
     justify-content: space-between;
     gap: 14px;
     height: 57px;
-    min-width: 156px;
+    min-width: 0;
     max-width: 260px;
     padding: 6px 16px 6px 18px;
     background: #FFFFFF;
@@ -232,7 +244,7 @@
 }
 
 .act-filter-pill--week {
-    min-width: 224px;
+    min-width: 216px;
 }
 
 .act-filter-pill:hover,
@@ -426,6 +438,18 @@
     min-width: 700px;
 }
 
+#act-app[data-active-tab="access"] .act-table { table-layout: fixed; }
+#act-app[data-active-tab="access"] .act-table th:nth-child(1),
+#act-app[data-active-tab="access"] .act-table td:nth-child(1) { width: 23.26%; }
+#act-app[data-active-tab="access"] .act-table th:nth-child(2),
+#act-app[data-active-tab="access"] .act-table td:nth-child(2) { width: 19.38%; }
+#act-app[data-active-tab="access"] .act-table th:nth-child(3),
+#act-app[data-active-tab="access"] .act-table td:nth-child(3) { width: 21.32%; }
+#act-app[data-active-tab="access"] .act-table th:nth-child(4),
+#act-app[data-active-tab="access"] .act-table td:nth-child(4) { width: 16.47%; }
+#act-app[data-active-tab="access"] .act-table th:nth-child(5),
+#act-app[data-active-tab="access"] .act-table td:nth-child(5) { width: 19.57%; }
+
 .act-table--comments {
     min-width: 820px;
 }
@@ -504,8 +528,8 @@
 }
 
 .act-avatar {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
@@ -1160,6 +1184,10 @@
         display: flex;
     }
 
+    .act-toolbar:not(.act-toolbar--course-class) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .act-dropdown-wrap {
         flex: 1 1 180px;
     }
@@ -1176,4 +1204,129 @@
         width: 100vw;
         border-radius: 0;
     }
+}
+
+/* Figma screen refinements shared by the activity workspace */
+.act-tabs {
+    gap: 8px;
+    padding: 8px;
+}
+
+.act-tab {
+    height: 48px;
+    padding: 0 20px;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.act-surface { border-radius: 20px; }
+
+.act-search-box { border-width: 2px; }
+.act-search-box.has-value {
+    background: var(--act-blue-soft);
+    border-color: var(--act-blue);
+}
+.act-search-input { font-size: 16px !important; }
+
+.act-filter-pill {
+    gap: 16px;
+    padding: 4px 12px;
+    border-width: 2px;
+}
+.act-filter-caption { font-size: 14px; line-height: 21px; }
+.act-filter-value { font-size: 16px; line-height: 24px; }
+.act-filter-chevron svg { width: 24px; height: 24px; }
+.act-count-line { font-size: 13px; }
+.act-table-wrap { border-radius: 16px; }
+
+.os-main .act-table thead th {
+    height: 44px;
+    padding: 0 16px;
+    line-height: 18px;
+}
+.os-main .act-table tbody td { height: 64px; padding: 14px 16px; }
+
+#act-app[data-active-tab="access"] .act-table th:nth-child(5),
+#act-app[data-active-tab="access"] .act-table td:nth-child(5) { width: 16.47%; }
+
+#act-app[data-active-tab="comments"] .act-table {
+    table-layout: fixed;
+    min-width: 1032px;
+}
+#act-app[data-active-tab="comments"] .act-table th:nth-child(1),
+#act-app[data-active-tab="comments"] .act-table td:nth-child(1) { width: 16.47%; }
+#act-app[data-active-tab="comments"] .act-table th:nth-child(2),
+#act-app[data-active-tab="comments"] .act-table td:nth-child(2) { width: 18.41%; }
+#act-app[data-active-tab="comments"] .act-table th:nth-child(3),
+#act-app[data-active-tab="comments"] .act-table td:nth-child(3) { width: 14.53%; }
+#act-app[data-active-tab="comments"] .act-table th:nth-child(4),
+#act-app[data-active-tab="comments"] .act-table td:nth-child(4) { width: 29.07%; }
+#act-app[data-active-tab="comments"] .act-table th:nth-child(5),
+#act-app[data-active-tab="comments"] .act-table td:nth-child(5) { width: 10.66%; }
+#act-app[data-active-tab="comments"] .act-table th:nth-child(6),
+#act-app[data-active-tab="comments"] .act-table td:nth-child(6) { width: 10.86%; }
+
+#act-app[data-active-tab="attendance"] .act-table {
+    table-layout: fixed;
+    width: 1032px;
+    min-width: 1032px;
+}
+#act-app[data-active-tab="attendance"] .act-table th:nth-child(1),
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(1) { width: 100px; }
+#act-app[data-active-tab="attendance"] .act-table th:nth-child(2),
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(2) { width: 90px; }
+#act-app[data-active-tab="attendance"] .act-table th:nth-child(3),
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(3) { width: 150px; }
+#act-app[data-active-tab="attendance"] .act-table th:nth-child(4),
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(4),
+#act-app[data-active-tab="attendance"] .act-table th:nth-child(5),
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(5),
+#act-app[data-active-tab="attendance"] .act-table th:nth-child(6),
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(6) { width: 110px; }
+#act-app[data-active-tab="attendance"] .act-table th:nth-child(7),
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(7) { width: 170px; }
+#act-app[data-active-tab="attendance"] .act-table th:nth-child(8),
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(8) { width: 192px; }
+#act-app[data-active-tab="attendance"] .act-table th:nth-child(8) { padding-right: 96px; }
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(8) { padding-right: 96px; }
+
+.act-pill--neutral {
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 12px;
+    background: #ECEFF3;
+    color: #8092A8;
+    font-size: 12px;
+}
+.act-pill--present { height: 24px; padding: 0 10px; background: #E8F7EC; color: #10B266; }
+.act-count-pill { height: 24px; }
+.act-link-btn { padding: 0; }
+
+.act-empty-state {
+    height: 175px;
+    padding: 0;
+    gap: 16px;
+    background: transparent;
+    border-radius: 0;
+}
+.act-empty-ico { width: 100px; height: 100px; flex: 0 0 100px; margin: 0; }
+.act-empty-ico svg { width: 100px; height: 100px; }
+.act-empty-title { font-size: 20px; line-height: 30px; }
+.act-empty-desc { font-size: 14px; line-height: 21px; }
+
+.act-pagination-bar { min-height: 48px; }
+.act-pagination-summary { font-size: 14px; font-weight: 500; color: #6B7785; }
+.act-pagination { gap: 8px; }
+.act-page-btn {
+    min-width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    box-shadow: none;
+    font-size: 14px;
+}
+.act-page-btn.is-active { box-shadow: none; }
+
+@media (max-width: 900px) {
+    #act-app[data-active-tab="attendance"] .act-table { width: 1032px; }
+    .act-empty-state { height: auto; min-height: 175px; }
 }

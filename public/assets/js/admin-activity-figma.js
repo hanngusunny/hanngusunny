@@ -4,6 +4,18 @@
     const cfgEl = document.getElementById('act-page-config');
     if (!cfgEl) return;
 
+    document.querySelectorAll('.act-avatar--img[data-avatar-fallback]').forEach((avatar) => {
+        const replaceWithInitials = () => {
+            const fallback = document.createElement('span');
+            const tone = avatar.dataset.avatarTone || 'blue';
+            fallback.className = `act-avatar act-avatar--${tone}`;
+            fallback.textContent = avatar.dataset.avatarFallback || '';
+            avatar.replaceWith(fallback);
+        };
+        avatar.addEventListener('error', replaceWithInitials, { once: true });
+        if (avatar.complete && avatar.naturalWidth === 0) replaceWithInitials();
+    });
+
     let config = {};
     try {
         config = JSON.parse(cfgEl.textContent || '{}');

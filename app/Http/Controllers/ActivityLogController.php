@@ -28,7 +28,9 @@ class ActivityLogController extends Controller
 
         $payload = $this->workspace->buildAccessTab([
             'q' => $request->query('q'),
-            'role' => $request->query('role'),
+            'role' => $request->query->has('role')
+                ? (string) ($request->query('role') ?? '')
+                : 'teacher',
             'week' => $request->query('week') ?: $request->query('tuan'),
         ]);
 
