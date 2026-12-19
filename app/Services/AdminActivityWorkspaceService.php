@@ -260,17 +260,20 @@ class AdminActivityWorkspaceService
             'student' => [UserRole::STUDENT, UserRole::STUDY_ABROAD_STUDENT],
         ];
 
+        $accessStart = $selectedWeek['is_current'] ? now()->subDays(7) : $selectedWeek['start_at'];
+        $accessEnd = $selectedWeek['is_current'] ? now()->addSecond() : $selectedWeek['end_at'];
+
         $query = DB::table('user_login_sessions as s')
             ->join('users as u', 'u.id', '=', 's.user_id')
             ->where('u.role', '!=', UserRole::GUEST)
-            ->where(function ($w) use ($selectedWeek) {
-                $w->where(function ($in) use ($selectedWeek) {
-                    $in->where('s.login_at', '>=', $selectedWeek['start_at'])
-                        ->where('s.login_at', '<', $selectedWeek['end_at']);
-                })->orWhere(function ($out) use ($selectedWeek) {
+            ->where(function ($w) use ($accessStart, $accessEnd) {
+                $w->where(function ($in) use ($accessStart, $accessEnd) {
+                    $in->where('s.login_at', '>=', $accessStart)
+                        ->where('s.login_at', '<', $accessEnd);
+                })->orWhere(function ($out) use ($accessStart, $accessEnd) {
                     $out->whereNotNull('s.logout_at')
-                        ->where('s.logout_at', '>=', $selectedWeek['start_at'])
-                        ->where('s.logout_at', '<', $selectedWeek['end_at']);
+                        ->where('s.logout_at', '>=', $accessStart)
+                        ->where('s.logout_at', '<', $accessEnd);
                 });
             });
 
@@ -333,7 +336,9 @@ class AdminActivityWorkspaceService
 
         $total = $paginator->total();
         $countSummary = $total > 0
-            ? "{$total} lượt truy cập trong 7 ngày qua"
+            ? ($selectedWeek['is_current']
+                ? "{$total} lượt truy cập trong 7 ngày qua"
+                : "{$total} lượt truy cập trong tuần {$selectedWeek['week_year']}")
             : '0 lượt truy cập';
 
         return $this->basePayload(self::TAB_ACCESS, [
@@ -861,7 +866,7 @@ class AdminActivityWorkspaceService
                 'info' => [
                     ['label' => 'Giáo viên', 'value' => $teacher?->name ?? 'Giáo viên', 'pill' => false],
                     ['label' => 'Học sinh', 'value' => trim(($student?->name ?? 'Học sinh').($student?->student_code ? ' · '.$student->student_code : '')), 'pill' => false],
-                    ['label' => 'Khóa học', 'value' => $this->formatCourseLabel($course?->title ?? '', $course?->program?->title ?? ''), 'pill' => false],
+                    ['label' => 'Khóa học', 'value' => $this->formatCourseLabel($course?->title ?? '', $course?->program?->title ?? '', $course?->id), 'pill' => false],
                     ['label' => 'Loại', 'value' => $weekLabel, 'pill' => true],
                     ['label' => 'Ghi nhận lúc', 'value' => $recordedAt ? $recordedAt->format('H:i · d/m/Y') : '—', 'pill' => false],
                 ],
@@ -879,7 +884,7 @@ class AdminActivityWorkspaceService
                     [
                         'tone' => 'blue',
                         'icon' => 'book',
-                        'label' => 'Bài tập & Tiến bộ',
+                        'label' => 'Bài tập',
                         'level' => $scoreLabels[$sProg] ?? 'Chưa chấm',
                         'score' => $sProg,
                         'pct' => min(100, max(0, $sProg * 20)),
@@ -887,7 +892,7 @@ class AdminActivityWorkspaceService
                     [
                         'tone' => 'purple',
                         'icon' => 'user',
-                        'label' => 'Chuyên cần & Tham gia',
+                        'label' => 'Chuyên cần',
                         'level' => $scoreLabels[$sPart] ?? 'Chưa chấm',
                         'score' => $sPart,
                         'pct' => min(100, max(0, $sPart * 20)),
@@ -1104,16 +1109,17 @@ class AdminActivityWorkspaceService
             $rating = (int) ($ref->session_rating ?? 0);
             $highlights = $ref->normalizedHighlights();
             $text = $this->cleanText((string) ($ref->student_comment ?? ''));
-            if ($text === '') {
-                if ($highlights !== []) {
-                    $text = implode(' · ', $highlights);
-                } else {
-                    $text = $rating > 0 ? "Đánh giá buổi học {$rating}/5 sao." : 'Đã gửi phản hồi buổi học.';
-                }
+            $parts = [];
+            if ($rating > 0) {
+                $parts[] = "★ {$rating}/5";
+                $parts[] = CourseSessionReflection::ratingLabel($rating);
             }
-            if ($rating > 0 && $text !== '') {
-                $text = "★ {$rating}/5 · {$text}";
+            if ($text !== '') {
+                $parts[] = $text;
+            } elseif ($highlights !== []) {
+                $parts[] = implode(' · ', $highlights);
             }
+            $text = implode(' · ', array_filter($parts)) ?: 'Đã gửi phản hồi buổi học.';
             $dt = $ref->updated_at ?? $ref->created_at ?? now();
 
             $rows[] = [
@@ -1123,7 +1129,7 @@ class AdminActivityWorkspaceService
                 'initials' => User::initialsFrom($stuName),
                 'avatar_url' => $stu?->avatarUrl(),
                 'avatar_tone' => $this->avatarTone($uid),
-                'course_title' => Str::before((string) ($ref->session?->course?->title ?? '—'), ' · '),
+                'course_title' => $ref->session?->course?->publicCode() ?? '—',
                 'content' => Str::limit($text, 120),
                 'date_label' => $dt->format('d/m/Y'),
             ];
@@ -1195,12 +1201,14 @@ class AdminActivityWorkspaceService
             'footer_note' => 'Admin chỉ xem phản hồi; phản hồi được chuyển tới giáo viên phụ trách.',
             'info' => [
                 ['label' => 'Học sinh', 'value' => trim(($stu?->name ?? 'Học sinh').($stu?->student_code ? ' · '.$stu->student_code : '')), 'pill' => false],
-                ['label' => 'Khóa học', 'value' => $this->formatCourseLabel($course?->title ?? '', $course?->program?->title ?? ''), 'pill' => false],
-                ['label' => 'Loại', 'value' => 'Góp ý buổi học', 'pill' => false],
+                ['label' => 'Khóa học', 'value' => $this->formatCourseLabel($course?->title ?? '', $course?->program?->title ?? '', $course?->id), 'pill' => false],
+                ['label' => 'Loại', 'value' => 'Góp ý bài học', 'pill' => false],
                 ['label' => 'Gửi lúc', 'value' => $dt ? $dt->format('H:i · d/m/Y') : '—', 'pill' => true],
                 ['label' => 'Trạng thái', 'value' => 'Đã xem', 'pill' => false],
             ],
             'heading' => $heading,
+            'rating' => $rating,
+            'rating_label' => $ratingLabel,
             'rating_badge' => $rating > 0
                 ? 'Đánh giá: '.($ratingLabel !== '' ? "{$ratingLabel} ({$rating}/5)" : "{$rating}/5")
                 : 'Chưa chấm sao',
@@ -1263,11 +1271,15 @@ class AdminActivityWorkspaceService
         }
 
         if ($search !== '') {
-            $query->where(function ($w) use ($search) {
+            $courseCodeId = preg_match('/^DH-(\d+)$/i', $search, $matches) === 1 ? (int) $matches[1] : 0;
+            $query->where(function ($w) use ($search, $courseCodeId) {
                 $w->where('c.title', 'like', "%{$search}%")
                     ->orWhere('cs.title', 'like', "%{$search}%")
                     ->orWhere('tch.full_name', 'like', "%{$search}%")
                     ->orWhere('tch.username', 'like', "%{$search}%");
+                if ($courseCodeId > 0) {
+                    $w->orWhere('c.id', $courseCodeId);
+                }
             });
         }
 
@@ -1351,7 +1363,7 @@ class AdminActivityWorkspaceService
             $rows[] = [
                 'session_id' => $sid,
                 'course_id' => $cid,
-                'course_title' => Str::before((string) $item->course_title, ' · '),
+                'course_title' => $this->activityCourseCode((int) $item->course_id, (string) $item->course_title),
                 'session_label' => 'Buổi '.max(1, (int) ($item->session_order ?? 1)),
                 'time_label' => $timeLabel,
                 'present_count' => $present + $late,
@@ -1503,7 +1515,7 @@ class AdminActivityWorkspaceService
             'title' => 'Chi tiết điểm danh',
             'footer_note' => 'Admin chỉ xem điểm danh; giáo viên sửa trong hồ sơ học viên.',
             'info' => [
-                ['label' => 'Khóa học', 'value' => $this->formatCourseLabel((string) $course->title, (string) ($course->program?->title ?? '')), 'pill' => false],
+                ['label' => 'Khóa học', 'value' => $this->formatCourseLabel((string) $course->title, (string) ($course->program?->title ?? ''), (int) $course->id), 'pill' => false],
                 ['label' => 'Buổi', 'value' => "Buổi {$sessionNo} · {$dateStr}", 'pill' => false],
                 ['label' => 'Giáo viên', 'value' => $course->teacher?->name ?? '—', 'pill' => false],
                 ['label' => 'Sĩ số', 'value' => "{$presentOrLate}/{$totalStudents} có mặt", 'pill' => true],
@@ -1647,10 +1659,26 @@ class AdminActivityWorkspaceService
         return $valid !== [] ? round(array_sum($valid) / count($valid), 1) : null;
     }
 
-    private function formatCourseLabel(string $courseTitle, string $programTitle): string
+    private function activityCourseCode(int $courseId, string $title): string
+    {
+        if (preg_match('/\b([A-Z]{2,5}-\d{3,6})\b/u', $title, $matches) === 1) {
+            return strtoupper($matches[1]);
+        }
+
+        return $courseId > 0 ? 'DH-'.str_pad((string) $courseId, 4, '0', STR_PAD_LEFT) : '—';
+    }
+
+    private function formatCourseLabel(string $courseTitle, string $programTitle, ?int $courseId = null): string
     {
         $courseTitle = trim($courseTitle);
         $programTitle = trim($programTitle);
+
+        if ($courseId !== null && $courseId > 0) {
+            $code = $this->activityCourseCode($courseId, $courseTitle);
+            $label = $programTitle ?: (str_contains($courseTitle, ' · ') ? Str::after($courseTitle, ' · ') : '');
+
+            return $label !== '' ? "{$code} · {$label}" : $code;
+        }
 
         if ($courseTitle === '') {
             return $programTitle ?: '—';

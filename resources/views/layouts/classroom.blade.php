@@ -17,6 +17,7 @@
         <link rel="stylesheet" href="{{ asset('assets/css/classroom.css') }}">
     @endif
     @stack('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/sunny-ds.css') }}?v={{ @filemtime(public_path('assets/css/sunny-ds.css')) }}">
     <link rel="stylesheet" href="{{ asset('assets/css/sunny-inputs.css') }}?v={{ @filemtime(public_path('assets/css/sunny-inputs.css')) }}">
 </head>
 <body class="cr-body @yield('body_class')">

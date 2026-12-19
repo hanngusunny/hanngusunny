@@ -25,20 +25,28 @@
     const getJson = async (url, params) => {
         const u = new URL(url, window.location.origin);
         Object.entries(params || {}).forEach(([k, v]) => u.searchParams.set(k, v ?? ''));
-        const res = await fetch(u, { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
-        const data = await res.json().catch(() => ({}));
-        return { ok: res.ok && data.ok !== false, data };
+        try {
+            const res = await fetch(u, { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            const data = await res.json().catch(() => ({ ok: false, message: 'Không đọc được phản hồi từ máy chủ.' }));
+            return { ok: res.ok && data.ok !== false, data };
+        } catch (_) {
+            return { ok: false, data: { message: 'Không thể kết nối máy chủ. Vui lòng thử lại.' } };
+        }
     };
     const postJson = async (url, params) => {
         const body = new URLSearchParams({ _token: csrf() });
         Object.entries(params || {}).forEach(([k, v]) => body.set(k, v ?? ''));
-        const res = await fetch(url, {
-            method: 'POST', credentials: 'same-origin', body,
-            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
-        });
-        const data = await res.json().catch(() => ({}));
-        const msg = data.message || (data.errors ? Object.values(data.errors).flat()[0] : '');
-        return { ok: res.ok && data.ok !== false, data, msg };
+        try {
+            const res = await fetch(url, {
+                method: 'POST', credentials: 'same-origin', body,
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const data = await res.json().catch(() => ({ ok: false, message: 'Không đọc được phản hồi từ máy chủ.' }));
+            const msg = data.message || (data.errors ? Object.values(data.errors).flat()[0] : '');
+            return { ok: res.ok && data.ok !== false, data, msg };
+        } catch (_) {
+            return { ok: false, data: {}, msg: 'Không thể kết nối máy chủ. Vui lòng thử lại.' };
+        }
     };
 
     /* ---------- 24h time ---------- */
@@ -228,14 +236,27 @@
     if (infoForm) {
         const snapshot = () => new URLSearchParams(new FormData(infoForm)).toString();
         let initial = '';
+        const save = $('#acInfoSaveBtn');
+        const updateSave = () => {
+            const title = infoForm.querySelector('[name="title"]')?.value.trim() || '';
+            const teacher = infoForm.querySelector('[name="teacher_id"]')?.value || '';
+            const start = normTime(infoForm.querySelector('[name="default_start_time"]')?.value);
+            const end = normTime(infoForm.querySelector('[name="default_end_time"]')?.value);
+            const days = !!infoForm.querySelector('[name="weekly_days[]"]:checked');
+            const valid = title.length >= 3 && !!teacher && !!start && !!end && end > start && days;
+            if (save) save.disabled = infoForm.classList.contains('is-readonly') || !valid || snapshot() === initial;
+        };
         const setEdit = (on) => {
             infoForm.classList.toggle('is-readonly', !on);
             $$('[data-ac-editable]', infoForm).forEach((el) => { el.disabled = !on; });
             $$('[data-ac-edit-only]', infoForm).forEach((el) => { el.hidden = !on; });
             const editBtn = $('#acInfoEditBtn'); if (editBtn) editBtn.hidden = on;
             if (on) initial = snapshot();
+            updateSave();
         };
-        $('#acInfoEditBtn')?.addEventListener('click', () => { setEdit(true); infoForm.querySelector('[name=title]')?.focus(); });
+        infoForm.addEventListener('input', updateSave);
+        infoForm.addEventListener('change', updateSave);
+        $('#acInfoEditBtn')?.addEventListener('click', () => { setEdit(true); infoForm.querySelector('[name=teacher_id]')?.focus(); });
         $('#acInfoCancelBtn')?.addEventListener('click', () => {
             if (snapshot() !== initial) openLayer($('#acDiscardModal'));
             else setEdit(false);

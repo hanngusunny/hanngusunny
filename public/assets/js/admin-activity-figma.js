@@ -4,17 +4,20 @@
     const cfgEl = document.getElementById('act-page-config');
     if (!cfgEl) return;
 
-    document.querySelectorAll('.act-avatar--img[data-avatar-fallback]').forEach((avatar) => {
-        const replaceWithInitials = () => {
-            const fallback = document.createElement('span');
-            const tone = avatar.dataset.avatarTone || 'blue';
-            fallback.className = `act-avatar act-avatar--${tone}`;
-            fallback.textContent = avatar.dataset.avatarFallback || '';
-            avatar.replaceWith(fallback);
-        };
-        avatar.addEventListener('error', replaceWithInitials, { once: true });
-        if (avatar.complete && avatar.naturalWidth === 0) replaceWithInitials();
-    });
+    function initializeAvatars(root) {
+        root.querySelectorAll('.act-avatar--img[data-avatar-fallback]').forEach((avatar) => {
+            const replaceWithInitials = () => {
+                const fallback = document.createElement('span');
+                const tone = avatar.dataset.avatarTone || 'blue';
+                fallback.className = `act-avatar act-avatar--${tone}`;
+                fallback.textContent = avatar.dataset.avatarFallback || '';
+                avatar.replaceWith(fallback);
+            };
+            avatar.addEventListener('error', replaceWithInitials, { once: true });
+            if (avatar.complete && avatar.naturalWidth === 0) replaceWithInitials();
+        });
+    }
+    initializeAvatars(document);
 
     let config = {};
     try {
@@ -42,6 +45,50 @@
     const programInput = document.getElementById('act-program-input');
     const courseInput = document.getElementById('act-course-input');
     const weekInput = document.getElementById('act-week-input');
+    const results = document.getElementById('act-results');
+    let searchTimer = null;
+    let searchRequest = null;
+    let searchSequence = 0;
+
+    async function refreshSearchResults() {
+        if (!filterForm || !results) return;
+        if (searchRequest) searchRequest.abort();
+        const sequence = ++searchSequence;
+        const controller = new AbortController();
+        searchRequest = controller;
+        const url = new URL(filterForm.action, window.location.href);
+        url.search = new URLSearchParams(new FormData(filterForm)).toString();
+        results.setAttribute('aria-busy', 'true');
+        const status = results.querySelector('[role="status"]');
+        if (status) status.textContent = 'Đang tìm kiếm…';
+        try {
+            const response = await fetch(url, { signal: controller.signal, headers: { 'Accept': 'text/html' } });
+            if (!response.ok) throw new Error('Không tải được kết quả tìm kiếm.');
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const nextResults = page.getElementById('act-results');
+            if (!nextResults) throw new Error('Không tải được kết quả tìm kiếm.');
+            if (sequence !== searchSequence) return;
+            results.innerHTML = nextResults.innerHTML;
+            initializeAvatars(results);
+            window.history.replaceState(null, '', url);
+        } catch (error) {
+            if (error.name === 'AbortError' || sequence !== searchSequence) return;
+            if (status) {
+                status.textContent = 'Không tải được kết quả tìm kiếm. ';
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'act-link-btn';
+                retry.textContent = 'Thử lại';
+                retry.addEventListener('click', refreshSearchResults);
+                status.append(retry);
+            }
+        } finally {
+            if (sequence === searchSequence) {
+                results.setAttribute('aria-busy', 'false');
+                searchRequest = null;
+            }
+        }
+    }
 
     function closeAllDropdowns(exceptWrap) {
         document.querySelectorAll('[data-act-dropdown]').forEach((wrap) => {
@@ -56,11 +103,26 @@
     if (searchInput && searchClear) {
         searchInput.addEventListener('input', () => {
             searchClear.hidden = searchInput.value.trim() === '';
+            searchInput.closest('.act-search-box')?.classList.toggle('has-value', !searchClear.hidden);
+            clearTimeout(searchTimer);
+            if (searchRequest) {
+                searchRequest.abort();
+                searchSequence++;
+            }
+            searchTimer = setTimeout(refreshSearchResults, 350);
         });
         searchClear.addEventListener('click', () => {
             searchInput.value = '';
             searchClear.hidden = true;
-            if (filterForm) filterForm.submit();
+            searchInput.closest('.act-search-box')?.classList.remove('has-value');
+            searchInput.focus();
+            clearTimeout(searchTimer);
+            refreshSearchResults();
+        });
+        filterForm?.addEventListener('submit', (event) => {
+            event.preventDefault();
+            clearTimeout(searchTimer);
+            refreshSearchResults();
         });
     }
 
@@ -75,6 +137,26 @@
             closeAllDropdowns(willOpen ? wrap : null);
             menu.hidden = !willOpen;
             trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            if (willOpen) {
+                const list = menu.querySelector('.act-week-list');
+                const selected = list?.querySelector('.is-selected');
+                if (list && selected) {
+                    list.scrollTop += selected.getBoundingClientRect().top - list.getBoundingClientRect().top;
+                }
+            }
+        });
+
+        wrap.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+            event.preventDefault();
+            if (menu.hidden) trigger.click();
+            const items = Array.from(menu.querySelectorAll('button:not([disabled])'));
+            if (!items.length) return;
+            const index = items.indexOf(document.activeElement);
+            const next = index < 0
+                ? (items.find((item) => item.classList.contains('is-selected')) || items[0])
+                : items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+            next.focus();
         });
     });
 
@@ -120,7 +202,6 @@
     const drawerTitle = document.getElementById('act-drawer-title');
     const drawerBody = document.getElementById('act-drawer-body');
     const drawerNote = document.getElementById('act-drawer-note');
-    const drawerLegacyLink = document.getElementById('act-drawer-legacy-link');
     const drawerFocusReturn = new WeakMap();
     let activeDetailRequest = null;
     let detailRequestId = 0;
@@ -137,7 +218,6 @@
         if (activeDetailRequest) activeDetailRequest.abort();
         drawerFocusReturn.set(drawerOverlay, returnTarget);
         if (drawerTitle && initialTitle) drawerTitle.textContent = initialTitle;
-        if (drawerLegacyLink) drawerLegacyLink.hidden = true;
         if (drawerBody) {
             drawerBody.setAttribute('aria-busy', 'true');
             drawerBody.innerHTML = `
@@ -189,23 +269,13 @@
     }
 
     function criteriaIconHtml(icon) {
-        if (icon === 'heart') return '<i class="fa-solid fa-heart"></i>';
-        if (icon === 'book') return '<i class="fa-solid fa-book-open"></i>';
-        return '<i class="fa-solid fa-user"></i>';
+        const name = { heart: 'attitude', book: 'exercise', user: 'attendance' }[icon] || 'attendance';
+        return `<span class="act-criteria-symbol act-criteria-symbol--${name}"></span>`;
     }
 
     function renderDrawerPayload(data) {
         if (drawerTitle && data.title) drawerTitle.textContent = data.title;
         if (drawerNote && data.footer_note) drawerNote.textContent = data.footer_note;
-
-        if (drawerLegacyLink) {
-            if (data.legacy_url) {
-                drawerLegacyLink.href = data.legacy_url;
-                drawerLegacyLink.hidden = false;
-            } else {
-                drawerLegacyLink.hidden = true;
-            }
-        }
 
         if (!drawerBody) return;
 
@@ -245,7 +315,7 @@
                                 <div class="act-criteria-level">${esc(c.level)}</div>
                             </div>
                         </div>
-                        <span class="act-criteria-score">${Number(c.score || 0)}/5</span>
+                        <span class="act-criteria-score">${Number(c.score || 0) > 0 ? `${Number(c.score)}/5` : '—'}</span>
                     </div>
                     <div class="act-progress-track">
                         <div class="act-progress-fill" style="width:${Math.min(100, Math.max(0, Number(c.pct || 0)))}%"></div>
@@ -282,18 +352,33 @@
             `;
         } else if (type === 'feedback') {
             const highlights = Array.isArray(data.highlights) ? data.highlights : [];
-            const highlightsHtml = highlights.length > 0
-                ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px;">${highlights.map((tag) => `<span style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:12px;background:#EFF5FD;color:#3E71C8;font-size:12px;font-weight:700;line-height:16px;">${esc(tag)}</span>`).join('')}</div>`
+            const rating = Math.min(5, Math.max(0, Number(data.rating || 0)));
+            const ratingLabel = rating ? `${rating}/5 · ${data.rating_label || ''}` : 'Chưa chấm sao';
+            const starPath = 'M23.0849 7.815L25.1999 12.045C25.4849 12.63 26.2499 13.185 26.8949 13.305L30.7199 13.935C33.1649 14.34 33.7349 16.11 31.9799 17.88L28.9949 20.865C28.4999 21.36 28.2149 22.335 28.3799 23.04L29.2349 26.73C29.9099 29.64 28.3499 30.78 25.7849 29.25L22.1999 27.12C21.5549 26.73 20.4749 26.73 19.8299 27.12L16.2449 29.25C13.6799 30.765 12.1199 29.64 12.7949 26.73L13.6499 23.04C13.8149 22.35 13.5299 21.375 13.0349 20.865L10.0499 17.88C8.29494 16.125 8.86494 14.355 11.3099 13.935L15.1349 13.305C15.7799 13.2 16.5449 12.63 16.8299 12.045L18.9449 7.815C20.0699 5.52 21.9299 5.52 23.0849 7.815Z';
+            const starsHtml = rating > 0
+                ? `<div class="act-feedback-stars" role="img" aria-label="${esc(ratingLabel)}">${Array.from({ length: 5 }, (_, index) => `<svg class="${index < rating ? 'is-filled' : ''}" width="20" height="20" viewBox="0 0 36 36" aria-hidden="true"><path d="${starPath}" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`).join('')}</div>`
                 : '';
+            const highlightsHtml = highlights.length > 0 ? `
+                <div class="act-feedback-section">
+                    <div class="act-sub-item-head">
+                        <span class="act-sub-item-title">Điểm nổi bật</span>
+                        <span class="act-sub-item-right">${highlights.length} mục</span>
+                    </div>
+                    <div class="act-feedback-tags">${highlights.map((tag) => `<span>${esc(tag)}</span>`).join('')}</div>
+                </div>` : '';
             secondCardHtml = `
                 <section class="act-detail-card">
                     <h3 class="act-detail-heading">Nội dung phản hồi</h3>
-                    <div class="act-sub-item">
+                    <div class="act-feedback-section">
                         <div class="act-sub-item-head">
-                            <span class="act-sub-item-title">${esc(data.heading || 'Buổi học')}</span>
-                            <span class="act-sub-item-right">${esc(data.rating_badge || '')}</span>
+                            <span class="act-sub-item-title">Buổi học thế nào</span>
+                            <span class="act-feedback-rating">${esc(ratingLabel)}</span>
                         </div>
-                        ${highlightsHtml}
+                        ${starsHtml}
+                    </div>
+                    ${highlightsHtml}
+                    <div class="act-feedback-section">
+                        <span class="act-sub-item-title">Mong muốn cải thiện</span>
                         <p class="act-sub-item-desc">${esc(data.comment || '')}</p>
                     </div>
                 </section>
@@ -358,50 +443,20 @@
         }
     }
 
-    // Bind row & "Xem" button clicks across all 4 tabs
-    document.querySelectorAll('[data-act-open-access]').forEach((el) => {
-        el.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const id = el.getAttribute('data-act-open-access');
-            if (id) {
-                fetchDetail(`${config.routes.accessDetailBase}/${encodeURIComponent(id)}/chi-tiet`, 'Chi tiết truy cập', el);
-            }
-        });
-    });
-
-    document.querySelectorAll('[data-act-open-comment-id]').forEach((el) => {
-        el.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const kind = el.getAttribute('data-act-open-comment-kind') || 'weekly';
-            const id = el.getAttribute('data-act-open-comment-id');
-            if (id) {
-                fetchDetail(
-                    `${config.routes.commentDetail}?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`,
-                    'Chi tiết nhận xét',
-                    el
-                );
-            }
-        });
-    });
-
-    document.querySelectorAll('[data-act-open-feedback]').forEach((el) => {
-        el.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const id = el.getAttribute('data-act-open-feedback');
-            if (id) {
-                fetchDetail(`${config.routes.feedbackDetailBase}/${encodeURIComponent(id)}/chi-tiet`, 'Chi tiết phản hồi', el);
-            }
-        });
-    });
-
-    document.querySelectorAll('[data-act-open-attendance]').forEach((el) => {
-        el.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const id = el.getAttribute('data-act-open-attendance');
-            if (id) {
-                fetchDetail(`${config.routes.attendanceDetailBase}/${encodeURIComponent(id)}/chi-tiet`, 'Chi tiết điểm danh', el);
-            }
-        });
+    // Delegate clicks so rows returned by search work like the initial rows.
+    results?.addEventListener('click', (event) => {
+        const el = event.target.closest('[data-act-open-access], [data-act-open-comment-id], [data-act-open-feedback], [data-act-open-attendance]');
+        if (!el || !results.contains(el)) return;
+        const data = el.dataset;
+        if (data.actOpenAccess) {
+            fetchDetail(`${config.routes.accessDetailBase}/${encodeURIComponent(data.actOpenAccess)}/chi-tiet`, 'Chi tiết truy cập', el);
+        } else if (data.actOpenCommentId) {
+            fetchDetail(`${config.routes.commentDetail}?kind=${encodeURIComponent(data.actOpenCommentKind || 'weekly')}&id=${encodeURIComponent(data.actOpenCommentId)}`, 'Chi tiết nhận xét', el);
+        } else if (data.actOpenFeedback) {
+            fetchDetail(`${config.routes.feedbackDetailBase}/${encodeURIComponent(data.actOpenFeedback)}/chi-tiet`, 'Chi tiết phản hồi', el);
+        } else if (data.actOpenAttendance) {
+            fetchDetail(`${config.routes.attendanceDetailBase}/${encodeURIComponent(data.actOpenAttendance)}/chi-tiet`, 'Chi tiết điểm danh', el);
+        }
     });
 
     document.querySelectorAll('[data-act-close-drawer]').forEach((el) => {
@@ -435,11 +490,11 @@
         }
 
         if (e.key === 'Escape') {
+            const openMenu = document.querySelector('[data-act-dropdown-menu]:not([hidden])');
             closeAllDropdowns(null);
             if (drawerOverlay && !drawerOverlay.hidden) {
                 closeDrawer();
             } else {
-                const openMenu = document.querySelector('[data-act-dropdown-menu]:not([hidden])');
                 if (openMenu) {
                     const wrap = openMenu.closest('[data-act-dropdown]');
                     wrap?.querySelector('[data-act-dropdown-trigger]')?.focus();

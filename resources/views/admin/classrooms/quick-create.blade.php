@@ -1,9 +1,9 @@
-@extends('layouts.app', ['active' => 'classrooms'])
+@extends('layouts.app', ['active' => 'classroom'])
 
 @section('title', 'Mở phòng họp nhanh')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v=3">
 @endpush
 
 @section('content')
@@ -17,14 +17,17 @@
             </header>
 
             @if ($errors->any())
-                @php($missingRequiredCount = collect(['course_id', 'scheduled_start', 'scheduled_end'])->filter(fn ($field) => $errors->has($field) && old($field, '') === '')->count())
+                @php
+                    $missingRequiredCount = collect(['course_id', 'scheduled_start', 'scheduled_end'])
+                        ->filter(fn ($field) => $errors->has($field) && old($field, '') === '')->count();
+                @endphp
                 <div class="cr-errors" role="alert" tabindex="-1">@if($missingRequiredCount > 0)Còn {{ $missingRequiredCount }} trường bắt buộc chưa điền. @else Thông tin chưa hợp lệ. @endif Kiểm tra các ô được đánh dấu đỏ.</div>
             @endif
 
             <div class="cr-quick-layout">
                 <div class="cr-quick-main">
                     <section class="cr-quick-section">
-                        <h2><span><i class="fa-regular fa-circle-exclamation" aria-hidden="true"></i></span>Thông tin buổi họp</h2>
+                        <h2><span><img src="{{ asset('assets/images/classroom-figma/info.svg') }}" alt=""></span>Thông tin buổi họp</h2>
                         <label class="cr-quick-field" for="quick-course">
                             <span>Lớp học <em>*</em></span>
                             <select id="quick-course" name="course_id" required class="{{ $errors->has('course_id') ? 'is-invalid' : '' }}" @if($errors->has('course_id')) aria-invalid="true" aria-describedby="quick-course-error" @endif data-course-select>
@@ -45,7 +48,7 @@
                     </section>
 
                     <section class="cr-quick-section">
-                        <h2><span><i class="fa-regular fa-calendar-days" aria-hidden="true"></i></span>Thời gian</h2>
+                        <h2><span><img src="{{ asset('assets/images/classroom-figma/form-calendar.svg') }}" alt=""></span>Thời gian</h2>
                         <div class="cr-time-grid">
                             <label class="cr-quick-field" for="quick-start">
                                 <span>Thời gian bắt đầu <em>*</em></span>
@@ -63,11 +66,11 @@
                 </div>
 
                 <aside class="cr-quick-tip">
-                    <h2><span><i class="fa-regular fa-lightbulb" aria-hidden="true"></i></span>Gợi ý thiết lập</h2>
+                    <h2><span><img src="{{ asset('assets/images/classroom-figma/lamp.svg') }}" alt=""></span>Gợi ý thiết lập</h2>
                     <ul>
-                        <li><i class="fa-regular fa-circle-check" aria-hidden="true"></i>Giáo viên và học viên được lấy tự động theo lớp đã chọn.</li>
-                        <li><i class="fa-regular fa-circle-check" aria-hidden="true"></i>Buổi bù chính thức: vào Khóa học → Thêm buổi bù.</li>
-                        <li><i class="fa-regular fa-circle-check" aria-hidden="true"></i>Phòng tự đóng khi hết giờ đã đặt.</li>
+                        <li><img src="{{ asset('assets/images/classroom-figma/tick.svg') }}" alt="">Giáo viên và học viên được lấy tự động theo lớp đã chọn.</li>
+                        <li><img src="{{ asset('assets/images/classroom-figma/tick.svg') }}" alt="">Buổi bù chính thức: vào Khóa học → Thêm buổi bù.</li>
+                        <li><img src="{{ asset('assets/images/classroom-figma/tick.svg') }}" alt="">Phòng tự đóng khi hết giờ đã đặt.</li>
                     </ul>
                 </aside>
             </div>
@@ -82,5 +85,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/admin-classrooms.js') }}?v=2"></script>
+    <script src="{{ asset('assets/js/admin-classrooms.js') }}?v=3"></script>
 @endpush

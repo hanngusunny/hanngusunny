@@ -1,0 +1,148 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Course;
+use App\Models\CourseAssessment;
+use App\Models\CourseSession;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class AdminCourseWorkspaceTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private function makeCourse(): array
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $program = DB::table('study_programs')->insertGetId([
+            'title' => 'Chương trình kiểm thử khóa',
+            'teacher_id' => $teacher->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $course = Course::query()->create([
+            'title' => 'Khóa học kiểm thử giao diện',
+            'teacher_id' => $teacher->id,
+            'program_id' => $program,
+            'status' => 'active',
+            'is_hidden' => false,
+            'schedule_start_date' => '2030-01-07',
+            'default_start_time' => '19:30',
+            'default_end_time' => '21:30',
+            'weekly_schedule_days' => '[1,3,5]',
+        ]);
+
+        return [$admin, $teacher, $program, $course];
+    }
+
+    public function test_admin_can_search_and_open_course_tabs(): void
+    {
+        [$admin, , $program, $course] = $this->makeCourse();
+        $this->actingAs($admin);
+
+        $this->get(route('admin.courses.index', ['q' => $course->title, 'program_id' => $program]))
+            ->assertOk()->assertSee($course->title)->assertSee('ac-list-panel', false);
+        $this->get(route('admin.courses.index', ['q' => 'khong-co-khoa-kiem-thu-xyz']))
+            ->assertOk()->assertDontSee($course->title);
+        foreach (['info', 'schedule', 'exams', 'members'] as $tab) {
+            $this->get(route('admin.courses.show', ['id' => $course->id, 'tab' => $tab]))
+                ->assertOk()->assertSee($course->title);
+        }
+    }
+
+    public function test_course_form_validates_schedule_and_saves_changes(): void
+    {
+        [$admin, $teacher, $program, $course] = $this->makeCourse();
+        $this->actingAs($admin);
+        $data = [
+            'title' => 'Khóa học đã cập nhật',
+            'teacher_id' => $teacher->id,
+            'program_id' => $program,
+            'schedule_start_date' => '2030-01-07',
+            'default_start_time' => '19:30',
+            'default_end_time' => '21:30',
+            'weekly_days' => [1, 3, 5],
+        ];
+        $invalid = array_merge($data, ['default_end_time' => '18:00', 'weekly_days' => []]);
+        $this->postJson(route('admin.courses.update', $course->id), $invalid)
+            ->assertUnprocessable()->assertJsonValidationErrors(['default_end_time', 'weekly_days']);
+        $this->assertSame('Khóa học kiểm thử giao diện', $course->fresh()->title);
+        $this->post(route('admin.courses.update', $course->id), $data)
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('Khóa học đã cập nhật', $course->fresh()->title);
+
+        $this->postJson(route('admin.courses.store'), $data)
+            ->assertOk()->assertJsonPath('ok', true)->assertJsonStructure(['redirect_url']);
+    }
+
+    public function test_course_visibility_can_be_restored_and_empty_course_deleted(): void
+    {
+        [$admin, , , $course] = $this->makeCourse();
+        $this->actingAs($admin);
+        $this->post(route('admin.courses.visibility.toggle', $course->id))->assertRedirect();
+        $this->assertTrue($course->fresh()->is_hidden);
+        $this->post(route('admin.courses.visibility.toggle', $course->id))->assertRedirect();
+        $this->assertFalse($course->fresh()->is_hidden);
+        $this->post(route('admin.courses.destroy', $course->id))->assertRedirect();
+        $this->assertDatabaseMissing('courses', ['id' => $course->id]);
+    }
+
+    public function test_student_can_be_added_and_transferred_but_source_cannot_be_deleted(): void
+    {
+        [$admin, $teacher, $program, $course] = $this->makeCourse();
+        $student = User::factory()->create(['role' => 'student']);
+        $target = Course::query()->create([
+            'title' => 'Khóa học chuyển đến',
+            'teacher_id' => $teacher->id,
+            'program_id' => $program,
+            'status' => 'active',
+            'is_hidden' => false,
+        ]);
+        $this->actingAs($admin);
+        $this->getJson(route('admin.courses.members.search', ['id' => $course->id, 'q' => $student->username]))
+            ->assertOk()->assertJsonFragment(['id' => $student->id]);
+        $this->post(route('admin.courses.members.store', $course->id), ['student_id' => $student->id])
+            ->assertRedirect();
+        $this->post(route('admin.courses.destroy', $course->id))->assertRedirect()->assertSessionHas('error');
+        $this->assertDatabaseHas('courses', ['id' => $course->id]);
+        $this->post(route('admin.courses.members.transfer', [$course->id, $student->id]), [
+            'target_course_id' => $target->id,
+        ])->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('course_members', [
+            'course_id' => $target->id, 'user_id' => $student->id, 'status' => 'active',
+        ]);
+    }
+
+    public function test_session_and_exam_schedule_validate_and_save(): void
+    {
+        [$admin, , , $course] = $this->makeCourse();
+        $session = CourseSession::query()->create([
+            'course_id' => $course->id, 'title' => 'Buổi kiểm thử', 'public_code' => bin2hex(random_bytes(6)),
+            'session_date' => '2030-01-07', 'start_time' => '19:30',
+            'end_time' => '21:30', 'sort_order' => 1, 'status' => 'scheduled',
+        ]);
+        $assessment = CourseAssessment::query()->create([
+            'course_id' => $course->id, 'title' => 'Bài thi kiểm thử',
+            'status' => 'active', 'sort_order' => 1,
+        ]);
+        $this->actingAs($admin);
+        $this->getJson(route('admin.courses.schedule.session.check', [
+            'id' => $course->id, 'session_id' => $session->id,
+            'session_date' => '2030-01-08', 'start_time' => '19:30', 'end_time' => '18:00',
+        ]))->assertUnprocessable()->assertJsonPath('field', 'end_time');
+        $this->postJson(route('admin.courses.schedule.session.update', [$course->id, $session->id]), [
+            'session_date' => '2030-01-08', 'start_time' => '19:30', 'end_time' => '21:30',
+        ])->assertOk()->assertJsonPath('ok', true);
+        $this->assertSame('2030-01-08', $session->fresh()->dateForInput());
+        $this->postJson(route('admin.courses.schedule.assessment.window', [$course->id, $assessment->id]), [
+            'open_date' => '2030-01-09', 'open_time' => '09:00',
+            'close_date' => '2030-01-09', 'close_time' => '11:00',
+        ])->assertOk()->assertJsonPath('ok', true);
+        $this->assertDatabaseHas('course_assessment_slots', ['course_assessment_id' => $assessment->id]);
+    }
+}

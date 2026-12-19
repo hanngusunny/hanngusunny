@@ -9,6 +9,7 @@
     $programId = (int) old('program_id', $course?->program_id ?? 0);
     $teacherId = (int) old('teacher_id', $course?->teacher_id ?? 0);
     $dis = $readonly ? 'disabled' : '';
+    $infoMode = $course && $readonly;
 @endphp
 <div class="ac-grid-2">
     <div class="ac-field @error('teacher_id') has-error @enderror" data-ac-field="teacher_id">
@@ -23,9 +24,12 @@
     </div>
     <div class="ac-field @error('program_id') has-error @enderror">
         <label class="ac-label">Chương trình học</label>
-        @if ($lockProgram)
+        @if ($lockProgram || $infoMode)
             <input type="hidden" name="program_id" value="{{ $programId ?: '' }}">
             <select class="ac-input" disabled>
+                @if (!$programId)
+                    <option selected>— Không chọn —</option>
+                @endif
                 @foreach ($programs as $program)
                     @if ($programId === (int) $program->id)
                         <option selected>{{ $program->title }} · {{ (int) ($program->sessions_count ?? 0) }} buổi</option>
@@ -83,7 +87,12 @@
 <div class="ac-grid-3">
     <div class="ac-field" data-ac-field="schedule_start_date">
         <label class="ac-label">Ngày bắt đầu <span class="ac-req">*</span></label>
-        <input type="date" name="schedule_start_date" class="ac-input" value="{{ $startDate }}" data-ac-required="Chọn ngày bắt đầu" data-ac-label="Ngày bắt đầu" data-ac-editable {{ $dis }}>
+        @if ($infoMode && $startDate)
+            <input type="hidden" name="schedule_start_date" value="{{ $startDate }}">
+            <input type="date" class="ac-input" value="{{ $startDate }}" disabled>
+        @else
+            <input type="date" name="schedule_start_date" class="ac-input" value="{{ $startDate }}" data-ac-required="Chọn ngày bắt đầu" data-ac-label="Ngày bắt đầu" data-ac-editable {{ $dis }}>
+        @endif
         <p class="ac-field-error" hidden>Chọn ngày bắt đầu</p>
     </div>
     <div class="ac-field @error('default_start_time') has-error @enderror" data-ac-field="default_start_time">

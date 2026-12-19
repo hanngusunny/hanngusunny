@@ -1660,3 +1660,222 @@
         overflow-x: auto;
     }
 }
+
+/* Course list and detail panels from the course frames. */
+.ac-course-index .ac-card,
+#acWorkspace .ac-card {
+    padding: 32px 20px 20px;
+    min-height: 694px;
+    border: 0;
+    border-radius: var(--sn-radius-xl);
+    background: var(--sn-bg-white);
+    box-shadow: var(--sn-shadow-white);
+}
+.ac-course-index .ac-list-panel,
+#acWorkspace .ac-workspace-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-radius: var(--sn-radius-xl);
+    background: var(--sn-bg-disabled);
+    min-width: 0;
+}
+#acWorkspace .ac-workspace-panel .ac-tab-panel {
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+}
+#acWorkspace .ac-info-card {
+    padding: 24px;
+    gap: 20px;
+    border: 0;
+    border-radius: var(--sn-radius-xl);
+    background: var(--sn-bg-white);
+    box-shadow: var(--sn-shadow-white);
+}
+#acWorkspace .ac-info-head-left h2 {
+    font-size: 20px;
+    line-height: 30px;
+}
+#acWorkspace #acInfoEditBtn {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--sn-bg-disabled);
+}
+#acWorkspace .ac-info-card.is-readonly .ac-field:has([data-ac-editable]) .ac-input {
+    background: var(--sn-bg-page) !important;
+    border-color: var(--sn-border) !important;
+}
+#acWorkspace .ac-info-card .ac-field:has(select:not([name])) .ac-input,
+#acWorkspace .ac-info-card .ac-field:has(input[type="hidden"]) .ac-input {
+    background: var(--sn-bg-disabled) !important;
+    color: var(--sn-text-caption);
+}
+#acWorkspace .ac-info-card .ac-field textarea {
+    min-height: 96px;
+}
+.ac-course-index .ac-table-wrap,
+#acWorkspace .ac-table-wrap {
+    border: 0;
+    border-radius: 16px;
+}
+.ac-course-index .ac-table thead,
+#acWorkspace .ac-table thead {
+    background: var(--ac-surface-sub);
+}
+.ac-course-index .ac-table td,
+#acWorkspace .ac-table td {
+    height: 64px;
+    padding: 8px 16px;
+}
+.ac-course-index .ac-table th,
+#acWorkspace .ac-table th {
+    height: 44px;
+    padding: 8px 16px;
+}
+html:not(#_) body .ac-page .ac-search-box:has(> input[type="search"]) {
+    height: 48px !important;
+    min-height: 48px !important;
+    padding: 0 14px !important;
+    gap: 10px !important;
+    background: var(--sn-bg-disabled) !important;
+    border: 2px solid var(--sn-border) !important;
+    border-radius: var(--sn-radius-full) !important;
+}
+html:not(#_):not(#__) body .ac-page .ac-search-box:focus-within {
+    background: var(--sn-secondary-soft) !important;
+    border-color: var(--sn-secondary) !important;
+}
+html:not(#_):not(#__) body .ac-page .ac-search-box > img {
+    width: 20px !important;
+    height: 20px !important;
+    flex: 0 0 20px !important;
+}
+#acWorkspace .ac-schedule-box {
+    border: 0;
+    padding: 12px;
+}
+#acWorkspace .ac-session-row {
+    min-height: 56px;
+    border: 0;
+    padding: 10px 12px;
+    gap: 12px;
+}
+#acWorkspace .ac-session-no {
+    min-width: 59px;
+    padding: 4px 8px;
+    background: var(--sn-bg-white);
+    color: var(--sn-secondary-active);
+    font-size: 12px;
+}
+#acWorkspace .ac-session-date { width: 160px; }
+#acWorkspace .ac-session-time { width: 110px; }
+.ac-course-index .ac-icon-btn--danger img { display: block; }
+@media (max-width: 860px) {
+    .ac-course-index .ac-card, #acWorkspace .ac-card { min-height: auto; padding: 20px 12px 12px; }
+    .ac-course-index .ac-list-panel, #acWorkspace .ac-workspace-panel { padding: 12px; }
+    #acWorkspace .ac-info-card { padding: 16px; }
+}
+
+/* Keep course form controls independent of the office form theme. */
+html:not(#_) body.os-body :is(.ac-page, .ac-drawer-overlay, .ac-overlay) .ac-input {
+    min-height: 48px !important;
+    height: 48px;
+    padding: 0 16px !important;
+    border: 2px solid var(--sn-border) !important;
+    border-radius: var(--sn-radius-md) !important;
+    background: var(--sn-bg-page) !important;
+    box-shadow: none !important;
+    color: var(--sn-text-body);
+    font-size: 16px !important;
+    font-weight: 400;
+    line-height: 24px;
+}
+html:not(#_) body.os-body :is(.ac-page, .ac-drawer-overlay, .ac-overlay) textarea.ac-input {
+    height: 96px !important;
+    min-height: 96px !important;
+    padding: 12px 16px !important;
+}
+html:not(#_) body.os-body :is(.ac-page, .ac-drawer-overlay, .ac-overlay) .ac-input:focus:not(:disabled) {
+    border-color: var(--sn-secondary) !important;
+    background-color: var(--sn-secondary-soft) !important;
+}
+html:not(#_) body.os-body :is(.ac-page, .ac-drawer-overlay, .ac-overlay) .ac-field.has-error .ac-input {
+    border-color: var(--sn-danger) !important;
+    background: var(--sn-danger-soft) !important;
+}
+html:not(#_) body.os-body :is(.ac-page, .ac-drawer-overlay, .ac-overlay) .ac-label {
+    color: var(--sn-text-caption);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 24px;
+}
+html:not(#_) body.os-body :is(.ac-page, .ac-drawer-overlay, .ac-overlay) select.ac-input {
+    appearance: none;
+    padding-right: 40px !important;
+    background-image: url('../images/course-figma/chevron.svg') !important;
+    background-position: right 20px center !important;
+    background-repeat: no-repeat !important;
+}
+html:not(#_) body.os-body #acWorkspace .ac-info-card .ac-input:disabled:not([data-ac-editable]),
+html:not(#_) body.os-body #acWorkspace .ac-info-card.is-readonly .ac-input {
+    background-color: var(--sn-bg-disabled) !important;
+}
+html:not(#_) body.os-body #acWorkspace .ac-info-card.is-readonly .ac-field:has([data-ac-editable]) .ac-input {
+    background-color: var(--sn-bg-page) !important;
+}
+:is(.ac-page, .ac-drawer-overlay, .ac-overlay) .ac-day-chip {
+    width: 52px;
+    height: 40px;
+    border-radius: var(--sn-radius-full);
+    color: var(--sn-text-body);
+    font-size: 14px;
+}
+:is(.ac-page, .ac-drawer-overlay, .ac-overlay) .ac-day-chip:has(input:checked) {
+    background: var(--sn-secondary);
+    border-color: var(--sn-secondary);
+    color: var(--sn-text-white);
+}
+.ac-drawer-overlay .ac-backdrop,
+.ac-overlay .ac-backdrop {
+    backdrop-filter: none;
+}
+.ac-drawer-body .ac-divider {
+    display: none;
+}
+.ac-drawer-body .ac-section-title + .ac-subtitle {
+    margin-top: 0;
+}
+
+.sn-role-badge--course-admin {
+    background: var(--sn-primary);
+    color: var(--sn-text-white);
+}
+.ac-course-index .ac-toolbar .ac-dd:first-of-type { width: 220px; }
+.ac-course-index .ac-toolbar .ac-dd:last-of-type { width: 200px; }
+.ac-course-index .ac-toolbar .ac-dd .ac-dd-btn { width: 100%; }
+:is(.ac-page, .ac-drawer-overlay) .ac-field[data-ac-days-required] .ac-label {
+    color: var(--sn-text-body);
+    font-size: 14px;
+    font-weight: 700;
+}
+.ac-day-chip input {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+.ac-day-chip { position: relative; }
+.ac-day-chip:has(input:focus-visible) {
+    outline: 2px solid var(--sn-secondary);
+    outline-offset: 2px;
+}
+@media (max-width: 860px) {
+    .ac-course-index .ac-toolbar .ac-dd:first-of-type,
+    .ac-course-index .ac-toolbar .ac-dd:last-of-type { width: auto; }
+}

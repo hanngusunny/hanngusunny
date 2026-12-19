@@ -502,5 +502,5 @@
     <script src="{{ asset('assets/tinymce/tinymce.min.js') }}"></script>
     <script src="{{ asset('assets/js/assessment-comment-editor.js') }}?v=2"></script>
     <script src="{{ asset('assets/js/session-phat-am.js') }}?v=5"></script>
-    <script src="{{ asset('assets/js/teacher-grading.js') }}?v=7"></script>
+    <script src="{{ asset('assets/js/teacher-grading.js') }}?v={{ @filemtime(public_path('assets/js/teacher-grading.js')) }}"></script>
 @endpush

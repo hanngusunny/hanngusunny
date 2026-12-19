@@ -277,9 +277,9 @@ body.ga-body {
 }
 
 .sn-login-input-wrap:focus-within {
-    background: #FFFFFF;
-    border-color: #FF7614;
-    box-shadow: 0 0 0 3px rgba(255, 118, 20, 0.14);
+    background: var(--sn-secondary-soft);
+    border-color: var(--sn-secondary);
+    box-shadow: none;
 }
 
 /* Trạng thái lỗi chuẩn Figma Global / Forms / Text Field · State=Warning (#36:2906) */
@@ -375,9 +375,6 @@ body.ga-body {
     display: block;
 }
 
-.sn-login-input-wrap:focus-within .sn-login-field-icon {
-    color: #FF7614;
-}
 
 .sn-login-input {
     flex: 1;

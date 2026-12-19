@@ -26,8 +26,11 @@
     $allowRetake = ! empty($detail['allow_retake']);
 
     // Tổng hợp nhận xét giáo viên đầu tiên nếu có
-    $overallComment = '';
+    $overallComment = trim((string) ($detail['general_comment'] ?? ''));
     foreach ($manualQuestions as $mq) {
+        if ($overallComment !== '') {
+            break;
+        }
         $c = trim((string) ($mq['teacher_comment'] ?? ''));
         if ($c !== '' && ! str_starts_with(ltrim($c), '{')) {
             $overallComment = \App\Support\HtmlContent::plain($c);

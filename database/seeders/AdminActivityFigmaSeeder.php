@@ -142,7 +142,7 @@ class AdminActivityFigmaSeeder extends Seeder
                     [6, 'Phòng học online đôi lúc bị giật tiếng.', 0],
                     [5, 'Tài liệu PDF đầy đủ, dễ ôn tập trước buổi.', 0],
                     [7, 'Lịch học tối hơi muộn, em hay vào trễ vài phút.', 0],
-                    [8, 'Rất hài lòng · Nhận xét buổi 33 · Cô giảng dễ hiểu, phần ngữ pháp (으)로 có nhiều ví dụ hay.', 5],
+                    [8, 'Cô giảng dễ hiểu, phần ngữ pháp (으)로 có nhiều ví dụ hay.', 5],
                 ];
                 foreach ($reflectionRows as [$studentIndex, $comment, $rating]) {
                     $student = $students[$studentIndex];
@@ -150,6 +150,7 @@ class AdminActivityFigmaSeeder extends Seeder
                         ['course_session_id' => $sessionId, 'user_id' => $student->id],
                         [
                             'session_rating' => $rating ?: null,
+                            'highlights' => $rating > 0 ? json_encode(['Giảng dễ hiểu', 'Nhiệt tình', 'Nhiều ví dụ'], JSON_UNESCAPED_UNICODE) : null,
                             'student_comment' => $comment,
                             'created_at' => $day->setTime(21, 10),
                             'updated_at' => $day->setTime(21, 10),
@@ -181,48 +182,91 @@ class AdminActivityFigmaSeeder extends Seeder
                 }
             }
 
-            // Access history includes enough teacher events to exercise row detail and pagination.
-            for ($index = 0; $index < 12; $index++) {
-                $sessionKey = 'figma-activity-session-'.sprintf('%02d', $index + 1);
-                $existing = DB::table('user_login_sessions')
-                    ->where('user_id', $teacher->id)
-                    ->where('user_agent', $sessionKey)
-                    ->first();
-                if ($existing) {
-                    continue;
-                }
-
-                $day = $weekStart->addDays($index % 6);
-                $loginAt = $day->setTime(8 + ($index % 11), ($index * 7) % 60);
-                $logoutAt = $index % 3 === 0 ? null : $loginAt->addMinutes(35 + ($index * 5));
-                $loginSessionId = DB::table('user_login_sessions')->insertGetId([
-                    'user_id' => $teacher->id,
-                    'login_at' => $loginAt,
-                    'logout_at' => $logoutAt,
-                    'last_seen_at' => $logoutAt ?: $loginAt->addMinutes(8),
-                    'active_seconds' => $logoutAt ? $loginAt->diffInSeconds($logoutAt) : 480,
-                    'ip_address' => '127.0.0.1',
-                    'user_agent' => $sessionKey,
-                    'created_at' => $loginAt,
-                    'updated_at' => $logoutAt ?: $loginAt,
-                ]);
-
-                DB::table('user_activity_logs')->insert([
-                    'user_id' => $teacher->id,
-                    'login_session_id' => $loginSessionId,
-                    'action_type' => 'page_view',
-                    'action_label' => 'Mở danh sách khóa học',
-                    'http_method' => 'GET',
-                    'route_path' => '/khoa-hoc',
-                    'url' => 'http://localhost/khoa-hoc',
-                    'ip_address' => '127.0.0.1',
-                    'user_agent' => $sessionKey,
-                    'context_json' => json_encode(['source' => 'figma-demo'], JSON_UNESCAPED_UNICODE),
-                    'created_at' => $loginAt->addMinutes(2),
-                ]);
-            }
+            $this->seedAccessHistory($students, $weekStart);
         });
 
         $this->command?->info('Đã tạo dữ liệu mẫu Quản lý thành viên cho các tab truy cập, nhận xét, phản hồi và điểm danh.');
+    }
+
+    /** @param array<int, object> $students */
+    private function seedAccessHistory(array $students, CarbonImmutable $weekStart): void
+    {
+        $accounts = [];
+        foreach ([
+            ['figma-activity-teacher-01', 'Mai Trinh', 'teacher'],
+            ['figma-activity-teacher-02', 'Huyền Trang', 'teacher'],
+            ['figma-activity-admin-01', 'Hoàng Thu Trang', 'admin'],
+        ] as [$username, $name, $role]) {
+            $account = DB::table('users')->where('username', $username)->first();
+            if (! $account) {
+                $id = DB::table('users')->insertGetId([
+                    'username' => $username,
+                    'email' => $username.'@example.test',
+                    'password' => Hash::make(Str::random(48)),
+                    'full_name' => $name,
+                    'role' => $role,
+                    'status' => 'active',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $account = DB::table('users')->where('id', $id)->first();
+            }
+            $accounts[] = $account;
+        }
+
+        $people = [$students[0], $accounts[0], $accounts[2], $students[1], $accounts[1], ...array_slice($students, 2)];
+        $actions = [
+            ['Mở danh sách khóa học', '/khoa-hoc'],
+            ['Xem lịch học', '/lich-hoc'],
+            ['Mở danh sách chương trình', '/chuong-trinh'],
+            ['Xem nhận xét', '/nhan-xet'],
+        ];
+        $now = CarbonImmutable::now();
+        for ($index = 0; $index < 48; $index++) {
+            $person = $people[$index % count($people)];
+            $sessionKey = 'figma-activity-session-'.sprintf('%02d', $index + 1);
+            $loginAt = $now->subMinutes(20 + $index * 67);
+            if ($loginAt->lt($weekStart)) {
+                $loginAt = $weekStart->addMinutes($index * 7);
+            }
+            $logoutAt = $index % 3 === 0 ? null : $loginAt->addMinutes(15 + $index % 30);
+            if ($logoutAt && $logoutAt->gt($now)) {
+                $logoutAt = $now;
+            }
+            $values = [
+                'user_id' => $person->id,
+                'login_at' => $loginAt,
+                'logout_at' => $logoutAt,
+                'last_seen_at' => $logoutAt ?: $loginAt->addMinutes(8),
+                'active_seconds' => $logoutAt ? (int) $loginAt->diffInSeconds($logoutAt) : 480,
+                'ip_address' => '127.0.0.1',
+                'updated_at' => $logoutAt ?: $loginAt,
+            ];
+            $existing = DB::table('user_login_sessions')->where('user_agent', $sessionKey)->first();
+            if ($existing) {
+                $sessionId = $existing->id;
+                DB::table('user_login_sessions')->where('id', $sessionId)->update($values);
+            } else {
+                $sessionId = DB::table('user_login_sessions')->insertGetId($values + [
+                    'user_agent' => $sessionKey,
+                    'created_at' => $loginAt,
+                ]);
+            }
+            [$label, $path] = $actions[$index % count($actions)];
+            DB::table('user_activity_logs')->updateOrInsert(
+                ['login_session_id' => $sessionId, 'user_agent' => $sessionKey],
+                [
+                    'user_id' => $person->id,
+                    'action_type' => 'page_view',
+                    'action_label' => $label,
+                    'http_method' => 'GET',
+                    'route_path' => $path,
+                    'url' => 'http://localhost'.$path,
+                    'ip_address' => '127.0.0.1',
+                    'context_json' => json_encode(['source' => 'figma-demo'], JSON_UNESCAPED_UNICODE),
+                    'created_at' => $loginAt->addMinutes(2),
+                ]
+            );
+        }
     }
 }

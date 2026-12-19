@@ -141,9 +141,41 @@ class AssessmentController extends Controller
             return redirect()->to($redirectUrl)->with('error', 'Chưa cấu hình bảng kết quả bài thi.');
         }
 
+        $request->validate(['general_comment' => ['nullable', 'string', 'max:5000']]);
         CourseAssessmentSubmission::markGraded($assessmentId, $userId, (int) $teacher->id);
-
+        if ($request->has('general_comment')) {
+            CourseAssessmentSubmission::getForStudent($assessmentId, $userId)?->update([
+                'general_comment' => trim((string) $request->input('general_comment')) ?: null,
+            ]);
+        }
         return redirect()->to($redirectUrl)->with('success', 'Đã gửi kết quả cho học viên.');
+    }
+
+    public function saveComment(Request $request, TeacherAssessmentGradeService $grader): JsonResponse
+    {
+        $data = $request->validate([
+            'course_id' => ['required', 'integer'],
+            'assessment_id' => ['required', 'integer'],
+            'user_id' => ['required', 'integer'],
+            'general_comment' => ['nullable', 'string', 'max:5000'],
+        ]);
+        $courseId = (int) $data['course_id'];
+        $assessmentId = (int) $data['assessment_id'];
+        $userId = (int) $data['user_id'];
+        $teacher = $request->user();
+        if (! $teacher?->isTeacher() || ! $grader->canManageCourse((int) $teacher->id, $courseId)
+            || ! CourseMember::isMemberOf($courseId, $userId)
+            || ! CourseAssessment::query()->where('course_id', $courseId)->whereKey($assessmentId)->exists()
+            || ! CourseAssessmentAnswer::hasSubmitted($assessmentId, $userId)) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy bài nộp để lưu nhận xét.'], 422);
+        }
+        $submission = CourseAssessmentSubmission::getForStudent($assessmentId, $userId);
+        if (! $submission || $submission->status === 'graded') {
+            return response()->json(['ok' => false, 'message' => 'Không thể sửa nhận xét của bài đã gửi kết quả.'], 422);
+        }
+        $submission->update(['general_comment' => trim((string) ($data['general_comment'] ?? '')) ?: null]);
+
+        return response()->json(['ok' => true, 'message' => 'Đã lưu nhận xét chung.']);
     }
 
     public function grantRetake(

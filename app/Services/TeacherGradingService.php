@@ -2041,6 +2041,7 @@ class TeacherGradingService
             'focus_question_id' => $focusQuestionId,
             'submitted_at' => (string) ($submission['submitted_at'] ?? ''),
             'graded_at' => (string) ($submission['graded_at'] ?? ''),
+            'general_comment' => (string) ($submission['general_comment'] ?? ''),
             'save_url' => route('teacher.assessments.grade'),
             'upload_url' => route('teacher.grading.upload'),
             'publish_url' => route('teacher.assessments.publish'),

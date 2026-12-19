@@ -751,8 +751,47 @@
     return allOk;
   };
 
+  const saveAssessmentComment = async () => {
+    if (!publishForm || !generalCommentEl) return true;
+    const field = publishForm.querySelector('[name="general_comment"]');
+    if (field) field.value = generalCommentEl.value.trim();
+    return true;
+  };
+
+  const saveAssessmentCommentDraft = async () => {
+    if (!publishForm || !generalCommentEl) return false;
+    const url = publishForm.querySelector("[data-comment-url]")?.dataset.commentUrl;
+    if (!url) return false;
+    await saveAssessmentComment();
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        body: new FormData(publishForm),
+        credentials: "same-origin",
+        headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) {
+        showToast(data.message || "Không lưu được nhận xét chung.", true);
+        return false;
+      }
+      return true;
+    } catch (_) {
+      showToast("Không thể kết nối máy chủ để lưu nhận xét.", true);
+      return false;
+    }
+  };
+
   if (saveDraftBtn) {
     saveDraftBtn.addEventListener("click", async () => {
+      if (publishForm) {
+        const ok = await flushDirtyForms(false) && await saveAssessmentCommentDraft();
+        if (ok) {
+          setGlobalState("Đã lưu nháp thành công.", "saved");
+          showToast("Đã lưu nháp thành công.");
+        }
+        return;
+      }
       const dirtyForms = gradeForms.filter((f) => f.dataset.dirty === "1");
       if (dirtyForms.length > 0) {
         const ok = await flushDirtyForms(true);
@@ -778,12 +817,13 @@
       if (confirmedPublish) return;
       event.preventDefault();
       openConfirm(async () => {
-        const ok = await flushDirtyForms(true);
+        const ok = await flushDirtyForms(false);
         if (!ok) return;
         if (Number(workspace.dataset.pendingManual || 0) > 0) {
           showToast("Chưa thể gửi kết quả: vẫn còn câu chấm tay chưa có điểm.", true);
           return;
         }
+        await saveAssessmentComment();
         confirmedPublish = true;
         publishForm.submit();
       });

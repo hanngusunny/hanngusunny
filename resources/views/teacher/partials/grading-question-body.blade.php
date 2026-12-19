@@ -60,7 +60,7 @@
         <div class="sn-tg-choice-row">
             @foreach ($options as $letter => $optText)
                 @php
-                    $lKey = strtolower((string) $letter);
+                    $lKey = is_int($letter) ? chr(97 + $letter) : strtolower((string) $letter);
                     $isChosen = $selectedLetter === $lKey;
                     $isRight = $correctLetter === $lKey;
                     $optClass = '';
@@ -93,7 +93,7 @@
         <div class="sn-tg-choice-row">
             @foreach ($options as $letter => $optText)
                 @php
-                    $lKey = strtolower((string) $letter);
+                    $lKey = is_int($letter) ? chr(97 + $letter) : strtolower((string) $letter);
                     $isChosen = in_array($lKey, $selectedMulti, true);
                     $isRight = in_array($lKey, $correctMulti, true);
                     $optClass = '';

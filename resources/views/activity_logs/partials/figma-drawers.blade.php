@@ -31,7 +31,6 @@
                 <span id="act-drawer-note">Admin chỉ xem thông tin, không chỉnh sửa.</span>
             </div>
             <div class="act-drawer-foot-actions">
-                <a href="#" class="act-legacy-link" id="act-drawer-legacy-link" hidden>Xem đầy đủ</a>
                 <button type="button" class="act-btn-close" data-act-close-drawer>Đóng</button>
             </div>
         </footer>

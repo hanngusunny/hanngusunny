@@ -38,17 +38,18 @@
             @endforeach
         </nav>
 
+        <div class="ac-workspace-panel">
         @if ($tab === 'info')
             <form method="post" action="{{ route('admin.courses.update', $course->id) }}" class="ac-info-card is-readonly" id="acInfoForm" novalidate data-ac-start-edit="{{ $errors->any() ? '1' : '0' }}">
                 @csrf
                 <div class="ac-info-head">
                     <div class="ac-info-head-left">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF7614" stroke-width="2" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
+                        <img src="{{ asset('assets/images/course-figma/book.svg') }}" width="24" height="24" alt="">
                         <h2>Thông tin khóa học</h2>
                     </div>
                     @unless ($course->isCancelled())
                         <button type="button" class="ac-icon-btn" id="acInfoEditBtn" title="Sửa" aria-label="Sửa thông tin">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                            <img src="{{ asset('assets/images/course-figma/edit-24.svg') }}" width="24" height="24" alt="">
                         </button>
                     @endunless
                 </div>
@@ -56,13 +57,8 @@
                 @include('admin.courses.partials.ac-course-form', ['course' => $course, 'readonly' => true, 'lockProgram' => $lockProgram])
 
                 <div class="ac-form-actions" data-ac-edit-only hidden>
-                    @if ($course->hasNoMembers())
-                        <button type="button" class="ac-btn ac-btn-ghost" data-ac-modal-open="acCourseDeleteModal" style="margin-right:auto">Xóa khóa</button>
-                    @else
-                        <button type="button" class="ac-btn ac-btn-ghost" data-ac-modal-open="acCourseCancelModal" style="margin-right:auto">Hủy khóa</button>
-                    @endif
                     <button type="button" class="ac-btn ac-btn-outline" id="acInfoCancelBtn">Hủy</button>
-                    <button type="submit" class="ac-btn ac-btn-primary">Lưu thay đổi</button>
+                    <button type="submit" class="ac-btn ac-btn-primary" id="acInfoSaveBtn" disabled>Lưu thay đổi</button>
                 </div>
             </form>
             @if ($course->isCancelled())
@@ -86,6 +82,7 @@
         @elseif ($tab === 'homework')
             @include('admin.courses.partials.homework')
         @endif
+        </div>
     </div>
 </div>
 

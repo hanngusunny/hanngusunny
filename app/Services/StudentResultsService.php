@@ -617,7 +617,7 @@ class StudentResultsService
             'teacher_name' => $teacherName,
             'teacher_avatar' => $teacherAvatar,
             'teacher_initials' => $teacherInitials,
-            'overall_note' => $this->buildOverallNote($correctCount, count($questions), $commentCount, $scorePct),
+            'overall_note' => trim((string) ($submissionMeta?->general_comment ?? '')) ?: $this->buildOverallNote($correctCount, count($questions), $commentCount, $scorePct),
             'questions' => $cards,
         ];
     }

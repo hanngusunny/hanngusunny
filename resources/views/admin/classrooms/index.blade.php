@@ -1,9 +1,9 @@
-@extends('layouts.app', ['active' => 'classrooms'])
+@extends('layouts.app', ['active' => 'classroom'])
 
 @section('title', 'Phòng học online')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v=3">
 @endpush
 
 @section('content')
@@ -11,11 +11,10 @@
     <section class="cr-admin-surface">
         <header class="cr-screen-heading">
             <div>
-                <p class="cr-kicker">Lớp học online</p>
                 <h1>Phòng học online</h1>
                 <p class="cr-screen-lead">Theo dõi, tạo và quản lý các phòng học trực tuyến.</p>
             </div>
-            <a class="cr-quick-link" href="{{ route('admin.classrooms.quick-create') }}"><i class="fa-solid fa-video" aria-hidden="true"></i> Mở phòng họp nhanh</a>
+            <a class="cr-quick-link" href="{{ route('admin.classrooms.quick-create') }}">Mở phòng họp nhanh</a>
         </header>
 
         <nav class="cr-tabs" aria-label="Điều hướng phòng học">
@@ -25,24 +24,28 @@
 
         <div class="op-stat-grid is-4 cr-stats">
             @if ($tab === 'open')
-                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-sky"><i class="fa-solid fa-video" aria-hidden="true"></i></span><p>Phòng đang mở<small>Đã lên lịch hoặc đang live</small></p></span><strong>{{ $openRoomsCount }}</strong></article>
-                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-amber"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i></span><p>Đang live<small>Phòng đang diễn ra</small></p></span><strong>{{ $liveCount }}</strong></article>
-                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-blue"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span><p>Sắp diễn ra<small>Đã lên lịch</small></p></span><strong>{{ $scheduledCount }}</strong></article>
-                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-emerald"><i class="fa-solid fa-users" aria-hidden="true"></i></span><p>Đang online<small>Người trong phòng</small></p></span><strong>{{ $openOnlineTotal }}</strong></article>
+                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-sky"><img src="{{ asset('assets/images/classroom-figma/video.svg') }}" alt=""></span><p>Phòng đang mở<small>Đã lên lịch hoặc đang live</small></p></span><strong>{{ $openRoomsCount }}</strong></article>
+                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-amber"><img src="{{ asset('assets/images/classroom-figma/radar.svg') }}" alt=""></span><p>Đang live<small>Phòng đang diễn ra</small></p></span><strong>{{ $liveCount }}</strong></article>
+                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-blue"><img src="{{ asset('assets/images/classroom-figma/calendar.svg') }}" alt=""></span><p>Sắp diễn ra<small>Đã lên lịch</small></p></span><strong>{{ $scheduledCount }}</strong></article>
+                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-emerald"><img src="{{ asset('assets/images/classroom-figma/people1.svg') }}" alt=""></span><p>Đang online<small>Người trong phòng</small></p></span><strong>{{ $openOnlineTotal }}</strong></article>
             @else
-                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-sky"><i class="fa-solid fa-video" aria-hidden="true"></i></span><p>Phòng<small>Tổng số phòng</small></p></span><strong>{{ $rooms->count() }}</strong></article>
-                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-amber"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i></span><p>Đang live<small>Phòng đang diễn ra</small></p></span><strong>{{ $liveCount }}</strong></article>
-                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-emerald"><i class="fa-solid fa-users" aria-hidden="true"></i></span><p>Đang online<small>Người trong phòng</small></p></span><strong>{{ $onlineTotal }}</strong></article>
-                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-blue"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span><p>Không live<small>Nháp, lịch, kết thúc</small></p></span><strong>{{ $rooms->count() - $liveCount }}</strong></article>
+                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-sky"><img src="{{ asset('assets/images/classroom-figma/video.svg') }}" alt=""></span><p>Phòng<small>Tổng số phòng</small></p></span><strong>{{ $rooms->count() }}</strong></article>
+                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-amber"><img src="{{ asset('assets/images/classroom-figma/radar.svg') }}" alt=""></span><p>Đang live<small>Phòng đang diễn ra</small></p></span><strong>{{ $liveCount }}</strong></article>
+                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-emerald"><img src="{{ asset('assets/images/classroom-figma/people1.svg') }}" alt=""></span><p>Đang online<small>Người trong phòng</small></p></span><strong>{{ $onlineTotal }}</strong></article>
+                <article class="op-stat"><span class="op-stat-top"><span class="op-stat-ico is-blue"><img src="{{ asset('assets/images/classroom-figma/calendar.svg') }}" alt=""></span><p>Không live<small>Nháp, lịch, kết thúc</small></p></span><strong>{{ $rooms->count() - $liveCount }}</strong></article>
             @endif
         </div>
 
         @if ($tab === 'open')
-            @php($openRooms = $rooms->whereIn('status', ['live', 'scheduled']))
+            @php
+                $openRooms = $rooms->whereIn('status', ['live', 'scheduled'])
+                    ->sortBy(fn ($room) => ($room->status === 'live' ? '0' : '1').($room->scheduled_start?->format('YmdHis') ?? '99999999999999'))
+                    ->values();
+            @endphp
             <section class="cr-open-panel" aria-label="Phòng học trực tuyến">
                 <div class="cr-toolbar">
                     <label class="cr-search">
-                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        <img src="{{ asset('assets/images/classroom-figma/search.svg') }}" alt="">
                         <input type="search" data-room-search placeholder="Tìm phòng học, giáo viên…" autocomplete="off" aria-label="Tìm phòng học hoặc giáo viên">
                         <button type="button" data-room-clear aria-label="Xóa nội dung tìm kiếm" title="Xóa nội dung tìm kiếm" hidden><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                     </label>
@@ -64,17 +67,17 @@
                         @endphp
                         <article class="cr-room-card {{ $status === 'live' ? 'is-live' : 'is-scheduled' }}" data-room-card data-status="{{ $status }}" data-search="{{ mb_strtolower($room->title.' '.$teacherName.' '.$room->room_code) }}">
                             <div class="cr-card-top">
-                                <span class="cr-status {{ $status === 'live' ? 'is-live' : 'is-scheduled' }}">{{ $status === 'live' ? 'Đang diễn ra' : 'Sắp diễn ra' }}</span>
-                                <span class="cr-card-online"><i class="fa-solid fa-users" aria-hidden="true"></i> {{ (int) ($room->online_count ?? 0) }}/{{ (int) $room->max_participants }}</span>
+                                <span class="cr-status {{ $status === 'live' ? 'is-live' : 'is-scheduled' }}">{{ $status === 'live' ? 'Đang diễn ra' : 'Đã lên lịch' }}</span>
+                                <span class="cr-card-online"><img src="{{ asset('assets/images/classroom-figma/people.svg') }}" alt=""> {{ (int) ($room->online_count ?? 0) }}/{{ (int) $room->max_participants }}</span>
                             </div>
                             <h2>{{ $room->title }}</h2>
                             <div class="cr-card-meta">
-                                <span><i class="fa-regular fa-user" aria-hidden="true"></i>{{ $teacherName }}</span>
-                                <span><i class="fa-regular fa-clock" aria-hidden="true"></i>{{ $startLabel }}</span>
+                                <span><img src="{{ asset('assets/images/classroom-figma/user.svg') }}" alt="">{{ $teacherName }}</span>
+                                <span><img src="{{ asset('assets/images/classroom-figma/clock.svg') }}" alt="">{{ $startLabel }}</span>
                             </div>
                             <div class="cr-room-link">
                                 <span>{{ parse_url($roomUrl, PHP_URL_HOST) ?: request()->getHost() }}{{ parse_url($roomUrl, PHP_URL_PATH) }}</span>
-                                <button type="button" data-copy-room="{{ $roomUrl }}" aria-label="Sao chép liên kết phòng" title="Sao chép liên kết"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
+                                <button type="button" data-copy-room="{{ $roomUrl }}" aria-label="Sao chép liên kết phòng" title="Sao chép liên kết"><img src="{{ asset('assets/images/classroom-figma/copy.svg') }}" alt=""></button>
                             </div>
                             <a href="{{ $roomUrl }}" class="cr-enter {{ $status === 'live' ? 'is-live' : '' }}">{{ $status === 'live' ? 'Vào phòng ngay' : 'Vào phòng' }}</a>
                         </article>
@@ -108,7 +111,7 @@
                                     $teacherName = $room->host?->name ?: $room->host?->full_name ?: '—';
                                 @endphp
                                 <tr class="{{ (int) session('created_room_id') === (int) $room->id ? 'is-created' : '' }}">
-                                    <td><div class="cr-room-name"><span><i class="fa-solid fa-video" aria-hidden="true"></i></span><div><strong>{{ $room->title }}</strong><small>{{ $room->room_code }}</small></div></div></td>
+                                    <td><div class="cr-room-name"><span><img src="{{ asset('assets/images/classroom-figma/video.svg') }}" alt=""></span><div><strong>{{ $room->title }}</strong><small>{{ $room->room_code }}</small></div></div></td>
                                     <td>{{ $teacherName }}</td>
                                     <td>{{ $room->scheduled_start?->format('H:i · d/m/Y') ?: '—' }}</td>
                                     <td><span class="cr-table-online {{ (int) ($room->online_count ?? 0) > 0 ? 'has-users' : '' }}">{{ (int) ($room->online_count ?? 0) }} người</span></td>
@@ -143,5 +146,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/admin-classrooms.js') }}?v=2"></script>
+    <script src="{{ asset('assets/js/admin-classrooms.js') }}?v=3"></script>
 @endpush

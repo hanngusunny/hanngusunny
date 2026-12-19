@@ -3,7 +3,7 @@
 @section('title', 'Lịch sử hoạt động')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-activity-figma.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-activity-figma.css') }}?v={{ @filemtime(public_path('assets/css/admin-activity-figma.css')) }}">
 @endpush
 
 @php
@@ -79,10 +79,7 @@
                 {{-- Search --}}
                 <div class="act-search-box {{ $filters['q'] !== '' ? 'has-value' : '' }}">
                     <span class="act-search-ico" aria-hidden="true">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="11" cy="11" r="7.5"/>
-                            <line x1="20" y1="20" x2="16.4" y2="16.4"/>
-                        </svg>
+                        <img src="{{ asset('assets/images/admin-member-search.svg') }}" width="24" height="24" alt="">
                     </span>
                     <input
                         type="text"
@@ -91,6 +88,7 @@
                         class="act-search-input"
                         value="{{ $filters['q'] }}"
                         placeholder="{{ $searchPlaceholder }}"
+                        aria-label="{{ $searchPlaceholder }}"
                         autocomplete="off"
                     >
                     <button
@@ -117,9 +115,7 @@
                                 <span class="act-filter-value">{{ $selectedRoleLabel }}</span>
                             </span>
                             <span class="act-filter-chevron" aria-hidden="true">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                    <polyline points="6 9 12 15 18 9"/>
-                                </svg>
+                                <img src="{{ asset('assets/images/admin-member-chevron.svg') }}" width="14" height="8" alt="">
                             </span>
                         </button>
                         <div class="act-popover act-popover--list" data-act-dropdown-menu="role" hidden>
@@ -151,9 +147,7 @@
                                 <span class="act-filter-value">{{ $selectedProgramLabel }}</span>
                             </span>
                             <span class="act-filter-chevron" aria-hidden="true">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                    <polyline points="6 9 12 15 18 9"/>
-                                </svg>
+                                <img src="{{ asset('assets/images/admin-member-chevron.svg') }}" width="14" height="8" alt="">
                             </span>
                         </button>
                         <div class="act-popover act-popover--courses" data-act-dropdown-menu="program" hidden>
@@ -200,9 +194,7 @@
                                 <span class="act-filter-value">{{ $selectedClassLabel }}</span>
                             </span>
                             <span class="act-filter-chevron" aria-hidden="true">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                    <polyline points="6 9 12 15 18 9"/>
-                                </svg>
+                                <img src="{{ asset('assets/images/admin-member-chevron.svg') }}" width="14" height="8" alt="">
                             </span>
                         </button>
                         <div class="act-popover act-popover--courses" data-act-dropdown-menu="class" hidden>
@@ -251,9 +243,7 @@
                             <span class="act-filter-value">{{ $selectedWeek['short_label'] }}</span>
                         </span>
                         <span class="act-filter-chevron" aria-hidden="true">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"/>
-                            </svg>
+                            <img src="{{ asset('assets/images/admin-member-chevron.svg') }}" width="14" height="8" alt="">
                         </span>
                     </button>
                     <div class="act-popover act-popover--week" data-act-dropdown-menu="week" hidden>
@@ -275,8 +265,9 @@
                 </div>
             </form>
 
+            <div class="act-results" id="act-results" aria-busy="false">
             {{-- Summary Line --}}
-            <div class="act-count-line">
+            <div class="act-count-line" role="status">
                 <span>{{ $countSummary }}</span>
             </div>
 
@@ -284,12 +275,12 @@
             @if ($totalCount === 0)
                 <div class="act-empty-state">
                     <div class="act-empty-ico" aria-hidden="true">
-                        <svg width="100" height="100" viewBox="0 0 100 100" fill="none">
-                            <circle cx="50" cy="50" r="50" fill="#E9F2FE"/>
-                            <rect x="31" y="25" width="38" height="50" rx="7" fill="#FFFFFF"/>
-                            <circle cx="50" cy="47" r="13" fill="#2A7BF6"/>
-                            <path d="M45.5 42.5L54.5 51.5M54.5 42.5L45.5 51.5" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-                            <rect x="37" y="67" width="26" height="3.5" rx="1.75" fill="#D5E4FB"/>
+                        <svg width="100" height="100" viewBox="0 0 80 80" fill="none">
+                            <circle cx="40" cy="40" r="40" fill="#E8EFF9"/>
+                            <path d="M27 25C27 22.8 28.8 21 31 21H45L53 29V55C53 57.2 51.2 59 49 59H31C28.8 59 27 57.2 27 55V25Z" fill="#FFFFFF"/>
+                            <path d="M33 49H47M33 53H42" stroke="#E4E8ED" stroke-width="2.4" stroke-linecap="round"/>
+                            <circle cx="40" cy="37" r="10" fill="#0D99FF"/>
+                            <path d="M36.5 33.5L43.5 40.5M43.5 33.5L36.5 40.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
                         </svg>
                     </div>
                     <h2 class="act-empty-title">{{ $emptyTitle }}</h2>
@@ -506,54 +497,51 @@
                     @php
                         $currentPage = $paginator->currentPage();
                         $lastPage = max(1, $paginator->lastPage());
-                        $startPage = max(1, $currentPage - 1);
-                        $endPage = min($lastPage, $currentPage + 1);
+                        $visiblePages = $lastPage <= 5
+                            ? range(1, $lastPage)
+                            : ($currentPage <= 3
+                                ? [1, 2, 3, $lastPage]
+                                : ($currentPage >= $lastPage - 2
+                                    ? [1, $lastPage - 2, $lastPage - 1, $lastPage]
+                                    : [1, $currentPage - 1, $currentPage, $currentPage + 1, $lastPage]));
+                        $previousPage = null;
                     @endphp
                     <nav class="act-pagination" aria-label="Phân trang lịch sử hoạt động">
                         @if ($paginator->onFirstPage())
                             <span class="act-page-btn is-disabled" aria-disabled="true">
-                                <i class="fa-solid fa-chevron-left"></i>
+                                <img src="{{ asset('assets/images/admin-member-page-prev.svg') }}" width="18" height="18" alt="">
                             </span>
                         @else
                             <a href="{{ $paginator->previousPageUrl() }}" class="act-page-btn" aria-label="Trang trước">
-                                <i class="fa-solid fa-chevron-left"></i>
+                                <img src="{{ asset('assets/images/admin-member-page-prev.svg') }}" width="18" height="18" alt="">
                             </a>
                         @endif
 
-                        @if ($startPage > 1)
-                            <a href="{{ $paginator->url(1) }}" class="act-page-btn">1</a>
-                            @if ($startPage > 2)
-                                <span class="act-page-dots">…</span>
+                        @foreach ($visiblePages as $p)
+                            @if (isset($previousPage) && $p > $previousPage + 1)
+                                <span class="act-page-btn act-page-dots" aria-hidden="true">…</span>
                             @endif
-                        @endif
-
-                        @for ($p = $startPage; $p <= $endPage; $p++)
                             @if ($p === $currentPage)
                                 <span class="act-page-btn is-active" aria-current="page">{{ $p }}</span>
                             @else
                                 <a href="{{ $paginator->url($p) }}" class="act-page-btn">{{ $p }}</a>
                             @endif
-                        @endfor
-
-                        @if ($endPage < $lastPage)
-                            @if ($endPage < $lastPage - 1)
-                                <span class="act-page-dots">…</span>
-                            @endif
-                            <a href="{{ $paginator->url($lastPage) }}" class="act-page-btn">{{ $lastPage }}</a>
-                        @endif
+                            @php $previousPage = $p; @endphp
+                        @endforeach
 
                         @if ($paginator->hasMorePages())
                             <a href="{{ $paginator->nextPageUrl() }}" class="act-page-btn" aria-label="Trang sau">
-                                <i class="fa-solid fa-chevron-right"></i>
+                                <img src="{{ asset('assets/images/admin-member-page-next.svg') }}" width="18" height="18" alt="">
                             </a>
                         @else
                             <span class="act-page-btn is-disabled" aria-disabled="true">
-                                <i class="fa-solid fa-chevron-right"></i>
+                                <img src="{{ asset('assets/images/admin-member-page-next.svg') }}" width="18" height="18" alt="">
                             </span>
                         @endif
                     </nav>
                 </div>
             @endif
+            </div>
         </div>
     </section>
 </div>
@@ -564,5 +552,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/admin-activity-figma.js') }}?v=3"></script>
+    <script src="{{ asset('assets/js/admin-activity-figma.js') }}?v=5"></script>
 @endpush

@@ -47,7 +47,7 @@
     data-search-url="{{ route('admin.courses.members.search', $course->id) }}">
     <div class="ac-toolbar">
         <label class="ac-search-box">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <img src="{{ asset('assets/images/course-figma/search.svg') }}" width="20" height="20" alt="">
             <input type="search" class="ac-search-input" id="acMemberFilter" placeholder="Tìm học sinh trong khóa…" autocomplete="off">
         </label>
         <button type="button" class="ac-btn ac-btn-primary ac-btn--lg" data-ac-modal-open="acAddMemberModal">Thêm học sinh</button>

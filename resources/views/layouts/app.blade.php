@@ -30,7 +30,7 @@
     <link rel="stylesheet" href="{{ asset('assets/css/office-page.css') }}?v=7">
     <link rel="stylesheet" href="{{ asset('assets/css/notifications.css') }}?v=2">
     <link rel="stylesheet" href="{{ asset('assets/css/dashboard.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/css/sunny-ds.css') }}?v=5">
+    <link rel="stylesheet" href="{{ asset('assets/css/sunny-ds.css') }}?v={{ @filemtime(public_path('assets/css/sunny-ds.css')) }}">
     @stack('styles')
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
@@ -134,7 +134,7 @@
             $nav[] = ['id' => 'schedule', 'href' => route('admin.courses.index', ['view' => 'schedule']), 'icon' => 'fa-calendar-days', 'svg' => 'schedule', 'label' => 'Quản lý lịch dạy', 'label_html' => 'Quản lý<br>lịch dạy'];
             $nav[] = ['id' => 'members', 'href' => route('admin.users.index'), 'icon' => 'fa-users', 'svg' => 'members', 'label' => 'Thành viên'];
             $nav[] = ['id' => 'activity', 'href' => route('activity-logs.index'), 'icon' => 'fa-clock-rotate-left', 'svg' => 'activity', 'label' => 'Quản lý thành viên'];
-            $nav[] = ['id' => 'classroom', 'href' => route('classroom.index'), 'icon' => 'fa-video', 'svg' => 'classroom', 'label' => 'Lớp học online'];
+            $nav[] = ['id' => 'classroom', 'href' => route('classroom.index'), 'icon' => 'fa-video', 'svg' => 'classroom', 'label' => 'Phòng học online'];
             $nav[] = ['id' => 'rules', 'href' => route('school-rules.show'), 'icon' => 'fa-book', 'svg' => 'rules', 'label' => 'Nội quy'];
         }
     @endphp
@@ -170,8 +170,8 @@
                     <a href="{{ route('profile.show') }}" class="sn-topbar-name" title="Hồ sơ của bạn">
                         {{ $authUser?->name }}
                     </a>
-                    <span class="sn-role-badge sn-role-badge--{{ $authUser?->role ?? 'student' }}">
-                        {{ $authUser?->role_label ?? 'Học sinh' }}
+                    <span class="sn-role-badge sn-role-badge--{{ ($active ?? '') === 'courses' && $authUser?->isAdmin() ? 'course-admin' : ($authUser?->role ?? 'student') }}">
+                        {{ in_array($active ?? '', ['activity', 'classroom', 'courses'], true) && $authUser?->isAdmin() ? 'Admin' : ($authUser?->role_label ?? 'Học sinh') }}
                     </span>
                 </div>
             </div>

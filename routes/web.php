@@ -118,6 +118,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/giao-vien/cham-diem/upload-ghi-am', [TeacherGradingController::class, 'uploadRecording'])->middleware('teacher')->name('teacher.grading.upload');
     Route::post('/bai-kiem-tra/cham-diem', [TeacherAssessmentController::class, 'grade'])->middleware('teacher')->name('teacher.assessments.grade');
     Route::post('/bai-kiem-tra/cong-bo-ket-qua', [TeacherAssessmentController::class, 'publish'])->middleware('teacher')->name('teacher.assessments.publish');
+    Route::post('/bai-kiem-tra/luu-nhan-xet-chung', [TeacherAssessmentController::class, 'saveComment'])->middleware('teacher')->name('teacher.assessments.comment');
     Route::post('/bai-kiem-tra/cho-lam-lai', [TeacherAssessmentController::class, 'grantRetake'])->middleware('teacher')->name('teacher.assessments.retake.grant');
     Route::post('/bai-kiem-tra/huy-lam-lai', [TeacherAssessmentController::class, 'revokeRetake'])->middleware('teacher')->name('teacher.assessments.retake.revoke');
 

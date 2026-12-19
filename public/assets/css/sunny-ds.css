@@ -459,9 +459,9 @@
 .sn-select:focus,
 .sn-textarea:focus {
   outline: none;
-  background-color: var(--sn-bg-white);
-  border-color: var(--sn-primary);
-  box-shadow: 0 0 0 3px rgba(255, 118, 20, 0.15);
+  background-color: var(--sn-secondary-soft);
+  border-color: var(--sn-secondary);
+  box-shadow: none;
 }
 
 .sn-input:disabled,

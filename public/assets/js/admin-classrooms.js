@@ -1,4 +1,12 @@
 (() => {
+    const normalizeRoomSearch = (value) => (value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .toLocaleLowerCase('vi')
+        .trim();
+
     const hub = document.querySelector('[data-classroom-hub]');
     if (hub) {
         const search = hub.querySelector('[data-room-search]');
@@ -12,11 +20,11 @@
 
         const updateCards = () => {
             const rawTerm = (search?.value || '').trim();
-            const term = rawTerm.toLocaleLowerCase('vi');
+            const term = normalizeRoomSearch(rawTerm);
             let visible = 0;
             cards.forEach((card) => {
                 const matchesStatus = status === 'all' || card.dataset.status === status;
-                const matchesSearch = !term || (card.dataset.search || '').toLocaleLowerCase('vi').includes(term);
+                const matchesSearch = !term || normalizeRoomSearch(card.dataset.search).includes(term);
                 const show = matchesStatus && matchesSearch;
                 card.hidden = !show;
                 if (show) visible += 1;
@@ -77,11 +85,12 @@
                 if (!copied) return;
             }
 
+            const originalIcon = button.innerHTML;
             button.setAttribute('aria-label', 'Đã sao chép liên kết phòng');
             button.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i>';
             window.setTimeout(() => {
                 button.setAttribute('aria-label', 'Sao chép liên kết phòng');
-                button.innerHTML = '<i class="fa-regular fa-copy" aria-hidden="true"></i>';
+                button.innerHTML = originalIcon;
             }, 1600);
         });
     });
@@ -252,6 +261,15 @@
             }
         });
     }
+
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted || !quickForm) return;
+        const submit = quickForm.querySelector('[type="submit"]');
+        if (submit) {
+            submit.disabled = false;
+            submit.textContent = 'Mở phòng';
+        }
+    });
 
     quickForm?.querySelector('.cr-errors')?.focus();
 })();

@@ -4,7 +4,7 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-video-record.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-video-record.css') }}?v={{ @filemtime(public_path('assets/css/admin-video-record.css')) }}">
 @endpush
 
 @section('content')
@@ -30,7 +30,7 @@
 
         <div class="sn-vr-controls">
             <label class="sn-vr-search">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7.5" stroke="#62758D" stroke-width="1.8"/><path d="m16.5 16.5 4 4" stroke="#62758D" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <img src="{{ asset('assets/images/admin-member-search.svg') }}" width="24" height="24" alt="">
                 <input id="snVrSearch" type="search" placeholder="Tìm buổi học" aria-label="Tìm buổi học">
             </label>
             <div class="sn-vr-course-picker" id="snVrCoursePicker">

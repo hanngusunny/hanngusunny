@@ -94,7 +94,7 @@
                         <label class="block text-sm font-semibold text-slate-700 mb-1">
                             Họ và Tên học viên <span class="text-rose-500">*</span>
                         </label>
-                        <div class="relative">
+                        <div class="relative sn-icon-field">
                             <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 pointer-events-none z-10">
                                 <i class="fa-solid fa-user"></i>
                             </span>
@@ -109,7 +109,7 @@
                         <label class="block text-sm font-semibold text-slate-700 mb-1">
                             Số Điện Thoại <span class="text-rose-500">*</span>
                         </label>
-                        <div class="relative">
+                        <div class="relative sn-icon-field">
                             <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 pointer-events-none z-10">
                                 <i class="fa-solid fa-phone"></i>
                             </span>
@@ -124,7 +124,7 @@
                         <label class="block text-sm font-semibold text-slate-700 mb-1">
                             Ngày tháng năm sinh <span class="text-rose-500">*</span>
                         </label>
-                        <div class="relative">
+                        <div class="relative sn-icon-field">
                             <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 pointer-events-none z-10">
                                 <i class="fa-solid fa-calendar"></i>
                             </span>

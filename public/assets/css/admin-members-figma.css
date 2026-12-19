@@ -2219,8 +2219,14 @@
 }
 
 .mb-search-box.has-value {
-    border-color: var(--mb-blue);
+    border-color: #E4E8ED;
+    background: #FAFAFA;
+}
+
+.mb-search-box.has-value:focus-within {
+    border-color: #0D99FF;
     background: #EFF5FD;
+    box-shadow: none;
 }
 
 .mb-overview {

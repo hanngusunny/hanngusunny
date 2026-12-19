@@ -38,7 +38,7 @@
             <input type="hidden" name="tab" value="schedule">
             <input type="hidden" name="month" value="{{ $curMonth }}">
             <label class="ac-search-box">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <img src="{{ asset('assets/images/course-figma/search.svg') }}" width="20" height="20" alt="">
                 <input type="search" name="q" class="ac-search-input" value="{{ $scheduleSearch ?? '' }}" placeholder="Tìm buổi số hoặc tên bài…" autocomplete="off">
             </label>
             <div class="ac-dd" data-ac-dd>
@@ -61,6 +61,7 @@
                 <strong>Không tìm thấy buổi học</strong>
                 <p>{{ ($scheduleSearch ?? '') !== '' ? 'Không có buổi nào khớp "'.$scheduleSearch.'" trong '.mb_strtolower($monthLabel($curMonth)).'. Thử tìm theo số buổi hoặc tên bài.' : mb_convert_case($monthLabel($curMonth), MB_CASE_TITLE).' chưa có buổi học.' }}</p>
             </div>
+            <div class="ac-session-list" id="acSessionList"></div>
         @else
             <div class="ac-schedule-box">
                 <h3 class="ac-schedule-group-title">{{ $monthLabel($curMonth) }}{{ $nos->isNotEmpty() ? ' · Buổi '.$nos->min().' – '.$nos->max() : '' }}</h3>

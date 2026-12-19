@@ -1,4 +1,4 @@
-@extends('layouts.app', ['active' => 'classrooms'])
+@extends('layouts.app', ['active' => 'classroom'])
 
 @php
     $isEdit = $room !== null;
@@ -25,7 +25,7 @@
 @section('title', $isEdit ? 'Sửa phòng học' : 'Thêm phòng học')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v=3">
 @endpush
 
 @if (! $isEdit)
@@ -40,7 +40,6 @@
 <div class="op-stack cr-page cr-edit-page">
     <section class="cr-admin-surface">
         <header class="cr-quick-heading cr-edit-heading">
-            <a href="{{ route('admin.classrooms.index', ['tab' => 'manage']) }}" class="cr-back" aria-label="Quay lại danh sách phòng"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
             <div><h1>Sửa phòng học</h1><p>Cập nhật thông tin và lịch của phòng học.</p></div>
         </header>
 
@@ -61,7 +60,7 @@
             <div class="cr-edit-layout">
                 <div class="cr-quick-main">
                     <section class="cr-quick-section">
-                        <h2><span><i class="fa-regular fa-circle-exclamation" aria-hidden="true"></i></span>Thông tin phòng</h2>
+                        <h2><span><img src="{{ asset('assets/images/classroom-figma/info.svg') }}" alt=""></span>Thông tin phòng</h2>
                         <label class="cr-quick-field" for="edit-room-title">
                             <span>Tên phòng học <em>*</em></span>
                             <input id="edit-room-title" type="text" name="title" required value="{{ old('title', $room->title) }}" class="{{ $errors->has('title') ? 'is-invalid' : '' }}" autocomplete="off">
@@ -79,7 +78,7 @@
                             </select>
                             @error('host_id')<small class="is-error">{{ $message }}</small>@enderror
                         </label>
-                        <p class="cr-form-note"><i class="fa-regular fa-circle-info" aria-hidden="true"></i>
+                        <p class="cr-form-note"><img src="{{ asset('assets/images/classroom-figma/info.svg') }}" alt="">
                             @if ($linkedCourse)
                                 Phòng học tạo tự động theo lịch của khóa {{ $linkedCourse->publicCode() }}. Muốn đổi lịch cố định, vào Khóa học → Lịch học.
                             @else
@@ -89,7 +88,7 @@
                     </section>
 
                     <section class="cr-quick-section">
-                        <h2><span><i class="fa-regular fa-calendar-days" aria-hidden="true"></i></span>Lịch học</h2>
+                        <h2><span><img src="{{ asset('assets/images/classroom-figma/form-calendar.svg') }}" alt=""></span>Lịch học</h2>
                         <div class="cr-time-grid">
                             <label class="cr-quick-field" for="edit-room-start">
                                 <span>Thời gian bắt đầu</span>
@@ -107,8 +106,8 @@
                 </div>
 
                 <aside class="cr-quick-tip cr-edit-tip">
-                    <h2><span><i class="fa-regular fa-lightbulb" aria-hidden="true"></i></span>Gợi ý thiết lập</h2>
-                    <ul><li><i class="fa-regular fa-circle-check" aria-hidden="true"></i>Phòng học tạo tự động theo lịch của khóa. Đổi lịch cố định của cả khóa trong mục Khóa học.</li></ul>
+                    <h2><span><img src="{{ asset('assets/images/classroom-figma/lamp.svg') }}" alt=""></span>Gợi ý thiết lập</h2>
+                    <ul><li><img src="{{ asset('assets/images/classroom-figma/tick.svg') }}" alt="">Phòng học tạo tự động theo lịch của khóa. Đổi lịch cố định của cả khóa trong mục Khóa học.</li></ul>
                 </aside>
             </div>
 

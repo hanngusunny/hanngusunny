@@ -14,6 +14,7 @@ class CourseAssessmentSubmission extends Model
         'submitted_at',
         'graded_at',
         'graded_by',
+        'general_comment',
     ];
 
     protected $casts = [
@@ -66,6 +67,7 @@ class CourseAssessmentSubmission extends Model
                 'submitted_at' => $now,
                 'graded_at' => null,
                 'graded_by' => null,
+                'general_comment' => null,
             ])->save();
 
             return;

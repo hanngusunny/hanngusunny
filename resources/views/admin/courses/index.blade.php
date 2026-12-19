@@ -27,7 +27,7 @@
 @endphp
 
 @section('content')
-<div class="ac-page" id="acIndexPage">
+<div class="ac-page {{ empty($scheduleMode) ? 'ac-course-index' : '' }}" id="acIndexPage">
     <div class="ac-card">
         <div class="ac-header">
             <div class="ac-header-copy">
@@ -36,12 +36,12 @@
             </div>
             @if (empty($scheduleMode))
                 <button type="button" class="ac-btn ac-btn-primary ac-btn--lg" data-ac-open-drawer="acCreateDrawer">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
                     Tạo khóa học
                 </button>
             @endif
         </div>
 
+        <div class="ac-list-panel">
         <form class="ac-toolbar" method="get" action="{{ route('admin.courses.index') }}" id="acFilterForm">
             @if (!empty($scheduleMode))
                 <input type="hidden" name="view" value="schedule">
@@ -49,7 +49,7 @@
             <input type="hidden" name="program_id" value="{{ (int) $filters['program_id'] ?: '' }}">
             <input type="hidden" name="status" value="{{ $currentStatus }}">
             <label class="ac-search-box">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <img src="{{ asset('assets/images/course-figma/search.svg') }}" width="20" height="20" alt="">
                 <input type="search" name="q" class="ac-search-input" value="{{ $filters['search'] }}" placeholder="Tìm tên lớp, mã khóa, giáo viên…" autocomplete="off">
                 @if ($filters['search'] !== '')
                     <a class="ac-search-clear" href="{{ route('admin.courses.index', array_diff_key($baseQuery, ['q' => 1])) }}" aria-label="Xóa tìm kiếm">
@@ -136,7 +136,7 @@
                                 <td>
                                     <div class="ac-row-actions">
                                         <a href="{{ $showUrl }}" class="ac-icon-btn" title="Sửa lớp" aria-label="Sửa lớp">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                                            <img src="{{ asset('assets/images/course-figma/edit.svg') }}" width="18" height="18" alt="">
                                         </a>
                                         @if (!$course->isCancelled())
                                             <button type="button" class="ac-icon-btn" title="{{ $course->isHidden() ? 'Hiển thị lớp' : 'Ẩn lớp' }}"
@@ -148,7 +148,7 @@
                                                 @if ($course->isHidden())
                                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9.9 4.2A10 10 0 0 1 12 4c7 0 10 8 10 8a17 17 0 0 1-2.2 3.3M6.6 6.6C3.7 8.6 2 12 2 12s3 8 10 8a9.8 9.8 0 0 0 5.4-1.6M2 2l20 20M14.1 14.1a3 3 0 0 1-4.2-4.2"/></svg>
                                                 @else
-                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-8 10-8 10 8 10 8-3 8-10 8-10-8-10-8Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                                    <img src="{{ asset('assets/images/course-figma/eye.svg') }}" width="18" height="18" alt="">
                                                 @endif
                                             </button>
                                         @endif
@@ -158,7 +158,7 @@
                                             data-code="{{ $code }}"
                                             data-members="{{ (int) $course->active_members_count }}"
                                             data-members-url="{{ route('admin.courses.show', ['id' => $course->id, 'tab' => 'members']) }}">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+                                            <img src="{{ asset('assets/images/course-figma/trash.svg') }}" width="18" height="18" alt="">
                                         </button>
                                     </div>
                                 </td>
@@ -173,6 +173,7 @@
         @endif
 
         <p class="ac-foot-note">Ẩn lớp: học viên và giáo viên không thấy lớp, dữ liệu giữ nguyên, hiện lại bất cứ lúc nào · Chỉ xóa được lớp chưa có học viên.</p>
+        </div>
     </div>
 </div>
 

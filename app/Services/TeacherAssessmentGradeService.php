@@ -86,6 +86,7 @@ class TeacherAssessmentGradeService
             $submission['grading_status'] = (string) ($submissionRow->status ?? 'submitted');
             $submission['is_graded'] = $submissionRow->status === 'graded';
             $submission['graded_at'] = $submissionRow->graded_at;
+            $submission['general_comment'] = (string) ($submissionRow->general_comment ?? '');
         } elseif ($submission !== null) {
             $submission['grading_status'] = 'submitted';
             $submission['is_graded'] = false;

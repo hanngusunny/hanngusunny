@@ -95,15 +95,45 @@
         </div>
     </div>
 
-    {{-- Chỉ hiển thị phần câu hỏi giáo viên chấm tay; các dạng 01–09 do hệ thống tự động chấm --}}
     <div class="sn-tg-mode-row">
-        <div class="sn-tg-tabs" role="tablist" aria-label="Câu hỏi giáo viên chấm">
-            <span class="sn-tg-tab is-active" role="tab" aria-selected="true">Giáo viên chấm ({{ $manualCount }})</span>
+        <div class="sn-tg-tabs" role="tablist" aria-label="Loại chấm điểm">
+            <button type="button" class="sn-tg-tab is-active" data-grade-tab="manual" role="tab" aria-selected="true">Chấm tay ({{ $manualCount }})</button>
+            <button type="button" class="sn-tg-tab" data-grade-tab="auto" role="tab" aria-selected="false">Tự động ({{ $autoCount }})</button>
         </div>
-        @if ($autoCount > 0)
-            <span class="sn-tg-auto-summary-note">
-                Hệ thống đã tự động chấm {{ $autoCount }} câu · <strong>{{ $autoEarnedDisplay }} / {{ $autoPossibleDisplay }} điểm</strong>
-            </span>
+    </div>
+
+    <div class="sn-tg-mode-pane" data-grade-pane="auto" hidden>
+        @if ($autoCount === 0)
+            <div class="sn-tg-empty">
+                <strong class="sn-tg-empty-title">Không có câu tự động chấm</strong>
+            </div>
+        @else
+            <div class="sn-tg-qnav-card">
+                <span class="sn-tg-qnav-label">Câu hỏi</span>
+                <div class="sn-tg-qnav-list" role="tablist">
+                    @foreach ($autoQuestions as $aIdx => $aq)
+                        <button type="button" class="sn-tg-qnum{{ $aIdx === 0 ? ' is-active' : ' is-graded' }}"
+                            data-qnav-btn="auto" data-qnav-index="{{ $aIdx }}" role="tab"
+                            aria-selected="{{ $aIdx === 0 ? 'true' : 'false' }}">{{ $aq['label'] ?? $aq['index'] }}</button>
+                    @endforeach
+                </div>
+            </div>
+            @foreach ($autoQuestions as $aIdx => $aq)
+                <article class="sn-tg-qcard" data-qcard="auto" data-qcard-index="{{ $aIdx }}" @if ($aIdx !== 0) hidden @endif>
+                    <header class="sn-tg-qcard-head">
+                        <span class="sn-tg-qbadge">Câu {{ $aq['label'] ?? $aq['index'] }}</span>
+                        <strong class="sn-tg-qtype">{{ $aq['question_type_label'] ?? 'Trắc nghiệm' }}</strong>
+                        <span class="sn-tg-qhead-spacer"></span>
+                        <div class="sn-tg-qscore-wrap">
+                            <span class="sn-tg-qscore-box is-{{ $aq['score_state'] ?? 'full' }}">{{ $aq['earned_points_display'] ?? '0' }}</span>
+                            <span class="sn-tg-qscore-max">/ {{ $aq['max_points_display'] ?? '0' }} điểm</span>
+                        </div>
+                    </header>
+                    @include('teacher.partials.grading-question-body', [
+                        'entry' => $aq, 'detail' => $detail, 'interactive' => false, 'activeTab' => $activeTab,
+                    ])
+                </article>
+            @endforeach
         @endif
     </div>
 
@@ -187,6 +217,8 @@
                 class="sn-tg-comment-input"
                 id="snTgGeneralComment"
                 placeholder="Nhận xét chung gửi đến học sinh…"
+            maxlength="5000"
+            value="{{ $detail['general_comment'] ?? '' }}"
                 autocomplete="off"
             >
         </div>
@@ -205,6 +237,8 @@
                         <input type="hidden" name="course_id" value="{{ (int) ($detail['course_id'] ?? 0) }}">
                         <input type="hidden" name="assessment_id" value="{{ (int) ($detail['assessment_id'] ?? 0) }}">
                         <input type="hidden" name="user_id" value="{{ (int) ($student['id'] ?? 0) }}">
+                        <input type="hidden" name="general_comment" value="">
+                        <span hidden data-comment-url="{{ route('teacher.assessments.comment') }}"></span>
                         <button
                             type="submit"
                             class="sn-tg-btn-submit{{ $pendingManual === 0 ? ' is-ready' : '' }}"
