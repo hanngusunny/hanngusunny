@@ -395,6 +395,23 @@
                         </div>
                         <div id="snExInlineList" class="sn-ex-qlist" data-inline-scope="assessment" data-inline-target="{{ $selectedAssessment->id }}" data-inline-group="post_practice" data-show-points="1"></div>
                     </section>
+                    <section class="sn-ex-card sn-ex-inline-editor" id="snExInlineEditorHost" hidden aria-live="polite">
+                        <header class="sn-ex-inline-editor-head">
+                            <div>
+                                <h3 id="snExInlineEditorTitle"></h3>
+                                <div id="snExInlineEditorSubtitle" class="sn-ex-drawer-subtitle"></div>
+                            </div>
+                            <div id="snExInlineEditorTabs" class="sn-ex-mode-tabs">
+                                <button type="button" class="sn-ex-mode-tab is-active" data-ex-tab="edit">Soạn câu hỏi</button>
+                                <button type="button" class="sn-ex-mode-tab" data-ex-tab="preview">Xem trước</button>
+                            </div>
+                        </header>
+                        <div id="snExInlineEditorBody" class="sn-ex-inline-editor-body"></div>
+                        <footer class="sn-ex-inline-editor-foot">
+                            <div id="snExInlineFootStatus" class="sn-ex-foot-status"></div>
+                            <div id="snExInlineFootActions" class="sn-ex-foot-actions"></div>
+                        </footer>
+                    </section>
                 @elseif ($mode === 'review' && $selectedReview)
                     <section class="sn-ex-card sn-ex-session-head-card">
                         <div>

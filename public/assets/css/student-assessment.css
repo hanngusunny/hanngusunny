@@ -225,7 +225,7 @@ body.os-body .os-main .sn-exam-card {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px;
+  padding: 12px;
   border-radius: 12px;
   background: #FFFFFF;
   border: 0;
@@ -235,7 +235,7 @@ body.os-body .os-main .sn-exam-card-info {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: 4px;
   min-width: 0;
   flex: 1;
 }
@@ -284,7 +284,7 @@ body.os-body .os-main .sn-exam-status--closed {
 body.os-body .os-main .sn-exam-card-copy {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
 }
 
@@ -308,7 +308,7 @@ body.os-body .os-main .sn-exam-card-title a:hover {
 body.os-body .os-main .sn-exam-card-meta {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 body.os-body .os-main .sn-exam-meta-row {
@@ -345,7 +345,7 @@ body.os-body .os-main .sn-exam-card-cta {
 }
 
 body.os-body .os-main .sn-exam-card-cta .sn-exam-btn {
-  min-width: 112px;
+  min-width: 0;
 }
 
 body.os-body .os-main .sn-exam-empty-card {
@@ -1172,8 +1172,18 @@ body.os-body .os-main .sn-exam-modal-dialog {
   gap: 20px;
 }
 
-body.os-body .os-main .sn-exam-modal-dialog--start {
+body.os-body .os-main .sn-exam-modal-dialog--start-confirm {
   width: min(440px, 92vw);
+  height: 468px;
+  gap: 15px;
+}
+
+@media (max-height: 560px) {
+  body.os-body .os-main .sn-exam-modal-dialog--start-confirm {
+    height: auto;
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+  }
 }
 
 body.os-body .os-main .sn-exam-modal-head-start {

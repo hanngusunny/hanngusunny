@@ -300,14 +300,16 @@ class PwaController extends Controller
 
     public function serviceWorker(): Response
     {
-        $cacheName = 'sunny-pwa-v5';
+        $cacheName = 'sunny-pwa-v6';
         $shell = json_encode([
-            url('/app'),
-            asset('assets/css/pwa.css'),
-            asset('assets/js/pwa-room.js'),
-            asset('assets/images/pwa-icon-180.png'),
-            asset('assets/images/pwa-icon-192.png'),
-            asset('assets/images/pwa-icon-512.png'),
+            route('pwa.manifest'),
+            asset('assets/css/pwa.css').'?v=22',
+            asset('assets/js/pwa-ui.js').'?v=4',
+            asset('assets/js/pwa-install.js').'?v=1',
+            asset('assets/js/pwa-room.js').'?v=9',
+            asset('assets/images/pwa-icon-180.png').'?v=3',
+            asset('assets/images/pwa-icon-192.png').'?v=3',
+            asset('assets/images/pwa-icon-512.png').'?v=3',
         ], JSON_UNESCAPED_SLASHES);
 
         $js = <<<JS
@@ -320,7 +322,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+    caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith('sunny-pwa-') && key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
@@ -334,12 +336,20 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     fetch(req).then((res) => {
-      if (res.ok && (url.pathname.startsWith('/app') || url.pathname.includes('/assets/'))) {
+      if (res.ok && (url.pathname.includes('/assets/') || url.pathname === '/app/manifest.json')) {
         const copy = res.clone();
         caches.open(CACHE).then((cache) => cache.put(req, copy));
       }
       return res;
-    }).catch(() => caches.match(req).then((cached) => cached || caches.match('/app')))
+    }).catch(() => {
+      if (req.mode === 'navigate' && url.pathname.startsWith('/app')) {
+        return new Response(`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f26b21"><title>Đang ngoại tuyến · SUNNY</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;color:#313b47;background:#fffaf6;text-align:center"><main><h1 style="font-size:22px;color:#171c22">Bạn đang ngoại tuyến</h1><p>Kết nối mạng để tải lịch học, khóa học và thông tin tài khoản.</p><button onclick="location.reload()" style="min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#f26b21;color:white;font:700 16px system-ui,sans-serif">Thử lại</button></main></body></html>`, {
+          status: 503,
+          headers: { 'Content-Type': 'text/html; charset=UTF-8', 'Cache-Control': 'no-store' }
+        });
+      }
+      return caches.match(req).then((cached) => cached || Response.error());
+    })
   );
 });
 JS;

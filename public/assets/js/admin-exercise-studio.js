@@ -3,12 +3,22 @@
     if (!cfg) return;
 
     const overlay = document.getElementById('snExDrawerOverlay');
-    const titleEl = document.getElementById('snExDrawerTitle');
-    const subtitleEl = document.getElementById('snExDrawerSubtitle');
-    const tabsEl = document.getElementById('snExDrawerTabs');
-    const bodyEl = document.getElementById('snExDrawerBody');
-    const footStatusEl = document.getElementById('snExFootStatus');
-    const footActionsEl = document.getElementById('snExFootActions');
+    let titleEl = document.getElementById('snExDrawerTitle');
+    let subtitleEl = document.getElementById('snExDrawerSubtitle');
+    let tabsEl = document.getElementById('snExDrawerTabs');
+    let bodyEl = document.getElementById('snExDrawerBody');
+    let footStatusEl = document.getElementById('snExFootStatus');
+    let footActionsEl = document.getElementById('snExFootActions');
+    const drawerRefs = { titleEl, subtitleEl, tabsEl, bodyEl, footStatusEl, footActionsEl };
+    const inlineEditorHost = document.getElementById('snExInlineEditorHost');
+    const inlineEditorRefs = inlineEditorHost ? {
+        titleEl: document.getElementById('snExInlineEditorTitle'),
+        subtitleEl: document.getElementById('snExInlineEditorSubtitle'),
+        tabsEl: document.getElementById('snExInlineEditorTabs'),
+        bodyEl: document.getElementById('snExInlineEditorBody'),
+        footStatusEl: document.getElementById('snExInlineFootStatus'),
+        footActionsEl: document.getElementById('snExInlineFootActions'),
+    } : null;
     const toastEl = document.getElementById('snExToast');
     const delModalEl = document.getElementById('snExDeleteModal');
 
@@ -19,6 +29,7 @@
 
     const state = {
         open: false,
+        inlineEditor: false,
         stage: 'list', // 'list' | 'picker' | 'editor'
         editorTab: 'edit', // 'edit' | 'preview'
         scope: 'session', // 'session' | 'assessment' | 'review'
@@ -524,6 +535,7 @@
 
     const closeDrawer = () => {
         const hadMutation = state.mutatedDuringOpen;
+        if (state.inlineEditor) setInlineEditorMode(false);
         state.open = false;
         state.mutatedDuringOpen = false;
         overlay.hidden = true;
@@ -532,7 +544,40 @@
         window.dispatchEvent(new CustomEvent('sn-exercise-studio:closed', { detail: { mutated: hadMutation } }));
     };
 
+    const setInlineEditorMode = (enabled) => {
+        if (!inlineEditorHost || !inlineEditorRefs) return;
+        state.inlineEditor = enabled;
+        if (enabled) {
+            titleEl = inlineEditorRefs.titleEl;
+            subtitleEl = inlineEditorRefs.subtitleEl;
+            tabsEl = inlineEditorRefs.tabsEl;
+            bodyEl = inlineEditorRefs.bodyEl;
+            footStatusEl = inlineEditorRefs.footStatusEl;
+            footActionsEl = inlineEditorRefs.footActionsEl;
+            inlineEditorHost.hidden = false;
+            overlay.hidden = true;
+            overlay.setAttribute('aria-hidden', 'true');
+            document.body.style.overflow = '';
+            document.getElementById('snExInlineListCard')?.setAttribute('hidden', '');
+            return;
+        }
+        titleEl = drawerRefs.titleEl;
+        subtitleEl = drawerRefs.subtitleEl;
+        tabsEl = drawerRefs.tabsEl;
+        bodyEl = drawerRefs.bodyEl;
+        footStatusEl = drawerRefs.footStatusEl;
+        footActionsEl = drawerRefs.footActionsEl;
+        inlineEditorHost.hidden = true;
+        document.getElementById('snExInlineListCard')?.removeAttribute('hidden');
+    };
+
     const renderDrawer = () => {
+        if (state.scope === 'assessment' && state.stage === 'editor' && inlineEditorHost) {
+            setInlineEditorMode(true);
+        } else if (state.inlineEditor) {
+            setInlineEditorMode(false);
+            if (state.stage === 'picker') openDrawer();
+        }
         if (state.stage === 'list') {
             renderListStage();
         } else if (state.stage === 'picker') {
@@ -719,7 +764,14 @@
 
     const errHtml = (key) => {
         const msg = state.errors?.[key];
-        return msg ? `<span class="sn-ex-err-msg">${esc(msg)}</span>` : '';
+        return msg ? `<span class="sn-ex-err-msg" data-error-for="${esc(key)}">${esc(msg)}</span>` : '';
+    };
+
+    const clearEditorFieldError = (element, key) => {
+        if (!state.errors?.[key]) return;
+        delete state.errors[key];
+        element?.classList.remove('sn-ex-is-error');
+        element?.closest('.sn-ex-field')?.querySelector(`[data-error-for="${key}"]`)?.remove();
     };
 
     const errCls = (key) => (state.errors?.[key] ? ' sn-ex-is-error' : '');
@@ -1608,7 +1660,7 @@
             el.addEventListener('input', () => {
                 const key = el.dataset.field;
                 state.data[key] = el.value;
-                if (state.errors[key]) delete state.errors[key];
+                clearEditorFieldError(el, key);
 
                 if (el.hasAttribute('data-blanks-prompt')) {
                     const detected = parseBlanksFromPrompt(el.value);
@@ -1655,6 +1707,11 @@
             el.addEventListener('input', () => {
                 const idx = Number(el.dataset.optInput);
                 state.data.options[idx] = el.value;
+                const filledOptions = state.data.options.filter((option) => String(option || '').trim()).length;
+                if (filledOptions >= 2) {
+                    clearEditorFieldError(el, 'options');
+                    if (!state.errors.correct) bodyEl.querySelectorAll('.sn-ex-opt-row.is-error').forEach((row) => row.classList.remove('is-error'));
+                }
                 updateFooterStatusOnly();
             });
         });

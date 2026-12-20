@@ -100,9 +100,7 @@
                     <strong class="{{ ! empty($item['is_pending']) ? 'is-pending' : '' }}">{{ $item['score_display'] }}</strong>
                 </div>
 
-                <svg class="sn-res-row-chev" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path d="M7.5 15L12.5 10L7.5 5" stroke="#63758D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
+                <span class="sn-res-row-view">Xem</span>
             </a>
         @endforeach
     </div>

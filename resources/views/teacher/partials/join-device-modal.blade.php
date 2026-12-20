@@ -10,6 +10,7 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="snTdJoinModalTitle"
+    data-confirm-label="{{ ! empty($studentMode) ? 'Vào lớp' : 'Mở phòng học' }}"
     hidden
 >
     <div class="sn-td-modal-backdrop" data-modal-backdrop></div>
@@ -30,7 +31,7 @@
                     </svg>
                 </span>
                 <p class="sn-td-modal-state-title">SUNNY cần dùng camera và micro</p>
-                <p class="sn-td-modal-state-desc">Để học viên nhìn và nghe bạn trong giờ học. Trình duyệt sẽ hỏi quyền ngay sau khi bạn bấm Cho phép.</p>
+                <p class="sn-td-modal-state-desc">{{ ! empty($studentMode) ? 'Cho phép camera và micro để giáo viên, các bạn trong lớp có thể nhìn và nghe bạn.' : 'Để học viên nhìn và nghe bạn trong giờ học.' }} Trình duyệt sẽ hỏi quyền ngay sau khi bạn bấm Cho phép.</p>
             </div>
 
             <p class="sn-td-modal-footnote">Có thể bật / tắt camera và micro bất cứ lúc nào trong lớp.</p>
@@ -138,7 +139,7 @@
                     <span>Hủy</span>
                 </button>
                 <button type="button" class="sn-td-cta sn-td-cta--primary" data-modal-confirm>
-                    <span class="sn-td-cta-label">Mở phòng học</span>
+                    <span class="sn-td-cta-label">{{ ! empty($studentMode) ? 'Vào lớp' : 'Mở phòng học' }}</span>
                     <svg class="sn-td-cta-spinner" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <path d="M12 3V6M12 18V21M4.93 4.93L7.05 7.05M16.95 16.95L19.07 19.07M3 12H6M18 12H21M4.93 19.07L7.05 16.95M16.95 7.05L19.07 4.93" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                     </svg>

@@ -526,14 +526,8 @@
                                             @if (count($recordParts) > 1)
                                                 <p style="margin:0 0 8px;font-weight:700;font-size:15px;color:#171C22;">{{ $rPart['title'] }}</p>
                                             @endif
-                                            @if ($rPart['embed'] && in_array($rPart['embed']['type'], ['youtube', 'vimeo', 'drive'], true))
-                                                <div class="sn-video-frame">
-                                                    <iframe src="{{ $rPart['embed']['src'] }}" title="{{ $rPart['title'] }}" allowfullscreen loading="lazy"></iframe>
-                                                </div>
-                                            @elseif ($rPart['embed'] && $rPart['embed']['type'] === 'file')
-                                                <div class="sn-video-frame">
-                                                    <video controls preload="metadata" style="width:100%;height:100%;border-radius:12px;background:#000;" src="{{ $rPart['embed']['src'] }}"></video>
-                                                </div>
+                                            @if ($rPart['embed'] && in_array($rPart['embed']['type'], ['youtube', 'vimeo', 'drive', 'file'], true))
+                                                @include('student.partials.record-player', ['src' => $rPart['embed']['src'], 'type' => $rPart['embed']['type']])
                                             @else
                                                 <div class="sn-video-external-box">
                                                     <p>Xem lại video ghi hình buổi học tại liên kết bên dưới.</p>
@@ -547,13 +541,9 @@
                                     @endforeach
                                 </div>
                             @elseif ($hasRecord)
-                                <div class="sn-video-frame">
-                                    <iframe src="{{ $record['src'] }}" title="Video buổi học" allowfullscreen loading="lazy"></iframe>
-                                </div>
+                                @include('student.partials.record-player', ['src' => $record['src'], 'type' => $record['type']])
                             @elseif ($record && $record['type'] === 'file')
-                                <div class="sn-video-frame">
-                                    <video controls preload="metadata" style="width:100%;height:100%;border-radius:12px;background:#000;" src="{{ $record['src'] }}"></video>
-                                </div>
+                                @include('student.partials.record-player', ['src' => $record['src'], 'type' => $record['type']])
                             @elseif ($rawRecordUrl !== '')
                                 <div class="sn-video-external-box">
                                     <p>Xem lại video ghi hình buổi học tại liên kết bên dưới.</p>

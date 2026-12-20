@@ -48,9 +48,9 @@
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/session-quiz.css') }}?v=4">
     <link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('assets/css/student-workspace.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-workspace.css') }}?v=8">
     @if (($workspaceTab ?? '') === \App\Services\StudentCourseNavService::TAB_ASSESSMENTS)
-        <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=4">
+        <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=5">
     @endif
 @endpush
 
@@ -132,5 +132,5 @@
 
 @push('scripts')
     @include('student.partials.quiz-scripts')
-    <script src="{{ asset('assets/js/student-workspace.js') }}?v=4"></script>
+    <script src="{{ asset('assets/js/student-workspace.js') }}?v=5"></script>
 @endpush

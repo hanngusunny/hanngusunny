@@ -4,6 +4,7 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/student-overview.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-join-device.css') }}?v=1">
 @endpush
 
 @section('content')
@@ -151,9 +152,23 @@
         </div>
     @endif
 </div>
+@if (auth()->user()?->isLearner())
+    @php
+        $studentJoinName = trim((string) auth()->user()->name) ?: 'Học viên';
+        $studentJoinParts = array_values(array_filter(preg_split('/\s+/u', $studentJoinName) ?: []));
+        $studentJoinInitials = mb_strtoupper(collect(array_slice($studentJoinParts, -2))->map(fn ($part) => mb_substr($part, 0, 1, 'UTF-8'))->implode(''), 'UTF-8') ?: 'HV';
+    @endphp
+    @include('teacher.partials.join-device-modal', [
+        'teacherMeta' => ['name' => $studentJoinName, 'initials' => $studentJoinInitials],
+        'studentMode' => true,
+    ])
+@endif
 @endsection
 
 @push('scripts')
+@if (auth()->user()?->isLearner())
+    <script src="{{ asset('assets/js/teacher-overview.js') }}?v=2" defer></script>
+@endif
 <script>
     (function () {
         var tabs = document.querySelectorAll('#overviewTabs [data-target]');

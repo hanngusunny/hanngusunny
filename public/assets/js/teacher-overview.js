@@ -412,7 +412,7 @@
     if (confirmBtn) {
       confirmBtn.classList.remove("is-loading");
       confirmBtn.removeAttribute("disabled");
-      if (confirmLabelEl) confirmLabelEl.textContent = "Mở phòng học";
+      if (confirmLabelEl) confirmLabelEl.textContent = modalEl.getAttribute("data-confirm-label") || "Mở phòng học";
     }
 
     setTriggerLoading(activeTriggerBtn, true);
@@ -477,6 +477,29 @@
       confirmBtn.classList.add("is-loading");
       confirmBtn.setAttribute("disabled", "disabled");
       if (confirmLabelEl) confirmLabelEl.textContent = "Đang vào lớp…";
+    }
+
+    if (activeTriggerBtn && activeTriggerBtn.getAttribute("data-submit-form") === "1") {
+      const form = activeTriggerBtn.closest("form");
+      if (!form) {
+        isJoining = false;
+        closeModal();
+        return;
+      }
+      const addHiddenField = (name, value) => {
+        let field = form.querySelector(`input[name="${name}"]`);
+        if (!field) {
+          field = document.createElement("input");
+          field.type = "hidden";
+          field.name = name;
+          form.appendChild(field);
+        }
+        field.value = value;
+      };
+      addHiddenField("prejoin", "1");
+      addHiddenField("prejoin_muted", mutedOnly ? "1" : "0");
+      form.requestSubmit();
+      return;
     }
 
     window.location.href = activeRoomUrl;

@@ -107,7 +107,7 @@ class StudentSessionActionService
         return PwaClient::active();
     }
 
-    public function join(string $publicCode, int $userId): RedirectResponse
+    public function join(string $publicCode, int $userId, bool $prejoined = false): RedirectResponse
     {
         $context = $this->resolveContext($publicCode, $userId);
 
@@ -160,7 +160,13 @@ class StudentSessionActionService
                 ->with('error', 'Không thể mở phòng học. Vui lòng thử lại.');
         }
 
-        return redirect()->to($this->classroom->lobbyUrl((int) $room->id))->with('success', $message);
+        $joinUrl = $prejoined
+            && blank($room->room_password)
+            && ! $room->waiting_room
+                ? PwaClient::roomUrl((int) $room->id)
+                : $this->classroom->lobbyUrl((int) $room->id);
+
+        return redirect()->to($joinUrl)->with('success', $message);
     }
 
     public function submitPreQuiz(string $publicCode, int $userId, mixed $answersRaw): RedirectResponse

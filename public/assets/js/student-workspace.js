@@ -400,6 +400,42 @@
         }
     }
 
+    coursePage.addEventListener('click', function (event) {
+        const trigger = event.target.closest('[data-sn-record-play]');
+        if (!trigger) return;
+
+        const player = trigger.closest('[data-sn-record-player]');
+        const src = trigger.getAttribute('data-video-src');
+        const type = trigger.getAttribute('data-video-type');
+        if (!player || !src) return;
+
+        if (type === 'file') {
+            const frameBox = document.createElement('div');
+            const video = document.createElement('video');
+            frameBox.className = 'sn-video-frame';
+            video.controls = true;
+            video.autoplay = true;
+            video.playsInline = true;
+            video.src = src;
+            frameBox.appendChild(video);
+            player.replaceWith(frameBox);
+            return;
+        }
+
+        const frameBox = document.createElement('div');
+        const frame = document.createElement('iframe');
+        frameBox.className = 'sn-video-frame';
+        const videoUrl = new URL(src, window.location.href);
+        videoUrl.searchParams.set('autoplay', '1');
+        frame.src = videoUrl.toString();
+        frame.title = 'Video ghi hình buổi học';
+        frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+        frame.allowFullscreen = true;
+        frame.loading = 'eager';
+        frameBox.appendChild(frame);
+        player.replaceWith(frameBox);
+    });
+
     // 5. Hệ thống 3 Modal Xác Nhận Chuẩn Figma (#317:12508, #317:12537, #317:12566)
     const modalBackdrop = document.getElementById('snQuizModalBackdrop');
     const modalTitle = document.getElementById('snQuizModalTitle');

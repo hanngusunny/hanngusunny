@@ -177,7 +177,19 @@
             <footer class="sn-session-action-bar">
                 <form method="post" action="{{ route('student.session.join', $publicCode) }}" class="inline-block m-0">
                     @csrf
-                    <x-sunny.button variant="secondary" type="submit" iconRight="fa-solid fa-video">
+                    <x-sunny.button
+                        variant="secondary"
+                        type="submit"
+                        iconRight="fa-solid fa-video"
+                        data-open-join-modal
+                        data-submit-form="1"
+                        data-room-url="{{ route('student.session.join', $publicCode) }}"
+                        data-room-id="{{ (int) ($session['online_room_id'] ?? 0) }}"
+                        data-modal-subtitle="{{ trim(implode(' · ', array_filter([$levelTitle, $sessionPrefix, $sessionTopic, $scheduleTime]))) }}"
+                        data-teacher-name="{{ auth()->user()?->name ?? 'Học viên' }}"
+                        data-teacher-initials="{{ collect(preg_split('/\s+/u', trim((string) (auth()->user()?->name ?? 'HV'))))->filter()->map(fn ($part) => mb_substr($part, 0, 1, 'UTF-8'))->take(-2)->implode('') ?: 'HV' }}"
+                        data-default-label="{{ ! empty($session['has_attended']) ? 'Vào lại lớp học' : 'Vào lớp học' }}"
+                    >
                         {{ ! empty($session['has_attended']) ? 'Vào lại lớp học' : 'Vào lớp học' }}
                     </x-sunny.button>
                 </form>

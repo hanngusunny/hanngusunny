@@ -17,7 +17,7 @@ class SessionActionController extends Controller
 
     public function join(Request $request, string $code): RedirectResponse
     {
-        return $this->actions->join($code, (int) $request->user()->id);
+        return $this->actions->join($code, (int) $request->user()->id, $request->boolean('prejoin'));
     }
 
     public function submitPreQuiz(Request $request, string $code): RedirectResponse

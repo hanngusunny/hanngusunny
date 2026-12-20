@@ -85,7 +85,7 @@
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/session-quiz.css') }}?v=4">
     <link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=5">
 @endpush
 
 @section('content')
@@ -198,7 +198,7 @@
             aria-labelledby="snExamStartModalTitle"
             hidden
         >
-            <div class="sn-exam-modal-dialog sn-exam-modal-dialog--start">
+            <div class="sn-exam-modal-dialog sn-exam-modal-dialog--start sn-exam-modal-dialog--start-confirm">
                 <div class="sn-exam-modal-head-start">
                     <h2 class="sn-exam-modal-title" id="snExamStartModalTitle">Xác nhận bắt đầu {{ $kindLabelLower }}</h2>
                     <ul class="sn-exam-modal-bullets">

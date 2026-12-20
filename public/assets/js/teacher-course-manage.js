@@ -824,21 +824,10 @@
                     ev.stopPropagation();
                     const status = pickBtn.getAttribute('data-att-pick');
                     const currentStatus = pickBtn.getAttribute('data-att-current') || 'absent';
-                    const sessionLabel = pickBtn.getAttribute('data-att-label') || 'Buổi học';
-                    const sessionDate = pickBtn.getAttribute('data-att-date') || '';
-                    const sessionPhase = pickBtn.getAttribute('data-att-phase') || '';
                     const url = pickBtn.getAttribute('data-att-url');
                     closeAllAttendanceMenus();
                     if (!url || !status || status === currentStatus) return;
-
-                    openAttendanceConfirmModal({
-                        url: url,
-                        status: status,
-                        currentStatus: currentStatus,
-                        sessionLabel: sessionLabel,
-                        sessionDate: sessionDate,
-                        sessionPhase: sessionPhase
-                    });
+                    executeAttendanceUpdate({ url: url, status: status });
                 }
             });
         }
@@ -883,76 +872,11 @@
         }
 
         /* ------------------------------------------------------------------
-           5. Modal Xác nhận (Đặc cách #882:58193 & Điểm danh #888:41196)
+           5. Modal xác nhận đặc cách / điều chỉnh cam kết (#882:58193)
            ------------------------------------------------------------------ */
-        function attendanceStatusName(code) {
-            if (code === 'present') return 'Có mặt';
-            if (code === 'late') return 'Đi muộn';
-            return 'Vắng';
-        }
-
         function closeConfirmModal() {
             pendingModalAction = null;
             if (modalRoot) modalRoot.hidden = true;
-        }
-
-        function openAttendanceConfirmModal(info) {
-            if (!currentDrawer || !modalRoot || !modalDesc) {
-                executeAttendanceUpdate(info);
-                return;
-            }
-            pendingModalAction = {
-                type: 'attendance',
-                url: info.url,
-                status: info.status
-            };
-
-            const cm = currentDrawer.commitment || {};
-            const limit = cm.limit !== null && cm.limit !== undefined ? parseInt(cm.limit, 10) : null;
-            const rawAbsent = parseInt(cm.absence_raw || 0, 10);
-            const rawLate = parseInt(cm.late_count || 0, 10);
-            const absAdj = parseInt(cm.absence_adjustment || 0, 10);
-            const curEffective = parseInt(cm.absence_count || 0, 10);
-
-            let nextRawAbsent = rawAbsent;
-            let nextRawLate = rawLate;
-            const isPast = info.sessionPhase === 'ended';
-
-            if (isPast) {
-                if (info.currentStatus === 'absent' && info.status !== 'absent') {
-                    nextRawAbsent = Math.max(0, nextRawAbsent - 1);
-                } else if (info.currentStatus !== 'absent' && info.status === 'absent') {
-                    nextRawAbsent += 1;
-                }
-            }
-            if (info.currentStatus === 'late' && info.status !== 'late') {
-                nextRawLate = Math.max(0, nextRawLate - 1);
-            } else if (info.currentStatus !== 'late' && info.status === 'late') {
-                nextRawLate += 1;
-            }
-
-            const nextEffective = Math.max(0, nextRawAbsent + Math.floor(nextRawLate / 2) + absAdj);
-            const sessionHead = info.sessionDate && info.sessionDate !== '—'
-                ? info.sessionLabel + ' · ' + info.sessionDate
-                : info.sessionLabel;
-            const transition = attendanceStatusName(info.currentStatus) + ' → ' + attendanceStatusName(info.status);
-
-            let impactText = '';
-            if (limit !== null && !isNaN(limit)) {
-                if (nextEffective !== curEffective) {
-                    impactText = ' Số buổi vắng tính vào cam kết sẽ đổi từ ' + curEffective + '/' + limit + ' thành ' + nextEffective + '/' + limit + '.';
-                } else {
-                    impactText = ' Số buổi vắng tính vào cam kết giữ nguyên (' + curEffective + '/' + limit + '; quy tắc 2 lần đi muộn = 1 buổi vắng).';
-                }
-            } else if (nextEffective !== curEffective) {
-                impactText = ' Số buổi vắng trong quỹ vi phạm sẽ đổi từ ' + curEffective + ' thành ' + nextEffective + ' buổi.';
-            }
-
-            if (modalTitle) {
-                modalTitle.textContent = 'Cập nhật trạng thái điểm danh?';
-            }
-            modalDesc.textContent = sessionHead + ': ' + transition + '.' + impactText;
-            modalRoot.hidden = false;
         }
 
         function openConfirmModal(metric, delta) {
@@ -990,11 +914,6 @@
                 if (!pendingModalAction || !currentDrawer || isBusy) return;
                 const action = pendingModalAction;
                 closeConfirmModal();
-
-                if (action.type === 'attendance') {
-                    executeAttendanceUpdate(action);
-                    return;
-                }
 
                 if (!currentDrawer.commitment_url) return;
                 const reqData = {

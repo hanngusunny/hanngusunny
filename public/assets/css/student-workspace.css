@@ -586,7 +586,6 @@ body.os-body .os-main .sn-course-session-title,
     justify-content: center;
     padding: 20px;
     background: rgba(15, 23, 41, 0.45);
-    backdrop-filter: blur(2px);
 }
 
 .sn-review-modal-backdrop[hidden] {
@@ -605,7 +604,6 @@ body.os-body .os-main .sn-course-session-title,
     align-items: stretch;
     gap: 20px;
     text-align: left;
-    animation: snCourseModalPop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .sn-review-modal-head {
@@ -1334,6 +1332,12 @@ body.os-body .os-main .sn-session-dd-title,
     min-width: 0;
 }
 
+.sn-course-content-card {
+    border: 0;
+    padding: 16px;
+    gap: 16px;
+}
+
 .sn-course-card-head {
     display: flex;
     align-items: center;
@@ -1361,7 +1365,7 @@ body.os-body .os-main .sn-course-section-heading,
 .sn-course-subtabs-wrap {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 16px;
     min-width: 0;
 }
 
@@ -1383,10 +1387,10 @@ body.os-body .os-main .sn-course-section-heading,
     border: none;
     background: transparent;
     border-radius: 9999px;
-    padding: 10px 20px;
+    padding: 12px 20px;
     font-family: 'Nunito', system-ui, sans-serif;
-    font-size: 16px;
-    font-weight: 700;
+    font-size: 18px;
+    font-weight: 600;
     line-height: 24px;
     color: #171C22;
     cursor: pointer;
@@ -1402,7 +1406,7 @@ body.os-body .os-main .sn-course-section-heading,
 .sn-course-pill-tab.is-active {
     background: #0D99FF;
     color: #FFFFFF;
-    font-weight: 700;
+    font-weight: 600;
 }
 
 .sn-course-subpane {
@@ -1451,7 +1455,7 @@ body.os-body .os-main .sn-course-section-heading,
 .sn-material-group {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
     padding: 16px;
     border-radius: 20px;
     background: #F4F5F7;
@@ -1542,6 +1546,42 @@ body.os-body .os-main .sn-material-subitem-title,
     background: #0F172A;
     border: 1px solid #E4E8ED;
     box-shadow: 0px 4px 0px 0px #E4E8ED;
+}
+
+.sn-record-player-poster {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.sn-record-player-trigger {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 97px;
+    height: 97px;
+    padding: 0;
+    transform: translate(-50%, -50%);
+    border: 0;
+    border-radius: 50%;
+    background: #00000066;
+    cursor: pointer;
+}
+
+.sn-record-player-trigger:focus-visible {
+    outline: 3px solid #FFFFFF;
+    outline-offset: 4px;
+}
+
+.sn-record-player-trigger img {
+    display: block;
+    width: 46px;
+    height: 46px;
 }
 
 .sn-video-frame iframe,
@@ -2448,6 +2488,10 @@ body.os-body .os-main .sn-quiz-modal-title,
         padding: 14px;
     }
 
+    .sn-course-content-card {
+        padding: 14px;
+    }
+
     .sn-course-pill-tab {
         padding: 8px 14px;
         font-size: 14px;
@@ -2460,5 +2504,12 @@ body.os-body .os-main .sn-quiz-modal-title,
 
     .sn-overview-stat-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (min-width: 641px) {
+    .sn-pre-materials-stage .sn-video-frame {
+        height: 345px;
+        aspect-ratio: auto;
     }
 }
