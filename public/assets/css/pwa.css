@@ -221,8 +221,11 @@ html:has(body.is-home),
   right: 0;
   bottom: 0;
   z-index: 50;
+  width: 100vw;
+  max-width: 100vw;
+  box-sizing: border-box;
   display: grid;
-  grid-template-columns: 1fr 1fr 72px 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 72px minmax(0, 1fr) minmax(0, 1fr);
   align-items: end;
   gap: 2px;
   padding: 6px 8px calc(8px + var(--pwa-safe-bottom));
@@ -238,12 +241,19 @@ html:has(body.is-home),
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
+  min-width: 0;
   min-height: 48px;
   padding: 6px 2px 2px;
   color: #8a837c;
   text-decoration: none;
   font-size: 11px;
   font-weight: 700;
+}
+
+.pwa-tab > span:last-child {
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 button.pwa-tab {
@@ -1399,6 +1409,10 @@ html:has(body.is-login),
   box-shadow: 0 1px 0 #efe6dc;
 }
 
+.pwa-profile-photo-img[hidden] {
+  display: none;
+}
+
 .pwa-profile-fallback {
   display: grid;
   place-items: center;
@@ -1450,6 +1464,8 @@ html:has(body.is-login),
 
 .pwa-profile-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 12px;
   margin-bottom: 12px;
 }
@@ -1490,6 +1506,8 @@ html:has(body.is-login),
 }
 
 .pwa-body.is-profile .pwa-field-box {
+  width: 100%;
+  min-width: 0;
   gap: 12px;
   min-height: 52px;
   border: 0;

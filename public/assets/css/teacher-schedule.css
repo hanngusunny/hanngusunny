@@ -1122,7 +1122,12 @@ body.os-body .os-main .sn-ts-pop-foot {
     body.os-body .os-main .sn-ts-date-label {
         min-width: 0;
         flex: 1;
+        height: auto;
+        min-height: 40px;
         font-size: 14px;
+        line-height: 18px;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 
     body.os-body .os-main .sn-ts-today-btn {

@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Inter+Tight:wght@700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link rel="stylesheet" href="{{ asset('assets/css/pwa.css') }}?v=22">
+    <link rel="stylesheet" href="{{ asset('assets/css/pwa.css') }}?v=24">
     <style>
         .pwa-loading{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:#fffaf6}
         .pwa-loading[hidden]{display:none!important}

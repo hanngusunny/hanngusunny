@@ -59,7 +59,7 @@
 @section('title', 'Thư viện video')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/student-video-library.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-video-library.css') }}?v=4">
 @endpush
 
 @section('content')

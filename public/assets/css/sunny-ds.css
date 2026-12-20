@@ -924,6 +924,49 @@ header.os-top.sn-topbar {
   flex-shrink: 0;
 }
 
+@media (max-width: 360px) {
+  header.os-top.sn-topbar {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .sn-topbar-user {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  .sn-topbar-avatar-ring {
+    width: 36px;
+    height: 36px;
+  }
+
+  .sn-topbar-avatar {
+    width: 32px;
+    height: 32px;
+  }
+
+  .sn-topbar-meta {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .sn-topbar-name {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .sn-topbar-tools {
+    gap: 8px;
+  }
+}
+
 /* Global Feedback Toast (Figma Node #427:40169 / #427:44383) */
 .sn-toast-root {
   position: fixed;

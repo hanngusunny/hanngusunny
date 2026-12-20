@@ -620,7 +620,7 @@ body.os-body .os-main .sn-video-empty-desc {
     width: 100%;
   }
 
-  body.os-body .os-main .sn-video-btn-primary {
+  body.os-body .os-main .sn-video-actions .sn-video-btn-primary {
     flex: 1;
   }
 }
