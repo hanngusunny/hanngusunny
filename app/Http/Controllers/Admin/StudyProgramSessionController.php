@@ -99,6 +99,39 @@ class StudyProgramSessionController extends Controller
             ->with('success', 'Đã lưu buổi học.');
     }
 
+    public function finishExerciseFlow(Request $request, int $id, int $sessionId): RedirectResponse
+    {
+        $program = $this->findProgram($id);
+        $session = $program?->sessions()->whereKey($sessionId)->first();
+
+        if (! $program || ! $session) {
+            return redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy buổi học.');
+        }
+
+        if ($program->isArchived()) {
+            return redirect()->route('admin.programs.show', ['id' => $program->id, 'buoi' => $session->id])
+                ->with('error', 'Chương trình đã lưu trữ — không thể lưu bài tập.');
+        }
+
+        $group = (string) $request->input('group', 'post_practice');
+        if (! in_array($group, ['pre', 'post_practice', 'review', 'quiz'], true)) {
+            $group = 'post_practice';
+        }
+
+        $questionCount = $session->questions()->where('question_group', $group)->count();
+        $addedCount = min(max(0, (int) $request->input('added_count', 0)), $questionCount);
+        $groupLabel = \App\Services\AdminExerciseStudioService::SESSION_GROUPS[$group]['label'] ?? 'Sau buổi học';
+        $message = $addedCount > 0
+            ? ($addedCount === 1
+                ? "Đã thêm câu 1 vào Bài tập · {$groupLabel}."
+                : "Đã thêm {$addedCount} câu vào Bài tập · {$groupLabel}.")
+            : "Đã lưu Bài tập · {$groupLabel}.";
+
+        return redirect()
+            ->route('admin.programs.show', ['id' => $program->id, 'buoi' => $session->id])
+            ->with('success', $message);
+    }
+
     public function createQuestion(Request $request, int $id, int $sessionId, string $groupSlug, ?string $typeSlug = null): RedirectResponse
     {
         $program = $this->findProgram($id);

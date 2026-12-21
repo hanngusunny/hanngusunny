@@ -285,6 +285,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/bai-thi/{assessmentId}/xoa-nhanh', [StudyProgramController::class, 'deleteExam'])->name('exams.destroy');
         Route::get('/{id}/buoi-hoc/{sessionId}', [StudyProgramSessionController::class, 'show'])->name('sessions.show');
         Route::post('/{id}/buoi-hoc/{sessionId}/luu', [StudyProgramSessionController::class, 'update'])->name('sessions.update');
+        Route::post('/{id}/buoi-hoc/{sessionId}/bai-tap/hoan-tat', [StudyProgramSessionController::class, 'finishExerciseFlow'])->name('sessions.exercises.finish');
         Route::post('/{id}/buoi-hoc/{sessionId}/upload-anh-cap', [StudyProgramSessionController::class, 'uploadPairImage'])->name('sessions.upload.image');
         Route::post('/{id}/buoi-hoc/{sessionId}/upload-mp3-nghe', [StudyProgramSessionController::class, 'uploadListeningAudio'])->name('sessions.upload.audio');
         Route::post('/{id}/buoi-hoc/{sessionId}/upload-video-truoc-buoi', [StudyProgramSessionController::class, 'uploadPreSessionVideo'])->name('sessions.upload.video');

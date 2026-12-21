@@ -154,8 +154,8 @@
         videoTab: 'vocab', // 'vocab' | 'grammar'
         videoDraft: [],
         videoSaving: false,
-        // Link Popover state
-        linkRows: [],
+        // Inline video link validation timers
+        videoLinkTimers: new Map(),
         // Exam Drawer state
         examStage: 'list', // 'list' | 'form' | 'sections'
         examActiveId: null,
@@ -207,6 +207,9 @@
         }, 4200);
     };
 
+    if (wsCfg.flashMessage) showToast('success', wsCfg.flashMessage);
+    else if (wsCfg.flashError) showToast('error', wsCfg.flashError);
+
     const apiJson = async (url, opts = {}) => {
         const method = opts.method || 'GET';
         const headers = { Accept: 'application/json', 'X-CSRF-TOKEN': st.csrf };
@@ -241,7 +244,6 @@
 
     const syncBodyScrollLock = () => {
         const anyOpen = Object.values(drawers).some((el) => el && !el.hidden)
-            || ($('snPgLinkPopoverOverlay') && !$('snPgLinkPopoverOverlay').hidden)
             || ($('snPgDeleteModal') && !$('snPgDeleteModal').hidden)
             || ($('snPgPreviewModal') && !$('snPgPreviewModal').hidden);
         document.body.style.overflow = anyOpen ? 'hidden' : '';
@@ -687,72 +689,24 @@
         const card = $('snPgRecordsCard');
         if (!card || !st.detail) return;
         const records = st.detail.course_records || [];
-
-        if (records.length === 0) {
-            card.hidden = true;
-            return;
-        }
+        if (records.length === 0) { card.hidden = true; return; }
         card.hidden = false;
 
-        const rowsHtml = records
-            .map((r) => {
-                let pillCls = 'sn-pg-pill--gray';
-                if (r.status === 'has_record') pillCls = 'sn-pg-pill--green';
-                else if (r.status === 'waiting_record') pillCls = 'sn-pg-pill--yellow';
+        const rowsHtml = records.map((record) => {
+            const statusClass = record.status === 'complete' ? 'sn-pg-pill--green' : (record.status === 'waiting' ? 'sn-pg-pill--yellow' : 'sn-pg-pill--gray');
+            const controls = Number(record.parts_count || 0) > 0
+                ? '<button type="button" class="sn-pg-rec-action" data-pg-preview-record="' + record.course_id + '" title="Xem video record" aria-label="Xem video record của ' + esc(record.course_title) + '"><img src="/assets/images/course-figma/eye.svg" width="18" height="18" alt=""></button>' +
+                    (!st.archived ? '<button type="button" class="sn-pg-rec-action" data-pg-open-record-course="' + record.course_id + '" title="Sửa video record" aria-label="Sửa video record của ' + esc(record.course_title) + '"><img src="/assets/images/course-figma/edit.svg" width="18" height="18" alt=""></button>' +
+                    '<button type="button" class="sn-pg-rec-action is-danger" data-pg-delete-record="' + record.course_id + '" data-pg-delete-record-title="' + esc(record.course_title) + '" title="Xóa video record" aria-label="Xóa video record của ' + esc(record.course_title) + '"><img src="/assets/images/admin-record-trash.svg" width="18" height="18" alt=""></button>' : '')
+                : (!st.archived && record.status === 'waiting' ? '<button type="button" class="sn-pg-rec-open" data-pg-open-record-course="' + record.course_id + '">Mở Video Record</button>' : '');
+            return '<div class="sn-pg-rec-row">' +
+                '<div class="sn-pg-rec-info"><strong class="sn-pg-rec-course">' + esc(record.course_title) + '</strong><span class="sn-pg-rec-meta">' + esc(record.meta_line) + '</span></div>' +
+                '<div class="sn-pg-rec-actions"><span class="sn-pg-pill ' + statusClass + '">' + esc(record.status_label) + '</span>' + controls + '</div>' +
+            '</div>';
+        }).join('');
 
-                let actionsHtml = '';
-                if (r.status === 'has_record') {
-                    actionsHtml = `
-                        <button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--sm" data-pg-preview-record="${r.course_id}" title="Xem video record">
-                            <i class="fa-regular fa-eye"></i>
-                        </button>
-                        ${st.archived ? '' : `
-                            <button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--sm" data-pg-open-record-course="${r.course_id}" title="Sửa video record">
-                                <i class="fa-regular fa-pen-to-square"></i>
-                            </button>
-                            <button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--sm sn-pg-sq-btn--danger" data-pg-delete-record="${r.course_id}" data-pg-delete-record-title="${esc(r.course_title)}" title="Xóa video record">
-                                <i class="fa-regular fa-trash-can"></i>
-                            </button>
-                        `}
-                    `;
-                } else if (r.status === 'waiting_record' && !st.archived) {
-                    actionsHtml = `
-                        <button type="button" class="sn-pg-ghost-blue" data-pg-open-record-course="${r.course_id}">Mở Video Record</button>
-                    `;
-                }
-
-                return `
-                    <div class="sn-pg-rec-row">
-                        <div class="sn-pg-rec-info">
-                            <span class="sn-pg-rec-course">${esc(r.course_title)}</span>
-                            <span class="sn-pg-rec-meta">${esc(r.meta_line)}</span>
-                        </div>
-                        <div class="sn-pg-rec-status">
-                            <span class="sn-pg-pill ${pillCls}">${esc(r.status_label)}</span>
-                        </div>
-                        <div class="sn-pg-rec-actions">${actionsHtml}</div>
-                    </div>
-                `;
-            })
-            .join('');
-
-        card.innerHTML = `
-            <div class="sn-pg-block-head">
-                <div class="sn-pg-block-head-left">
-                    <span class="sn-pg-block-ico" aria-hidden="true">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                            <rect x="2.75" y="5" width="13.5" height="14" rx="3" stroke="#FF7614" stroke-width="1.8"/>
-                            <path d="M16.25 10.2L21 7.5V16.5L16.25 13.8" stroke="#FF7614" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </span>
-                    <h3 class="sn-pg-block-title">Video record theo khóa</h3>
-                </div>
-                <span class="sn-pg-block-count">${records.length} khóa</span>
-            </div>
-            <div class="sn-pg-stack-sm">${rowsHtml}</div>
-        `;
+        card.innerHTML = '<div class="sn-pg-block-head"><div class="sn-pg-block-head-left"><span class="sn-pg-block-ico sn-pg-rec-icon" aria-hidden="true"><img src="/assets/images/classroom-figma/video.svg" alt="" width="22" height="22"></span><h3 class="sn-pg-block-title">Video record</h3></div><span class="sn-pg-block-count">' + records.length + ' khóa</span></div><div class="sn-pg-stack-sm">' + rowsHtml + '</div>';
     };
-
     const renderExercisesCard = () => {
         const card = $('snPgExercisesCard');
         if (!card || !st.detail) return;
@@ -1019,6 +973,8 @@
             uploading: false,
             progress: 100,
             error: '',
+            linkStatus: v.video_url ? 'valid' : 'idle',
+            autoTitle: false,
         }));
         const subEl = $('snPgVideoDrawerSub');
         if (subEl) subEl.textContent = `Buổi ${st.detail.number} · ${st.detail.title}`;
@@ -1044,61 +1000,109 @@
         const filtered = st.videoDraft.filter((v) => v.category === st.videoTab);
         const prefix = st.videoTab === 'grammar' ? '2' : '1';
         const totalAll = st.videoDraft.length;
-        if (countEl) countEl.textContent = `${filtered.length} video`;
+        if (countEl) countEl.textContent = filtered.length + ' video';
         if (saveBtn) {
             saveBtn.disabled = st.videoSaving || totalAll === 0;
-            saveBtn.textContent = st.videoSaving
-                ? 'Đang lưu...'
-                : (totalAll > 0 ? `Lưu ${totalAll} video` : 'Lưu video');
+            saveBtn.textContent = st.videoSaving ? 'Đang lưu...' : (totalAll ? 'Lưu ' + totalAll + ' video' : 'Lưu video');
         }
 
-        if (filtered.length === 0) {
-            container.innerHTML = '';
-            return;
-        }
-
-        container.innerHTML = filtered
-            .map((item, idx) => {
-                const badge = `${prefix}.${idx + 1}`;
-                return `
-                    <div class="sn-pg-vitem${item.error ? ' is-error' : ''}" data-v-id="${esc(item.id)}" draggable="true">
-                        <div class="sn-pg-vitem-top">
-                            <span class="sn-pg-vitem-grip" title="Kéo để đổi thứ tự"><i class="fa-solid fa-grip-vertical"></i></span>
-                            <span class="sn-pg-vitem-badge">${badge}</span>
-                            <input type="text" class="sn-pg-input" data-v-title="${esc(item.id)}" value="${esc(item.title)}" placeholder="Nhập tên tiêu đề video...">
-                            <button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--danger" data-v-remove="${esc(item.id)}" title="Xóa video">
-                                <i class="fa-regular fa-trash-can"></i>
-                            </button>
-                        </div>
-                        <div class="sn-pg-vitem-bottom">
-                            <input type="text" class="sn-pg-input${item.error ? ' is-error' : ''}" data-v-url="${esc(item.id)}" value="${esc(item.video_url)}" placeholder="Dán liên kết video YouTube, Vimeo hoặc Google Drive...">
-                            <input type="text" class="sn-pg-vitem-dur" data-v-dur="${esc(item.id)}" value="${esc(item.duration || '')}" placeholder="00:00" title="Thời lượng (tuỳ chọn)">
-                        </div>
-                        ${item.error ? `<p class="sn-pg-error-msg" style="padding-left:24px;">${esc(item.error)}</p>` : ''}
-                    </div>
-                `;
-            })
-            .join('');
+        container.innerHTML = filtered.map((item, idx) => {
+            const badge = prefix + '.' + (idx + 1);
+            const status = item.linkStatus || (item.video_url ? 'valid' : 'idle');
+            const statusMarkup = status === 'checking'
+                ? '<span class="sn-pg-vlink-status is-checking"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang kiểm tra</span>'
+                : status === 'valid'
+                    ? '<span class="sn-pg-vlink-status is-valid"><i class="fa-regular fa-circle-check" aria-hidden="true"></i> Hợp lệ</span>'
+                    : '';
+            const error = item.error ? '<p class="sn-pg-error-msg" role="alert">' + esc(item.error) + '</p>' : '';
+            return '<div class="sn-pg-vitem' + (item.error ? ' is-error' : '') + '" data-v-id="' + esc(item.id) + '">' +
+                '<div class="sn-pg-vitem-top">' +
+                    '<span class="sn-pg-vitem-badge">' + badge + '</span>' +
+                    '<label class="sn-pg-vlink-field"><span>Liên kết video</span>' +
+                        '<span class="sn-pg-vlink-input-wrap"><input type="url" class="sn-pg-input' + (item.error ? ' is-error' : '') + '" data-v-url="' + esc(item.id) + '" value="' + esc(item.video_url) + '" placeholder="Dán liên kết video..." aria-label="Liên kết video ' + badge + '" aria-invalid="' + (item.error ? 'true' : 'false') + '" autocomplete="url">' + statusMarkup + '</span>' +
+                    '</label>' +
+                    '<button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--danger" data-v-remove="' + esc(item.id) + '" title="Xóa liên kết" aria-label="Xóa liên kết ' + badge + '"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>' +
+                '</div>' +
+                '<label class="sn-pg-vlink-title"><span>Tiêu đề video</span><input type="text" class="sn-pg-input" data-v-title="' + esc(item.id) + '" value="' + esc(item.title) + '" placeholder="Tiêu đề tự lấy từ liên kết" aria-label="Tiêu đề video ' + badge + '"></label>' +
+                error +
+            '</div>';
+        }).join('');
 
         bindDraftListEvents(container, st.videoDraft, renderVideoDraftList, 'pre');
     };
 
+    const normalizeVideoUrl = (value) => (value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+
+    const validateDraftVideoLink = async (item) => {
+        const value = (item.video_url || '').trim();
+        if (!value) {
+            item.linkStatus = 'idle';
+            item.error = 'Dán liên kết video để tiếp tục.';
+            renderVideoDraftList();
+            return;
+        }
+        const normalized = normalizeVideoUrl(value);
+        const duplicate = st.videoDraft.some((other) => other.id !== item.id && other.video_url && normalizeVideoUrl(other.video_url) === normalized);
+        if (duplicate) {
+            item.linkStatus = 'error';
+            item.error = 'Liên kết này đã có trong danh sách.';
+            renderVideoDraftList();
+            return;
+        }
+
+        item.linkStatus = 'checking';
+        item.error = '';
+        renderVideoDraftList();
+        try {
+            const result = await apiJson(st.endpoints.inspectVideoLink, { method: 'POST', body: { url: value } });
+            if ((item.video_url || '').trim() !== value) return;
+            item.linkStatus = 'valid';
+            item.video_url = result.url || value;
+            if (item.autoTitle || !item.title) item.title = result.title || item.title || 'Video bài giảng';
+            item.source_type = result.source_type || 'youtube';
+            item.duration = result.duration || '';
+            item.error = '';
+        } catch (err) {
+            if ((item.video_url || '').trim() !== value) return;
+            item.linkStatus = 'error';
+            item.error = err.message || 'Liên kết không hợp lệ. Hỗ trợ YouTube, Vimeo, Google Drive.';
+        }
+        renderVideoDraftList();
+    };
+
+    $('snPgVideoAddLink')?.addEventListener('click', () => {
+        const item = { id: uid('v'), category: st.videoTab, title: '', video_url: '', source_type: 'link', duration: '', file_size: '', visible: true, uploading: false, progress: 100, error: '', linkStatus: 'idle', autoTitle: true };
+        st.videoDraft.push(item);
+        renderVideoDraftList();
+        const inputs = $('snPgVideoListContainer')?.querySelectorAll('[data-v-url]');
+        inputs?.[inputs.length - 1]?.focus();
+    });
     const bindDraftListEvents = (container, arr, rerender, mode) => {
         container.querySelectorAll('[data-v-title]').forEach((inp) => {
             inp.addEventListener('input', () => {
                 const it = arr.find((x) => x.id === inp.dataset.vTitle);
-                if (it) it.title = inp.value;
+                if (it) { it.title = inp.value; it.autoTitle = false; }
             });
         });
         container.querySelectorAll('[data-v-url]').forEach((inp) => {
             inp.addEventListener('input', () => {
                 const it = arr.find((x) => x.id === inp.dataset.vUrl);
                 if (it) {
-                    if (mode === 'pre') it.video_url = inp.value;
-                    else it.url = inp.value;
-                    it.error = '';
+                    if (mode === 'pre') {
+                        it.video_url = inp.value; it.error = ''; it.linkStatus = 'idle';
+                        if (it.autoTitle) it.title = '';
+                        window.clearTimeout(st.videoLinkTimers.get(it.id));
+                        if (inp.value.trim()) st.videoLinkTimers.set(it.id, window.setTimeout(() => validateDraftVideoLink(it), 650));
+                    } else it.url = inp.value;
                     inp.classList.remove('is-error');
                 }
+            });
+            inp.addEventListener('blur', () => {
+                if (mode !== 'pre') return;
+                const it = arr.find((x) => x.id === inp.dataset.vUrl);
+                if (!it || !it.video_url.trim() || it.linkStatus === 'valid' || it.linkStatus === 'checking') return;
+                window.clearTimeout(st.videoLinkTimers.get(it.id));
+                validateDraftVideoLink(it);
             });
         });
         container.querySelectorAll('[data-v-dur]').forEach((inp) => {
@@ -1155,22 +1159,18 @@
     $('snPgVideoSaveBtn')?.addEventListener('click', async () => {
         if (!st.detail || st.videoSaving) return;
 
-        // Validate missing links (#1077:135125)
+        // Require every link to pass inspection before saving.
         let missingCount = 0;
         st.videoDraft.forEach((v) => {
-            if (!v.video_url || !v.video_url.trim()) {
-                v.error = 'Thêm liên kết video trước khi lưu.';
-                missingCount++;
-            } else {
-                v.error = '';
-            }
+            if (!v.video_url || !v.video_url.trim()) { v.error = 'Dán liên kết video để tiếp tục.'; missingCount++; }
+            else if (v.linkStatus !== 'valid') { v.error = v.error || 'Kiểm tra liên kết video trước khi lưu.'; missingCount++; }
+            else v.error = '';
         });
         if (missingCount > 0) {
             renderVideoDraftList();
-            showToast('error', `Còn ${missingCount} video chưa có liên kết.`);
+            showToast('error', 'Kiểm tra ' + missingCount + ' liên kết video trước khi lưu.');
             return;
         }
-
         st.videoSaving = true;
         renderVideoDraftList();
 
@@ -1201,226 +1201,6 @@
             renderVideoDraftList();
             showToast('error', err.message || 'Không lưu được video.');
         }
-    });
-
-    /* ------------------------------------------------------------------------
-       Popover Chèn liên kết video (#1081:47344..#1081:54997)
-       ------------------------------------------------------------------------ */
-    const positionLinkPopover = (triggerEl) => {
-        const pop = $('snPgLinkPopover');
-        if (!pop) return;
-        const popW = Math.min(440, window.innerWidth - 24);
-        if (triggerEl) {
-            const rect = triggerEl.getBoundingClientRect();
-            const left = Math.min(window.innerWidth - popW - 16, Math.max(12, rect.right - popW));
-            let top = rect.bottom + 8;
-            const estH = pop.offsetHeight || 290;
-            if (top + estH > window.innerHeight - 16) {
-                top = Math.max(16, rect.top - estH - 8);
-            }
-            pop.style.left = `${left}px`;
-            pop.style.top = `${top}px`;
-        } else {
-            pop.style.left = `${Math.max(12, window.innerWidth - popW - 24)}px`;
-            pop.style.top = '180px';
-        }
-    };
-
-    const openLinkPopover = (mode, triggerEl) => {
-        st.linkRows = [{ id: uid('lnk'), url: '', status: 'idle', title: '', source_type: '', duration: '', error: '' }];
-        renderLinkPopover();
-        const ov = $('snPgLinkPopoverOverlay');
-        if (ov) {
-            rememberOverlayFocus(ov);
-            ov.hidden = false;
-            ov.setAttribute('aria-hidden', 'false');
-            positionLinkPopover(triggerEl);
-            syncBodyScrollLock();
-            window.setTimeout(() => focusableWithin(ov.querySelector('[role="dialog"]'))[0]?.focus(), 0);
-        }
-    };
-
-    const closeLinkPopover = () => {
-        const ov = $('snPgLinkPopoverOverlay');
-        if (ov) {
-            ov.hidden = true;
-            ov.setAttribute('aria-hidden', 'true');
-            syncBodyScrollLock();
-            restoreOverlayFocus(ov);
-        }
-    };
-
-    const existingUrlsForMode = () => st.videoDraft.map((v) => (v.video_url || '').trim().toLowerCase()).filter(Boolean);
-
-    const validateLinkRow = async (row) => {
-        const val = (row.url || '').trim();
-        if (!val) {
-            row.status = 'idle';
-            row.error = '';
-            renderLinkPopover();
-            return;
-        }
-
-        // Duplicate check within popover & existing draft (#1081:53710)
-        const normalized = val.toLowerCase().replace(/^https?:\/\//, '');
-        const dupInDraft = existingUrlsForMode().some((u) => u.replace(/^https?:\/\//, '') === normalized);
-        const dupInPop = st.linkRows.some(
-            (r) => r.id !== row.id && (r.url || '').trim().toLowerCase().replace(/^https?:\/\//, '') === normalized
-        );
-        if (dupInDraft || dupInPop) {
-            row.status = 'error';
-            row.error = 'Liên kết này đã có trong danh sách.';
-            renderLinkPopover();
-            return;
-        }
-
-        row.status = 'checking';
-        row.error = '';
-        renderLinkPopover();
-
-        try {
-            const res = await apiJson(st.endpoints.inspectVideoLink, {
-                method: 'POST',
-                body: { url: val },
-            });
-            row.status = 'valid';
-            row.url = res.url || val;
-            row.title = res.title || '';
-            row.source_type = res.source_type || 'youtube';
-            row.duration = res.duration || '';
-            row.error = '';
-        } catch (err) {
-            row.status = 'error';
-            row.error = err.message || 'Liên kết không hợp lệ. Hỗ trợ YouTube, Vimeo, Google Drive.';
-        }
-        renderLinkPopover();
-    };
-
-    const linkTimers = new Map();
-
-    const renderLinkPopover = () => {
-        const box = $('snPgLinkPopRows');
-        const insertBtn = $('snPgLinkPopInsertBtn');
-        if (!box) return;
-
-        const activeEl = document.activeElement;
-        const activeId = activeEl && activeEl.dataset ? activeEl.dataset.lnkInput : null;
-        const activeSel = activeId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
-
-        box.innerHTML = st.linkRows
-            .map((r, idx) => {
-                let statusIcon = '';
-                if (r.status === 'checking') {
-                    statusIcon = '<i class="fa-solid fa-spinner fa-spin" style="color:#0D99FF;"></i>';
-                } else if (r.status === 'valid') {
-                    statusIcon = '<i class="fa-regular fa-circle-check" style="color:#10B266;font-size:20px;"></i>';
-                } else if (r.status === 'error') {
-                    statusIcon = '<i class="fa-regular fa-circle-xmark" style="color:#FA553C;font-size:20px;"></i>';
-                }
-
-                return `
-                    <div class="sn-pg-pop-row">
-                        <label class="sn-pg-label" style="font-size:15px;font-weight:500;color:#8092A8;">Liên kết video ${idx + 1}</label>
-                        <div class="sn-pg-pop-input-wrap">
-                            <input
-                                type="url"
-                                class="sn-pg-input${r.status === 'error' ? ' is-error' : ''}"
-                                data-lnk-input="${esc(r.id)}"
-                                value="${esc(r.url)}"
-                                placeholder="Dán liên kết video…"
-                            >
-                            <span class="sn-pg-pop-status" style="width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${statusIcon}</span>
-                            ${st.linkRows.length > 1 ? `
-                                <button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--sm sn-pg-sq-btn--danger" data-lnk-del="${esc(r.id)}" title="Xóa dòng">
-                                    <i class="fa-regular fa-trash-can"></i>
-                                </button>
-                            ` : ''}
-                        </div>
-                        ${r.status === 'checking' ? '<p class="sn-pg-muted-sm">Đang kiểm tra liên kết…</p>' : ''}
-                        ${r.error ? `<p class="sn-pg-error-msg">${esc(r.error)}</p>` : ''}
-                    </div>
-                `;
-            })
-            .join('');
-
-        if (activeId) {
-            const restored = box.querySelector(`[data-lnk-input="${activeId}"]`);
-            if (restored) {
-                restored.focus();
-                if (activeSel !== null) {
-                    try { restored.setSelectionRange(activeSel, activeSel); } catch (_) { /* noop */ }
-                }
-            }
-        }
-
-        box.querySelectorAll('[data-lnk-input]').forEach((inp) => {
-            inp.addEventListener('input', () => {
-                const row = st.linkRows.find((x) => x.id === inp.dataset.lnkInput);
-                if (!row) return;
-                row.url = inp.value;
-                row.status = 'idle';
-                row.error = '';
-                window.clearTimeout(linkTimers.get(row.id));
-                linkTimers.set(
-                    row.id,
-                    window.setTimeout(() => validateLinkRow(row), 450)
-                );
-            });
-            inp.addEventListener('blur', () => {
-                const row = st.linkRows.find((x) => x.id === inp.dataset.lnkInput);
-                if (row && row.url.trim() && row.status === 'idle') {
-                    window.clearTimeout(linkTimers.get(row.id));
-                    validateLinkRow(row);
-                }
-            });
-        });
-
-        box.querySelectorAll('[data-lnk-del]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                st.linkRows = st.linkRows.filter((x) => x.id !== btn.dataset.lnkDel);
-                renderLinkPopover();
-            });
-        });
-
-        const validRows = st.linkRows.filter((r) => r.status === 'valid');
-        const hasError = st.linkRows.some((r) => r.status === 'error' || r.status === 'checking');
-        if (insertBtn) {
-            insertBtn.disabled = validRows.length === 0 || hasError;
-            insertBtn.textContent = validRows.length > 1
-                ? `Chèn ${validRows.length} liên kết`
-                : 'Chèn liên kết';
-        }
-    };
-
-    $('snPgVideoOpenLinkPop')?.addEventListener('click', (e) => openLinkPopover('pre', e.currentTarget));
-    document.querySelectorAll('[data-pg-close-link-pop]').forEach((el) => {
-        el.addEventListener('click', closeLinkPopover);
-    });
-    $('snPgLinkPopAddRow')?.addEventListener('click', () => {
-        st.linkRows.push({ id: uid('lnk'), url: '', status: 'idle', title: '', source_type: '', duration: '', error: '' });
-        renderLinkPopover();
-    });
-    $('snPgLinkPopInsertBtn')?.addEventListener('click', () => {
-        const validRows = st.linkRows.filter((r) => r.status === 'valid');
-        if (!validRows.length) return;
-        validRows.forEach((r) => {
-            st.videoDraft.push({
-                id: uid('v'),
-                category: st.videoTab,
-                title: r.title || 'Video bài giảng',
-                video_url: r.url,
-                source_type: r.source_type || 'youtube',
-                duration: r.duration || '',
-                file_size: '',
-                visible: true,
-                uploading: false,
-                progress: 100,
-                error: '',
-            });
-        });
-        closeLinkPopover();
-        renderVideoDraftList();
-        showToast('success', `Đã chèn ${validRows.length} liên kết. Tiêu đề lấy tự động, có thể sửa.`);
     });
 
     /* ------------------------------------------------------------------------
@@ -2279,31 +2059,19 @@
 
         // Exercise rows -> Embedded SNExerciseStudio
         const exAdd = e.target.closest('[data-pg-ex-add]');
-        if (exAdd && st.detail && window.SNExerciseStudio) {
-            window.SNExerciseStudio.openPicker({
-                scope: 'session',
-                targetId: st.detail.id,
-                group: exAdd.dataset.pgExAdd,
-                groupLabel: exAdd.dataset.pgExLabel,
-                targetTitle: st.detail.target_title,
-                archived: st.archived,
-                allowAll: exAdd.dataset.pgExAllow !== '0',
-                showPoints: false,
-            });
+        if (exAdd && st.detail && st.endpoints.exerciseFlow) {
+            const url = new URL(st.endpoints.exerciseFlow, window.location.origin);
+            url.searchParams.set('target', String(st.detail.id));
+            url.searchParams.set('group', exAdd.dataset.pgExAdd || 'post_practice');
+            window.location.href = url.toString();
             return;
         }
         const exList = e.target.closest('[data-pg-ex-list]');
-        if (exList && st.detail && window.SNExerciseStudio) {
-            window.SNExerciseStudio.openList({
-                scope: 'session',
-                targetId: st.detail.id,
-                group: exList.dataset.pgExList,
-                groupLabel: exList.dataset.pgExLabel,
-                targetTitle: st.detail.target_title,
-                archived: st.archived,
-                allowAll: exList.dataset.pgExAllow !== '0',
-                showPoints: false,
-            });
+        if (exList && st.detail && st.endpoints.exerciseFlow) {
+            const url = new URL(st.endpoints.exerciseFlow, window.location.origin);
+            url.searchParams.set('target', String(st.detail.id));
+            url.searchParams.set('group', exList.dataset.pgExList || 'post_practice');
+            window.location.href = url.toString();
             return;
         }
 
@@ -2416,8 +2184,6 @@
             closeDeleteConfirm();
         } else if ($('snPgPreviewModal') && !$('snPgPreviewModal').hidden) {
             closeVideoPreview();
-        } else if ($('snPgLinkPopoverOverlay') && !$('snPgLinkPopoverOverlay').hidden) {
-            closeLinkPopover();
         } else {
             Object.keys(drawers).forEach((k) => {
                 if (drawers[k] && !drawers[k].hidden) closeDrawer(k);

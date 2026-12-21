@@ -36,9 +36,12 @@ class CourseController extends Controller
     ) {
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
-        $scheduleMode = $request->query('view') === 'schedule';
+        if ($request->query('view') === 'schedule') {
+            return redirect()->route('admin.courses.index');
+        }
+
         $filters = [
             'search' => trim((string) $request->query('q', '')),
             'status' => trim((string) $request->query('status', '')),
@@ -83,7 +86,6 @@ class CourseController extends Controller
             'weekdayOptions' => $this->schedule->weekdayOptions(),
             'selectedDays' => old('weekly_days', []),
             'scheduleService' => $this->schedule,
-            'scheduleMode' => $scheduleMode,
         ]);
     }
 

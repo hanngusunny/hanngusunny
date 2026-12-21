@@ -237,7 +237,7 @@ class AdminProgramWorkspaceService
         $legacyMaterials = $this->extractLegacyMaterials($session);
 
         // Course video records for this program session
-        $courseRecords = $this->buildCourseRecordsForSession($courses, $session, $displayNumber);
+        $courseRecords = $this->buildCourseRecordsForProgram($program, $courses, $session);
 
         return [
             'id' => (int) $session->id,
@@ -580,7 +580,7 @@ class AdminProgramWorkspaceService
         return [
             'ok' => true,
             'message' => "Đã gắn {$count} video record Buổi {$displayNumber} cho khóa {$course->title}.",
-            'course_records' => $this->buildCourseRecordsForSession($courses, $programSession, $displayNumber),
+            'course_records' => $this->buildCourseRecordsForProgram($program, $courses, $programSession),
         ];
     }
 
@@ -618,7 +618,7 @@ class AdminProgramWorkspaceService
         return [
             'ok' => true,
             'message' => "Đã xóa video record Buổi {$displayNumber} của khóa {$course->title}.",
-            'course_records' => $this->buildCourseRecordsForSession($courses, $programSession, $displayNumber),
+            'course_records' => $this->buildCourseRecordsForProgram($program, $courses, $programSession),
         ];
     }
 
@@ -1079,104 +1079,71 @@ class AdminProgramWorkspaceService
      * @param  Collection<int, Course>  $courses
      * @return list<array<string, mixed>>
      */
-    private function buildCourseRecordsForSession(
+    private function buildCourseRecordsForProgram(
+        StudyProgram $program,
         Collection $courses,
-        StudyProgramSession $session,
-        int $displayNumber
+        StudyProgramSession $programSession
     ): array {
         if ($courses->isEmpty()) {
             return [];
         }
 
-        $courseSessions = CourseSession::query()
+        $sessionRows = CourseSession::query()
             ->whereIn('course_id', $courses->pluck('id')->all())
-            ->where('program_session_id', $session->id)
+            ->where('program_session_id', $programSession->id)
+            ->where('status', '!=', 'cancelled')
             ->get()
             ->keyBy('course_id');
-
+        $displayNumber = $this->resolveSessionDisplayNumber($program, (int) $programSession->id);
         $out = [];
+
         foreach ($courses as $course) {
-            /** @var ?CourseSession $cs */
-            $cs = $courseSessions->get($course->id);
-            $videos = $cs ? $cs->decodedRecordVideos() : [];
-            $hasRecord = $videos !== [];
-
-            $disp = $cs ? $cs->studentDisplay() : null;
-            $hasSchedule = (bool) ($disp['hasSchedule'] ?? false);
-            $phase = $cs ? $cs->livePhase() : 'upcoming';
-
-            $dateFull = $hasSchedule
-                ? trim(($disp['weekdayFull'] ?? '') . ', ' . ($disp['dateLabel'] ?? ''))
-                : 'Chưa lên lịch';
-            $shortDate = $hasSchedule && ! empty($disp['dateLabel'])
-                ? substr((string) $disp['dateLabel'], 0, 5)
-                : 'Chưa lịch';
-            $timeLabel = (string) ($disp['timeLabel'] ?? '');
-            $endTime = (string) ($disp['endTime'] ?: ($disp['startTime'] ?: '21:00'));
-
-            $teacherName = trim((string) ($course->teacher?->name ?? ''));
-            $metaParts = ["Buổi {$displayNumber}", $dateFull];
-            if ($timeLabel !== '') {
-                $metaParts[] = $timeLabel;
-            }
-            if ($teacherName !== '') {
-                $metaParts[] = 'GV ' . $teacherName;
-            }
-
-            // Can upload: allowed once ended (or if course hasn't set schedule date yet & not strictly future)
-            $isFutureBlocked = $hasSchedule && $phase !== 'ended';
-
-            if ($hasRecord) {
-                $status = 'has_record';
-                $partCount = count($videos);
-                $statusLabel = $partCount > 1 ? "Đã có record · {$partCount} phần" : 'Đã có record · 1 phần';
-                $dropdownStatus = 'Đã có record';
-            } elseif ($isFutureBlocked) {
-                $status = 'upcoming';
-                $statusLabel = 'Chưa diễn ra';
-                $dropdownStatus = 'Chưa diễn ra';
+            /** @var ?CourseSession $courseSession */
+            $courseSession = $sessionRows->get($course->id);
+            $display = $courseSession?->studentDisplay() ?? [];
+            $videos = $courseSession?->decodedRecordVideos() ?? [];
+            $locked = $courseSession !== null && $courseSession->isTimed() && $courseSession->livePhase() !== 'ended';
+            $date = trim((string) ($display['dateLabel'] ?? ''));
+            $weekday = trim((string) ($display['weekdayFull'] ?? ''));
+            $time = trim((string) ($display['timeLabel'] ?? ''));
+            $meta = ['Buổi '.$displayNumber];
+            if ($date !== '' && $date !== 'Chưa lên lịch') {
+                $meta[] = trim($weekday.(($weekday !== '' && $date !== '') ? ', ' : '').$date);
             } else {
-                $status = 'waiting_record';
-                $statusLabel = 'Chờ record';
-                $dropdownStatus = 'Chờ record';
+                $meta[] = 'Chưa lên lịch';
+            }
+            if ($time !== '') {
+                $meta[] = $time;
+            }
+            $teacherName = trim((string) ($course->teacher?->full_name ?? ''));
+            if ($teacherName !== '') {
+                $meta[] = 'GV '.$teacherName;
             }
 
-            $scheduleLine = "Buổi {$displayNumber} của {$course->title} · {$dateFull}" . ($timeLabel !== '' ? " · {$timeLabel}" : '');
-            $unlockHint = $isFutureBlocked
-                ? "Buổi {$displayNumber} của khóa {$course->title} chưa diễn ra. Bạn có thể tải record sau {$endTime} · " . ($disp['dateLabel'] ?? '') . '.'
-                : '';
-
-            $formattedVideos = [];
-            foreach ($videos as $v) {
-                $playUrl = str_starts_with($v['url'], 'http') ? $v['url'] : MediaUrl::to($v['url']);
-                $formattedVideos[] = $v + [
-                    'play_url' => $playUrl,
-                    'embed' => VideoEmbed::parse($playUrl),
-                ];
+            if ($videos !== []) {
+                $status = 'complete';
+                $statusLabel = 'Đã có record · '.count($videos).' phần';
+            } elseif ($locked) {
+                $status = 'locked';
+                $statusLabel = 'Chưa diễn ra';
+            } else {
+                $status = 'waiting';
+                $statusLabel = 'Chờ record';
             }
 
             $out[] = [
                 'course_id' => (int) $course->id,
                 'course_title' => (string) $course->title,
-                'teacher_name' => $teacherName,
-                'course_session_id' => $cs ? (int) $cs->id : null,
-                'session_number' => $displayNumber,
-                'meta_line' => implode(' · ', $metaParts),
-                'dropdown_label' => "{$course->title} · Buổi {$displayNumber}: {$shortDate} · {$dropdownStatus}",
-                'schedule_line' => $scheduleLine,
-                'phase' => $hasSchedule ? $phase : 'unscheduled',
-                'phase_pill' => $isFutureBlocked ? 'Chưa diễn ra' : ($hasSchedule ? 'Đã diễn ra' : 'Chưa lên lịch'),
-                'can_upload' => ! $isFutureBlocked,
-                'unlock_hint' => $unlockHint,
+                'meta_line' => implode(' · ', $meta),
                 'status' => $status,
                 'status_label' => $statusLabel,
-                'videos' => $formattedVideos,
+                'parts_count' => count($videos),
+                'videos' => $videos,
             ];
         }
 
         return $out;
     }
-
     private function detectVideoSourceType(string $url, string $hint): string
     {
         if (in_array($hint, ['youtube', 'vimeo', 'drive', 'upload', 'file'], true)) {

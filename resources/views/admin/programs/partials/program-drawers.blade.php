@@ -103,10 +103,9 @@
                 <strong>Danh sách video</strong>
                 <span id="snPgVideoCountLabel">0 video</span>
             </div>
-
             <div id="snPgVideoListContainer" class="sn-pg-video-list"></div>
 
-            <button type="button" class="sn-pg-btn sn-pg-btn--blue sn-pg-btn--full" id="snPgVideoOpenLinkPop">
+            <button type="button" class="sn-pg-btn sn-pg-btn--blue sn-pg-btn--full" id="snPgVideoAddLink">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path d="M12 5v14M5 12h14" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
                 </svg>
@@ -119,24 +118,6 @@
             <button type="button" id="snPgVideoSaveBtn" class="sn-pg-btn sn-pg-btn--orange" disabled>Lưu video</button>
         </footer>
     </aside>
-</div>
-
-{{-- Popover Chèn liên kết video (nổi ngay dưới nút Dán liên kết) — Figma #1081:48710 --}}
-<div id="snPgLinkPopoverOverlay" class="sn-pg-pop-layer" hidden aria-hidden="true">
-    <div class="sn-pg-pop-backdrop" data-pg-close-link-pop></div>
-    <div id="snPgLinkPopover" class="sn-pg-link-popover" role="dialog" aria-modal="true" aria-labelledby="snPgLinkPopTitle">
-        <h3 id="snPgLinkPopTitle" class="sn-pg-pop-title">Chèn liên kết video</h3>
-        <div id="snPgLinkPopRows" class="sn-pg-pop-rows"></div>
-        <button type="button" class="sn-pg-ghost-blue" id="snPgLinkPopAddRow" style="display:inline-flex;align-items:center;gap:8px;height:48px;padding:12px 24px 12px 0;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#0D99FF" stroke-width="2.2" stroke-linecap="round"/></svg>
-            <span>Thêm liên kết khác</span>
-        </button>
-        <div style="height:1px;background:#F4F5F7;width:100%;"></div>
-        <div class="sn-pg-pop-actions">
-            <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-link-pop>Hủy</button>
-            <button type="button" class="sn-pg-btn sn-pg-btn--orange" id="snPgLinkPopInsertBtn" disabled>Chèn liên kết</button>
-        </div>
-    </div>
 </div>
 
 {{-- 4. Drawer Bài thi của chương trình (3 stage: List 0/3..3/3 -> Form Tạo/Sửa -> Theo phần) — Figma #1457:82389..#1457:85818 & #1463:93485 --}}

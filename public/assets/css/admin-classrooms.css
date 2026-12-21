@@ -622,3 +622,56 @@ body:has(.cr-page) .sn-role-badge--admin { background: #ff7614; color: #fff; }
 @media (max-width: 820px) {
     .cr-quick-page .cr-quick-layout, .cr-edit-page .cr-edit-layout { grid-template-columns: 1fr; }
 }
+
+/* Figma shell dimensions for admin online classroom screens */
+@media (min-width: 901px) {
+    body:has(.cr-page.cr-hub) .os-sidebar,
+    body:has(.cr-page.cr-quick-page) .os-sidebar,
+    body:has(.cr-page.cr-edit-page) .os-sidebar {
+        height: min(724px, calc(100vh - 40px));
+        max-height: min(724px, calc(100vh - 40px));
+    }
+
+    body:has(.cr-page.cr-hub) header.os-top.sn-topbar,
+    body:has(.cr-page.cr-quick-page) header.os-top.sn-topbar,
+    body:has(.cr-page.cr-edit-page) header.os-top.sn-topbar {
+        height: 78px;
+        min-height: 78px;
+    }
+}
+
+/* Figma node 1322:154892 — six sidebar items at 84px intervals */
+@media (min-width: 901px) {
+    body:has(.cr-page.cr-hub) .os-sidebar,
+    body:has(.cr-page.cr-quick-page) .os-sidebar,
+    body:has(.cr-page.cr-edit-page) .os-sidebar {
+        gap: 0;
+    }
+
+    body:has(.cr-page.cr-hub) .os-side-divider,
+    body:has(.cr-page.cr-quick-page) .os-side-divider,
+    body:has(.cr-page.cr-edit-page) .os-side-divider {
+        margin-top: 40px;
+    }
+
+    body:has(.cr-page.cr-hub) .os-side-nav,
+    body:has(.cr-page.cr-quick-page) .os-side-nav,
+    body:has(.cr-page.cr-edit-page) .os-side-nav {
+        gap: 4px;
+        padding: 47px 10px 0;
+    }
+}
+
+/* Figma node 1322:154951 — fixed control and card geometry at desktop width */
+@media (min-width: 1280px) {
+    body:has(.cr-page.cr-hub) .cr-tabs { width: 355px; }
+    body:has(.cr-page.cr-hub) [data-room-filter="all"] { width: 72px; flex: 0 0 72px; padding: 0; }
+    body:has(.cr-page.cr-hub) [data-room-filter="live"] { width: 96px; flex: 0 0 96px; padding: 0; }
+    body:has(.cr-page.cr-hub) [data-room-filter="scheduled"] { width: 108px; flex: 0 0 108px; padding: 0; }
+    body:has(.cr-page.cr-hub) .cr-card-grid { grid-template-columns: repeat(4, 242px); }
+    body:has(.cr-page.cr-hub) .cr-room-card { height: 294px; box-sizing: border-box; }
+}
+
+body:has(.cr-page.cr-hub) .cr-open-panel:has([data-room-empty]:not([hidden])) {
+    background: #fff;
+}

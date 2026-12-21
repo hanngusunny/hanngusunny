@@ -1046,51 +1046,19 @@
     text-decoration: underline;
 }
 
-/* Card 3: Video Record theo khóa (#1451:81441) */
-.sn-pg-rec-row {
-    border: 1px solid #E4E8ED;
-    border-radius: 12px;
-    padding: 10px 12px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.sn-pg-rec-info {
-    flex: 1;
-    min-width: 210px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.sn-pg-rec-course {
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 700;
-    color: #171C22;
-}
-
-.sn-pg-rec-meta {
-    font-size: 12px;
-    line-height: 18px;
-    color: #63758D;
-}
-
-.sn-pg-rec-status {
-    min-width: 150px;
-    display: flex;
-    justify-content: flex-end;
-}
-
-.sn-pg-rec-actions {
-    min-width: 112px;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
-}
+/* Course Video Record rows (#2464:181647) */
+.sn-pg-rec-row{min-height:64px;border:1px solid #E4E8ED;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:12px;background:#fff}
+.sn-pg-rec-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sn-pg-rec-course{font-size:14px;line-height:20px;font-weight:700;color:#171C22}
+.sn-pg-rec-meta{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:#63758D}
+.sn-pg-rec-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none}
+.sn-pg-rec-actions>.sn-pg-pill{font-size:11px;padding:3px 8px;line-height:16px}
+.sn-pg-rec-open{border:0;background:transparent;padding:6px 8px;color:#0D99FF;font:700 13px/18px Nunito,sans-serif;white-space:nowrap;cursor:pointer}
+.sn-pg-rec-open:hover{text-decoration:underline}
+.sn-pg-rec-action{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0;border:1px solid #E4E8ED;border-radius:8px;background:#fff;cursor:pointer}
+.sn-pg-rec-action:hover{background:#EFF5FD;border-color:#0D99FF}
+.sn-pg-rec-action.is-danger:hover{background:#FDF3F2;border-color:#FA553C}
+.sn-pg-rec-icon{background:#EFF5FD;color:#0D99FF}
 
 /* Status Pills */
 .sn-pg-pill {
@@ -2229,3 +2197,93 @@
 @media(max-width:700px){.sn-exam-editor-head{flex-direction:column}.sn-exam-question{gap:6px}.sn-exam-qpreview{white-space:normal}.sn-exam-savebar{left:0;right:0;border-radius:12px 12px 0 0}.sn-exam-part-head h2{flex-wrap:wrap}}
 .sn-exam-dialog[hidden]{display:none}.sn-exam-dialog{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:rgba(23,28,34,.4);padding:20px}.sn-exam-dialog-panel{width:min(440px,100%);background:#fff;border-radius:16px;padding:20px;box-shadow:0 12px 40px rgba(23,28,34,.18)}.sn-exam-dialog-panel h2{margin:0 0 8px;color:#171c22;font-size:18px;line-height:26px}.sn-exam-dialog-panel p{margin:0 0 16px;color:#62758d;font-size:13px;line-height:20px}.sn-exam-dialog-panel label{display:flex;flex-direction:column;gap:6px;color:#313b47;font-size:13px;font-weight:700}.sn-exam-dialog-panel input{width:100%;border:1px solid #cbd3dd;border-radius:8px;padding:10px 12px;font:inherit}.sn-exam-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}.sn-exam-dialog-error{margin:8px 0 0!important;color:#e01f1f!important}.sn-exam-dialog .is-danger{background:#e01f1f;color:#fff}
 .sn-exam-course-meta{margin:4px 0;color:#62758d;font-size:13px;line-height:18px}.sn-exam-editor-edit{border:0;background:transparent;padding:0;font:inherit;cursor:pointer}.sn-exam-info-overlay[hidden]{display:none}.sn-exam-info-overlay{position:fixed;inset:0;z-index:1100;display:flex;justify-content:flex-end;background:rgba(23,28,34,.35)}.sn-exam-info-drawer{display:flex;flex-direction:column;width:min(416px,100%);height:100%;overflow:auto;background:#fff;box-shadow:0 4px 0 #e4e8ed}.sn-exam-info-drawer>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;border-bottom:1px solid #e4e8ed}.sn-exam-info-drawer>header>div{display:flex;align-items:center;gap:10px}.sn-exam-info-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:#fff3eb;color:#ff7614}.sn-exam-info-drawer h2{margin:0;color:#171c22;font-size:16px;line-height:24px}.sn-exam-info-drawer>header>button{border:0;background:#f4f5f7;border-radius:50%;width:32px;height:32px;color:#313b47;cursor:pointer}.sn-exam-info-fields{display:flex;flex:1;flex-direction:column;gap:16px;padding:20px}.sn-exam-info-fields label{display:flex;flex-direction:column;gap:6px;color:#8092a8;font-size:13px;line-height:18px}.sn-exam-info-fields input{height:42px;border:2px solid #e4e8ed;border-radius:10px;background:#fafafa;padding:8px 12px;color:#313b47;font:400 14px Nunito,sans-serif}.sn-exam-info-fields>strong{color:#313b47;font-size:13px}.sn-exam-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px}.sn-exam-info-hint,.sn-exam-info-error{margin:0;color:#8092a8;font-size:11px;line-height:16px}.sn-exam-info-error{color:#e01f1f}.sn-exam-info-drawer>footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid #e4e8ed}.sn-exam-info-drawer button:disabled{opacity:.55;cursor:wait}
+
+
+/* Figma Admin / Material / Video Item states (#1044:88312) */
+.sn-pg-vitem {
+    background: #F8FAFC;
+    border-color: #EEF0F3;
+    border-radius: 14px;
+    padding: 12px;
+    gap: 8px;
+}
+
+.sn-pg-vitem.is-error {
+    background: #F8FAFC;
+    border-color: #FF5436;
+}
+
+.sn-pg-vitem-top .sn-pg-input,
+.sn-pg-vitem-bottom .sn-pg-input {
+    min-width: 0;
+    height: 48px;
+    background: #FAFAFA;
+    border: 2px solid #E4E8ED;
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: #313B47;
+    font: 400 16px/24px Nunito, sans-serif;
+}
+
+.sn-pg-vitem-top .sn-pg-input:focus,
+.sn-pg-vitem-bottom .sn-pg-input:focus {
+    border-color: #0D99FF;
+    outline: none;
+}
+
+.sn-pg-vitem-bottom .sn-pg-input {
+    flex: 1;
+}
+
+.sn-pg-vitem-bottom .sn-pg-input.is-error {
+    background: #FDF3F2;
+    border-color: #FA553C;
+}
+
+.sn-pg-vitem-top .sn-pg-sq-btn--danger {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    flex: 0 0 36px;
+}
+
+.sn-pg-vitem-duration {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    border-radius: 9999px;
+    background: #F4F5F7;
+    color: #63758D;
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 700;
+}
+
+@media (max-width: 640px) {
+    .sn-pg-vitem-top {
+        flex-wrap: wrap;
+    }
+
+    .sn-pg-vitem-top > .sn-pg-input {
+        flex: 1 1 calc(100% - 100px);
+    }
+
+    .sn-pg-vitem-bottom {
+        padding-left: 0;
+        flex-wrap: wrap;
+    }
+}
+
+/* Figma add-video link rows: inline URL entry and inspection states */
+.sn-pg-vlink-field,.sn-pg-vlink-title{display:flex;flex:1;min-width:0;flex-direction:column;gap:6px;color:#8092A8;font-size:13px;line-height:18px}
+.sn-pg-vlink-input-wrap{display:flex;align-items:center;gap:10px;min-width:0}
+.sn-pg-vlink-input-wrap>.sn-pg-input{flex:1;min-width:0}
+.sn-pg-vlink-status{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:12px;line-height:18px}
+.sn-pg-vlink-status.is-checking{color:#0D99FF}.sn-pg-vlink-status.is-valid{color:#10B266}
+.sn-pg-vlink-title{padding-left:34px}
+.sn-pg-vlink-title>.sn-pg-input{width:100%;height:42px;background:#FAFAFA;border:2px solid #E4E8ED;border-radius:10px;padding:8px 12px;color:#313B47;font:400 14px/20px Nunito,sans-serif}
+.sn-pg-vlink-title>.sn-pg-input:focus{border-color:#0D99FF;outline:none}
+.sn-pg-vitem.is-error .sn-pg-error-msg{margin:0 0 0 34px}
+.sn-pg-vitem-top{align-items:flex-start}
+.sn-pg-vitem-top>.sn-pg-vitem-badge{margin-top:28px}
+.sn-pg-vitem-top>.sn-pg-sq-btn--danger{margin-top:24px}
+@media(max-width:640px){.sn-pg-vlink-title{padding-left:0}.sn-pg-vitem-top>.sn-pg-vitem-badge,.sn-pg-vitem-top>.sn-pg-sq-btn--danger{margin-top:0}.sn-pg-vlink-input-wrap{flex-wrap:wrap}}

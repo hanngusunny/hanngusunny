@@ -1,6 +1,6 @@
-@extends('layouts.app', ['active' => !empty($scheduleMode) ? 'schedule' : 'courses'])
+@extends('layouts.app', ['active' => 'courses'])
 
-@section('title', !empty($scheduleMode) ? 'Quản lý lịch dạy' : 'Khóa học')
+@section('title', 'Khóa học')
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-courses-figma.css') }}?v={{ @filemtime(public_path('assets/css/admin-courses-figma.css')) }}">
@@ -21,31 +21,25 @@
         'q' => $filters['search'] ?: null,
         'status' => $currentStatus ?: null,
         'program_id' => $filters['program_id'] ?: null,
-        'view' => !empty($scheduleMode) ? 'schedule' : null,
     ]);
     $hasFilter = $filters['search'] !== '' || $currentStatus !== '' || (int) $filters['program_id'] > 0;
 @endphp
 
 @section('content')
-<div class="ac-page {{ empty($scheduleMode) ? 'ac-course-index' : '' }}" id="acIndexPage">
+<div class="ac-page ac-course-index" id="acIndexPage">
     <div class="ac-card">
         <div class="ac-header">
             <div class="ac-header-copy">
-                <h1 class="ac-title">{{ !empty($scheduleMode) ? 'Quản lý lịch dạy' : 'Khóa học' }}</h1>
+                <h1 class="ac-title">Khóa học</h1>
                 <p class="ac-subtitle">Lớp học thực tế: học sinh, giáo viên, lịch học và chương trình áp dụng.</p>
             </div>
-            @if (empty($scheduleMode))
-                <button type="button" class="ac-btn ac-btn-primary ac-btn--lg" data-ac-open-drawer="acCreateDrawer">
-                    Tạo khóa học
-                </button>
-            @endif
+            <button type="button" class="ac-btn ac-btn-primary ac-btn--lg" data-ac-open-drawer="acCreateDrawer">
+                Tạo khóa học
+            </button>
         </div>
 
         <div class="ac-list-panel">
         <form class="ac-toolbar" method="get" action="{{ route('admin.courses.index') }}" id="acFilterForm">
-            @if (!empty($scheduleMode))
-                <input type="hidden" name="view" value="schedule">
-            @endif
             <input type="hidden" name="program_id" value="{{ (int) $filters['program_id'] ?: '' }}">
             <input type="hidden" name="status" value="{{ $currentStatus }}">
             <label class="ac-search-box">
@@ -116,7 +110,7 @@
                         @foreach ($courses as $course)
                             @php
                                 $code = $course->publicCode();
-                                $showUrl = route('admin.courses.show', ['id' => $course->id, 'tab' => !empty($scheduleMode) && $course->isActive() && $course->program_id ? 'schedule' : 'info']);
+                                $showUrl = route('admin.courses.show', ['id' => $course->id, 'tab' => 'info']);
                                 $days = $course->weekly_schedule_days ? $scheduleService->formatWeekdayLabels($scheduleService->decodeWeekdays($course->weekly_schedule_days)) : '';
                                 $st = $course->default_start_time ? substr((string) $course->default_start_time, 0, 5) : '';
                                 $et = $course->default_end_time ? substr((string) $course->default_end_time, 0, 5) : '';
@@ -178,7 +172,6 @@
 </div>
 
 {{-- Drawer Tạo khóa học --}}
-@if (empty($scheduleMode))
 <div class="ac-drawer-overlay" id="acCreateDrawer" hidden @if ($errors->any()) data-ac-autopen @endif>
     <div class="ac-backdrop" data-ac-close></div>
     <form class="ac-drawer" method="post" action="{{ route('admin.courses.store') }}" id="acCreateForm" novalidate>
@@ -198,7 +191,6 @@
         </div>
     </form>
 </div>
-@endif
 
 {{-- A06 Ẩn lớp --}}
 <div class="ac-overlay" id="acHideModal" hidden>

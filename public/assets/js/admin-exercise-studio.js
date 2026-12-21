@@ -3,12 +3,14 @@
     if (!cfg) return;
 
     const overlay = document.getElementById('snExDrawerOverlay');
-    let titleEl = document.getElementById('snExDrawerTitle');
-    let subtitleEl = document.getElementById('snExDrawerSubtitle');
-    let tabsEl = document.getElementById('snExDrawerTabs');
-    let bodyEl = document.getElementById('snExDrawerBody');
-    let footStatusEl = document.getElementById('snExFootStatus');
-    let footActionsEl = document.getElementById('snExFootActions');
+    const fullPageHost = document.getElementById('snExFullPageFlow');
+    const fullPageMode = Boolean(fullPageHost);
+    let titleEl = fullPageMode ? document.getElementById('snExFlowTitle') : document.getElementById('snExDrawerTitle');
+    let subtitleEl = fullPageMode ? document.getElementById('snExFlowSubtitle') : document.getElementById('snExDrawerSubtitle');
+    let tabsEl = fullPageMode ? document.getElementById('snExFlowTabs') : document.getElementById('snExDrawerTabs');
+    let bodyEl = fullPageMode ? document.getElementById('snExFlowBody') : document.getElementById('snExDrawerBody');
+    let footStatusEl = fullPageMode ? document.getElementById('snExFlowStatus') : document.getElementById('snExFootStatus');
+    let footActionsEl = fullPageMode ? document.getElementById('snExFlowActions') : document.getElementById('snExFootActions');
     const drawerRefs = { titleEl, subtitleEl, tabsEl, bodyEl, footStatusEl, footActionsEl };
     const inlineEditorHost = document.getElementById('snExInlineEditorHost');
     const inlineEditorRefs = inlineEditorHost ? {
@@ -30,6 +32,7 @@
     const state = {
         open: false,
         inlineEditor: false,
+        fullPageMode,
         stage: 'list', // 'list' | 'picker' | 'editor'
         editorTab: 'edit', // 'edit' | 'preview'
         scope: 'session', // 'session' | 'assessment' | 'review'
@@ -63,6 +66,10 @@
         toastTimer: null,
         onMutated: null,
         mutatedDuringOpen: false,
+        flowTab: 'edit',
+        flowAddedCount: 0,
+        flowInitialCount: Number(fullPageHost?.dataset.initialCount || 0),
+        pendingTypeChange: false,
     };
 
     /* ------------------------------------------------------------------
@@ -502,22 +509,24 @@
         if (state.stage !== 'editor') return;
         const result = validateCurrent();
         const touched = hasAnyInput(state.figmaCode, state.data);
-        const saveBtn = footActionsEl.querySelector('[data-ex-save]');
+        const saveBtn = fullPageMode ? bodyEl.querySelector('[data-ex-save]') : footActionsEl.querySelector('[data-ex-save]');
+        const statusEl = fullPageMode ? bodyEl.querySelector('[data-ex-flow-question-status]') : footStatusEl;
+        if (!statusEl) return;
 
-        footStatusEl.classList.remove('is-ready', 'is-error');
+        statusEl.classList.remove('is-ready', 'is-error');
         if (state.attemptedSubmit && !result.valid) {
-            footStatusEl.classList.add('is-error');
-            footStatusEl.textContent = 'Sửa lỗi được đánh dấu đỏ rồi lưu lại';
+            statusEl.classList.add('is-error');
+            statusEl.textContent = 'Sửa lỗi được đánh dấu đỏ rồi lưu lại';
             if (saveBtn) saveBtn.classList.remove('is-muted');
         } else if (result.valid) {
-            footStatusEl.classList.add('is-ready');
-            footStatusEl.textContent = 'Đủ thông tin · có thể lưu';
+            statusEl.classList.add('is-ready');
+            statusEl.textContent = 'Đủ thông tin · có thể lưu';
             if (saveBtn) saveBtn.classList.remove('is-muted');
         } else if (touched) {
-            footStatusEl.textContent = 'Còn thiếu thông tin bắt buộc';
+            statusEl.textContent = 'Còn thiếu thông tin bắt buộc';
             if (saveBtn) saveBtn.classList.add('is-muted');
         } else {
-            footStatusEl.textContent = 'Điền các trường có dấu * để lưu';
+            statusEl.textContent = 'Điền các trường có dấu * để lưu';
             if (saveBtn) saveBtn.classList.add('is-muted');
         }
     };
@@ -528,12 +537,23 @@
     const openDrawer = () => {
         state.open = true;
         state.mutatedDuringOpen = false;
+        if (fullPageMode) return;
         overlay.hidden = false;
         overlay.setAttribute('aria-hidden', 'false');
         document.body.style.overflow = 'hidden';
     };
 
     const closeDrawer = () => {
+        if (fullPageMode) {
+            if (state.stage !== 'list') {
+                state.stage = 'list';
+                state.flowTab = 'edit';
+                renderDrawer();
+                return;
+            }
+            window.location.href = fullPageHost.dataset.backUrl;
+            return;
+        }
         const hadMutation = state.mutatedDuringOpen;
         if (state.inlineEditor) setInlineEditorMode(false);
         state.open = false;
@@ -572,6 +592,10 @@
     };
 
     const renderDrawer = () => {
+        if (fullPageMode) {
+            renderFullPageStage();
+            return;
+        }
         if (state.scope === 'assessment' && state.stage === 'editor' && inlineEditorHost) {
             setInlineEditorMode(true);
         } else if (state.inlineEditor) {
@@ -633,6 +657,89 @@
             .join('');
     };
 
+    const renderFullPageStage = () => {
+        if (!fullPageMode) return;
+        const questionCount = state.questions.length;
+        const totalPoints = state.questions.reduce((sum, q) => sum + (Number(q.points) > 0 ? Number(q.points) : 0), 0);
+
+        if (state.stage === 'list') {
+            tabsEl.hidden = questionCount === 0;
+            tabsEl.querySelectorAll('[data-ex-flow-tab]').forEach((btn) => {
+                btn.classList.toggle('is-active', btn.dataset.exFlowTab === state.flowTab);
+            });
+
+            if (state.flowTab === 'preview' && questionCount > 0) {
+                const q = state.questions[0];
+                state.questionNumber = q.number || 1;
+                state.figmaCode = q.figma_code || '01';
+                state.points = q.points ?? 10;
+                state.data = cloneObj(q.data || {});
+                state.previewState = {};
+                bodyEl.innerHTML = `
+                    <section class="sn-ex-flow-section">
+                        <header class="sn-ex-flow-section-head">
+                            <strong>${esc(state.groupLabel)}</strong>
+                            <span class="sn-ex-flow-count">${questionCount} câu</span>
+                        </header>
+                        <p class="sn-ex-flow-preview-note">Học viên thấy bài tập như sau · đáp án đúng và giải thích hiển thị sau khi nộp bài.</p>
+                        <div class="sn-ex-flow-preview">${renderStudentPreviewHtml()}</div>
+                    </section>
+                `;
+                bindPreviewEvents();
+            } else {
+                const listHtml = questionCount
+                    ? `<div class="sn-ex-qlist sn-ex-flow-question-list" id="snExFlowQuestionList">${renderQuestionRowsHtml(state.questions, { archived: state.archived, showPoints: true })}</div>`
+                    : `<div class="sn-ex-flow-empty"><p>Chưa có câu hỏi trong phần này.</p>${state.archived ? '' : '<button type="button" class="sn-ex-flow-add" data-ex-goto-picker><i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm câu hỏi</button>'}</div>`;
+                bodyEl.innerHTML = `
+                    <section class="sn-ex-flow-section">
+                        <header class="sn-ex-flow-section-head">
+                            <strong>${esc(state.groupLabel)}</strong>
+                            <span class="sn-ex-flow-count">${questionCount} câu</span>
+                        </header>
+                        ${listHtml}
+                        ${questionCount && !state.archived ? '<button type="button" class="sn-ex-flow-add sn-ex-flow-add--wide" data-ex-goto-picker><i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm câu hỏi</button>' : ''}
+                    </section>
+                `;
+                bindQuestionListInteractions(bodyEl.querySelector('#snExFlowQuestionList'), {
+                    scope: state.scope,
+                    targetId: state.targetId,
+                    group: state.group,
+                });
+            }
+
+            footStatusEl.className = 'sn-ex-flow-total';
+            footStatusEl.textContent = `${questionCount} câu${totalPoints > 0 ? ` · ${totalPoints} điểm` : ''}`;
+            footActionsEl.innerHTML = `
+                <button type="button" class="sn-ex-btn sn-ex-btn-outline" data-ex-flow-cancel>Hủy</button>
+                <button type="button" class="sn-ex-btn sn-ex-btn-primary" data-ex-flow-finish${!questionCount || state.archived ? ' disabled' : ''}>Lưu bài tập</button>
+            `;
+            return;
+        }
+
+        tabsEl.hidden = true;
+        state.questionNumber = state.questionNumber || questionCount + 1;
+        const questionHeader = state.stage === 'picker'
+            ? `<header class="sn-ex-flow-question-head"><strong>Câu ${state.questionNumber} · Chọn dạng câu hỏi</strong><button type="button" class="sn-ex-btn sn-ex-btn-outline" data-ex-cancel-picker>Hủy</button></header>`
+            : `<header class="sn-ex-flow-question-head"><strong>Câu ${state.questionNumber} · ${esc(getTypeMeta(state.figmaCode).label)}</strong>${state.allowAll ? '<button type="button" class="sn-ex-change-type-btn" data-ex-goto-picker>Đổi dạng</button>' : ''}</header>`;
+
+        if (state.stage === 'picker') {
+            renderPickerStage();
+            const pickerHtml = bodyEl.innerHTML;
+            bodyEl.innerHTML = `<section class="sn-ex-flow-section"><header class="sn-ex-flow-section-head"><strong>${esc(state.groupLabel)}</strong><span class="sn-ex-flow-count">${questionCount} câu</span></header><div class="sn-ex-flow-question-stage">${questionHeader}<div class="sn-ex-flow-stage-content">${pickerHtml}</div></div></section>`;
+        } else {
+            bodyEl.innerHTML = `<section class="sn-ex-flow-section"><header class="sn-ex-flow-section-head"><strong>${esc(state.groupLabel)}</strong><span class="sn-ex-flow-count">${questionCount} câu</span></header><div class="sn-ex-flow-question-stage">${questionHeader}<div class="sn-ex-flow-stage-content sn-ex-flow-editor-content"></div><footer class="sn-ex-flow-question-footer"><div class="sn-ex-flow-question-status" data-ex-flow-question-status></div><div class="sn-ex-foot-actions"></div></footer></div></section>`;
+            renderEditorStage();
+        }
+
+        footStatusEl.className = 'sn-ex-flow-total';
+        footStatusEl.textContent = `${questionCount} câu${totalPoints > 0 ? ` · ${totalPoints} điểm` : ''}`;
+        footActionsEl.innerHTML = `
+            <button type="button" class="sn-ex-btn sn-ex-btn-outline" data-ex-flow-cancel>Hủy</button>
+            <button type="button" class="sn-ex-btn sn-ex-btn-primary" data-ex-flow-finish${!questionCount || state.archived ? ' disabled' : ''}>Lưu bài tập</button>
+        `;
+        if (state.stage === 'editor') updateFooterStatusOnly();
+    };
+
     const renderListStage = () => {
         titleEl.textContent = state.scope === 'session' ? `Bài tập · ${state.groupLabel}` : state.groupLabel;
         subtitleEl.innerHTML = `<span>${esc(state.targetTitle)}${state.targetTitle ? ' · ' : ''}${state.questions.length} câu</span>`;
@@ -672,8 +779,10 @@
      * Stage 2: 13-Type Picker Drawer (Figma 1278:77861)
      * ------------------------------------------------------------------ */
     const renderPickerStage = () => {
-        titleEl.textContent = `Thêm câu hỏi · ${state.groupLabel}`;
-        subtitleEl.innerHTML = `<span>Chọn dạng câu hỏi để bắt đầu soạn</span>`;
+        if (!fullPageMode) {
+            titleEl.textContent = `Thêm câu hỏi · ${state.groupLabel}`;
+            subtitleEl.innerHTML = `<span>Chọn dạng câu hỏi để bắt đầu soạn</span>`;
+        }
         tabsEl.hidden = true;
 
         const autoTypes = cfg.types.filter((t) => t.group === 'auto');
@@ -731,6 +840,16 @@
      * ------------------------------------------------------------------ */
     const renderEditorStage = () => {
         const meta = getTypeMeta(state.figmaCode);
+        const editorBody = fullPageMode ? bodyEl.querySelector('.sn-ex-flow-editor-content') : bodyEl;
+        const editorActions = fullPageMode ? bodyEl.querySelector('.sn-ex-flow-question-footer .sn-ex-foot-actions') : footActionsEl;
+        if (!editorBody || !editorActions) return;
+        if (fullPageMode) {
+            editorBody.innerHTML = state.editorTab === 'preview' ? renderStudentPreviewHtml() : renderEditorFormHtml();
+            editorActions.innerHTML = `<button type="button" class="sn-ex-btn sn-ex-btn-outline" data-ex-cancel-editor>Hủy</button><button type="button" class="sn-ex-btn sn-ex-btn-primary" data-ex-save ${state.saving ? 'disabled' : ''}>${state.saving ? 'Đang lưu...' : 'Lưu câu hỏi'}</button>`;
+            if (state.editorTab === 'preview') bindPreviewEvents(); else bindEditorFormEvents();
+            updateFooterStatusOnly();
+            return;
+        }
         titleEl.textContent = state.questionId
             ? `Sửa Câu ${state.questionNumber || ''} · ${state.groupLabel}`
             : `Thêm câu hỏi · ${state.groupLabel}`;
@@ -2216,6 +2335,7 @@
         renderEditorStage();
 
         try {
+            const wasNewQuestion = !state.questionId;
             const url = buildUrl(cfg.endpoints.save, { scope: state.scope, target: state.targetId });
             const res = await fetch(url, {
                 method: 'POST',
@@ -2244,12 +2364,15 @@
             }
 
             state.questions = json.questions || [];
-            showToast('success', json.message || 'Đã lưu câu hỏi.');
+            if (fullPageMode && wasNewQuestion) state.flowAddedCount += 1;
+            if (!fullPageMode) showToast('success', json.message || 'Đã lưu câu hỏi.');
             syncHostPageAfterMutation(state.questions, json.group_counts || null);
+            if (fullPageMode) state.questionId = null;
             if (state.closeAfterSave) {
                 closeDrawer();
             } else {
                 state.stage = 'list';
+                state.flowTab = 'edit';
                 renderDrawer();
             }
         } catch {
@@ -2512,8 +2635,10 @@
     const openQuestionEditorById = async (questionId, opts = {}) => {
         applyContext(opts);
         openDrawer();
-        titleEl.textContent = 'Đang tải câu hỏi...';
-        subtitleEl.innerHTML = '';
+        if (!fullPageMode) {
+            titleEl.textContent = 'Đang tải câu hỏi...';
+            subtitleEl.innerHTML = '';
+        }
         tabsEl.hidden = true;
         bodyEl.innerHTML = '<div class="sn-ex-qempty"><p>Đang tải dữ liệu câu hỏi...</p></div>';
         footActionsEl.innerHTML = '';
@@ -2561,6 +2686,50 @@
      * Global Delegated Clicks (Drawer controls & Page triggers)
      * ------------------------------------------------------------------ */
     document.addEventListener('click', (e) => {
+        if (fullPageMode) {
+            const flowTab = e.target.closest('[data-ex-flow-tab]');
+            if (flowTab) {
+                state.flowTab = flowTab.dataset.exFlowTab === 'preview' ? 'preview' : 'edit';
+                state.stage = 'list';
+                renderDrawer();
+                return;
+            }
+            if (e.target.closest('[data-ex-flow-cancel]')) {
+                closeDrawer();
+                return;
+            }
+            if (e.target.closest('[data-ex-flow-finish]')) {
+                if (state.archived || state.questions.length === 0) return;
+                const countInput = document.getElementById('snExFlowAddedCount');
+                const finishForm = document.getElementById('snExFlowFinishForm');
+                if (countInput && finishForm) {
+                    countInput.value = String(state.flowAddedCount);
+                    finishForm.requestSubmit();
+                }
+                return;
+            }
+            if (e.target.closest('[data-ex-type-change-cancel]')) {
+                const modal = document.getElementById('snExChangeTypeModal');
+                if (modal) {
+                    modal.hidden = true;
+                    modal.setAttribute('aria-hidden', 'true');
+                }
+                state.pendingTypeChange = false;
+                return;
+            }
+            if (e.target.closest('[data-ex-type-change-confirm]')) {
+                const modal = document.getElementById('snExChangeTypeModal');
+                if (modal) {
+                    modal.hidden = true;
+                    modal.setAttribute('aria-hidden', 'true');
+                }
+                state.pendingTypeChange = false;
+                state.stage = 'picker';
+                renderDrawer();
+                return;
+            }
+        }
+
         const closeTrigger = e.target.closest('[data-ex-close]');
         if (closeTrigger && overlay.contains(closeTrigger)) {
             closeDrawer();
@@ -2614,6 +2783,27 @@
 
         const gotoPicker = e.target.closest('[data-ex-goto-picker]');
         if (gotoPicker) {
+            if (fullPageMode && state.stage === 'editor' && state.questionId) {
+                const modal = document.getElementById('snExChangeTypeModal');
+                const title = document.getElementById('snExChangeTypeTitle');
+                const message = document.getElementById('snExChangeTypeMessage');
+                if (title) title.textContent = `Đổi dạng câu hỏi ${state.questionNumber || ''}?`;
+                if (message) message.textContent = 'Đề bài và nội dung bạn đã nhập sẽ được giữ lại. Các đáp án hiện tại sẽ bị xóa.';
+                if (modal) {
+                    modal.hidden = false;
+                    modal.setAttribute('aria-hidden', 'false');
+                    state.pendingTypeChange = true;
+                }
+                return;
+            }
+            if (fullPageMode) {
+                state.questionId = null;
+                state.questionNumber = state.questions.length + 1;
+                state.points = 10;
+                state.data = {};
+                state.errors = {};
+                state.attemptedSubmit = false;
+            }
             state.stage = 'picker';
             renderDrawer();
             return;
@@ -2624,11 +2814,16 @@
             const newCode = pickType.dataset.exPickType;
             if (!state.questionId || newCode !== state.figmaCode) {
                 const keptPrompt = (state.data?.prompt || state.data?.reading_text || '').trim();
+                const keptContent = (state.data?.content || state.data?.question_text || '').trim();
                 state.figmaCode = newCode;
                 state.data = defaultDataForType(newCode);
                 if (keptPrompt) {
                     if (newCode === '12') state.data.reading_text = keptPrompt;
                     else if ('prompt' in state.data) state.data.prompt = keptPrompt;
+                }
+                if (keptContent) {
+                    if ('content' in state.data) state.data.content = keptContent;
+                    else if ('question_text' in state.data) state.data.question_text = keptContent;
                 }
             }
             state.errors = {};
@@ -2658,6 +2853,9 @@
             if (state.questionId) {
                 state.stage = 'editor';
                 renderDrawer();
+            } else if (fullPageMode) {
+                state.stage = 'list';
+                renderDrawer();
             } else if (state.questions.length > 0) {
                 state.stage = 'list';
                 renderDrawer();
@@ -2668,8 +2866,10 @@
         }
 
         if (e.target.closest('[data-ex-cancel-editor]')) {
-            if (state.questions.length > 0) {
+            if (fullPageMode || state.questions.length > 0) {
+                if (fullPageMode) state.questionId = null;
                 state.stage = 'list';
+                state.flowTab = 'edit';
                 renderDrawer();
             } else {
                 closeDrawer();
@@ -2690,7 +2890,12 @@
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-            if (!delModalEl.hidden) {
+            const typeModal = document.getElementById('snExChangeTypeModal');
+            if (typeModal && !typeModal.hidden) {
+                typeModal.hidden = true;
+                typeModal.setAttribute('aria-hidden', 'true');
+                state.pendingTypeChange = false;
+            } else if (!delModalEl.hidden) {
                 delModalEl.hidden = true;
                 state.pendingDeleteId = null;
             } else if (state.open && state.catAddingGroupIdx === null) {
@@ -2721,6 +2926,24 @@
 
     if (document.getElementById('snExInlineList') && state.inlineMeta) {
         renderInlineList();
+    }
+
+    if (fullPageMode) {
+        applyContext({
+            scope: fullPageHost.dataset.scope,
+            targetId: Number(fullPageHost.dataset.targetId),
+            group: fullPageHost.dataset.group,
+            groupLabel: fullPageHost.dataset.groupLabel,
+            targetTitle: fullPageHost.dataset.targetTitle,
+            archived: fullPageHost.dataset.archived === '1',
+            allowAll: true,
+            showPoints: true,
+        });
+        state.questions = Array.isArray(window.SN_EXERCISE_INITIAL_QUESTIONS) ? window.SN_EXERCISE_INITIAL_QUESTIONS : [];
+        state.stage = 'list';
+        state.flowTab = 'edit';
+        openDrawer();
+        renderDrawer();
     }
 
     /* ------------------------------------------------------------------

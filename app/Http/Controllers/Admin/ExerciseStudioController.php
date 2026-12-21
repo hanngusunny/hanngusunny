@@ -36,7 +36,18 @@ class ExerciseStudioController extends Controller
         $targetId = $request->query('target') ? (int) $request->query('target') : null;
         $group = $request->query('group') ? (string) $request->query('group') : null;
 
-        return view('admin.exercises.index', $this->studio->buildWorkspace($programId, $mode, $targetId, $group));
+        $payload = $this->studio->buildWorkspace($programId, $mode, $targetId, $group);
+        $sessionFlow = $request->boolean('flow') && $mode === 'session';
+
+        if ($sessionFlow && (
+            ! $payload['selectedProgram']
+            || ! $payload['selectedSession']
+            || ($targetId && (int) $payload['selectedSession']->id !== $targetId)
+        )) {
+            return redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy buổi học để soạn bài tập.');
+        }
+
+        return view($sessionFlow ? 'admin.exercises.session-flow' : 'admin.exercises.index', $payload);
     }
 
     public function saveAssessment(

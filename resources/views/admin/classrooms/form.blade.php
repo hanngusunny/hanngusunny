@@ -25,7 +25,7 @@
 @section('title', $isEdit ? 'Sửa phòng học' : 'Thêm phòng học')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v=4">
 @endpush
 
 @if (! $isEdit)

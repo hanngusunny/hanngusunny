@@ -131,7 +131,6 @@
         if ($authUser?->isAdmin()) {
             $nav[] = ['id' => 'programs', 'href' => route('admin.programs.index'), 'icon' => 'fa-graduation-cap', 'svg' => 'programs', 'label' => 'Chương trình'];
             $nav[] = ['id' => 'courses', 'href' => route('admin.courses.index'), 'icon' => 'fa-chalkboard', 'svg' => 'admin_courses', 'label' => 'Khóa học'];
-            $nav[] = ['id' => 'schedule', 'href' => route('admin.courses.index', ['view' => 'schedule']), 'icon' => 'fa-calendar-days', 'svg' => 'schedule', 'label' => 'Quản lý lịch dạy', 'label_html' => 'Quản lý<br>lịch dạy'];
             $nav[] = ['id' => 'members', 'href' => route('admin.users.index'), 'icon' => 'fa-users', 'svg' => 'members', 'label' => 'Thành viên'];
             $nav[] = ['id' => 'activity', 'href' => route('activity-logs.index'), 'icon' => 'fa-clock-rotate-left', 'svg' => 'activity', 'label' => 'Quản lý thành viên'];
             $nav[] = ['id' => 'classroom', 'href' => route('classroom.index'), 'icon' => 'fa-video', 'svg' => 'classroom', 'label' => 'Phòng học online'];
@@ -149,7 +148,9 @@
         <span class="os-side-divider" aria-hidden="true"></span>
         <nav class="os-side-nav">
             @foreach ($nav as $item)
-                @php $isOn = $item['id'] === $active; @endphp
+                @php
+                    $isOn = $item['id'] === $active;
+                @endphp
                 <a href="{{ $item['href'] }}" class="os-side-item{{ $isOn ? ' is-on' : '' }}" title="{{ $item['label'] }}"@if ($isOn) aria-current="page" @endif>
                     <span class="os-side-ico" aria-hidden="true">
                         @include('partials.sidebar-icon', ['name' => $item['svg'] ?? null, 'fa' => $item['icon'] ?? null, 'active' => $isOn])

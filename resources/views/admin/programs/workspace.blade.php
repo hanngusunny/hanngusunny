@@ -16,6 +16,7 @@
         'inspectVideoLink' => route('admin.programs.videos.inspect-link', $program->id),
         'recordDelete' => route('admin.programs.records.delete', $program->id),
         'recordPage' => route('admin.programs.records.page', $program->id),
+        'exerciseFlow' => route('admin.exercises.index', ['program' => $program->id, 'mode' => 'session', 'flow' => 1]),
         'examsIndex' => route('admin.programs.exams.index', $program->id),
         'examsSave' => route('admin.programs.exams.save', $program->id),
         'examsAddSection' => url("/chuong-trinh-hoc/{$program->id}/bai-thi/__EXAM__/them-phan"),
@@ -41,14 +42,16 @@
         'openDrawer' => $openDrawer ?? '',
         'endpoints' => $workspaceEndpoints,
         'csrf' => csrf_token(),
+        'flashMessage' => session('success'),
+        'flashError' => session('error'),
     ];
 @endphp
 
 @section('title', 'Chương trình · ' . $program->title)
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=2">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=6">
 @endpush
 
 @section('content')
@@ -220,7 +223,7 @@
                     {{-- Card 2: Tài liệu (Trước buổi học) --}}
                     <section class="sn-pg-block" id="snPgMaterialsCard"></section>
 
-                    {{-- Card 3: Video record theo khóa --}}
+                    {{-- Card 3: Video record --}}
                     <section class="sn-pg-block" id="snPgRecordsCard"></section>
 
                     {{-- Card 4: Bài tập (Trước buổi / Sau buổi / Bài kiểm tra) --}}
@@ -262,6 +265,6 @@
     <script>
         window.SN_PROGRAM_WORKSPACE = @json($workspacePayload);
     </script>
-    <script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=3"></script>
-    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=3"></script>
+    <script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=5"></script>
+    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=6"></script>
 @endpush

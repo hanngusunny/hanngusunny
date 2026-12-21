@@ -53,24 +53,6 @@
                         <a href="{{ route('admin.programs.show', $program->id) }}" class="sn-pg-btn sn-pg-btn--white">
                             Mở chương trình
                         </a>
-                        <details class="sn-pg-more-drop">
-                            <summary class="sn-pg-icon-circle sn-pg-icon-circle--ghost" title="Thao tác khác" aria-label="Thao tác khác">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                    <circle cx="6" cy="12" r="1.75" fill="#63758D"/>
-                                    <circle cx="12" cy="12" r="1.75" fill="#63758D"/>
-                                    <circle cx="18" cy="12" r="1.75" fill="#63758D"/>
-                                </svg>
-                            </summary>
-                            <div class="sn-pg-more-menu" role="menu">
-                                <form method="post" action="{{ route('admin.programs.copy', $program->id) }}" onsubmit="return confirm('Tạo bản sao chương trình này? Bản mới sẽ có đủ trình độ, buổi học, câu hỏi và bài thi.');">
-                                    @csrf
-                                    <button type="submit" class="sn-pg-more-item" role="menuitem">
-                                        <i class="fa-regular fa-copy"></i>
-                                        <span>Sao chép chương trình</span>
-                                    </button>
-                                </form>
-                            </div>
-                        </details>
                     </div>
                 </article>
             @empty
