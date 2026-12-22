@@ -1,11 +1,82 @@
 /* ==========================================================================
    SUNNY Figma — Input states (global)
+   - Default       (I1763:2663;2142:10657;1025:7019):
+     bg #FAFAFA (var(--sn-bg-page)), border 2px solid #E4E8ED (var(--sn-border)),
+     border-radius 12px, padding 12px 16px, min-height 48px (textarea 96px),
+     Nunito 16px/24px 400, color #313B47 (var(--sn-text-body)), placeholder #8092A8 (var(--sn-text-caption))
    - Active/Focus  (#36:2887): bg var(--sn-secondary-soft), border 2px var(--sn-secondary), no shadow
+   - Error         : bg var(--sn-danger-soft), border 2px var(--sn-danger), no shadow
+   - Disabled      : bg var(--sn-bg-disabled), border 2px var(--sn-border), color var(--sn-text-disabled)
    - Search default (I1446:134618;798:99152;36:2855):
      h48, padding 12px 16px, gap 8px, bg var(--sn-bg-page), border 2px var(--sn-border),
      border-radius 9999px (pill), icon 24px, Nunito 16/24,
      text var(--sn-text-body), placeholder var(--sn-text-caption)
    ========================================================================== */
+
+/* ---------- 0. Default / Error / Disabled state for every text-like input / select / textarea ---------- */
+html:not(#_) body :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]):not([type="search"]),
+    select,
+    textarea
+):not(:where(
+    .sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap,
+    .act-search-box, .mb-search-box, .cr-search, .sn-vr-search, .sn-pg-search, .ac-search-box,
+    .sn-ex-search-wrap, .sn-tc-search-bar, .sn-tg-search-form, .sn-te-student-search
+) input):not(.sn-ex-flow-points-inline input):not(.sn-ex-subq-points):not(.sn-ex-prev-inline-input):not(.sn-search-input-bare) {
+    box-sizing: border-box !important;
+    background-color: var(--sn-bg-page, #FAFAFA) !important;
+    border: 2px solid var(--sn-border, #E4E8ED) !important;
+    border-radius: 12px !important;
+    padding: 12px 16px !important;
+    min-height: 48px;
+    font-family: var(--sn-font-sans, "Nunito", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif) !important;
+    font-size: 16px !important;
+    font-weight: 400 !important;
+    line-height: 24px !important;
+    color: var(--sn-text-body, #313B47) !important;
+    box-shadow: none !important;
+    transition: border-color .14s ease, background-color .14s ease;
+}
+
+html:not(#_) body textarea:not(.sn-search-input-bare) {
+    min-height: 96px !important;
+}
+
+html:not(#_) body :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]):not([type="search"]),
+    textarea
+)::placeholder {
+    color: var(--sn-text-caption, #8092A8) !important;
+    opacity: 1 !important;
+    font-weight: 400 !important;
+}
+
+/* Error / Invalid state */
+html:not(#_) body :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]):not([type="search"]),
+    select,
+    textarea
+):is(.is-invalid, .is-error, .sn-input--error, .sn-ex-is-error, [aria-invalid="true"]):not(:where(
+    .sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap
+) input) {
+    border-color: var(--sn-danger, #FA553C) !important;
+    background-color: var(--sn-danger-soft, #FDF3F2) !important;
+    box-shadow: none !important;
+}
+
+/* Disabled state */
+html:not(#_) body :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]):not([type="search"]),
+    select,
+    textarea
+):disabled:not(:where(
+    .sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap
+) input) {
+    background-color: var(--sn-bg-disabled, #F4F5F7) !important;
+    border-color: var(--sn-border, #E4E8ED) !important;
+    color: var(--sn-text-disabled, #9AA8BA) !important;
+    cursor: not-allowed !important;
+}
 
 /* ---------- 1. Active state for every text-like input / select / textarea ---------- */
 /* Specificity (1,0,2) beats office-page.css & module styles; inner search inputs use (2,x,x) to stay borderless */
@@ -14,7 +85,7 @@ html:not(#_) body :where(
     select:not(:disabled),
     textarea:not(:disabled):not([readonly]),
     [contenteditable="true"]
-):focus:not(:where(.sn-login-input-wrap, .sn-input-wrapper, .act-search-box, .mb-search-box, .cr-search) input) {
+):focus:not(:where(.sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap, .act-search-box, .mb-search-box, .cr-search) input) {
     border-width: 2px !important;
     border-style: solid !important;
     border-color: var(--sn-secondary) !important;

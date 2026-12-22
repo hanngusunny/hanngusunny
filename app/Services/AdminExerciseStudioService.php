@@ -417,6 +417,7 @@ class AdminExerciseStudioService
         }
 
         if ($figmaCode === '05') {
+            $figmaFields = $this->parser->decodeFigmaQuestionFields($row);
             $tokens = $this->parser->decodeWordOrderTokens($row);
             $hasSpaceInToken = false;
             foreach ($tokens as $tk) {
@@ -429,7 +430,8 @@ class AdminExerciseStudioService
             $glue = $separator === 'slash' ? ' / ' : ' ';
 
             return [
-                'prompt' => $promptPlain,
+                'prompt' => $figmaFields['prompt'] !== '' ? $figmaFields['prompt'] : 'Sắp xếp thành câu hoàn chỉnh.',
+                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : $promptPlain,
                 'sentence' => implode($glue, $tokens),
                 'separator' => $separator,
                 'tokens' => array_values($tokens),
@@ -529,8 +531,11 @@ class AdminExerciseStudioService
         }
 
         if ($figmaCode === '10') {
+            $figmaFields = $this->parser->decodeFigmaQuestionFields($row);
+
             return [
-                'prompt' => $promptPlain,
+                'prompt' => $figmaFields['prompt'] !== '' ? $figmaFields['prompt'] : $promptPlain,
+                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : '',
                 'reference' => trim(QuestionParser::plainTextFromHtml((string) ($row['correct_answer'] ?? ''))),
             ];
         }
@@ -1075,14 +1080,20 @@ class AdminExerciseStudioService
                 break;
 
             case '05':
+                $prompt05 = trim((string) ($data['prompt'] ?? ''));
+                $content05 = trim((string) ($data['content'] ?? ''));
                 $tokens = $this->splitWordOrderSentence(
                     trim((string) ($data['sentence'] ?? '')),
                     (string) ($data['separator'] ?? 'space')
                 );
                 $item += [
                     'question_type' => 'word_order',
-                    'question_text' => trim((string) ($data['prompt'] ?? '')),
+                    'question_text' => $content05 !== '' ? $content05 : $prompt05,
                     'word_order_tokens_json' => json_encode($tokens, JSON_UNESCAPED_UNICODE),
+                    'figma_question_json' => json_encode([
+                        'prompt' => $prompt05,
+                        'content' => $content05,
+                    ], JSON_UNESCAPED_UNICODE),
                 ];
                 break;
 
@@ -1180,11 +1191,17 @@ class AdminExerciseStudioService
                 break;
 
             case '10':
+                $prompt10 = trim((string) ($data['prompt'] ?? ''));
+                $content10 = trim((string) ($data['content'] ?? ''));
                 $item += [
                     'question_type' => 'fill',
-                    'question_text' => trim((string) ($data['prompt'] ?? '')),
+                    'question_text' => $content10 !== '' ? $content10 : $prompt10,
                     'correct_answer' => trim((string) ($data['reference'] ?? '')),
                     'essay_translate_json' => '',
+                    'figma_question_json' => json_encode([
+                        'prompt' => $prompt10,
+                        'content' => $content10,
+                    ], JSON_UNESCAPED_UNICODE),
                 ];
                 break;
 

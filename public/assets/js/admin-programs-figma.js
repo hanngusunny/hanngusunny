@@ -597,6 +597,10 @@
             ? `${videos.length} video`
             : `${total} tệp`;
 
+        const eyeSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15.58 12C15.58 13.98 13.98 15.58 12 15.58C10.02 15.58 8.42 13.98 8.42 12C8.42 10.02 10.02 8.42 12 8.42C13.98 8.42 15.58 10.02 15.58 12Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 20.27C15.53 20.27 18.82 18.19 21.11 14.59C22.01 13.18 22.01 10.81 21.11 9.4C18.82 5.8 15.53 3.72 12 3.72C8.47 3.72 5.18 5.8 2.89 9.4C1.99 10.81 1.99 13.18 2.89 14.59C5.18 18.19 8.47 20.27 12 20.27Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        const eyeOffSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.53 9.47L9.47 14.53C8.82 13.88 8.42 12.99 8.42 12C8.42 10.02 10.02 8.42 12 8.42C12.99 8.42 13.88 8.82 14.53 9.47Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.82 5.77C16.07 4.45 14.07 3.73 12 3.73C8.47 3.73 5.18 5.81 2.89 9.41C1.99 10.82 1.99 13.19 2.89 14.6C3.68 15.84 4.6 16.91 5.6 17.77M8.42 19.53C9.56 20.01 10.77 20.27 12 20.27C15.53 20.27 18.82 18.19 21.11 14.59C22.01 13.18 22.01 10.81 21.11 9.4C20.78 8.88 20.42 8.39 20.05 7.93M15.51 12.7C15.25 14.11 14.1 15.26 12.69 15.52M9.47 14.53L2 22M22 2L14.53 9.47" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        const trashSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 5.98C17.67 5.65 14.32 5.48 10.98 5.48C9 5.48 7.02 5.58 5.04 5.78L3 5.98M8.5 4.97L8.72 3.66C8.88 2.71 9 2 10.69 2H13.31C15 2 15.13 2.75 15.28 3.67L15.5 4.97M18.85 9.14L18.2 19.21C18.09 20.78 18 22 15.21 22H8.79C6 22 5.91 20.78 5.8 19.21L5.15 9.14M10.33 16.5H13.66M9.5 12.5H14.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
         const rowsHtml = [
             ...videos.map((v) => `
                 <div class="sn-pg-mat-row${v.visible ? '' : ' is-hidden-item'}">
@@ -612,15 +616,15 @@
                     </div>
                     <div class="sn-pg-mat-actions">
                         ${st.archived ? `
-                            <button type="button" class="sn-pg-sq-btn" data-pg-preview-video="${esc(v.id)}" title="Xem video">
-                                <i class="fa-regular fa-eye"></i>
+                            <button type="button" class="sn-pg-sq-btn" data-pg-preview-video="${esc(v.id)}" title="Xem video" aria-label="Xem video">
+                                ${eyeSvg}
                             </button>
                         ` : `
-                            <button type="button" class="sn-pg-sq-btn" data-pg-toggle-video-vis="${esc(v.id)}" title="${v.visible ? 'Đang hiện với học viên (nhấn để ẩn)' : 'Đang ẩn với học viên (nhấn để hiện)'}">
-                                <i class="fa-regular ${v.visible ? 'fa-eye' : 'fa-eye-slash'}"></i>
+                            <button type="button" class="sn-pg-sq-btn" data-pg-toggle-video-vis="${esc(v.id)}" title="${v.visible ? 'Đang hiện với học viên (nhấn để ẩn)' : 'Đang ẩn với học viên (nhấn để hiện)'}" aria-label="${v.visible ? 'Ẩn video' : 'Hiện video'}">
+                                ${v.visible ? eyeSvg : eyeOffSvg}
                             </button>
-                            <button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--danger" data-pg-delete-video="${esc(v.id)}" data-pg-delete-video-title="${esc(v.title)}" title="Xóa video">
-                                <i class="fa-regular fa-trash-can"></i>
+                            <button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--danger" data-pg-delete-video="${esc(v.id)}" data-pg-delete-video-title="${esc(v.title)}" title="Xóa video" aria-label="Xóa video">
+                                ${trashSvg}
                             </button>
                         `}
                     </div>
@@ -639,8 +643,8 @@
                         <span class="sn-pg-mat-meta">${esc(m.meta_label)}</span>
                     </div>
                     <div class="sn-pg-mat-actions">
-                        <button type="button" class="sn-pg-sq-btn" data-pg-preview-legacy="${esc(m.id)}" title="Xem tài liệu">
-                            <i class="fa-regular fa-eye"></i>
+                        <button type="button" class="sn-pg-sq-btn" data-pg-preview-legacy="${esc(m.id)}" title="Xem tài liệu" aria-label="Xem tài liệu">
+                            ${eyeSvg}
                         </button>
                     </div>
                 </div>

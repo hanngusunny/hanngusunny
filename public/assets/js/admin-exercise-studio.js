@@ -182,7 +182,7 @@
                     ],
                 };
             case '05':
-                return { prompt: '', sentence: '', separator: 'space', tokens: [] };
+                return { prompt: 'Sắp xếp thành câu hoàn chỉnh.', content: '', sentence: '', separator: 'space', tokens: [] };
             case '06':
                 return {
                     prompt: '',
@@ -219,7 +219,7 @@
                     ],
                 };
             case '10':
-                return { prompt: '', reference: '' };
+                return { prompt: '', content: '', reference: '' };
             case '11':
                 return {
                     prompt: '',
@@ -254,7 +254,7 @@
             case '04':
                 return Boolean((d.prompt || '').trim() || (d.words || []).some((w) => (w.source || '').trim() || (w.answer || '').trim()));
             case '05':
-                return Boolean((d.prompt || '').trim() || (d.sentence || '').trim());
+                return Boolean((d.prompt || '').trim() || (d.content || '').trim() || (d.sentence || '').trim());
             case '06':
                 return Boolean((d.prompt || '').trim() || (d.pairs || []).some((p) => (p.left || '').trim() || (p.right || '').trim()));
             case '07':
@@ -264,7 +264,7 @@
             case '09':
                 return Boolean((d.prompt || '').trim() || (d.pairs || []).some((p) => (p.word || '').trim() || (p.image || '').trim()));
             case '10':
-                return Boolean((d.prompt || '').trim() || (d.reference || '').trim());
+                return Boolean((d.prompt || '').trim() || (d.content || '').trim() || (d.reference || '').trim());
             case '11':
                 return Boolean((d.prompt || '').trim() || (d.grammar_note || '').trim() || (d.sentences || []).some((s) => (s.prompt || '').trim() || (s.reference || '').trim()));
             case '12':
@@ -374,6 +374,7 @@
             else if (validRows < 1) fail('words', 'Thêm ít nhất 1 cặp Từ và Nghĩa.', 'Chưa lưu được: chưa nhập từ cần dịch.');
         } else if (code === '05') {
             if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            if (!(d.content || '').trim()) fail('content', 'Nhập nội dung câu cần sắp xếp trước khi lưu.', 'Chưa lưu được: thiếu nội dung.');
             const s = (d.sentence || '').trim();
             const tokens = splitSentence(s, d.separator || 'space');
             if (!s) {
@@ -471,6 +472,7 @@
             }
         } else if (code === '10') {
             if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            if (!(d.content || '').trim()) fail('content', 'Nhập nội dung câu hỏi trước khi lưu.', 'Chưa lưu được: thiếu nội dung.');
         } else if (code === '11') {
             if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             let validSent = 0;
@@ -776,10 +778,7 @@
             state.points = prevSnapshot.points;
             state.data = prevSnapshot.data;
 
-            bodyEl.innerHTML = `
-                <p class="sn-ex-flow-preview-note">Học viên thấy bài thi như sau · đáp án đúng và giải thích hiện sau khi nộp bài.</p>
-                ${partsPreviewHtml}
-            `;
+            bodyEl.innerHTML = partsPreviewHtml;
             bindPreviewEvents();
         } else {
             const activeSectionId = isComposing
@@ -946,7 +945,6 @@
                 state.data = prevSnapshot.data;
                 bodyEl.innerHTML = `
                     <section class="sn-ex-flow-section">
-                        <p class="sn-ex-flow-preview-note">Học viên thấy bài tập như sau · đáp án đúng và giải thích hiện sau khi nộp bài.</p>
                         <h2 class="sn-ex-flow-preview-group">${esc(state.groupLabel)}</h2>
                         <div class="sn-ex-flow-preview-list">${previewItems}</div>
                     </section>
@@ -1348,8 +1346,13 @@
             inner += `
                 <div class="sn-ex-field">
                     <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
-                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder='VD: Sắp xếp thành câu hoàn chỉnh: "Tôi có 4 người trong gia đình."'>${esc(d.prompt || '')}</textarea>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Sắp xếp thành câu hoàn chỉnh.">${esc(d.prompt || '')}</textarea>
                     ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Nội dung <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('content')}" data-field="content" placeholder="VD: Tôi có 4 người trong gia đình.">${esc(d.content || '')}</textarea>
+                    ${errHtml('content')}
                 </div>
                 <div class="sn-ex-field">
                     <label class="sn-ex-label">Câu đúng <span class="req">*</span></label>
@@ -1544,12 +1547,17 @@
             inner += `
                 <div class="sn-ex-field">
                     <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
-                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Giới thiệu gia đình bạn bằng 3–4 câu (dùng đuôi -아/어요).">${esc(d.prompt || '')}</textarea>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Trả lời bằng 3–4 câu, dùng đuôi -아/어요.">${esc(d.prompt || '')}</textarea>
                     ${errHtml('prompt')}
                 </div>
                 <div class="sn-ex-field">
+                    <label class="sn-ex-label">Nội dung <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('content')}" data-field="content" placeholder="VD: 가족을 소개해 주세요.">${esc(d.content || '')}</textarea>
+                    ${errHtml('content')}
+                </div>
+                <div class="sn-ex-field">
                     <label class="sn-ex-label">
-                        <span>Đáp án tham khảo cho giáo viên</span>
+                        <span>Đáp án tham khảo</span>
                         <span class="sn-ex-label-hint">Học viên không thấy</span>
                     </label>
                     <textarea class="sn-ex-textarea" data-field="reference" placeholder="VD: 우리 가족은 네 명이에요. 아버지는 선생님이에요...">${esc(d.reference || '')}</textarea>
@@ -1557,6 +1565,7 @@
             `;
         } else if (code === '11') {
             const sentences = Array.isArray(d.sentences) && d.sentences.length ? d.sentences : [{ prompt: '', reference: '', points: null }];
+            const sentPts = sentences.reduce((sum, s) => sum + (Number(s.points) > 0 ? Number(s.points) : 0), 0);
             inner += `
                 <div class="sn-ex-field">
                     <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
@@ -1564,7 +1573,10 @@
                     ${errHtml('prompt')}
                 </div>
                 <div class="sn-ex-field">
-                    <label class="sn-ex-label">Các câu cần dịch <span class="req">*</span></label>
+                    <label class="sn-ex-label">
+                        <span>Các câu cần dịch <span class="req">*</span></span>
+                        <span class="sn-ex-label-hint">${sentences.length} câu${sentPts > 0 ? ` · ${sentPts} điểm` : ''}</span>
+                    </label>
                     <div class="sn-ex-opt-list">
                         ${sentences
                             .map(
@@ -1629,7 +1641,10 @@
                         </div>` : ''}
                 </div>
                 <div class="sn-ex-field">
-                    <label class="sn-ex-label">Câu hỏi nhỏ <span class="req">*</span></label>
+                    <label class="sn-ex-label">
+                        <span>Câu hỏi nhỏ <span class="req">*</span></span>
+                        <span class="sn-ex-label-hint">${subs.length} câu${subs.reduce((s, q) => s + (Number(q.points) > 0 ? Number(q.points) : 0), 0) > 0 ? ` · ${subs.reduce((s, q) => s + (Number(q.points) > 0 ? Number(q.points) : 0), 0)} điểm` : ''}</span>
+                    </label>
                     <div class="sn-ex-opt-list">
                         ${renderSubQuestionsEditorHtml(subs, '1')}
                     </div>
@@ -1681,12 +1696,15 @@
                     <span class="sn-ex-helper">Nghe tự do: không giới hạn lượt nghe · Nghe 2 lần: áp dụng cho bài thi</span>
                 </div>
                 <div class="sn-ex-field">
-                    <label class="sn-ex-label">Câu hỏi nhỏ <span class="req">*</span></label>
+                    <label class="sn-ex-label">
+                        <span>Câu hỏi nhỏ <span class="req">*</span></span>
+                        <span class="sn-ex-label-hint">${subs.length} câu${subs.reduce((s, q) => s + (Number(q.points) > 0 ? Number(q.points) : 0), 0) > 0 ? ` · ${subs.reduce((s, q) => s + (Number(q.points) > 0 ? Number(q.points) : 0), 0)} điểm` : ''}</span>
+                    </label>
                     <div class="sn-ex-opt-list">
                         ${renderSubQuestionsEditorHtml(subs, '')}
                     </div>
                     ${errHtml('sub_questions')}
-                    <button type="button" class="sn-ex-add-link" data-sub-add><i class="fa-solid fa-plus"></i> Thêm câu hỏi</button>
+                    <button type="button" class="sn-ex-add-link" data-sub-add><i class="fa-solid fa-plus"></i> Thêm câu hỏi nhỏ</button>
                 </div>
             `;
         }
@@ -1696,7 +1714,7 @@
 
     const renderDetectedBlanksHtml = (blanks) => {
         if (!blanks || blanks.length === 0) {
-            return `<span class="sn-ex-helper">Chưa phát hiện ô trống nào. Gõ <code>[đáp án]</code> trong Đề bài ở trên.</span>`;
+            return `<span class="sn-ex-helper">Chưa phát hiện ô trống nào. Gõ <code>[đáp án]</code> trong Nội dung ở trên.</span>`;
         }
         return blanks
             .map(
@@ -1839,8 +1857,8 @@
             const chosen = state.previewState.wordOrder || [];
             const shuffled = [...tokens].reverse();
             cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: Sắp xếp thành câu hoàn chỉnh.</h4>
-                <p class="sn-ex-prev-prompt">${esc((d.prompt || '').trim() || '(Chưa nhập đề bài)')}</p>
+                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Sắp xếp thành câu hoàn chỉnh.')}</h4>
+                ${(d.content || '').trim() ? `<p class="sn-ex-prev-prompt">${esc((d.content || '').trim())}</p>` : ''}
                 <div class="sn-ex-prev-dropzone">
                     ${
                         chosen.length
@@ -1946,8 +1964,8 @@
             `;
         } else if (code === '10') {
             cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: Tự luận</h4>
-                <p class="sn-ex-prev-prompt">${esc((d.prompt || '').trim() || '(Chưa nhập đề bài)')}</p>
+                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Tự luận')}</h4>
+                ${(d.content || '').trim() ? `<p class="sn-ex-prev-prompt">${esc((d.content || '').trim())}</p>` : ''}
                 <textarea class="sn-ex-textarea" placeholder="Nhập câu trả lời của bạn..."></textarea>
                 <div class="sn-ex-prev-dropzone" style="justify-content:center;color:#64748b;font-size:13px;">
                     <i class="fa-regular fa-image"></i> Hoặc tải ảnh bài viết tay (JPG, PNG · Tối đa 10 MB mỗi ảnh)
@@ -2007,10 +2025,7 @@
             `;
         }
 
-        return `
-            <p class="sn-ex-prev-note">Học viên sẽ thấy câu hỏi như sau</p>
-            <div class="sn-ex-prev-card">${cardInner}</div>
-        `;
+        return `<div class="sn-ex-prev-card">${cardInner}</div>`;
     };
 
     const renderSubQuestionsPreviewHtml = (subs, prefix) => {
@@ -3026,8 +3041,7 @@
     document.addEventListener('click', (e) => {
         if (fullPageMode) {
             const leaveModal = document.getElementById('snExLeaveModal');
-            const hasUnsavedLeaveState = () =>
-                !state.archived && (state.stage === 'editor' || state.sessionCreatedQuestionIds.length > 0);
+            const hasUnsavedLeaveState = () => !state.archived;
 
             const openLeaveModal = (targetUrl) => {
                 if (!leaveModal) {

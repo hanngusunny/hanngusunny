@@ -5,13 +5,27 @@
    ============================================================================ */
 
 .sn-pg-page,
-.sn-pg-page *,
 .sn-pg-drawer-overlay,
-.sn-pg-drawer-overlay *,
-.sn-pg-modal-overlay,
-.sn-pg-modal-overlay * {
+.sn-pg-modal-overlay {
     font-family: "Nunito", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif;
+}
+
+.sn-pg-page *,
+.sn-pg-page *::before,
+.sn-pg-page *::after,
+.sn-pg-drawer-overlay *,
+.sn-pg-drawer-overlay *::before,
+.sn-pg-drawer-overlay *::after,
+.sn-pg-modal-overlay *,
+.sn-pg-modal-overlay *::before,
+.sn-pg-modal-overlay *::after {
     box-sizing: border-box;
+}
+
+.sn-pg-page :is(button, input, select, textarea),
+.sn-pg-drawer-overlay :is(button, input, select, textarea),
+.sn-pg-modal-overlay :is(button, input, select, textarea) {
+    font-family: inherit;
 }
 
 .sn-pg-page :focus-visible,

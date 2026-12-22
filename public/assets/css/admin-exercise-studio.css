@@ -2972,6 +2972,29 @@
     gap: 12px;
 }
 
+/* 13-type editor Figma polish inside full-page flows */
+.sn-ex-flow-page .sn-ex-add-link {
+    width: 100%;
+    justify-content: center;
+    padding: 8px 12px;
+}
+
+.sn-ex-flow-page .sn-ex-opt-row.is-correct {
+    background: #edfbe9;
+    border-color: #c8f0be;
+}
+
+.sn-ex-flow-page .sn-ex-opt-row.is-correct .sn-ex-radio-btn {
+    border-color: #10b266;
+    background: #10b266;
+}
+
+.sn-ex-flow-page .sn-ex-opt-row.is-correct .sn-ex-check-btn {
+    border-color: #0d99ff;
+    background: #0d99ff;
+    color: #ffffff;
+}
+
 /* Multi-part Exam Flow (Figma 1754:2–1758:100752 & 2491:85772) */
 .sn-ex-flow-heading--between {
     justify-content: space-between;
