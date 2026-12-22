@@ -3,7 +3,7 @@
 @section('title', 'Phòng học online')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v={{ @filemtime(public_path('assets/css/admin-classrooms.css')) }}">
 @endpush
 
 @section('content')

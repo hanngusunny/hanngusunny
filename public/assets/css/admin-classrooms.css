@@ -668,7 +668,7 @@ body:has(.cr-page) .sn-role-badge--admin { background: #ff7614; color: #fff; }
     body:has(.cr-page.cr-hub) [data-room-filter="all"] { width: 72px; flex: 0 0 72px; padding: 0; }
     body:has(.cr-page.cr-hub) [data-room-filter="live"] { width: 96px; flex: 0 0 96px; padding: 0; }
     body:has(.cr-page.cr-hub) [data-room-filter="scheduled"] { width: 108px; flex: 0 0 108px; padding: 0; }
-    body:has(.cr-page.cr-hub) .cr-card-grid { grid-template-columns: repeat(4, 242px); }
+    body:has(.cr-page.cr-hub) .cr-card-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     body:has(.cr-page.cr-hub) .cr-room-card { height: 294px; box-sizing: border-box; }
 }
 
