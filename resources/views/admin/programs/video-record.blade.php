@@ -60,5 +60,5 @@
         </section>
     </section>
 </main>
-<script src="{{ asset('assets/js/admin-video-record.js') }}?v=1" defer></script>
+<script src="{{ asset('assets/js/admin-video-record.js') }}?v={{ @filemtime(public_path('assets/js/admin-video-record.js')) }}" defer></script>
 @endsection

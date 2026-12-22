@@ -40,13 +40,14 @@
 .sn-vr-link-display.is-locked{background:#F4F5F7;cursor:not-allowed}
 .sn-vr-link-display.is-locked span{color:#9AA8BA}
 .sn-vr-link-display.is-error{background:#FDF3F2;border-color:#FA553C}
-.sn-vr-link-edit{padding-right:16px}
+.sn-vr-link-edit{padding-right:16px;background:#EFF5FD;border-color:#0D99FF}
 .sn-vr-link{width:100%;min-width:0;height:44px;border:0!important;outline:0!important;box-shadow:none!important;padding:0!important;background:transparent!important;color:#313B47;font-size:16px!important;line-height:24px}
 .sn-vr-link::placeholder{color:#8092A8}
 .sn-vr-link.is-error{color:#E01F1F}
 .sn-vr-link-hint{margin:0;font-size:14px;line-height:21px;color:#FA553C}
 .sn-vr-status-cell{width:150px;display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .sn-vr-status{padding:4px 10px;border-radius:12px;background:#ECEFF3;color:#8092A8;font-size:12px;line-height:16px;font-weight:700;white-space:nowrap}
+.sn-vr-status--unsaved{background:#EFF5FD;color:#3E71C8}
 .sn-vr-status--saved{background:#E8F7EC;color:#10B266}
 .sn-vr-status--waiting{background:#FFF4D6;color:#FEB50F}
 .sn-vr-status--error{background:#FFF1EE;color:#EC0707}

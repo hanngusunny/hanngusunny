@@ -30,11 +30,12 @@
 
     const rowState = (row) => {
         if (row.error) return ['Sai link', 'sn-vr-status sn-vr-status--error'];
+        const savedUrl = snapshots.get(activeCourse?.id)?.get(row.session_id) || '';
+        if (normalize(row.url) !== savedUrl) return ['Chưa lưu', 'sn-vr-status sn-vr-status--unsaved'];
         if (normalize(row.url)) return ['Đã gắn', 'sn-vr-status sn-vr-status--saved'];
         if (row.locked) return ['Chưa diễn ra', 'sn-vr-status'];
         return ['Chưa có link', 'sn-vr-status sn-vr-status--waiting'];
     };
-
     const renderRows = () => {
         if (!activeCourse) return;
         const q = normalize($('snVrSearch').value).toLocaleLowerCase('vi');

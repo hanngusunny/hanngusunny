@@ -452,22 +452,6 @@ class StudyProgramController extends Controller
         return response()->json($result, $result['ok'] ? 200 : 422);
     }
 
-    public function deleteRecordVideos(Request $request, int $id): JsonResponse
-    {
-        $program = $this->findProgram($id);
-        if (! $program || $program->isArchived()) {
-            return response()->json(['ok' => false, 'message' => 'Không thể xóa video record.'], 422);
-        }
-
-        $result = $this->workspace->deleteCourseRecordVideos(
-            $program,
-            (int) $request->input('course_id', 0),
-            (int) $request->input('program_session_id', 0)
-        );
-
-        return response()->json($result, $result['ok'] ? 200 : 422);
-    }
-
     public function listExams(int $id): JsonResponse
     {
         $program = $this->findProgram($id);

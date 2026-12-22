@@ -275,7 +275,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/buoi-hoc/{sessionId}/video-truoc-buoi/xoa', [StudyProgramController::class, 'deleteSessionVideo'])->name('sessions.videos.delete');
         Route::post('/{id}/kiem-tra-lien-ket-video', [StudyProgramController::class, 'inspectVideoLink'])->name('videos.inspect-link');
         Route::post('/{id}/video-record/luu', [StudyProgramController::class, 'saveRecordVideos'])->name('records.save');
-        Route::post('/{id}/video-record/xoa', [StudyProgramController::class, 'deleteRecordVideos'])->name('records.delete');
         Route::get('/{id}/bai-thi', [StudyProgramController::class, 'examsPage'])->name('exams.page');
         Route::post('/{id}/bai-thi/tao', [StudyProgramController::class, 'storeCourseExam'])->name('exams.page.store');
         Route::get('/{id}/bai-thi/danh-sach', [StudyProgramController::class, 'listExams'])->name('exams.index');

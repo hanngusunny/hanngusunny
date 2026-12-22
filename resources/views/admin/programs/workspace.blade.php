@@ -14,7 +14,6 @@
         'sessionVideosDelete' => url("/chuong-trinh-hoc/{$program->id}/buoi-hoc/__SESSION__/video-truoc-buoi/xoa"),
         'sessionVideoUpload' => url("/chuong-trinh-hoc/{$program->id}/buoi-hoc/__SESSION__/upload-video-truoc-buoi"),
         'inspectVideoLink' => route('admin.programs.videos.inspect-link', $program->id),
-        'recordDelete' => route('admin.programs.records.delete', $program->id),
         'recordPage' => route('admin.programs.records.page', $program->id),
         'exerciseFlow' => route('admin.exercises.index', ['program' => $program->id, 'mode' => 'session', 'flow' => 1]),
         'examsIndex' => route('admin.programs.exams.index', $program->id),

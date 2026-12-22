@@ -692,20 +692,19 @@
         if (records.length === 0) { card.hidden = true; return; }
         card.hidden = false;
 
+        const missingLinks = records.filter((record) => Number(record.completed_count || 0) > Number(record.linked_count || 0)).length;
         const rowsHtml = records.map((record) => {
-            const statusClass = record.status === 'complete' ? 'sn-pg-pill--green' : (record.status === 'waiting' ? 'sn-pg-pill--yellow' : 'sn-pg-pill--gray');
-            const controls = Number(record.parts_count || 0) > 0
-                ? '<button type="button" class="sn-pg-rec-action" data-pg-preview-record="' + record.course_id + '" title="Xem video record" aria-label="Xem video record của ' + esc(record.course_title) + '"><img src="/assets/images/course-figma/eye.svg" width="18" height="18" alt=""></button>' +
-                    (!st.archived ? '<button type="button" class="sn-pg-rec-action" data-pg-open-record-course="' + record.course_id + '" title="Sửa video record" aria-label="Sửa video record của ' + esc(record.course_title) + '"><img src="/assets/images/course-figma/edit.svg" width="18" height="18" alt=""></button>' +
-                    '<button type="button" class="sn-pg-rec-action is-danger" data-pg-delete-record="' + record.course_id + '" data-pg-delete-record-title="' + esc(record.course_title) + '" title="Xóa video record" aria-label="Xóa video record của ' + esc(record.course_title) + '"><img src="/assets/images/admin-record-trash.svg" width="18" height="18" alt=""></button>' : '')
-                : (!st.archived && record.status === 'waiting' ? '<button type="button" class="sn-pg-rec-open" data-pg-open-record-course="' + record.course_id + '">Mở Video Record</button>' : '');
+            const statusClass = record.status === 'complete' ? 'sn-pg-pill--green' : (record.status === 'incomplete' ? 'sn-pg-pill--yellow' : 'sn-pg-pill--gray');
+            const editAction = !st.archived
+                ? '<button type="button" class="sn-pg-rec-edit" data-pg-open-record-course="' + record.course_id + '" title="Sửa video record" aria-label="Sửa video record của ' + esc(record.course_title) + '"><img src="/assets/images/course-figma/edit.svg" width="24" height="24" alt=""></button>'
+                : '';
             return '<div class="sn-pg-rec-row">' +
                 '<div class="sn-pg-rec-info"><strong class="sn-pg-rec-course">' + esc(record.course_title) + '</strong><span class="sn-pg-rec-meta">' + esc(record.meta_line) + '</span></div>' +
-                '<div class="sn-pg-rec-actions"><span class="sn-pg-pill ' + statusClass + '">' + esc(record.status_label) + '</span>' + controls + '</div>' +
+                '<div class="sn-pg-rec-actions"><span class="sn-pg-pill ' + statusClass + '">' + esc(record.status_label) + '</span>' + editAction + '</div>' +
             '</div>';
         }).join('');
 
-        card.innerHTML = '<div class="sn-pg-block-head"><div class="sn-pg-block-head-left"><span class="sn-pg-block-ico sn-pg-rec-icon" aria-hidden="true"><img src="/assets/images/classroom-figma/video.svg" alt="" width="22" height="22"></span><h3 class="sn-pg-block-title">Video record</h3></div><span class="sn-pg-block-count">' + records.length + ' khóa</span></div><div class="sn-pg-stack-sm">' + rowsHtml + '</div>';
+        card.innerHTML = '<div class="sn-pg-block-head"><div class="sn-pg-block-head-left"><span class="sn-pg-block-ico sn-pg-rec-icon" aria-hidden="true"><img src="/assets/images/classroom-figma/video.svg" alt="" width="22" height="22"></span><h3 class="sn-pg-block-title">Video record</h3></div><span class="sn-pg-block-count">' + records.length + ' lớp · ' + missingLinks + ' lớp còn thiếu link</span></div><div class="sn-pg-stack-sm">' + rowsHtml + '</div>';
     };
     const renderExercisesCard = () => {
         const card = $('snPgExercisesCard');
@@ -2013,44 +2012,6 @@
                         showToast('success', res.message || 'Đã xóa video.');
                     } catch (err) {
                         showToast('error', err.message || 'Không xóa được video.');
-                    }
-                },
-            });
-            return;
-        }
-
-        // Preview course record videos
-        const prevRec = e.target.closest('[data-pg-preview-record]');
-        if (prevRec && st.detail) {
-            const rec = (st.detail.course_records || []).find((r) => Number(r.course_id) === Number(prevRec.dataset.pgPreviewRecord));
-            if (rec && rec.videos?.length) {
-                openVideoPreview(`Video record · ${rec.course_title} · Buổi ${st.detail.number}`, rec.videos);
-            }
-            return;
-        }
-
-        // Delete course record videos
-        const delRec = e.target.closest('[data-pg-delete-record]');
-        if (delRec && st.detail) {
-            const cid = Number(delRec.dataset.pgDeleteRecord);
-            const cTitle = delRec.dataset.pgDeleteRecordTitle || '';
-            openDeleteConfirm({
-                title: `Xóa video record của ${cTitle}?`,
-                desc: `Tất cả các phần ghi hình Buổi ${st.detail.number} của khóa ${cTitle} sẽ bị gỡ bỏ.`,
-                confirmLabel: 'Xóa record',
-                onConfirm: async () => {
-                    try {
-                        const res = await apiJson(st.endpoints.recordDelete, {
-                            method: 'POST',
-                            body: { course_id: cid, program_session_id: st.detail.id },
-                        });
-                        if (res.course_records) {
-                            st.detail.course_records = res.course_records;
-                            renderRecordsCard();
-                        }
-                        showToast('success', res.message || 'Đã xóa video record.');
-                    } catch (err) {
-                        showToast('error', err.message || 'Không xóa được video record.');
                     }
                 },
             });

@@ -38,6 +38,10 @@ class OnlineClassroomController extends Controller
             return redirect()->to($user->homePath());
         }
 
+        if ($user->isAdmin()) {
+            return redirect()->route('admin.classrooms.index');
+        }
+
         $rooms = $this->classroom->availableForUser($user);
 
         return view('classrooms.index', [

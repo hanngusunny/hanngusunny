@@ -1047,19 +1047,17 @@
 }
 
 /* Course Video Record rows (#2464:181647) */
-.sn-pg-rec-row{min-height:64px;border:1px solid #E4E8ED;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:12px;background:#fff}
+.sn-pg-rec-row{min-height:64px;border:0;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:12px;background:#F8FAFC}
 .sn-pg-rec-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .sn-pg-rec-course{font-size:14px;line-height:20px;font-weight:700;color:#171C22}
 .sn-pg-rec-meta{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:#63758D}
 .sn-pg-rec-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none}
 .sn-pg-rec-actions>.sn-pg-pill{font-size:11px;padding:3px 8px;line-height:16px}
-.sn-pg-rec-open{border:0;background:transparent;padding:6px 8px;color:#0D99FF;font:700 13px/18px Nunito,sans-serif;white-space:nowrap;cursor:pointer}
-.sn-pg-rec-open:hover{text-decoration:underline}
-.sn-pg-rec-action{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0;border:1px solid #E4E8ED;border-radius:8px;background:#fff;cursor:pointer}
-.sn-pg-rec-action:hover{background:#EFF5FD;border-color:#0D99FF}
-.sn-pg-rec-action.is-danger:hover{background:#FDF3F2;border-color:#FA553C}
+.sn-pg-rec-actions>.sn-pg-pill--yellow{color:#FEB50F}
+.sn-pg-rec-edit{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0;border:0;background:transparent;cursor:pointer}
+.sn-pg-rec-edit:hover{opacity:.78}
+.sn-pg-rec-edit:focus-visible{outline:2px solid #0D99FF;outline-offset:2px;border-radius:4px}
 .sn-pg-rec-icon{background:#EFF5FD;color:#0D99FF}
-
 /* Status Pills */
 .sn-pg-pill {
     display: inline-flex;

@@ -587,41 +587,6 @@ class AdminProgramWorkspaceService
     /**
      * @return array{ok: bool, message: string, course_records?: list<array<string, mixed>>}
      */
-    public function deleteCourseRecordVideos(StudyProgram $program, int $courseId, int $programSessionId): array
-    {
-        $course = Course::query()
-            ->where('program_id', $program->id)
-            ->whereKey($courseId)
-            ->first();
-        $programSession = $program->sessions()->whereKey($programSessionId)->first();
-
-        if (! $course || ! $programSession) {
-            return ['ok' => false, 'message' => 'Không tìm thấy bản ghi video record.'];
-        }
-
-        CourseSession::query()
-            ->where('course_id', $course->id)
-            ->where('program_session_id', $programSession->id)
-            ->update([
-                'record_videos' => null,
-                'record_video_url' => null,
-            ]);
-
-        $displayNumber = $this->resolveSessionDisplayNumber($program, (int) $programSession->id);
-        $courses = Course::query()
-            ->where('program_id', $program->id)
-            ->where('status', '!=', 'cancelled')
-            ->with('teacher:id,full_name,username')
-            ->orderByDesc('id')
-            ->get();
-
-        return [
-            'ok' => true,
-            'message' => "Đã xóa video record Buổi {$displayNumber} của khóa {$course->title}.",
-            'course_records' => $this->buildCourseRecordsForProgram($program, $courses, $programSession),
-        ];
-    }
-
     /**
      * Data for the dedicated Video Record screen, organized by course and program session.
      *
@@ -1088,57 +1053,51 @@ class AdminProgramWorkspaceService
             return [];
         }
 
+        $courseIds = $courses->pluck('id')->map(static fn ($id) => (int) $id)->all();
+        $programSessionIds = $program->sessions()->pluck('id')->map(static fn ($id) => (int) $id)->all();
         $sessionRows = CourseSession::query()
-            ->whereIn('course_id', $courses->pluck('id')->all())
-            ->where('program_session_id', $programSession->id)
+            ->whereIn('course_id', $courseIds)
+            ->whereIn('program_session_id', $programSessionIds)
             ->where('status', '!=', 'cancelled')
+            ->orderBy('sort_order')
+            ->orderBy('id')
             ->get()
-            ->keyBy('course_id');
-        $displayNumber = $this->resolveSessionDisplayNumber($program, (int) $programSession->id);
+            ->groupBy('course_id');
         $out = [];
 
         foreach ($courses as $course) {
-            /** @var ?CourseSession $courseSession */
-            $courseSession = $sessionRows->get($course->id);
-            $display = $courseSession?->studentDisplay() ?? [];
-            $videos = $courseSession?->decodedRecordVideos() ?? [];
-            $locked = $courseSession !== null && $courseSession->isTimed() && $courseSession->livePhase() !== 'ended';
-            $date = trim((string) ($display['dateLabel'] ?? ''));
-            $weekday = trim((string) ($display['weekdayFull'] ?? ''));
-            $time = trim((string) ($display['timeLabel'] ?? ''));
-            $meta = ['Buổi '.$displayNumber];
-            if ($date !== '' && $date !== 'Chưa lên lịch') {
-                $meta[] = trim($weekday.(($weekday !== '' && $date !== '') ? ', ' : '').$date);
-            } else {
-                $meta[] = 'Chưa lên lịch';
-            }
-            if ($time !== '') {
-                $meta[] = $time;
-            }
-            $teacherName = trim((string) ($course->teacher?->full_name ?? ''));
-            if ($teacherName !== '') {
-                $meta[] = 'GV '.$teacherName;
-            }
+            /** @var Collection<int, CourseSession> $rows */
+            $rows = $sessionRows->get($course->id, collect());
+            $completedRows = $rows->filter(static fn (CourseSession $row): bool => $row->status === 'completed' || $row->livePhase() === 'ended');
+            $completedCount = $completedRows->count();
+            $linkedCount = $completedRows->filter(static fn (CourseSession $row): bool => $row->decodedRecordVideos() !== [])->count();
+            $totalCount = count($programSessionIds);
+            $firstSession = $rows->first();
+            $firstDisplay = $firstSession?->studentDisplay() ?? [];
+            $firstDate = trim((string) ($firstDisplay['dateLabel'] ?? ''));
+            $startsAt = $firstDate !== '' && $firstDate !== 'Chưa lên lịch'
+                ? 'Khai giảng '.$firstDate
+                : 'Chưa lên lịch khai giảng';
 
-            if ($videos !== []) {
-                $status = 'complete';
-                $statusLabel = 'Đã có record · '.count($videos).' phần';
-            } elseif ($locked) {
-                $status = 'locked';
-                $statusLabel = 'Chưa diễn ra';
+            if ($completedCount === 0) {
+                $status = 'not_started';
+                $statusLabel = 'Chưa học';
+                $metaLine = $startsAt;
             } else {
-                $status = 'waiting';
-                $statusLabel = 'Chờ record';
+                $status = $linkedCount === $completedCount ? 'complete' : 'incomplete';
+                $statusLabel = $linkedCount.'/'.$completedCount.' link';
+                $metaLine = 'Đã học '.$completedCount.'/'.max(1, $totalCount).' buổi · '.($linkedCount === $completedCount ? 'Đã gắn link' : 'Chưa gắn link');
             }
 
             $out[] = [
                 'course_id' => (int) $course->id,
                 'course_title' => (string) $course->title,
-                'meta_line' => implode(' · ', $meta),
+                'meta_line' => $metaLine,
                 'status' => $status,
                 'status_label' => $statusLabel,
-                'parts_count' => count($videos),
-                'videos' => $videos,
+                'linked_count' => $linkedCount,
+                'completed_count' => $completedCount,
+                'total_count' => $totalCount,
             ];
         }
 
