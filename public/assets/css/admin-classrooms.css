@@ -630,8 +630,8 @@ body:has(.cr-page) .sn-role-badge--admin { background: #ff7614; color: #fff; }
     body:has(.cr-page.cr-hub) .os-sidebar,
     body:has(.cr-page.cr-quick-page) .os-sidebar,
     body:has(.cr-page.cr-edit-page) .os-sidebar {
-        height: min(724px, calc(100vh - 40px));
-        max-height: min(724px, calc(100vh - 40px));
+        height: calc(100vh - 40px);
+        max-height: calc(100vh - 40px);
     }
 
     body:has(.cr-page.cr-hub) header.os-top.sn-topbar,

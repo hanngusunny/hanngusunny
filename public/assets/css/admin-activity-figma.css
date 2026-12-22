@@ -1445,7 +1445,7 @@ body.os-body .os-main .act-page .act-search-box input.act-search-input::placehol
 .act-page-dots { padding: 0; color: var(--act-body); }
 
 @media (min-width: 901px) {
-    body:has(.act-page) .os-sidebar { height: min(808px, calc(100vh - 40px)); gap: 30px; }
+    body:has(.act-page) .os-sidebar { height: calc(100vh - 40px); max-height: calc(100vh - 40px); gap: 30px; }
     body:has(.act-page) .os-side-nav { padding-top: 22px; gap: 12px; scrollbar-width: none; }
     body:has(.act-page) .os-side-nav::-webkit-scrollbar { display: none; }
     body:has(.act-page) .os-side-item { width: 88px; min-height: 64px; padding: 4px 0; }
