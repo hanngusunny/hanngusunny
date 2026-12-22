@@ -631,21 +631,30 @@
                 </div>
             `),
             ...legacy.map((m) => `
-                <div class="sn-pg-mat-row">
+                <div class="sn-pg-mat-row${m.visible === false ? ' is-hidden-item' : ''}">
                     <span class="sn-pg-mat-ico" aria-hidden="true">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                             <rect x="2.75" y="5" width="13.5" height="14" rx="3" stroke="#0D99FF" stroke-width="1.8"/>
                             <path d="M16.25 10.2L21 7.5V16.5L16.25 13.8" stroke="#0D99FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
                     </span>
-                    <div class="sn-pg-mat-info">
+                    <div class="sn-pg-mat-info" style="cursor:pointer;" data-pg-preview-legacy="${esc(m.id)}" title="Nhấn để xem trước tài liệu">
                         <span class="sn-pg-mat-name">${esc(m.title)}</span>
                         <span class="sn-pg-mat-meta">${esc(m.meta_label)}</span>
                     </div>
                     <div class="sn-pg-mat-actions">
-                        <button type="button" class="sn-pg-sq-btn" data-pg-preview-legacy="${esc(m.id)}" title="Xem tài liệu" aria-label="Xem tài liệu">
-                            ${eyeSvg}
-                        </button>
+                        ${st.archived ? `
+                            <button type="button" class="sn-pg-sq-btn" data-pg-preview-legacy="${esc(m.id)}" title="Xem tài liệu" aria-label="Xem tài liệu">
+                                ${eyeSvg}
+                            </button>
+                        ` : `
+                            <button type="button" class="sn-pg-sq-btn" data-pg-toggle-video-vis="${esc(m.id)}" title="${m.visible === false ? 'Đang ẩn với học viên (nhấn để hiện)' : 'Đang hiện với học viên (nhấn để ẩn)'}" aria-label="${m.visible === false ? 'Hiện tài liệu' : 'Ẩn tài liệu'}">
+                                ${m.visible === false ? eyeOffSvg : eyeSvg}
+                            </button>
+                            <button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--danger" data-pg-delete-video="${esc(m.id)}" data-pg-delete-video-title="${esc(m.title)}" title="Xóa tài liệu" aria-label="Xóa tài liệu">
+                                ${trashSvg}
+                            </button>
+                        `}
                     </div>
                 </div>
             `),

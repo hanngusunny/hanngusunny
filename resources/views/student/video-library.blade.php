@@ -59,7 +59,7 @@
 @section('title', 'Thư viện video')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/student-video-library.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-video-library.css') }}?v=6">
 @endpush
 
 @section('content')
@@ -109,7 +109,7 @@
                     </svg>
                 </div>
                 <h2 class="sn-video-empty-title">Chưa có video ôn tập</h2>
-                <p class="sn-video-empty-desc">Chưa có video trước buổi cho các buổi học đang mở của cấp độ này. Em có thể xem tài liệu trực tiếp trong khóa học.</p>
+                <p class="sn-video-empty-desc">Chưa có video trước buổi hoặc video sau buổi học cho các buổi đang mở của cấp độ này. Em có thể xem tài liệu trực tiếp trong khóa học.</p>
                 <a class="sn-video-btn-primary" href="{{ $courseUrl }}">Vào khóa học</a>
             </div>
         @else
@@ -231,5 +231,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/course-video-library.js') }}?v=3"></script>
+    <script src="{{ asset('assets/js/course-video-library.js') }}?v=4"></script>
 @endpush

@@ -118,8 +118,41 @@
                                 ! empty($postDisplay['quizPracticeMode'])
                             );
                         }
-                        $record = VideoEmbed::parse($session['record_video_url'] ?? '');
-                        $hasRecord = $record && $record['type'] === 'youtube';
+                        $pwaRecordParts = [];
+                        $pwaRawRecordVideos = trim((string) ($session['record_videos'] ?? ''));
+                        if ($pwaRawRecordVideos !== '' && $pwaRawRecordVideos !== '[]' && str_starts_with($pwaRawRecordVideos, '[')) {
+                            $pwaDecodedRec = json_decode($pwaRawRecordVideos, true);
+                            if (is_array($pwaDecodedRec)) {
+                                foreach (array_values(array_filter($pwaDecodedRec, 'is_array')) as $rIdx => $rItem) {
+                                    $rUrl = trim((string) ($rItem['url'] ?? $rItem['video_url'] ?? ''));
+                                    if ($rUrl === '') {
+                                        continue;
+                                    }
+                                    $playUrl = str_starts_with($rUrl, 'http://') || str_starts_with($rUrl, 'https://')
+                                        ? $rUrl
+                                        : \App\Support\MediaUrl::to($rUrl);
+                                    $pwaRecordParts[] = [
+                                        'title' => trim((string) ($rItem['title'] ?? ('Phần '.($rIdx + 1)))),
+                                        'play_url' => $playUrl,
+                                        'embed' => VideoEmbed::parse($playUrl),
+                                    ];
+                                }
+                            }
+                        }
+                        if ($pwaRecordParts === []) {
+                            $pwaLegacyUrl = trim((string) ($session['record_video_url'] ?? ''));
+                            if ($pwaLegacyUrl !== '') {
+                                $playUrl = str_starts_with($pwaLegacyUrl, 'http://') || str_starts_with($pwaLegacyUrl, 'https://')
+                                    ? $pwaLegacyUrl
+                                    : \App\Support\MediaUrl::to($pwaLegacyUrl);
+                                $pwaRecordParts[] = [
+                                    'title' => 'Video ghi hình',
+                                    'play_url' => $playUrl,
+                                    'embed' => VideoEmbed::parse($playUrl),
+                                ];
+                            }
+                        }
+                        $hasRecord = $pwaRecordParts !== [];
                         $hasMaterials = HtmlContent::has($session['materials'] ?? '') || HtmlContent::has($session['session_summary'] ?? '');
                         $hasQuiz = ($sessionDetail['quizQuestions'] ?? []) !== [];
                         $steps = [];
@@ -163,24 +196,28 @@
                                                 <p>Xem lại buổi học</p>
                                             </div>
                                         </header>
-                                        <div class="session-record-video-player" style="margin:0 16px 16px">
-                                            <iframe src="{{ $record['src'] }}" title="Video buổi học" allowfullscreen></iframe>
-                                        </div>
-                                    </article>
-                                @elseif (trim((string) ($session['record_video_url'] ?? '')) !== '')
-                                    <article class="session-post-card" id="session-record-video">
-                                        <header class="session-post-card-head">
-                                            <span class="session-post-card-icon session-post-card-icon--blue"><i class="bi bi-play-btn"></i></span>
-                                            <div class="session-post-card-title">
-                                                <h3>Video ghi hình</h3>
-                                                <p>Mở liên kết ghi hình</p>
-                                            </div>
-                                        </header>
-                                        <div class="session-post-card-foot">
-                                            <a class="btn btn-primary btn-with-icon" href="{{ $session['record_video_url'] }}" target="_blank" rel="noopener">
-                                                <i class="bi bi-box-arrow-up-right"></i>
-                                                <span>Mở video</span>
-                                            </a>
+                                        <div style="display:flex;flex-direction:column;gap:12px;margin:0 16px 16px">
+                                            @foreach ($pwaRecordParts as $rPart)
+                                                <div>
+                                                    @if (count($pwaRecordParts) > 1)
+                                                        <p style="margin:0 0 6px;font-weight:700;font-size:14px;">{{ $rPart['title'] }}</p>
+                                                    @endif
+                                                    @if ($rPart['embed'] && in_array($rPart['embed']['type'], ['youtube', 'vimeo', 'drive'], true))
+                                                        <div class="session-record-video-player">
+                                                            <iframe src="{{ $rPart['embed']['src'] }}" title="{{ $rPart['title'] }}" allowfullscreen></iframe>
+                                                        </div>
+                                                    @elseif ($rPart['embed'] && $rPart['embed']['type'] === 'file')
+                                                        <div class="session-record-video-player">
+                                                            <video controls playsinline preload="metadata" style="width:100%;height:100%;border-radius:12px;background:#000;" src="{{ $rPart['embed']['src'] }}"></video>
+                                                        </div>
+                                                    @else
+                                                        <a class="btn btn-primary btn-with-icon" href="{{ $rPart['play_url'] }}" target="_blank" rel="noopener">
+                                                            <i class="bi bi-box-arrow-up-right"></i>
+                                                            <span>Mở video</span>
+                                                        </a>
+                                                    @endif
+                                                </div>
+                                            @endforeach
                                         </div>
                                     </article>
                                 @endif
@@ -480,9 +517,14 @@
                             }
                         }
                     }
-                    $record = VideoEmbed::parse($session['record_video_url'] ?? '');
-                    $hasRecord = $record && in_array($record['type'], ['youtube', 'vimeo', 'drive'], true);
                     $rawRecordUrl = trim((string) ($session['record_video_url'] ?? ''));
+                    $normalizedRecordUrl = $rawRecordUrl !== ''
+                        ? (str_starts_with($rawRecordUrl, 'http://') || str_starts_with($rawRecordUrl, 'https://')
+                            ? $rawRecordUrl
+                            : \App\Support\MediaUrl::to($rawRecordUrl))
+                        : '';
+                    $record = VideoEmbed::parse($normalizedRecordUrl);
+                    $hasRecord = $record && in_array($record['type'], ['youtube', 'vimeo', 'drive'], true);
                     $hasMaterials = HtmlContent::has($session['materials'] ?? '') || HtmlContent::has($session['session_summary'] ?? '');
                     $defaultPostSubtab = ($hasQuiz && (! empty($postDisplay['quizPracticeMode']) || ! empty($postDisplay['quizIsPracticeResult'])))
                         ? 'quiz'

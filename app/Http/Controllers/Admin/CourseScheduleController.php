@@ -869,7 +869,18 @@ class CourseScheduleController extends Controller
 
         $date = trim((string) ($data['session_date'] ?? ''));
         $record = trim((string) ($data['record_video_url'] ?? ''));
-        $payload = ['record_video_url' => $record !== '' ? $record : null];
+        $payload = [
+            'record_video_url' => $record !== '' ? $record : null,
+            'record_videos' => $record !== ''
+                ? json_encode([[
+                    'id' => 'rec_'.$session->id,
+                    'title' => 'Video record · '.$session->title,
+                    'url' => $record,
+                    'source_type' => 'link',
+                    'duration' => '',
+                ]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                : null,
+        ];
 
         if ($date === '') {
             $session->update(array_merge($payload, [

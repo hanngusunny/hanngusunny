@@ -365,6 +365,10 @@ class AdminProgramWorkspaceService
         }
         unset($item);
 
+        if (! $found && str_starts_with($videoId, 'legacy_')) {
+            return $this->migrateAndToggleLegacyMaterial($program, $session, $videoId);
+        }
+
         if (! $found) {
             return ['ok' => false, 'message' => 'Không tìm thấy video cần cập nhật.'];
         }
@@ -391,6 +395,10 @@ class AdminProgramWorkspaceService
         ));
 
         if (count($remaining) === count($items)) {
+            if (str_starts_with($videoId, 'legacy_')) {
+                return $this->deleteLegacyMaterial($program, $session, $videoId);
+            }
+
             return ['ok' => false, 'message' => 'Không tìm thấy video cần xóa.'];
         }
 
@@ -1045,6 +1053,110 @@ class AdminProgramWorkspaceService
         }
 
         return $items;
+    }
+
+    /**
+     * @return array{ok: bool, visible?: bool, videos?: list<array<string, mixed>>, message?: string}
+     */
+    private function migrateAndToggleLegacyMaterial(
+        StudyProgram $program,
+        StudyProgramSession $session,
+        string $legacyId
+    ): array {
+        $extracted = $this->removeLegacyMaterialFromSession($session, $legacyId);
+        if (! $extracted) {
+            return ['ok' => false, 'message' => 'Không tìm thấy tài liệu / video cần cập nhật.'];
+        }
+
+        $items = $session->decodedPreSessionVideos();
+        $items[] = [
+            'id' => 'vid_' . Str::lower(Str::random(8)),
+            'title' => $extracted['title'],
+            'video_url' => $extracted['video_url'],
+            'source_type' => $extracted['source_type'],
+            'duration_seconds' => null,
+            'visible' => false,
+        ];
+
+        $saved = $this->savePreSessionVideos($program, $session, $items);
+
+        return [
+            'ok' => true,
+            'visible' => false,
+            'videos' => $saved,
+            'message' => 'Đã ẩn video với học viên.',
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, videos?: list<array<string, mixed>>, message?: string}
+     */
+    private function deleteLegacyMaterial(
+        StudyProgram $program,
+        StudyProgramSession $session,
+        string $legacyId
+    ): array {
+        $extracted = $this->removeLegacyMaterialFromSession($session, $legacyId);
+        if (! $extracted) {
+            return ['ok' => false, 'message' => 'Không tìm thấy tài liệu / video cần xóa.'];
+        }
+
+        $this->sync->syncSession($session->fresh() ?? $session);
+        $program->touch();
+
+        return [
+            'ok' => true,
+            'videos' => $this->normalizePreSessionVideosForView($session->decodedPreSessionVideos()),
+            'message' => 'Đã xóa tài liệu / video khỏi Trước buổi học.',
+        ];
+    }
+
+    /**
+     * @return ?array{title: string, video_url: string, source_type: string}
+     */
+    private function removeLegacyMaterialFromSession(StudyProgramSession $session, string $legacyId): ?array
+    {
+        if ($legacyId === 'legacy_single') {
+            $singleUrl = trim((string) ($session->pre_session_video_url ?? ''));
+            if ($singleUrl === '') {
+                return null;
+            }
+            $type = $this->detectVideoSourceType($singleUrl, '');
+            $session->update(['pre_session_video_url' => null]);
+
+            return [
+                'title' => 'Video chuẩn bị',
+                'video_url' => $singleUrl,
+                'source_type' => $type,
+            ];
+        }
+
+        if (preg_match('/^legacy_html_(\d+)$/', $legacyId, $m) === 1) {
+            $targetIdx = ((int) $m[1]) - 1;
+            $html = (string) ($session->pre_session_materials ?? '');
+            if ($html === '' || $targetIdx < 0) {
+                return null;
+            }
+            if (! preg_match_all('/<iframe\b[^>]*src=["\']([^"\']+)["\'][^>]*>(?:<\/iframe>)?/i', $html, $matches, PREG_OFFSET_CAPTURE)) {
+                return null;
+            }
+            if (! isset($matches[0][$targetIdx], $matches[1][$targetIdx])) {
+                return null;
+            }
+            $fullTag = $matches[0][$targetIdx][0];
+            $offset = (int) $matches[0][$targetIdx][1];
+            $src = html_entity_decode(trim((string) $matches[1][$targetIdx][0]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $newHtml = substr($html, 0, $offset) . substr($html, $offset + strlen($fullTag));
+            $session->update(['pre_session_materials' => trim($newHtml) !== '' ? $newHtml : null]);
+
+            return [
+                'title' => 'Tài liệu / Video nhúng #' . ($targetIdx + 1),
+                'video_url' => $src,
+                'source_type' => $this->detectVideoSourceType($src, ''),
+            ];
+        }
+
+        return null;
     }
 
     /**

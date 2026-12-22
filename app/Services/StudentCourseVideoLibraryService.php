@@ -280,19 +280,30 @@ class StudentCourseVideoLibraryService
                 continue;
             }
 
-            $sessionVideos = $this->extractVideos($session, $programSessionsMap);
+            $preVideos = $this->extractVideos($session, $programSessionsMap);
+            $postRecordVideos = (($session['phase'] ?? '') === 'ended')
+                ? $this->extractRecordVideos($session)
+                : [];
+            $sessionVideos = array_merge($preVideos, $postRecordVideos);
             if ($sessionVideos === []) {
                 continue;
             }
 
             $publicCode = trim((string) ($session['public_code'] ?? ''));
             $levelId = (int) ($session['level_id'] ?? 0);
-            $detailUrl = $publicCode !== ''
+            $preDetailUrl = $publicCode !== ''
                 ? $this->nav->dashboardSessionUrl(
                     $levelId > 0 ? $levelId : $fallbackLevel,
                     $publicCode,
                     StudentCourseNavService::TAB_PRE
                 ).'#session-pre-materials'
+                : '';
+            $postDetailUrl = $publicCode !== ''
+                ? $this->nav->dashboardSessionUrl(
+                    $levelId > 0 ? $levelId : $fallbackLevel,
+                    $publicCode,
+                    StudentCourseNavService::TAB_POST
+                ).'#session-record-video'
                 : '';
 
             $isLearning = ($sessionId === $nearestSessionId && $nearestSessionId > 0)
@@ -300,14 +311,28 @@ class StudentCourseVideoLibraryService
             $statusKey = $isLearning ? 'learning' : 'done';
             $statusLabel = $isLearning ? 'Đang học' : 'Đã học';
             $videoCountInSession = count($sessionVideos);
+            $preCountInSession = count($preVideos);
+            $postCountInSession = count($postRecordVideos);
 
             foreach ($sessionVideos as $video) {
                 $globalIndex++;
                 $playableCount++;
                 $videoIndex = (int) ($video['index'] ?? 1);
-                $kicker = 'Buổi '.$displaySessionNo.($videoCountInSession > 1 ? ' · Video '.$videoIndex : '');
-                $displayTitle = 'Buổi '.$displaySessionNo.': '.$cleanTitle
-                    .($videoCountInSession > 1 ? ' (Video '.$videoIndex.')' : '');
+                $isPostRecord = ! empty($video['is_post_record']);
+                if ($isPostRecord) {
+                    $kicker = 'Buổi '.$displaySessionNo.' · Video sau buổi học'
+                        .($postCountInSession > 1 ? ' '.$videoIndex : '');
+                    $displayTitle = 'Buổi '.$displaySessionNo.': '.$cleanTitle
+                        .' (Video sau buổi học'.($postCountInSession > 1 ? ' '.$videoIndex : '').')';
+                    $itemTitle = $sessionTitle.' — Video sau buổi học'.($postCountInSession > 1 ? ' '.$videoIndex : '');
+                    $itemDetailUrl = $postDetailUrl;
+                } else {
+                    $kicker = 'Buổi '.$displaySessionNo.($preCountInSession > 1 ? ' · Video '.$videoIndex : '');
+                    $displayTitle = 'Buổi '.$displaySessionNo.': '.$cleanTitle
+                        .($preCountInSession > 1 ? ' (Video '.$videoIndex.')' : '');
+                    $itemTitle = $sessionTitle.' — Video '.$videoIndex;
+                    $itemDetailUrl = $preDetailUrl;
+                }
 
                 $idx = count($items);
                 if ($firstPlayableIdx === null) {
@@ -330,16 +355,17 @@ class StudentCourseVideoLibraryService
                     'display_title' => $displayTitle,
                     'session_date' => (string) ($session['session_date'] ?? ''),
                     'start_time' => substr((string) ($session['start_time'] ?? ''), 0, 5),
-                    'title' => $sessionTitle.' — Video '.$videoIndex,
+                    'title' => $itemTitle,
                     'status' => $statusKey,
                     'status_label' => $statusLabel,
                     'is_locked' => false,
+                    'is_post_record' => $isPostRecord,
                     'file_id' => (string) ($video['file_id'] ?? ''),
                     'player_type' => (string) ($video['player_type'] ?? 'drive'),
                     'embed_src' => (string) ($video['embed_src'] ?? ''),
                     'thumbnail_url' => (string) ($video['thumbnail_url'] ?? ''),
                     'share_url' => (string) ($video['share_url'] ?? ''),
-                    'detail_url' => $detailUrl,
+                    'detail_url' => $itemDetailUrl,
                 ];
             }
         }
@@ -428,6 +454,61 @@ class StudentCourseVideoLibraryService
     }
 
     /**
+     * Trích xuất danh sách video record (video sau buổi học) của một buổi đã kết thúc.
+     *
+     * @param  array<string, mixed>  $session
+     * @return list<array{index: int, is_post_record: bool, player_type: string, embed_src: string, share_url: string, file_id: string, thumbnail_url: string}>
+     */
+    private function extractRecordVideos(array $session): array
+    {
+        $sources = [];
+        $rawRecordVideos = trim((string) ($session['record_videos'] ?? ''));
+
+        if ($rawRecordVideos !== '' && $rawRecordVideos !== '[]' && str_starts_with($rawRecordVideos, '[')) {
+            foreach ($this->decodeVideoRecords($rawRecordVideos) as $record) {
+                $url = trim((string) ($record['url'] ?? $record['video_url'] ?? ''));
+                if ($url !== '') {
+                    $sources[] = $url;
+                }
+            }
+        }
+
+        if ($sources === []) {
+            $legacyUrl = trim((string) ($session['record_video_url'] ?? ''));
+            if ($legacyUrl !== '') {
+                $sources[] = $legacyUrl;
+            }
+        }
+
+        $seen = [];
+        $items = [];
+
+        foreach ($sources as $source) {
+            foreach ($this->parseSource($source) as $item) {
+                $key = $item['player_type'].':'.($item['file_id'] !== '' ? $item['file_id'] : $item['embed_src']);
+
+                if (isset($seen[$key]) || $item['embed_src'] === '') {
+                    continue;
+                }
+
+                $seen[$key] = true;
+                $items[] = $item;
+            }
+        }
+
+        $videos = [];
+
+        foreach ($items as $index => $item) {
+            $videos[] = array_merge($item, [
+                'index' => $index + 1,
+                'is_post_record' => true,
+            ]);
+        }
+
+        return $videos;
+    }
+
+    /**
      * @param  array<string, mixed>  $session
      * @param  Collection<int, StudyProgramSession>|null  $programSessionsMap
      * @return list<string>
@@ -446,23 +527,32 @@ class StudentCourseVideoLibraryService
         foreach ($keys as $key) {
             $value = $this->pickField($session, $program, $key);
 
-            if ($value !== '') {
-                $sources[] = $value;
+            if ($key === 'pre_session_videos') {
+                $decoded = $this->decodeVideoRecords($value);
+                if ($decoded !== []) {
+                    foreach ($decoded as $record) {
+                        if (array_key_exists('visible', $record) && ! $record['visible']) {
+                            continue;
+                        }
+
+                        $content = trim((string) ($record['content'] ?? ''));
+                        $url = trim((string) ($record['video_url'] ?? $record['url'] ?? ''));
+
+                        if ($content !== '') {
+                            $sources[] = $content;
+                        }
+
+                        if ($url !== '') {
+                            $sources[] = $url;
+                        }
+                    }
+
+                    continue;
+                }
             }
 
-            if ($key === 'pre_session_videos') {
-                foreach ($this->decodeVideoRecords($value) as $record) {
-                    $content = trim((string) ($record['content'] ?? ''));
-                    $url = trim((string) ($record['video_url'] ?? ''));
-
-                    if ($content !== '') {
-                        $sources[] = $content;
-                    }
-
-                    if ($url !== '') {
-                        $sources[] = $url;
-                    }
-                }
+            if ($value !== '') {
+                $sources[] = $value;
             }
         }
 
@@ -557,6 +647,16 @@ class StudentCourseVideoLibraryService
             ];
         }
 
+        foreach ($this->extractVimeoIds($raw) as $vimeoId) {
+            $items[] = [
+                'player_type' => 'vimeo',
+                'file_id' => $vimeoId,
+                'embed_src' => 'https://player.vimeo.com/video/'.$vimeoId,
+                'share_url' => 'https://vimeo.com/'.$vimeoId,
+                'thumbnail_url' => '',
+            ];
+        }
+
         foreach ($this->extractFileUrls($raw) as $src) {
             $items[] = [
                 'player_type' => 'file',
@@ -619,6 +719,18 @@ class StudentCourseVideoLibraryService
     private function extractYoutubeIds(string $raw): array
     {
         if (preg_match_all('/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/', $raw, $matches) < 1) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter($matches[1])));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function extractVimeoIds(string $raw): array
+    {
+        if (preg_match_all('/vimeo\.com\/(?:video\/)?(\d+)/i', $raw, $matches) < 1) {
             return [];
         }
 
