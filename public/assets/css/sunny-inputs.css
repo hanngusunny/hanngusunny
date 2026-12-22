@@ -270,11 +270,13 @@ html body input[type="search"]::-webkit-search-decoration {
 
 /* The icon and the editable area share one frame. */
 html:not(#_):not(#__):not(#___) body :is(.sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper:has(> .sn-input-icon-left, > .sn-input-icon-right),
+    .sn-exam-part-input-wrap,
     .act-search-box, .mb-search-box, .cr-search, .sn-vr-search,
     .sn-pg-search, .ac-search-box, .sn-ex-search-wrap,
     .sn-tc-search-bar, .sn-tg-search-form, .sn-te-student-search,
     .sn-icon-field):has(> input:not([type="hidden"])) > input:not([type="hidden"]) {
     min-width: 0 !important;
+    min-height: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
     background: transparent !important;
@@ -298,6 +300,7 @@ html:not(#_):not(#__):not(#___) body :is(.sn-login-input-wrap, .sn-input-wrap, .
 
 html:not(#_):not(#__):not(#___) body
 :is(.sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper:has(> .sn-input-icon-left, > .sn-input-icon-right),
+    .sn-exam-part-input-wrap,
     .act-search-box, .mb-search-box, .cr-search, .sn-vr-search,
     .sn-pg-search, .ac-search-box, .sn-ex-search-wrap,
     .sn-tc-search-bar, .sn-tg-search-form, .sn-te-student-search,

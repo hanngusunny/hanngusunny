@@ -2092,14 +2092,89 @@
     padding: 4px 6px;
 }
 
+.sn-ex-prev-reading-text {
+    font-size: 18px;
+    line-height: 1.6;
+    color: #171c22;
+    font-weight: 500;
+    white-space: pre-line;
+}
+
 .sn-ex-prev-record-box {
     display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: #f4f5f7;
+    border: 0;
+}
+
+.sn-ex-prev-record-head {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     align-items: center;
-    justify-content: space-between;
-    padding: 14px 16px;
+    gap: 12px;
+}
+
+.sn-ex-prev-record-head strong {
+    font-size: 14px;
+    font-weight: 700;
+    color: #313b47;
+}
+
+.sn-ex-prev-record-head span {
+    font-size: 13px;
+    font-weight: 400;
+    color: #63758d;
+}
+
+.sn-ex-prev-record-wave {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+}
+
+.sn-ex-prev-record-seg {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: #b8c4d0;
+}
+
+.sn-ex-prev-record-seg.is-filled {
+    background: #0d99ff;
+}
+
+.sn-ex-prev-record-divider {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: #ffffff;
+}
+
+.sn-ex-prev-record-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    height: 44px;
+    padding: 0 22px;
+    border: 0;
     border-radius: 12px;
-    background: #f8fafd;
-    border: 1px solid #e2e8f0;
+    background: #ff7614;
+    color: #ffffff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    box-shadow: 0 4px 0 0 #e95308;
+    cursor: pointer;
+    margin-bottom: 4px;
+}
+
+.sn-ex-prev-record-btn:hover {
+    background: #ee6809;
 }
 
 /* ==========================================================================
@@ -2995,6 +3070,126 @@
     color: #ffffff;
 }
 
+/* Composite parent card & sub-question Figma UI (2518:93552, 1777:105968, 1777:107747) */
+.sn-ex-parent-card {
+    background: #ffffff;
+    border: 1px solid #e4e8ed;
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sn-ex-subq-section-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sn-ex-subq-section-head strong {
+    color: #171c22;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.sn-ex-subq-section-head span {
+    color: #8092a8;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.sn-ex-subq-picker-card {
+    background: #ffffff;
+    border: 1px solid #e4e8ed;
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sn-ex-subq-picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.sn-ex-subq-picker-head strong {
+    color: #171c22;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.sn-ex-subq-editor-card {
+    background: #ffffff;
+    border: 1.5px solid #0d99ff;
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sn-ex-subq-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 54px;
+    padding: 10px 14px;
+    background: #ffffff;
+    border: 1px solid #e4e8ed;
+    border-radius: 12px;
+}
+
+.sn-ex-subq-row .sn-ex-qnum {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: #e8f4ff;
+    color: #0d99ff;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.sn-ex-subq-row .sn-ex-qtext {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #171c22;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.sn-ex-subq-row .sn-ex-qbadge {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 12px;
+    background: #eceff3;
+    color: #8092a8;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.sn-ex-subq-row .sn-ex-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid #e4e8ed;
+    background: #ffffff;
+    color: #313b47;
+}
+
+.sn-ex-subq-row .sn-ex-icon-btn.is-danger {
+    background: #fff1ee;
+    border-color: #ffd2c9;
+    color: #fa553c;
+}
+
 /* Multi-part Exam Flow (Figma 1754:2–1758:100752 & 2491:85772) */
 .sn-ex-flow-heading--between {
     justify-content: space-between;
@@ -3122,23 +3317,26 @@
 .sn-exam-part-input-wrap {
     display: flex;
     align-items: center;
-    gap: 8px;
-    border: 1.5px solid #cbd3dd;
-    border-radius: 10px;
-    background: #ffffff;
-    padding: 4px 10px;
+    gap: 10px;
+    min-height: 48px;
+    border: 2px solid #e4e8ed;
+    border-radius: 12px;
+    background: #fafafa;
+    padding: 4px 14px 4px 8px;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .sn-exam-part-input-wrap:focus-within {
     border-color: #0d99ff;
-    box-shadow: 0 0 0 3px rgba(13, 153, 255, 0.14);
+    background: #eff5fd;
+    box-shadow: none;
 }
 
 .sn-exam-part-prefix {
     flex: 0 0 auto;
-    padding: 4px 10px;
+    padding: 5px 10px;
     border-radius: 8px;
-    background: #f4f5f7;
+    background: #eceff3;
     color: #313b47;
     font-size: 13px;
     font-weight: 700;
@@ -3146,11 +3344,17 @@
 
 .sn-exam-part-input-wrap input {
     border: 0 !important;
-    padding: 8px 4px !important;
+    padding: 6px 0 !important;
+    min-height: 0 !important;
+    height: 36px !important;
     background: transparent !important;
+    box-shadow: none !important;
     outline: none !important;
     flex: 1;
     min-width: 0;
+    font-size: 15px !important;
+    font-weight: 400 !important;
+    color: #313b47 !important;
 }
 
 @media (max-width: 760px) {

@@ -81,6 +81,9 @@
         sessionCreatedQuestionIds: [],
         pendingLeaveUrl: null,
         leaveProcessing: false,
+        activeSubIdx: null,
+        activeSubStage: null, // 'picker' | 'editor' | null
+        activeSubBackup: null,
     };
 
     /* ------------------------------------------------------------------
@@ -1605,106 +1608,103 @@
         } else if (code === '12') {
             const subs = Array.isArray(d.sub_questions) ? d.sub_questions : [];
             const recording = d.require_recording === true || d.require_recording === 1 || d.require_recording === '1';
-            const dur = Number(d.max_duration_seconds || 60);
+            const subPts = subs.reduce((s, q) => s + (Number(q.points) > 0 ? Number(q.points) : 0), 0);
+            const subSummary = subs.length === 0
+                ? 'Chưa có câu'
+                : (state.activeSubStage === 'editor'
+                    ? `${subs.length} câu · đang soạn`
+                    : `${subs.length} câu${subPts > 0 ? ` · ${subPts} điểm` : ''}`);
             inner += `
-                <div class="sn-ex-field">
-                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
-                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Đọc đoạn văn và trả lời câu hỏi.">${esc(d.prompt || '')}</textarea>
-                    ${errHtml('prompt')}
-                </div>
-                <div class="sn-ex-field">
-                    <label class="sn-ex-label">Đoạn văn <span class="req">*</span></label>
-                    <textarea class="sn-ex-textarea${errCls('reading_text')}" data-field="reading_text" placeholder="VD: 우리 가족은 네 명이에요. 아버지, 어머니, 동생 그리고 저예요.">${esc(d.reading_text || '')}</textarea>
-                    ${errHtml('reading_text')}
-                </div>
-                <div class="sn-ex-recording-setting">
+                <div class="sn-ex-parent-card">
+                    <div class="sn-ex-field">
+                        <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                        <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Đọc đoạn văn và trả lời câu hỏi.">${esc(d.prompt || '')}</textarea>
+                        ${errHtml('prompt')}
+                    </div>
+                    <div class="sn-ex-field">
+                        <label class="sn-ex-label">Đoạn văn <span class="req">*</span></label>
+                        <textarea class="sn-ex-textarea${errCls('reading_text')}" data-field="reading_text" placeholder="VD: 우리 가족은 네 명이에요. 아버지, 어머니, 동생 그리고 저예요.">${esc(d.reading_text || '')}</textarea>
+                        ${errHtml('reading_text')}
+                    </div>
                     <label class="sn-ex-switch-row">
                         <input type="checkbox" data-field-boolean="require_recording"${recording ? ' checked' : ''}>
                         <span class="sn-ex-switch" aria-hidden="true"></span>
                         <span>Yêu cầu học viên ghi âm</span>
                     </label>
-                    ${recording ? `
-                        <div class="sn-ex-recording-points">
-                            <label class="sn-ex-label" for="snExRecordingPoints">Điểm ghi âm</label>
-                            <div class="sn-ex-subq-point-control">
-                                <input id="snExRecordingPoints" type="number" class="sn-ex-subq-points" data-field-num="recording_points" min="0" max="1000" step="0.25" value="${esc(d.recording_points ?? '')}" aria-label="Điểm ghi âm">
-                                <span>điểm</span>
-                            </div>
-                        </div>
-                        <div class="sn-ex-field sn-ex-recording-duration">
-                            <label class="sn-ex-label">Thời lượng ghi âm tối đa</label>
-                            <select class="sn-ex-select" data-field-num="max_duration_seconds">
-                                ${[30, 60, 90, 120, 180]
-                                    .map((sec) => `<option value="${sec}"${dur === sec ? ' selected' : ''}>${sec} giây</option>`)
-                                    .join('')}
-                            </select>
-                        </div>` : ''}
                 </div>
                 <div class="sn-ex-field">
-                    <label class="sn-ex-label">
-                        <span>Câu hỏi nhỏ <span class="req">*</span></span>
-                        <span class="sn-ex-label-hint">${subs.length} câu${subs.reduce((s, q) => s + (Number(q.points) > 0 ? Number(q.points) : 0), 0) > 0 ? ` · ${subs.reduce((s, q) => s + (Number(q.points) > 0 ? Number(q.points) : 0), 0)} điểm` : ''}</span>
-                    </label>
+                    <div class="sn-ex-subq-section-head">
+                        <strong>Câu hỏi nhỏ</strong>
+                        <span>${esc(subSummary)}</span>
+                    </div>
                     <div class="sn-ex-opt-list">
                         ${renderSubQuestionsEditorHtml(subs, '1')}
                     </div>
                     ${errHtml('sub_questions')}
-                    <button type="button" class="sn-ex-add-link" data-sub-add><i class="fa-solid fa-plus"></i> Thêm câu hỏi nhỏ</button>
+                    ${subs.length > 0 && state.activeSubStage !== 'picker' ? '<button type="button" class="sn-ex-add-link" data-sub-add><i class="fa-solid fa-plus"></i> Thêm câu hỏi nhỏ</button>' : ''}
                 </div>
             `;
         } else if (code === '13') {
             const hasAudio = Boolean((d.audio || '').trim());
             const plays = Number(d.max_plays ?? 2);
             const subs = Array.isArray(d.sub_questions) ? d.sub_questions : [];
+            const subPts = subs.reduce((s, q) => s + (Number(q.points) > 0 ? Number(q.points) : 0), 0);
+            const subSummary = subs.length === 0
+                ? 'Chưa có câu'
+                : (state.activeSubStage === 'editor'
+                    ? `${subs.length} câu · đang soạn`
+                    : `${subs.length} câu${subPts > 0 ? ` · ${subPts} điểm` : ''}`);
             inner += `
-                <div class="sn-ex-field">
-                    <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
-                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Nghe đoạn hội thoại và trả lời câu hỏi.">${esc(d.prompt || '')}</textarea>
-                    ${errHtml('prompt')}
-                </div>
-                <div class="sn-ex-field">
-                    <label class="sn-ex-label">
-                        <span>Tệp nghe <span class="req">*</span></span>
-                        <span class="sn-ex-label-hint">MP3, M4A · tối đa 20 MB</span>
-                    </label>
-                    <div class="sn-ex-audio-box${hasAudio ? '' : ' is-empty'}${state.errors?.audio ? ' is-error' : ''}">
-                        ${
-                            hasAudio
-                                ? `<div class="sn-ex-audio-info">
-                                       <span class="sn-ex-audio-ico"><i class="fa-solid fa-play"></i></span>
-                                       <div style="min-width:0;flex:1;">
-                                           <div class="sn-ex-audio-name">${esc(d.audio_name || d.audio)}</div>
-                                           ${d.audio_url ? `<audio controls src="${esc(d.audio_url)}" style="height:28px;width:100%;margin-top:4px;"></audio>` : ''}
-                                       </div>
-                                   </div>
-                                   <button type="button" class="sn-ex-img-upload-btn" data-audio-trigger>Thay tệp</button>`
-                                : `<button type="button" class="sn-ex-btn sn-ex-btn-outline" data-audio-trigger>
-                                       <i class="fa-solid fa-cloud-arrow-up"></i> Chọn tệp nghe từ máy (MP3, M4A)
-                                   </button>`
-                        }
-                        <input type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" hidden data-audio-file>
+                <div class="sn-ex-parent-card">
+                    <div class="sn-ex-field">
+                        <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
+                        <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Nghe đoạn hội thoại và trả lời câu hỏi.">${esc(d.prompt || '')}</textarea>
+                        ${errHtml('prompt')}
                     </div>
-                    ${errHtml('audio')}
+                    <div class="sn-ex-field">
+                        <label class="sn-ex-label">
+                            <span>Tệp nghe <span class="req">*</span></span>
+                            <span class="sn-ex-label-hint">MP3, M4A · tối đa 20 MB</span>
+                        </label>
+                        <div class="sn-ex-audio-box${hasAudio ? '' : ' is-empty'}${state.errors?.audio ? ' is-error' : ''}">
+                            ${
+                                hasAudio
+                                    ? `<div class="sn-ex-audio-info">
+                                           <span class="sn-ex-audio-ico"><i class="fa-solid fa-play"></i></span>
+                                           <div style="min-width:0;flex:1;">
+                                               <div class="sn-ex-audio-name">${esc(d.audio_name || d.audio)}</div>
+                                               ${d.audio_url ? `<audio controls src="${esc(d.audio_url)}" style="height:28px;width:100%;margin-top:4px;"></audio>` : ''}
+                                           </div>
+                                       </div>
+                                       <button type="button" class="sn-ex-img-upload-btn" data-audio-trigger>Thay tệp</button>`
+                                    : `<button type="button" class="sn-ex-btn sn-ex-btn-outline" data-audio-trigger>
+                                           <i class="fa-solid fa-cloud-arrow-up"></i> Chọn tệp nghe từ máy (MP3, M4A)
+                                       </button>`
+                            }
+                            <input type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" hidden data-audio-file>
+                        </div>
+                        ${errHtml('audio')}
+                    </div>
+                    <div class="sn-ex-field">
+                        <label class="sn-ex-label">Chế độ nghe <span class="req">*</span></label>
+                        <select class="sn-ex-select" data-field-num="max_plays">
+                            <option value="0"${plays === 0 ? ' selected' : ''}>Nghe tự do</option>
+                            <option value="2"${plays === 2 ? ' selected' : ''}>Nghe 2 lần</option>
+                            ${plays > 0 && plays !== 2 ? `<option value="${esc(plays)}" selected>Giữ thiết lập hiện tại · ${esc(plays)} lần nghe</option>` : ''}
+                        </select>
+                        <span class="sn-ex-helper">Nghe tự do: không giới hạn lượt nghe · Nghe 2 lần: áp dụng cho bài thi</span>
+                    </div>
                 </div>
                 <div class="sn-ex-field">
-                    <label class="sn-ex-label">Chế độ nghe <span class="req">*</span></label>
-                    <select class="sn-ex-select" data-field-num="max_plays">
-                        <option value="0"${plays === 0 ? ' selected' : ''}>Nghe tự do</option>
-                        <option value="2"${plays === 2 ? ' selected' : ''}>Nghe 2 lần</option>
-                        ${plays > 0 && plays !== 2 ? `<option value="${esc(plays)}" selected>Giữ thiết lập hiện tại · ${esc(plays)} lần nghe</option>` : ''}
-                    </select>
-                    <span class="sn-ex-helper">Nghe tự do: không giới hạn lượt nghe · Nghe 2 lần: áp dụng cho bài thi</span>
-                </div>
-                <div class="sn-ex-field">
-                    <label class="sn-ex-label">
-                        <span>Câu hỏi nhỏ <span class="req">*</span></span>
-                        <span class="sn-ex-label-hint">${subs.length} câu${subs.reduce((s, q) => s + (Number(q.points) > 0 ? Number(q.points) : 0), 0) > 0 ? ` · ${subs.reduce((s, q) => s + (Number(q.points) > 0 ? Number(q.points) : 0), 0)} điểm` : ''}</span>
-                    </label>
+                    <div class="sn-ex-subq-section-head">
+                        <strong>Câu hỏi nhỏ</strong>
+                        <span>${esc(subSummary)}</span>
+                    </div>
                     <div class="sn-ex-opt-list">
                         ${renderSubQuestionsEditorHtml(subs, '')}
                     </div>
                     ${errHtml('sub_questions')}
-                    <button type="button" class="sn-ex-add-link" data-sub-add><i class="fa-solid fa-plus"></i> Thêm câu hỏi nhỏ</button>
+                    ${subs.length > 0 && state.activeSubStage !== 'picker' ? '<button type="button" class="sn-ex-add-link" data-sub-add><i class="fa-solid fa-plus"></i> Thêm câu hỏi nhỏ</button>' : ''}
                 </div>
             `;
         }
@@ -1739,55 +1739,141 @@
         return tokens.map((t) => `<span class="sn-ex-chip">${esc(t)}</span>`).join('');
     };
 
-    const renderSubQuestionsEditorHtml = (subs, prefix) => {
-        if (!subs || subs.length === 0) {
-            return `<span class="sn-ex-helper">Chưa có câu hỏi con nào. Bấm nút bên dưới để thêm.</span>`;
+    const renderSubQuestionPickerCardHtml = (tag, canCancel) => `
+        <div class="sn-ex-subq-picker-card">
+            <header class="sn-ex-subq-picker-head">
+                <strong>Câu ${esc(tag)}</strong>
+                ${canCancel ? '<button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-cancel" style="height:40px;padding:0 16px;font-size:14px;" data-sub-cancel>Hủy</button>' : ''}
+            </header>
+            <div class="sn-ex-picker-grid">
+                <button type="button" class="sn-ex-type-card" data-sub-pick-mode="choice">
+                    <span class="sn-ex-type-num">01</span>
+                    <span class="sn-ex-type-info">
+                        <strong>Trắc nghiệm (1 đáp án)</strong>
+                        <small>Chọn 1 đáp án đúng</small>
+                    </span>
+                </button>
+                <button type="button" class="sn-ex-type-card" data-sub-pick-mode="fill">
+                    <span class="sn-ex-type-num">10</span>
+                    <span class="sn-ex-type-info">
+                        <strong>Tự luận</strong>
+                        <small>Viết câu trả lời ngắn / đoạn văn</small>
+                    </span>
+                </button>
+            </div>
+        </div>
+    `;
+
+    const isSubQuestionReady = (sq) => {
+        if (!sq || !(sq.prompt || '').trim()) return false;
+        if ((sq.mode || 'choice') === 'choice') {
+            const opts = (sq.options || []).map((o) => String(o || '').trim());
+            const filled = opts.filter(Boolean);
+            const cIdx = sq.correct_index === null || sq.correct_index === undefined || sq.correct_index === '' ? -1 : Number(sq.correct_index);
+            return filled.length >= 2 && cIdx >= 0 && Boolean(opts[cIdx]);
         }
-        return subs
+        return true;
+    };
+
+    const renderSubQuestionsEditorHtml = (subs, prefix) => {
+        const list = Array.isArray(subs) ? subs : [];
+        const convertSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.5 14.99L15.49 20.01M3.5 14.99H20.5M3.5 9.01L8.51 3.99M20.5 9.01H3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+        if (list.length === 0) {
+            const firstTag = `${prefix}${LOWER_LETTERS[0]}`;
+            return renderSubQuestionPickerCardHtml(firstTag, false);
+        }
+
+        const itemsHtml = list
             .map((sq, idx) => {
                 const tag = `${prefix}${LOWER_LETTERS[idx] || idx + 1}`;
                 const mode = sq.mode === 'fill' ? 'fill' : 'choice';
-                const opts = Array.isArray(sq.options) && sq.options.length ? sq.options : ['', '', '', ''];
-                const cIdx = sq.correct_index === null || sq.correct_index === undefined || sq.correct_index === '' ? -1 : Number(sq.correct_index);
-                return `
-                    <div class="sn-ex-subq-card">
-                        <div class="sn-ex-subq-top">
-                            <span class="sn-ex-blank-badge">${esc(tag)}</span>
-                            <label class="sn-ex-subq-point-control">
-                                <input type="number" class="sn-ex-subq-points" data-sub-points="${idx}" min="0" max="1000" step="0.25" value="${esc(sq.points ?? '')}" placeholder="5" aria-label="Điểm câu hỏi ${esc(tag)}">
-                                <span>điểm</span>
-                            </label>
-                            <input type="text" class="sn-ex-input${errCls(`sub_prompt_${idx}`)}" style="height:36px;" data-sub-prompt="${idx}" value="${esc(sq.prompt || '')}" placeholder="Nhập nội dung câu hỏi ${tag}...">
-                            <select class="sn-ex-subq-mode" data-sub-mode="${idx}">
-                                <option value="choice"${mode === 'choice' ? ' selected' : ''}>Trắc nghiệm (1 đáp án)</option>
-                                <option value="fill"${mode === 'fill' ? ' selected' : ''}>Tự luận</option>
-                            </select>
-                            <button type="button" class="sn-ex-row-del" data-sub-del="${idx}" title="Xóa câu hỏi con"><i class="fa-regular fa-trash-can"></i></button>
+                const modeLabel = mode === 'fill' ? 'Tự luận' : 'Trắc nghiệm (1 đáp án)';
+                const isActive = state.activeSubIdx === idx;
+
+                if (isActive && state.activeSubStage === 'picker') {
+                    return renderSubQuestionPickerCardHtml(tag, true);
+                }
+
+                if (isActive && state.activeSubStage === 'editor') {
+                    const opts = Array.isArray(sq.options) && sq.options.length ? sq.options : ['', '', '', ''];
+                    const cIdx = sq.correct_index === null || sq.correct_index === undefined || sq.correct_index === '' ? -1 : Number(sq.correct_index);
+                    const ready = isSubQuestionReady(sq);
+                    return `
+                        <div class="sn-ex-subq-editor-card">
+                            <header class="sn-ex-flow-question-head">
+                                <span class="sn-ex-flow-question-title">Câu ${esc(tag)}</span>
+                                <div class="sn-ex-flow-head-right">
+                                    <label class="sn-ex-flow-points-inline">
+                                        <input type="number" class="sn-ex-subq-points" data-sub-points="${idx}" min="0" max="1000" step="0.25" value="${esc(sq.points ?? '')}" placeholder="5" aria-label="Điểm câu hỏi ${esc(tag)}">
+                                        <span>điểm</span>
+                                    </label>
+                                    <button type="button" class="sn-ex-change-type-btn" data-sub-convert="${idx}">Đổi dạng</button>
+                                </div>
+                            </header>
+                            <div class="sn-ex-field">
+                                <label class="sn-ex-label">Nội dung <span class="req">*</span></label>
+                                <textarea class="sn-ex-textarea${errCls(`sub_prompt_${idx}`)}" style="min-height:80px;" data-sub-prompt="${idx}" placeholder="Nhập nội dung câu hỏi ${esc(tag)}...">${esc(sq.prompt || '')}</textarea>
+                                ${errHtml(`sub_prompt_${idx}`)}
+                            </div>
+                            ${
+                                mode === 'choice'
+                                    ? `<div class="sn-ex-opt-list">
+                                           ${opts
+                                               .map((o, oIdx) => {
+                                                   const isCorrect = cIdx === oIdx;
+                                                   return `
+                                                       <div class="sn-ex-opt-row${isCorrect ? ' is-correct' : ''}">
+                                                           <button type="button" class="sn-ex-radio-btn" data-sub-opt-select="${idx}:${oIdx}" aria-label="Chọn đáp án ${LETTERS[oIdx]}"></button>
+                                                           <span class="sn-ex-opt-letter">${LETTERS[oIdx] || oIdx + 1}</span>
+                                                           <input type="text" class="sn-ex-opt-input" data-sub-opt-input="${idx}:${oIdx}" value="${esc(o)}" placeholder="Nhập đáp án ${LETTERS[oIdx] || oIdx + 1}...">
+                                                           ${isCorrect ? '<span class="sn-ex-correct-tag">Đúng</span>' : ''}
+                                                           ${opts.length > 2 ? `<button type="button" class="sn-ex-row-del" data-sub-opt-del="${idx}:${oIdx}" title="Xóa đáp án"><i class="fa-regular fa-trash-can"></i></button>` : ''}
+                                                       </div>
+                                                   `;
+                                               })
+                                               .join('')}
+                                       </div>
+                                       ${errHtml(`sub_options_${idx}`)}
+                                       ${errHtml(`sub_correct_${idx}`)}
+                                       ${opts.length < 8 ? `<button type="button" class="sn-ex-add-link" data-sub-opt-add="${idx}"><i class="fa-solid fa-plus"></i> Thêm đáp án</button>` : ''}`
+                                    : `<div class="sn-ex-field">
+                                           <label class="sn-ex-label">Đáp án tham khảo</label>
+                                           <textarea class="sn-ex-textarea" style="min-height:76px;" data-sub-ref="${idx}" placeholder="Đáp án tham khảo cho giáo viên (không bắt buộc)...">${esc(sq.reference || '')}</textarea>
+                                       </div>`
+                            }
+                            <footer class="sn-ex-flow-question-footer">
+                                <div class="sn-ex-flow-question-status${ready ? ' is-ready' : ''}">${ready ? 'Đủ thông tin · có thể lưu' : 'Còn thiếu thông tin bắt buộc'}</div>
+                                <div class="sn-ex-foot-actions">
+                                    <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-cancel" style="height:42px;padding:0 18px;font-size:14px;" data-sub-cancel>Hủy</button>
+                                    <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-primary" style="height:42px;padding:0 18px;font-size:14px;" data-sub-save="${idx}">Lưu câu hỏi nhỏ</button>
+                                </div>
+                            </footer>
                         </div>
-                        ${errHtml(`sub_prompt_${idx}`)}
-                        ${
-                            mode === 'choice'
-                                ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
-                                       ${opts
-                                           .slice(0, 4)
-                                           .map(
-                                               (o, oIdx) => `
-                                               <div class="sn-ex-opt-row${cIdx === oIdx ? ' is-correct' : ''}" style="padding:4px 8px;">
-                                                   <button type="button" class="sn-ex-radio-btn" style="width:18px;height:18px;" data-sub-opt-select="${idx}:${oIdx}"></button>
-                                                   <span class="sn-ex-opt-letter">${LETTERS[oIdx]}</span>
-                                                   <input type="text" class="sn-ex-opt-input" style="height:30px;font-size:13px;" data-sub-opt-input="${idx}:${oIdx}" value="${esc(o)}" placeholder="Đáp án ${LETTERS[oIdx]}">
-                                               </div>
-                                           `
-                                           )
-                                           .join('')}
-                                   </div>`
-                                : `<input type="text" class="sn-ex-input" style="height:36px;font-size:13px;" data-sub-ref="${idx}" value="${esc(sq.reference || '')}" placeholder="Đáp án tham khảo cho giáo viên (tùy chọn)...">`
-                        }
-                        ${mode === 'choice' ? errHtml(`sub_options_${idx}`) + errHtml(`sub_correct_${idx}`) : ''}
+                    `;
+                }
+
+                const ptsText = sq.points != null && sq.points !== '' ? `<span class="sn-ex-flow-qpts">${esc(sq.points)} điểm</span>` : '';
+                return `
+                    <div class="sn-ex-subq-row">
+                        <span class="sn-ex-grip" aria-hidden="true"><i class="fa-solid fa-grip-vertical"></i></span>
+                        <span class="sn-ex-qnum">${esc(tag)}</span>
+                        <span class="sn-ex-qtext" data-sub-edit="${idx}" title="${esc(sq.prompt || '')}">${esc((sq.prompt || '').trim() || '(Chưa nhập nội dung)')}</span>
+                        ${ptsText}
+                        <span class="sn-ex-qbadge">${esc(modeLabel)}</span>
+                        <button type="button" class="sn-ex-icon-btn" data-sub-convert="${idx}" title="Đổi dạng câu hỏi nhỏ">${convertSvg}</button>
+                        <button type="button" class="sn-ex-icon-btn" data-sub-edit="${idx}" title="Sửa câu hỏi nhỏ"><i class="fa-regular fa-pen-to-square"></i></button>
+                        <button type="button" class="sn-ex-icon-btn is-danger" data-sub-del="${idx}" title="Xóa câu hỏi nhỏ"><i class="fa-regular fa-trash-can"></i></button>
                     </div>
                 `;
             })
             .join('');
+
+        const appendPickerHtml = state.activeSubStage === 'picker' && state.activeSubIdx === list.length
+            ? renderSubQuestionPickerCardHtml(`${prefix}${LOWER_LETTERS[list.length] || list.length + 1}`, true)
+            : '';
+
+        return itemsHtml + appendPickerHtml;
     };
 
     /* ------------------------------------------------------------------
@@ -1991,17 +2077,20 @@
         } else if (code === '12') {
             const subs = (d.sub_questions || []).filter((s) => (s.prompt || '').trim());
             const recording = d.require_recording === true || d.require_recording === 1 || d.require_recording === '1';
+            const waveSegs = Array.from({ length: 32 }, (_, idx) => `<span class="sn-ex-prev-record-seg${idx < 14 ? ' is-filled' : ''}"></span>`).join('');
             cardInner = `
                 <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || (recording ? 'Đọc đoạn văn và ghi âm.' : 'Đọc đoạn văn và trả lời câu hỏi.'))}</h4>
-                <div style="padding:14px;border-radius:12px;background:#f8fafd;border:1px solid #e2e8f0;font-size:15px;line-height:1.65;">
+                <div class="sn-ex-prev-reading-text">
                     ${esc((d.reading_text || '').trim() || '(Chưa nhập đoạn cần đọc)')}
                 </div>
                 ${recording ? `<div class="sn-ex-prev-record-box">
-                    <div>
-                        <strong style="font-size:13.5px;">Bản ghi của bạn</strong>
-                        <div class="sn-ex-helper">Tối đa ${esc(d.max_duration_seconds || 60)} giây</div>
+                    <div class="sn-ex-prev-record-head">
+                        <strong>Bản ghi của bạn</strong>
+                        <span>Chưa có bản ghi</span>
                     </div>
-                    <button type="button" class="sn-ex-btn sn-ex-btn-primary" style="height:36px;"><i class="fa-solid fa-microphone"></i> Ghi âm</button>
+                    <div class="sn-ex-prev-record-wave" aria-hidden="true">${waveSegs}</div>
+                    <div class="sn-ex-prev-record-divider" aria-hidden="true"></div>
+                    <button type="button" class="sn-ex-prev-record-btn">Ghi âm</button>
                 </div>` : ''}
                 ${renderSubQuestionsPreviewHtml(subs, '1')}
             `;
@@ -2443,18 +2532,132 @@
         bodyEl.querySelector('[data-sub-add]')?.addEventListener('click', () => {
             if (!Array.isArray(state.data.sub_questions)) state.data.sub_questions = [];
             delete state.errors.sub_questions;
-            state.data.sub_questions.push({
-                prompt: '',
-                mode: 'choice',
-                options: ['', '', '', ''],
-                correct_index: null,
-                reference: '',
-            });
+            state.activeSubIdx = state.data.sub_questions.length;
+            state.activeSubStage = 'picker';
+            state.activeSubBackup = null;
             renderEditorStage();
+        });
+        bodyEl.querySelectorAll('[data-sub-pick-mode]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (!Array.isArray(state.data.sub_questions)) state.data.sub_questions = [];
+                const pickedMode = btn.dataset.subPickMode === 'fill' ? 'fill' : 'choice';
+                const idx = state.activeSubIdx !== null ? state.activeSubIdx : state.data.sub_questions.length;
+                if (idx >= state.data.sub_questions.length) {
+                    state.data.sub_questions.push({
+                        prompt: '',
+                        mode: pickedMode,
+                        options: pickedMode === 'choice' ? ['', '', '', ''] : [],
+                        correct_index: null,
+                        reference: '',
+                        points: 5,
+                    });
+                    state.activeSubIdx = state.data.sub_questions.length - 1;
+                    state.activeSubBackup = null;
+                } else {
+                    const existing = state.data.sub_questions[idx];
+                    existing.mode = pickedMode;
+                    if (pickedMode === 'choice') {
+                        if (!Array.isArray(existing.options) || existing.options.length < 4) {
+                            existing.options = ['', '', '', ''];
+                        }
+                        existing.correct_index = null;
+                    }
+                    state.activeSubIdx = idx;
+                }
+                state.activeSubStage = 'editor';
+                refreshAutoPointsBar();
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelectorAll('[data-sub-edit]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.subEdit);
+                if (!state.data.sub_questions?.[idx]) return;
+                state.activeSubIdx = idx;
+                state.activeSubStage = 'editor';
+                state.activeSubBackup = cloneObj(state.data.sub_questions[idx]);
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelectorAll('[data-sub-convert]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.subConvert);
+                if (!state.data.sub_questions?.[idx]) return;
+                if (state.activeSubIdx !== idx) {
+                    state.activeSubBackup = cloneObj(state.data.sub_questions[idx]);
+                }
+                state.activeSubIdx = idx;
+                state.activeSubStage = 'picker';
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelectorAll('[data-sub-cancel]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (state.activeSubIdx !== null && state.activeSubIdx < (state.data.sub_questions || []).length) {
+                    if (state.activeSubBackup) {
+                        state.data.sub_questions[state.activeSubIdx] = state.activeSubBackup;
+                    } else {
+                        state.data.sub_questions.splice(state.activeSubIdx, 1);
+                    }
+                }
+                state.activeSubIdx = null;
+                state.activeSubStage = null;
+                state.activeSubBackup = null;
+                refreshAutoPointsBar();
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelectorAll('[data-sub-save]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.subSave);
+                const sq = state.data.sub_questions?.[idx];
+                if (!sq) return;
+                if (!isSubQuestionReady(sq)) {
+                    showToast('error', 'Vui lòng điền nội dung và đáp án đúng cho câu hỏi nhỏ.');
+                    return;
+                }
+                state.activeSubIdx = null;
+                state.activeSubStage = null;
+                state.activeSubBackup = null;
+                refreshAutoPointsBar();
+                renderEditorStage();
+            });
+        });
+        bodyEl.querySelectorAll('[data-sub-opt-add]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.subOptAdd);
+                const sq = state.data.sub_questions?.[idx];
+                if (!sq) return;
+                if (!Array.isArray(sq.options)) sq.options = ['', '', '', ''];
+                if (sq.options.length < 8) {
+                    sq.options.push('');
+                    renderEditorStage();
+                }
+            });
+        });
+        bodyEl.querySelectorAll('[data-sub-opt-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const [idx, oIdx] = btn.dataset.subOptDel.split(':').map(Number);
+                const sq = state.data.sub_questions?.[idx];
+                if (!sq || !Array.isArray(sq.options) || sq.options.length <= 2) return;
+                sq.options.splice(oIdx, 1);
+                if (sq.correct_index === oIdx) sq.correct_index = null;
+                else if (sq.correct_index !== null && sq.correct_index > oIdx) sq.correct_index -= 1;
+                renderEditorStage();
+            });
         });
         bodyEl.querySelectorAll('[data-sub-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                state.data.sub_questions.splice(Number(btn.dataset.subDel), 1);
+                const delIdx = Number(btn.dataset.subDel);
+                state.data.sub_questions.splice(delIdx, 1);
+                if (state.activeSubIdx === delIdx) {
+                    state.activeSubIdx = null;
+                    state.activeSubStage = null;
+                    state.activeSubBackup = null;
+                } else if (state.activeSubIdx !== null && state.activeSubIdx > delIdx) {
+                    state.activeSubIdx -= 1;
+                }
+                refreshAutoPointsBar();
                 renderEditorStage();
             });
         });
@@ -3017,6 +3220,9 @@
             state.errors = {};
             state.attemptedSubmit = false;
             state.catAddingGroupIdx = null;
+            state.activeSubIdx = null;
+            state.activeSubStage = null;
+            state.activeSubBackup = null;
             state.editorTab = 'edit';
             state.previewState = {};
             state.stage = 'editor';
@@ -3323,6 +3529,9 @@
             state.errors = {};
             state.attemptedSubmit = false;
             state.catAddingGroupIdx = null;
+            state.activeSubIdx = null;
+            state.activeSubStage = null;
+            state.activeSubBackup = null;
             state.editorTab = 'edit';
             state.previewState = {};
             state.stage = 'editor';

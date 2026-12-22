@@ -29,8 +29,8 @@
 @section('title', $assessment->title)
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=2">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=10">
 @endpush
 
 @section('content')
@@ -181,7 +181,7 @@
         showPoints: true,
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=11"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=13"></script>
 <script>
 (function () {
     const infoDrawer = document.getElementById('snExamInfoDrawer');
