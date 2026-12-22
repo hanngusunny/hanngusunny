@@ -3,7 +3,7 @@
 @section('title', 'Mở phòng họp nhanh')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v=5">
 @endpush
 
 @section('content')

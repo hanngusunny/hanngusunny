@@ -810,9 +810,9 @@
                             <path d="M8 8.5H16M8 12.5H16M8 16.5H12.5" stroke="#FF7614" stroke-width="1.8" stroke-linecap="round"/>
                         </svg>
                     </span>
-                    <h3 class="sn-pg-block-title">Bài kiểm tra &amp; Bài thi</h3>
+                    <h3 class="sn-pg-block-title">Bài thi</h3>
                 </div>
-                <span class="sn-pg-block-count">${testOnlyCount} KT · ${examOnlyCount}/${st.maxExams} thi</span>
+                <span class="sn-pg-block-count">${exams.length} bài</span>
             </div>
             <div class="sn-pg-stack-sm">${rowsHtml}</div>
         `;
@@ -1930,7 +1930,12 @@
         }
         const examSecBtn = e.target.closest('[data-pg-open-exam-sections]');
         if (examSecBtn) {
-            openExamDrawer('sections', Number(examSecBtn.dataset.pgOpenExamSections));
+            const examId = Number(examSecBtn.dataset.pgOpenExamSections);
+            if (st.endpoints.examEditor && examId > 0) {
+                window.location.href = buildUrl(st.endpoints.examEditor, { exam: examId });
+                return;
+            }
+            openExamDrawer('sections', examId);
             return;
         }
         if (e.target.closest('[data-pg-open-settings]')) {
@@ -2041,7 +2046,12 @@
         }
         const gotoSec = e.target.closest('[data-pg-exam-goto-sec]');
         if (gotoSec) {
-            openExamDrawer('sections', Number(gotoSec.dataset.pgExamGotoSec));
+            const examId = Number(gotoSec.dataset.pgExamGotoSec);
+            if (st.endpoints.examEditor && examId > 0) {
+                window.location.href = buildUrl(st.endpoints.examEditor, { exam: examId });
+                return;
+            }
+            openExamDrawer('sections', examId);
             return;
         }
         const toggleSec = e.target.closest('[data-pg-exam-toggle-sec]');

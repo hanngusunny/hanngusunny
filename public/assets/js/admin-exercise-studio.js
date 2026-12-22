@@ -78,6 +78,9 @@
             : [],
         examEmptyErrors: new Set(),
         examPartDialogAction: null,
+        sessionCreatedQuestionIds: [],
+        pendingLeaveUrl: null,
+        leaveProcessing: false,
     };
 
     /* ------------------------------------------------------------------
@@ -626,7 +629,7 @@
         const archived = Boolean(opts.archived);
         const showPoints = Boolean(opts.showPoints);
         const flowMode = Boolean(opts.flowMode);
-        const allowConvert = flowMode && Boolean(opts.allowAll);
+        const allowConvert = opts.allowAll !== undefined ? Boolean(opts.allowAll) : Boolean(state.allowAll);
 
         if (!questions || questions.length === 0) {
             return `
@@ -647,8 +650,10 @@
                         : `<span class="sn-ex-qpts">${esc(q.points)} đ</span>`)
                     : '';
                 const convertBtn = !archived && allowConvert
-                    ? `<button type="button" class="sn-ex-icon-btn" data-ex-convert-q="${q.id}" data-ex-convert-num="${q.number}" data-ex-convert-type="${esc(q.figma_label)}" title="Đổi dạng câu hỏi">
-                           <i class="fa-solid fa-right-left"></i>
+                    ? `<button type="button" class="sn-ex-icon-btn" data-ex-convert-q="${q.id}" data-ex-convert-num="${q.number}" data-ex-convert-type="${esc(q.figma_label)}" title="Đổi dạng câu hỏi" aria-label="Đổi dạng câu hỏi">
+                           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                               <path d="M20.5 14.99L15.49 20.01M3.5 14.99H20.5M3.5 9.01L8.51 3.99M20.5 9.01H3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                           </svg>
                        </button>`
                     : '';
                 return `
@@ -2602,7 +2607,7 @@
         if (!check.valid) {
             showToast('error', check.toast || 'Vui lòng kiểm tra lại các trường đánh dấu đỏ.');
             renderEditorStage();
-            return;
+            return false;
         }
 
         state.saving = true;
@@ -2610,6 +2615,7 @@
 
         try {
             const wasNewQuestion = !state.questionId;
+            const prevIds = new Set((state.questions || []).map((q) => Number(q.id)));
             const url = buildUrl(cfg.endpoints.save, { scope: state.scope, target: state.targetId });
             const res = await fetch(url, {
                 method: 'POST',
@@ -2634,11 +2640,26 @@
                 state.errors = json.errors || {};
                 showToast('error', json.message || 'Chưa lưu được câu hỏi.');
                 renderEditorStage();
-                return;
+                return false;
             }
 
             state.questions = json.questions || [];
-            if (fullPageMode && wasNewQuestion) state.flowAddedCount += 1;
+            if (fullPageMode && wasNewQuestion) {
+                state.flowAddedCount += 1;
+                const createdId = Number(json.question?.id || 0);
+                if (createdId > 0) {
+                    if (!state.sessionCreatedQuestionIds.includes(createdId)) {
+                        state.sessionCreatedQuestionIds.push(createdId);
+                    }
+                } else {
+                    state.questions.forEach((q) => {
+                        const qid = Number(q.id);
+                        if (qid > 0 && !prevIds.has(qid) && !state.sessionCreatedQuestionIds.includes(qid)) {
+                            state.sessionCreatedQuestionIds.push(qid);
+                        }
+                    });
+                }
+            }
             if (examFlowMode && state.sectionKey) state.examEmptyErrors.delete(state.sectionKey);
             if (!fullPageMode) showToast('success', json.message || 'Đã lưu câu hỏi.');
             syncHostPageAfterMutation(state.questions, json.group_counts || null);
@@ -2650,10 +2671,12 @@
                 state.flowTab = 'edit';
                 renderDrawer();
             }
+            return true;
         } catch {
             state.saving = false;
             showToast('error', 'Lỗi kết nối khi lưu câu hỏi.');
             renderEditorStage();
+            return false;
         }
     };
 
@@ -2662,6 +2685,7 @@
         if (!qId) return;
         delModalEl.hidden = true;
         state.pendingDeleteId = null;
+        state.sessionCreatedQuestionIds = state.sessionCreatedQuestionIds.filter((qid) => Number(qid) !== Number(qId));
 
         try {
             const url = buildUrl(cfg.endpoints.destroy, {
@@ -2818,6 +2842,13 @@
                     modal.hidden = false;
                     modal.setAttribute('aria-hidden', 'false');
                     state.pendingTypeChange = true;
+                } else {
+                    openQuestionEditorById(qId, ctx).then(() => {
+                        if (state.questionId === qId) {
+                            state.stage = 'picker';
+                            renderDrawer();
+                        }
+                    });
                 }
             });
         });
@@ -2994,18 +3025,28 @@
      * ------------------------------------------------------------------ */
     document.addEventListener('click', (e) => {
         if (fullPageMode) {
-            const flowTab = e.target.closest('[data-ex-flow-tab]');
-            if (flowTab) {
-                state.flowTab = flowTab.dataset.exFlowTab === 'preview' ? 'preview' : 'edit';
-                state.stage = 'list';
-                renderDrawer();
-                return;
-            }
-            if (e.target.closest('[data-ex-flow-cancel]')) {
-                closeDrawer();
-                return;
-            }
-            if (e.target.closest('[data-ex-flow-finish]')) {
+            const leaveModal = document.getElementById('snExLeaveModal');
+            const hasUnsavedLeaveState = () =>
+                !state.archived && (state.stage === 'editor' || state.sessionCreatedQuestionIds.length > 0);
+
+            const openLeaveModal = (targetUrl) => {
+                if (!leaveModal) {
+                    window.location.href = targetUrl;
+                    return;
+                }
+                state.pendingLeaveUrl = targetUrl || fullPageHost.dataset.backUrl;
+                leaveModal.hidden = false;
+                leaveModal.setAttribute('aria-hidden', 'false');
+            };
+
+            const closeLeaveModal = () => {
+                if (!leaveModal) return;
+                leaveModal.hidden = true;
+                leaveModal.setAttribute('aria-hidden', 'true');
+                state.pendingLeaveUrl = null;
+            };
+
+            const triggerFlowFinish = () => {
                 if (state.archived || state.questions.length === 0) return;
                 if (examFlowMode) {
                     const emptySecs = state.examSections.filter((sec) => getQuestionsForSection(sec.id).length === 0);
@@ -3016,15 +3057,106 @@
                         firstEmptyEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         return;
                     }
+                    state.sessionCreatedQuestionIds = [];
                     window.location.href = fullPageHost.dataset.backUrl;
                     return;
                 }
                 const countInput = document.getElementById('snExFlowAddedCount');
                 const finishForm = document.getElementById('snExFlowFinishForm');
                 if (countInput && finishForm) {
+                    state.sessionCreatedQuestionIds = [];
                     countInput.value = String(state.flowAddedCount);
                     finishForm.requestSubmit();
                 }
+            };
+
+            const backLink = e.target.closest('.sn-ex-flow-back');
+            if (backLink) {
+                if (hasUnsavedLeaveState()) {
+                    e.preventDefault();
+                    openLeaveModal(backLink.getAttribute('href') || fullPageHost.dataset.backUrl);
+                    return;
+                }
+                return;
+            }
+
+            if (e.target.closest('[data-ex-leave-dismiss]')) {
+                if (!state.leaveProcessing) closeLeaveModal();
+                return;
+            }
+
+            if (e.target.closest('[data-ex-leave-discard]')) {
+                if (state.leaveProcessing) return;
+                const dest = state.pendingLeaveUrl || fullPageHost.dataset.backUrl;
+                const idsToDelete = [...state.sessionCreatedQuestionIds];
+                if (idsToDelete.length === 0) {
+                    closeLeaveModal();
+                    window.location.href = dest;
+                    return;
+                }
+                state.leaveProcessing = true;
+                const discardBtn = leaveModal?.querySelector('[data-ex-leave-discard]');
+                const saveBtn = leaveModal?.querySelector('[data-ex-leave-save]');
+                if (discardBtn) discardBtn.disabled = true;
+                if (saveBtn) saveBtn.disabled = true;
+                (async () => {
+                    try {
+                        for (const qid of idsToDelete) {
+                            const delUrl = buildUrl(cfg.endpoints.destroy, {
+                                scope: state.scope,
+                                target: state.targetId,
+                                id: qid,
+                            });
+                            await fetch(delUrl, {
+                                method: 'POST',
+                                headers: {
+                                    Accept: 'application/json',
+                                    'X-CSRF-TOKEN': cfg.csrf,
+                                },
+                            }).catch(() => null);
+                        }
+                    } finally {
+                        state.sessionCreatedQuestionIds = [];
+                        state.leaveProcessing = false;
+                        closeLeaveModal();
+                        window.location.href = dest;
+                    }
+                })();
+                return;
+            }
+
+            if (e.target.closest('[data-ex-leave-save]')) {
+                if (state.leaveProcessing) return;
+                closeLeaveModal();
+                if (state.stage === 'editor') {
+                    saveCurrentQuestion().then((saved) => {
+                        if (saved) triggerFlowFinish();
+                    });
+                } else if (state.questions.length > 0) {
+                    triggerFlowFinish();
+                } else {
+                    window.location.href = fullPageHost.dataset.backUrl;
+                }
+                return;
+            }
+
+            const flowTab = e.target.closest('[data-ex-flow-tab]');
+            if (flowTab) {
+                state.flowTab = flowTab.dataset.exFlowTab === 'preview' ? 'preview' : 'edit';
+                state.stage = 'list';
+                renderDrawer();
+                return;
+            }
+            if (e.target.closest('[data-ex-flow-cancel]')) {
+                if (hasUnsavedLeaveState()) {
+                    openLeaveModal(fullPageHost.dataset.backUrl);
+                    return;
+                }
+                closeDrawer();
+                return;
+            }
+            if (e.target.closest('[data-ex-flow-finish]')) {
+                triggerFlowFinish();
                 return;
             }
             if (e.target.closest('[data-ex-type-change-cancel]')) {
@@ -3127,6 +3259,13 @@
                     modal.hidden = false;
                     modal.setAttribute('aria-hidden', 'false');
                     state.pendingTypeChange = true;
+                } else {
+                    openQuestionEditorById(qId, ctx).then(() => {
+                        if (state.questionId === qId) {
+                            state.stage = 'picker';
+                            renderDrawer();
+                        }
+                    });
                 }
                 return;
             }
@@ -3231,15 +3370,22 @@
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            const leaveModal = document.getElementById('snExLeaveModal');
             const typeModal = document.getElementById('snExChangeTypeModal');
-            if (typeModal && !typeModal.hidden) {
+            if (leaveModal && !leaveModal.hidden) {
+                if (!state.leaveProcessing) {
+                    leaveModal.hidden = true;
+                    leaveModal.setAttribute('aria-hidden', 'true');
+                    state.pendingLeaveUrl = null;
+                }
+            } else if (typeModal && !typeModal.hidden) {
                 typeModal.hidden = true;
                 typeModal.setAttribute('aria-hidden', 'true');
                 state.pendingTypeChange = false;
             } else if (!delModalEl.hidden) {
                 delModalEl.hidden = true;
                 state.pendingDeleteId = null;
-            } else if (state.open && state.catAddingGroupIdx === null) {
+            } else if (!fullPageMode && state.open && state.catAddingGroupIdx === null) {
                 closeDrawer();
             }
         }

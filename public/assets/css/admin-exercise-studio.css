@@ -2349,10 +2349,18 @@
 }
 
 /* Session exercise flow · Figma 1776:109747–112162 & 2178:98473 */
-.sn-ex-flow-page,
-.sn-ex-flow-page * {
+.sn-ex-flow-page {
     font-family: "Nunito", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif;
+}
+
+.sn-ex-flow-page *,
+.sn-ex-flow-page *::before,
+.sn-ex-flow-page *::after {
     box-sizing: border-box;
+}
+
+.sn-ex-flow-page :is(button, input, select, textarea) {
+    font-family: inherit;
 }
 
 .sn-ex-flow-page {
@@ -2928,6 +2936,40 @@
     border-radius: 20px;
     padding: 24px;
     box-shadow: 0 4px 0 0 #e4e8ed, 0 20px 50px rgba(15, 23, 42, 0.22);
+}
+
+.sn-ex-flow-page .sn-ex-leave-modal {
+    width: min(100%, 480px);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.sn-ex-leave-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sn-ex-leave-title {
+    margin: 0;
+    color: #171c22;
+    font-size: 20px;
+    line-height: 30px;
+    font-weight: 700;
+}
+
+.sn-ex-leave-desc {
+    margin: 0;
+    color: #313b47;
+    font-size: 16px;
+    line-height: 1.5;
+    font-weight: 500;
+}
+
+.sn-ex-leave-modal .sn-ex-modal-actions {
+    gap: 12px;
 }
 
 /* Multi-part Exam Flow (Figma 1754:2–1758:100752 & 2491:85772) */

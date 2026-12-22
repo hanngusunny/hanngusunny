@@ -30,7 +30,7 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=2">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=5">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=6">
 @endpush
 
 @section('content')
@@ -95,6 +95,20 @@
             <div class="sn-ex-modal-actions">
                 <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-cancel" data-ex-type-change-cancel>Hủy</button>
                 <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-primary" data-ex-type-change-confirm>Đổi dạng</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="snExLeaveModal" class="sn-ex-modal-overlay" hidden aria-hidden="true">
+        <div class="sn-ex-modal-backdrop" data-ex-leave-dismiss></div>
+        <div class="sn-ex-modal sn-ex-leave-modal" role="dialog" aria-modal="true" aria-labelledby="snExLeaveTitle">
+            <div class="sn-ex-leave-body">
+                <h2 id="snExLeaveTitle" class="sn-ex-leave-title">Câu hỏi chưa được lưu?</h2>
+                <p class="sn-ex-leave-desc">Bạn chưa lưu các thay đổi của câu hỏi này.</p>
+            </div>
+            <div class="sn-ex-modal-actions">
+                <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-cancel" data-ex-leave-discard>Hủy</button>
+                <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-primary" data-ex-leave-save>Lưu câu hỏi</button>
             </div>
         </div>
     </div>
@@ -167,7 +181,7 @@
         showPoints: true,
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=7"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=8"></script>
 <script>
 (function () {
     const infoDrawer = document.getElementById('snExamInfoDrawer');

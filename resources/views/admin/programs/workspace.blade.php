@@ -18,6 +18,7 @@
         'exerciseFlow' => route('admin.exercises.index', ['program' => $program->id, 'mode' => 'session', 'flow' => 1]),
         'examsIndex' => route('admin.programs.exams.index', $program->id),
         'examsSave' => route('admin.programs.exams.save', $program->id),
+        'examEditor' => url("/chuong-trinh-hoc/{$program->id}/bai-kiem-tra/__EXAM__"),
         'examsAddSection' => url("/chuong-trinh-hoc/{$program->id}/bai-thi/__EXAM__/them-phan"),
         'examsDelete' => url("/chuong-trinh-hoc/{$program->id}/bai-thi/__EXAM__/xoa-nhanh"),
     ];
@@ -265,5 +266,5 @@
         window.SN_PROGRAM_WORKSPACE = @json($workspacePayload);
     </script>
     <script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=5"></script>
-    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=6"></script>
+    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=7"></script>
 @endpush

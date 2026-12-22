@@ -16,7 +16,7 @@
 @section('title', $pageTitle)
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=6">
 @endpush
 
 @section('content')
@@ -79,6 +79,20 @@
             </div>
         </div>
     </div>
+
+    <div id="snExLeaveModal" class="sn-ex-modal-overlay" hidden aria-hidden="true">
+        <div class="sn-ex-modal-backdrop" data-ex-leave-dismiss></div>
+        <div class="sn-ex-modal sn-ex-leave-modal" role="dialog" aria-modal="true" aria-labelledby="snExLeaveTitle">
+            <div class="sn-ex-leave-body">
+                <h2 id="snExLeaveTitle" class="sn-ex-leave-title">Câu hỏi chưa được lưu?</h2>
+                <p class="sn-ex-leave-desc">Bạn chưa lưu các thay đổi của câu hỏi này.</p>
+            </div>
+            <div class="sn-ex-modal-actions">
+                <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-cancel" data-ex-leave-discard>Hủy</button>
+                <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-primary" data-ex-leave-save>Lưu câu hỏi</button>
+            </div>
+        </div>
+    </div>
 </main>
 @include('admin.exercises.partials.studio-drawer')
 @endsection
@@ -97,5 +111,5 @@
         showPoints: true,
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=6"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=8"></script>
 @endpush
