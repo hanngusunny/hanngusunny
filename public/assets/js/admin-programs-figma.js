@@ -691,10 +691,6 @@
                 </div>
                 ${total > 0 ? `<div class="sn-pg-mat-list"${st.materialsExpanded ? '' : ' hidden'}>${rowsHtml}</div>` : ''}
             </div>
-
-            <div class="sn-pg-legacy-link-row">
-                <a href="${esc(d.legacy_edit_url)}" class="sn-pg-subtle-link">Soạn tài liệu Word/HTML nâng cao →</a>
-            </div>
         `;
     };
 

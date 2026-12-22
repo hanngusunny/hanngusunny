@@ -850,6 +850,17 @@
 }
 
 @media (max-width: 768px) {
+    .sn-notif-page {
+        padding: 20px 14px 16px;
+        border-radius: 16px;
+        gap: 16px;
+    }
+
+    .sn-notif-title {
+        font-size: 20px;
+        line-height: 28px;
+    }
+
     .sn-notif-toolbar {
         flex-direction: column;
         align-items: stretch;
@@ -857,15 +868,40 @@
 
     .sn-notif-tabs {
         width: 100%;
+        padding: 6px;
     }
 
     .sn-notif-tab {
         flex: 1;
+        min-height: 44px;
         padding: 10px 8px;
         font-size: 14px;
     }
 
     .sn-notif-mark-all-btn {
         width: 100%;
+    }
+
+    .sn-notif-container {
+        padding: 12px;
+        border-radius: 16px;
+        gap: 16px;
+    }
+
+    .sn-notif-group-title {
+        font-size: 17px;
+        line-height: 24px;
+    }
+
+    .sn-notif-card {
+        padding: 14px;
+        gap: 10px;
+        align-items: flex-start;
+    }
+
+    .sn-notif-card-title,
+    .sn-notif-card-desc {
+        overflow-wrap: anywhere;
+        word-break: break-word;
     }
 }

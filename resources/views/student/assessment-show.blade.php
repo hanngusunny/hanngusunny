@@ -84,8 +84,8 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/session-quiz.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=5">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=6">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=8">
 @endpush
 
 @section('content')
@@ -627,6 +627,6 @@
         <script src="{{ asset('assets/js/network-offline-banner.js') }}?v=1"></script>
     @endif
     @if ($showQuizStart || $canShowQuizForm)
-        <script src="{{ asset('assets/js/student-assessment.js') }}?v=2"></script>
+        <script src="{{ asset('assets/js/student-assessment.js') }}?v=3"></script>
     @endif
 @endpush

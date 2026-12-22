@@ -291,7 +291,7 @@ body.os-body {
 .sn-session-cards-grid {
     flex: 1;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
     align-items: stretch;
     gap: 16px;
 }
@@ -887,11 +887,58 @@ body.os-body {
 }
 
 /* Responsive */
+@media (max-width: 1024px) {
+    .sn-homework-reminder {
+        padding: 16px 20px;
+        gap: 16px;
+    }
+
+    .sn-reminder-mascot-box {
+        width: 176px;
+    }
+
+    .sn-reminder-mascot-img {
+        width: 186px;
+        bottom: -22px;
+    }
+}
+
+@media (max-width: 900px) {
+    .os-wrap {
+        padding: 12px 12px calc(86px + env(safe-area-inset-bottom, 0px));
+        gap: 14px;
+    }
+}
+
 @media (max-width: 768px) {
+    .so-page {
+        padding: 16px;
+        gap: 20px;
+        border-radius: 16px;
+    }
+
+    .sn-next-session-box,
+    .sn-level-list-container {
+        padding: 16px;
+        border-radius: 16px;
+        gap: 16px;
+    }
+
     .sn-course-card {
         flex-direction: column;
         padding: 16px;
         gap: 16px;
+    }
+
+    .sn-course-card-header {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .os-main.is-pad .so-page .sn-course-card-title,
+    .sn-course-card-title {
+        font-size: 20px;
+        line-height: 28px;
     }
 
     .sn-course-card-thumb-wrap {
@@ -911,7 +958,7 @@ body.os-body {
         flex-direction: column;
         align-items: flex-start;
         padding: 16px;
-        margin-top: 8px;
+        margin-top: 4px;
         min-height: auto;
     }
 
@@ -921,14 +968,14 @@ body.os-body {
     }
 
     .sn-reminder-mascot-box {
-        width: 136px;
-        height: 76px;
+        width: 124px;
+        height: 72px;
         align-items: center;
     }
 
     .sn-reminder-mascot-img {
         position: static;
-        width: 136px;
+        width: 124px;
         max-width: 100%;
         height: auto;
     }
@@ -949,18 +996,22 @@ body.os-body {
     .sn-overview-tabs {
         width: 100%;
         box-sizing: border-box;
+        padding: 6px;
+        gap: 6px;
     }
 
     .sn-pill-tab {
         flex: 1;
-        padding: 8px 12px;
+        min-height: 44px;
+        padding: 10px 12px;
         font-size: 14px;
+        line-height: 20px;
     }
 
     .sn-session-white-card {
         height: auto;
         min-height: 0;
-        padding: 14px 16px;
+        padding: 16px;
     }
 
     .sn-session-ready-img {
@@ -976,5 +1027,54 @@ body.os-body {
     .sn-session-action-bar button,
     .sn-session-action-bar a {
         width: 100%;
+    }
+}
+
+@media (max-width: 520px) {
+    .so-page {
+        padding: 14px;
+        gap: 16px;
+    }
+
+    .sn-next-session-box,
+    .sn-level-list-container {
+        padding: 14px;
+    }
+
+    .sn-reminder-content {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 10px;
+    }
+
+    .sn-session-ready-card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .sn-session-ready-content {
+        max-width: none;
+    }
+
+    .sn-session-ready-visual {
+        width: 100%;
+    }
+
+    .sn-session-ready-img {
+        width: 160px;
+        max-height: 112px;
+    }
+
+    .sn-session-time-highlight {
+        font-size: 21px;
+    }
+
+    .os-main.is-pad .so-page .sn-session-headline .sn-session-headline-title,
+    .os-main.is-pad .so-page .sn-session-headline h3,
+    .sn-session-headline h3 {
+        font-size: 18px;
+        line-height: 1.4;
     }
 }

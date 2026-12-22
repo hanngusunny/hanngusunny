@@ -3,7 +3,7 @@
 @section('title', 'Tổng quan')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/student-overview.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-overview.css') }}?v=9">
     <link rel="stylesheet" href="{{ asset('assets/css/student-join-device.css') }}?v=1">
 @endpush
 

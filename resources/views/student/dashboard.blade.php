@@ -47,10 +47,10 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/session-quiz.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('assets/css/student-workspace.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=6">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-workspace.css') }}?v=10">
     @if (($workspaceTab ?? '') === \App\Services\StudentCourseNavService::TAB_ASSESSMENTS)
-        <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=5">
+        <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=8">
     @endif
 @endpush
 

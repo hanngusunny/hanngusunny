@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,100..900;1,100..900&family=Noto+Sans+KR:wght@400;500;700&family=Nunito:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     @if (trim($__env->yieldContent('body_class')) === 'page-classroom-room')
-        <link rel="stylesheet" href="{{ asset('assets/css/classroom-meeting.css') }}?v=12">
+        <link rel="stylesheet" href="{{ asset('assets/css/classroom-meeting.css') }}?v=13">
     @else
         <link rel="stylesheet" href="{{ asset('assets/css/office-shell.css') }}?v=2">
         <link rel="stylesheet" href="{{ asset('assets/css/classroom.css') }}">

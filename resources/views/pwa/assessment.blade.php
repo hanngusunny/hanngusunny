@@ -56,7 +56,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('assets/css/student-workspace.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-workspace.css') }}?v=10">
     <link rel="stylesheet" href="{{ asset('assets/css/pwa-session.css') }}?v=4">
 @endpush
 
@@ -233,7 +233,6 @@
         <script src="{{ asset('assets/js/assessment-offline-queue.js') }}?v=2"></script>
     @endif
     @include('student.partials.quiz-scripts')
-    <link rel="stylesheet" href="{{ asset('assets/css/pwa-session.css') }}?v=4">
     @if ($canShowQuizForm)
         <script src="{{ asset('assets/js/assessment-leave-guard.js') }}?v=1"></script>
         <script src="{{ asset('assets/js/network-offline-banner.js') }}?v=1"></script>

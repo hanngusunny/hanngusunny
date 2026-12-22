@@ -136,6 +136,7 @@
 }
 
 @media (min-width: 900px) {
+
     .os-main .sw-quiz-sunny.sunny-app.page-session-show .session-quiz-options,
     .os-main .sw-quiz-sunny .session-quiz-options {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -150,8 +151,8 @@
     margin-top: 0;
 }
 
-.sw-detail > .sw-quiz-sunny .session-post-card,
-.sw-detail .sw-quiz-sunny + .sw-quiz-sunny .session-post-card {
+.sw-detail>.sw-quiz-sunny .session-post-card,
+.sw-detail .sw-quiz-sunny+.sw-quiz-sunny .session-post-card {
     margin-top: 16px;
 }
 
@@ -292,6 +293,56 @@
     .sw-quiz-sunny .btn-primary {
         width: 100%;
     }
+
+    .os-main .sw-quiz-sunny .session-quiz-list,
+    .os-main .sw-quiz-sunny .session-quiz-results {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    .os-main .sw-quiz-sunny fieldset.session-quiz-item,
+    .os-main .sw-quiz-sunny .session-quiz-item,
+    .os-main .sw-quiz-sunny .session-quiz-result-item {
+        padding: 14px !important;
+    }
+
+    .os-main .sw-quiz-sunny .session-fill-blank-input,
+    .os-main .sw-quiz-sunny .session-word-translate-input {
+        max-width: 100%;
+        font-size: 16px !important;
+    }
+
+    .os-main .sw-quiz-sunny .session-word-link-columns {
+        grid-template-columns: 42% minmax(16px, 1fr) 42% !important;
+    }
+
+    .os-main .sw-quiz-sunny .session-word-link-item-body {
+        flex-direction: column;
+        min-height: 56px;
+    }
+
+    .os-main .sw-quiz-sunny .session-word-link-item-side--media,
+    .os-main .sw-quiz-sunny .session-word-link-item-side--text {
+        flex: 1 1 auto;
+        max-width: 100%;
+        min-height: 0;
+    }
+
+    .os-main .sw-quiz-sunny .session-category-sort-columns {
+        grid-template-columns: 1fr !important;
+    }
+
+    .os-main .sw-quiz-sunny .session-memory-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+}
+
+@media (max-width: 420px) {
+    .os-main .sw-quiz-sunny .session-memory-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
 }
 
 .sw-quiz-sunny .form-control,
@@ -364,7 +415,9 @@
 }
 
 @keyframes network-offline-banner-spin {
-    to { transform: rotate(360deg); }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 @media (max-width: 767px) {

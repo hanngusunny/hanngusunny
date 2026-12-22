@@ -780,6 +780,47 @@ body.os-body .os-main #profileForm input.sn-field-input.is-disabled:disabled,
     }
 }
 
+@media (max-width: 640px) {
+    .sn-profile-card {
+        padding: 20px 14px 16px;
+        border-radius: 16px;
+        gap: 16px;
+    }
+
+    .sn-profile-container,
+    .sn-security-container {
+        padding: 12px;
+        border-radius: 16px;
+        gap: 14px;
+    }
+
+    .sn-account-form-card,
+    .sn-password-form-card,
+    .sn-avatar-card {
+        padding: 16px;
+        border-radius: 16px;
+    }
+
+    .sn-security-guide {
+        align-items: flex-start;
+        padding: 14px;
+    }
+
+    .sn-unsaved-modal-card {
+        padding: 20px 16px;
+    }
+
+    .sn-unsaved-modal-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .sn-unsaved-modal-actions .sn-btn-cancel,
+    .sn-unsaved-modal-actions .sn-btn-save {
+        width: 100%;
+    }
+}
+
 /* ==========================================================================
    MÀN ĐỔI MẬT KHẨU (Figma Node #569:44472 / #406:26757 / #406:26862)
    ========================================================================== */

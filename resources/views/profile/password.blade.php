@@ -3,7 +3,7 @@
 @section('title', 'Đổi mật khẩu')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/profile.css') }}?v=5">
+    <link rel="stylesheet" href="{{ asset('assets/css/profile.css') }}?v=6">
 @endpush
 
 @section('content')

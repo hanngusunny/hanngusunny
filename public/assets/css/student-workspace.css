@@ -1526,6 +1526,25 @@ body.os-body .os-main .sn-material-subitem-title,
     font-size: 15px;
     line-height: 1.65;
     color: #313B47;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    overflow-x: auto;
+}
+
+.sn-material-rich-card table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.sn-material-rich-card iframe {
+    max-width: 100%;
+}
+
+.sn-session-desc-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .sn-material-subhead {
@@ -2257,6 +2276,8 @@ body.os-body .os-main .sn-result-summary-heading,
 .sn-quiz-modal-dialog {
     width: 100%;
     max-width: 380px;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
     padding: 28px 24px 24px;
     border-radius: 24px;
     background: #FFFFFF;
@@ -2390,6 +2411,7 @@ body.os-body .os-main .sn-quiz-modal-title,
 @media (max-width: 991px) {
     .sn-course-layout {
         grid-template-columns: 1fr;
+        gap: 14px;
     }
 
     .sn-course-outline-wrap {
@@ -2397,26 +2419,35 @@ body.os-body .os-main .sn-quiz-modal-title,
     }
 
     .sn-course-outline-card {
-        flex-direction: row;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 8px;
         padding: 12px;
     }
 
     .sn-outline-item {
-        flex: 1 1 160px;
         padding: 10px 12px;
+        justify-content: center;
     }
 
     .sn-course-toc-card {
         width: 100%;
         margin-top: 8px;
+        padding: 12px 14px;
+        max-height: 220px;
+        overflow-y: auto;
         border-top: 1px solid #E4E8ED;
-        border-radius: 20px;
+        border-radius: 16px;
+    }
+
+    .sn-toc-toggle {
+        width: 36px;
+        height: 36px;
     }
 
     .sn-quiz-focus-grid {
         grid-template-columns: 1fr;
+        gap: 16px;
     }
 
     .sn-quiz-focus-aside {
@@ -2424,25 +2455,96 @@ body.os-body .os-main .sn-quiz-modal-title,
         order: -1;
     }
 
-    .sn-result-stat-grid {
-        grid-template-columns: 1fr;
+    .sn-quiz-nav-card {
+        padding: 14px;
+        gap: 10px;
+    }
+
+    .sn-quiz-nav-grid {
+        grid-template-columns: repeat(auto-fill, 38px);
+        max-height: 132px;
+        overflow-y: auto;
+        padding-right: 4px;
+    }
+
+    .sn-quiz-nav-num {
+        width: 38px;
+        height: 38px;
     }
 }
 
 @media (max-width: 640px) {
+    .sn-course-page {
+        gap: 14px;
+    }
+
     .sn-course-header-card {
         flex-wrap: wrap;
         padding: 14px 16px;
+        border-radius: 16px;
+        gap: 12px;
     }
 
     .sn-course-header-action {
         position: relative;
         width: 100%;
-        justify-content: flex-end;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
     }
 
     .sn-session-dd {
         position: static;
+    }
+
+    .sn-session-dd > summary.sn-session-dd-trigger {
+        width: 44px;
+        height: 44px;
+    }
+
+    .sn-session-dd-popover {
+        left: 0;
+        right: 0;
+        width: auto;
+        max-width: none;
+        padding: 14px;
+        border-radius: 16px;
+    }
+
+    .sn-session-dd-list {
+        max-height: min(380px, 56dvh);
+    }
+
+    .sn-session-dd-item {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px;
+    }
+
+    .sn-session-dd-num {
+        width: 36px;
+        height: 36px;
+        font-size: 15px;
+    }
+
+    .sn-session-status {
+        margin-left: 48px;
+        font-size: 12px;
+        padding: 4px 10px;
+    }
+
+    .sn-review-widget,
+    .sn-review-done-wrap {
+        position: static;
+    }
+
+    .sn-review-popover {
+        left: 0;
+        right: 0;
+        width: auto;
+        max-width: none;
+        max-height: min(360px, 55dvh);
+        overflow-y: auto;
     }
 
     .sn-review-trigger-btn {
@@ -2461,6 +2563,8 @@ body.os-body .os-main .sn-quiz-modal-title,
     .sn-review-modal-dialog {
         padding: 20px 16px;
         gap: 16px;
+        max-height: calc(100dvh - 32px);
+        overflow-y: auto;
     }
 
     .sn-review-modal-actions {
@@ -2473,6 +2577,29 @@ body.os-body .os-main .sn-quiz-modal-title,
         font-size: 15px;
     }
 
+    .sn-course-outline-card {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        padding: 8px;
+        border-radius: 16px;
+    }
+
+    .sn-outline-item {
+        flex-direction: column;
+        justify-content: center;
+        text-align: center;
+        min-height: 76px;
+        padding: 10px 6px;
+        gap: 6px;
+        font-size: 12.5px;
+        line-height: 16px;
+    }
+
+    .sn-outline-ico {
+        width: 34px;
+        height: 34px;
+    }
+
     body.os-body .os-main .sn-course-session-title,
     .sn-course-session-title {
         font-size: 20px;
@@ -2480,26 +2607,160 @@ body.os-body .os-main .sn-quiz-modal-title,
     }
 
     .sn-course-subline {
-        font-size: 15px;
-        line-height: 22px;
+        font-size: 14px;
+        line-height: 20px;
     }
 
-    .sn-course-surface-card {
-        padding: 14px;
-    }
-
+    .sn-course-surface-card,
     .sn-course-content-card {
         padding: 14px;
+        border-radius: 16px;
     }
 
-    .sn-course-pill-tab {
-        padding: 8px 14px;
+    .sn-course-card-head .sw-phase {
+        margin-left: 0;
+    }
+
+    .sn-session-desc-banner {
+        padding: 10px 12px;
+        font-size: 14px;
+        line-height: 20px;
+    }
+
+    .sn-material-group {
+        padding: 14px;
+        border-radius: 16px;
+    }
+
+    .sn-material-rich-card {
+        padding: 12px 14px;
         font-size: 14px;
     }
 
+    body.os-body .os-main .sn-material-group-title,
+    .sn-material-group-title {
+        font-size: 18px;
+        line-height: 26px;
+    }
+
+    .sn-record-player-trigger {
+        width: 64px;
+        height: 64px;
+    }
+
+    .sn-record-player-trigger img {
+        width: 30px;
+        height: 30px;
+    }
+
+    .sn-course-pill-tabs {
+        width: 100%;
+        padding: 6px;
+        gap: 6px;
+    }
+
+    .sn-course-pill-tab {
+        flex: 1 1 0;
+        min-height: 44px;
+        padding: 8px 10px;
+        font-size: 14px;
+        line-height: 20px;
+        text-align: center;
+    }
+
+    .sn-course-page .sw-join form,
+    .sn-course-page .sw-join .op-btn {
+        width: 100%;
+    }
+
+    .sn-practice-shell {
+        padding: 12px;
+        border-radius: 16px;
+    }
+
+    .sn-practice-card {
+        padding: 24px 16px;
+        gap: 16px;
+    }
+
+    body.os-body .os-main .sn-practice-title,
+    .sn-practice-title {
+        font-size: 20px;
+        line-height: 28px;
+    }
+
+    .sn-practice-meta-box {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .sn-practice-actions,
+    .sn-practice-actions .sn-inline-form,
+    .sn-practice-actions .sn-course-btn {
+        width: 100%;
+    }
+
+    .sn-quiz-focus-overlay {
+        min-height: 100dvh;
+        padding: 10px 10px calc(24px + env(safe-area-inset-bottom, 0px));
+    }
+
     .sn-quiz-focus-container {
-        padding: 16px;
+        padding: 16px 14px;
         border-radius: 18px;
+        gap: 16px;
+    }
+
+    body.os-body .os-main .sn-quiz-focus-title,
+    .sn-quiz-focus-title {
+        font-size: 20px;
+        line-height: 28px;
+    }
+
+    .sn-quiz-focus-sub {
+        font-size: 14px;
+    }
+
+    .sn-quiz-focus-footer,
+    .sn-quiz-result-foot {
+        justify-content: stretch;
+    }
+
+    .sn-quiz-focus-footer .sn-course-btn,
+    .sn-quiz-result-foot .sn-course-btn,
+    .sn-quiz-result-foot .sn-inline-form {
+        width: 100%;
+    }
+
+    .sn-quiz-modal-dialog {
+        padding: 22px 18px 18px;
+        gap: 12px;
+    }
+
+    .sn-quiz-modal-mascot img {
+        width: 116px;
+        height: 116px;
+    }
+
+    body.os-body .os-main .sn-quiz-modal-title,
+    .sn-quiz-modal-title {
+        font-size: 20px;
+        line-height: 28px;
+    }
+
+    .sn-result-summary-box {
+        padding: 14px;
+    }
+
+    body.os-body .os-main .sn-result-summary-heading,
+    .sn-result-summary-heading {
+        font-size: 22px;
+        line-height: 30px;
+    }
+
+    .sn-result-stat-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
     }
 
     .sn-overview-stat-grid {

@@ -258,9 +258,9 @@ class PwaController extends Controller
 
     public function manifest(): Response
     {
-        $icon180 = asset('assets/images/pwa-icon-180.png').'?v=3';
-        $icon192 = asset('assets/images/pwa-icon-192.png').'?v=3';
-        $icon512 = asset('assets/images/pwa-icon-512.png').'?v=3';
+        $icon180 = asset('assets/images/pwa-icon-180.png').'?v=4';
+        $icon192 = asset('assets/images/pwa-icon-192.png').'?v=4';
+        $icon512 = asset('assets/images/pwa-icon-512.png').'?v=4';
 
         return response()->json([
             'name' => 'Hàn Ngữ SUNNY',
@@ -300,16 +300,16 @@ class PwaController extends Controller
 
     public function serviceWorker(): Response
     {
-        $cacheName = 'sunny-pwa-v6';
+        $cacheName = 'sunny-pwa-v7';
         $shell = json_encode([
             route('pwa.manifest'),
-            asset('assets/css/pwa.css').'?v=22',
+            asset('assets/css/pwa.css').'?v=24',
             asset('assets/js/pwa-ui.js').'?v=4',
             asset('assets/js/pwa-install.js').'?v=1',
             asset('assets/js/pwa-room.js').'?v=9',
-            asset('assets/images/pwa-icon-180.png').'?v=3',
-            asset('assets/images/pwa-icon-192.png').'?v=3',
-            asset('assets/images/pwa-icon-512.png').'?v=3',
+            asset('assets/images/pwa-icon-180.png').'?v=4',
+            asset('assets/images/pwa-icon-192.png').'?v=4',
+            asset('assets/images/pwa-icon-512.png').'?v=4',
         ], JSON_UNESCAPED_SLASHES);
 
         $js = <<<JS

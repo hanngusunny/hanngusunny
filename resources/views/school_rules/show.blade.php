@@ -28,7 +28,7 @@
 @section('title', $preview ? 'Xem trước nội quy' : $rulesTitle)
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/school-rules.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('assets/css/school-rules.css') }}?v=5">
 @endpush
 
 @section('content')

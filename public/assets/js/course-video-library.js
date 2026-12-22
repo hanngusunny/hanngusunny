@@ -137,7 +137,7 @@
     }
   };
 
-  const applyVideo = (button, scrollBehavior) => {
+  const applyVideo = (button, scrollBehavior, isUserAction) => {
     const embedSrc = button.getAttribute("data-embed-src") || "";
     const title = button.getAttribute("data-title") || "Video";
     const counter = button.getAttribute("data-counter") || "";
@@ -170,18 +170,22 @@
 
     setActiveItem(button);
     scrollCardIntoPlaylist(button, scrollBehavior || "smooth");
+
+    if (isUserAction && playerMedia && window.innerWidth <= 1080) {
+      playerMedia.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
   };
 
   playlistItems.forEach((button) => {
     button.addEventListener("click", () => {
-      applyVideo(button, "smooth");
+      applyVideo(button, "smooth", true);
     });
   });
 
   if (prevBtn) {
     prevBtn.addEventListener("click", () => {
       if (activePos > 0 && playlistItems[activePos - 1]) {
-        applyVideo(playlistItems[activePos - 1], "smooth");
+        applyVideo(playlistItems[activePos - 1], "smooth", true);
       }
     });
   }
@@ -195,7 +199,32 @@
   const fullscreenBtn = root.querySelector(".cvl-fullscreen-btn");
 
   if (fullscreenBtn && playerMedia) {
+    let pseudoExitBtn = null;
+
+    const setPseudoFullscreen = (on) => {
+      playerMedia.classList.toggle("is-pseudo-fullscreen", on);
+      document.body.style.overflow = on ? "hidden" : "";
+      if (on && !pseudoExitBtn) {
+        pseudoExitBtn = document.createElement("button");
+        pseudoExitBtn.type = "button";
+        pseudoExitBtn.className = "sn-video-pseudo-exit";
+        pseudoExitBtn.setAttribute("aria-label", "Thu nhỏ video");
+        pseudoExitBtn.innerHTML = "&times;";
+        pseudoExitBtn.addEventListener("click", () => setPseudoFullscreen(false));
+        playerMedia.appendChild(pseudoExitBtn);
+      }
+      if (pseudoExitBtn) {
+        pseudoExitBtn.hidden = !on;
+      }
+      updateFullscreenButton(fullscreenBtn, on);
+    };
+
     fullscreenBtn.addEventListener("click", () => {
+      if (playerMedia.classList.contains("is-pseudo-fullscreen")) {
+        setPseudoFullscreen(false);
+        return;
+      }
+
       const active = getFullscreenElement() === playerMedia;
 
       if (active) {
@@ -203,15 +232,33 @@
         return;
       }
 
-      requestFullscreen(playerMedia).catch(() => {});
+      if (videoEl && !videoEl.hidden && typeof videoEl.webkitEnterFullscreen === "function" && typeof playerMedia.requestFullscreen !== "function") {
+        try {
+          videoEl.webkitEnterFullscreen();
+          return;
+        } catch (_err) {
+          // fallback to pseudo fullscreen
+        }
+      }
+
+      requestFullscreen(playerMedia).catch(() => {
+        setPseudoFullscreen(true);
+      });
     });
 
     const syncButton = () => {
-      updateFullscreenButton(fullscreenBtn, getFullscreenElement() === playerMedia);
+      const isNativeFs = getFullscreenElement() === playerMedia;
+      const isPseudoFs = playerMedia.classList.contains("is-pseudo-fullscreen");
+      updateFullscreenButton(fullscreenBtn, isNativeFs || isPseudoFs);
     };
 
     document.addEventListener("fullscreenchange", syncButton);
     document.addEventListener("webkitfullscreenchange", syncButton);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && playerMedia.classList.contains("is-pseudo-fullscreen")) {
+        setPseudoFullscreen(false);
+      }
+    });
     syncButton();
   }
 

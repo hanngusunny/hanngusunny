@@ -772,7 +772,7 @@ body:has(.sn-exam-focus-mode) .os-wrap {
         min-height: 0;
         max-height: none;
         margin: 0;
-        padding: 6px 8px;
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
         gap: 0;
         flex-direction: row;
         border: 0;
@@ -791,7 +791,7 @@ body:has(.sn-exam-focus-mode) .os-wrap {
         flex: 1 1 0;
         flex-direction: row;
         align-items: stretch;
-        justify-content: flex-start;
+        justify-content: space-between;
         width: 100%;
         min-width: 0;
         margin: 0;
@@ -799,7 +799,7 @@ body:has(.sn-exam-focus-mode) .os-wrap {
         overflow-y: hidden;
         scrollbar-width: none;
         padding: 0;
-        gap: 6px;
+        gap: 4px;
     }
 
     .os-side-nav::-webkit-scrollbar {
@@ -807,10 +807,11 @@ body:has(.sn-exam-focus-mode) .os-wrap {
     }
 
     .os-side-item {
+        flex: 1 0 64px;
         width: auto;
-        min-width: 72px;
-        min-height: 58px;
-        padding: 6px 8px;
+        min-width: 64px;
+        min-height: 56px;
+        padding: 6px 6px;
         border-radius: 14px;
         gap: 3px;
     }
@@ -831,11 +832,12 @@ body:has(.sn-exam-focus-mode) .os-wrap {
 
     .os-side-label {
         font-size: 11px !important;
-        line-height: 15px !important;
+        line-height: 14px !important;
     }
 
     .os-wrap {
-        padding: 12px 12px 84px;
+        min-height: 100dvh;
+        padding: 12px 12px calc(86px + env(safe-area-inset-bottom, 0px));
         gap: 14px;
     }
 

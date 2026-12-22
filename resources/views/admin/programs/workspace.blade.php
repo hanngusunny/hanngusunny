@@ -266,5 +266,5 @@
         window.SN_PROGRAM_WORKSPACE = @json($workspacePayload);
     </script>
     <script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=5"></script>
-    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=9"></script>
+    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=10"></script>
 @endpush

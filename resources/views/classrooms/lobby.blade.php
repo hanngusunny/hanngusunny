@@ -18,7 +18,7 @@
 @section('title', $room->title.' · Phòng chờ')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/classroom-lobby.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/classroom-lobby.css') }}?v=2">
 @endpush
 
 @section('content')

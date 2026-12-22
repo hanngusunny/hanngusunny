@@ -173,6 +173,11 @@
         </button>
     </form>
 
+    <button type="button" id="pwa-install-btn" class="pwa-btn pwa-btn--ghost" hidden>
+        <i class="fa-solid fa-download" aria-hidden="true"></i>
+        Cài ứng dụng về máy
+    </button>
+
     <form method="post" action="{{ route('pwa.logout') }}" data-pwa-wait="Đang đăng xuất…">
         @csrf
         <button type="submit" class="pwa-btn pwa-btn--ghost">
@@ -181,9 +186,87 @@
         </button>
     </form>
 </main>
+
+<div id="pwa-install-sheet" class="pwa-poll" hidden>
+    <div class="pwa-poll-card" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title">
+        <span class="pwa-poll-tag">PWA</span>
+        <h2 id="pwa-install-title">Cài ứng dụng</h2>
+        <p id="pwa-install-body" class="pwa-help"></p>
+        <div class="pwa-poll-foot">
+            <button type="button" id="pwa-install-close" class="pwa-btn">Đã hiểu</button>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
+    <script src="{{ asset('assets/js/pwa-install.js') }}?v=1"></script>
     <script src="{{ asset('assets/js/profile-form.js') }}"></script>
-    <script src="{{ asset('assets/js/profile-password.js') }}"></script>
+    <script>
+        (function () {
+            var pwForm = document.getElementById('mat-khau');
+            if (!pwForm) return;
+
+            pwForm.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var targetId = btn.getAttribute('data-toggle-password');
+                    var input = targetId ? document.getElementById(targetId) : null;
+                    if (!input) return;
+                    var show = input.type === 'password';
+                    input.type = show ? 'text' : 'password';
+                    var icon = btn.querySelector('i');
+                    if (icon) {
+                        icon.className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
+                    }
+                    btn.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+                });
+            });
+
+            var pw = document.getElementById('password');
+            var cpw = document.getElementById('password_confirmation');
+            var strength = document.getElementById('passwordStrength');
+            var bar = strength ? strength.querySelector('.pf-strength-bar span') : null;
+            var label = strength ? strength.querySelector('.pf-strength-label') : null;
+            var matchHint = document.getElementById('passwordMatchHint');
+
+            function updateStrength() {
+                if (!pw || !bar || !label) return;
+                var val = pw.value || '';
+                if (!val) {
+                    bar.style.width = '0%';
+                    bar.style.backgroundColor = '#e2e8f0';
+                    label.textContent = 'Nhập mật khẩu để kiểm tra độ mạnh';
+                    return;
+                }
+                var score = 0;
+                if (val.length >= 6) score++;
+                if (val.length >= 8) score++;
+                if (/[A-Z]/.test(val) && /[a-z]/.test(val)) score++;
+                if (/\d/.test(val)) score++;
+                if (/[^A-Za-z0-9]/.test(val)) score++;
+                var levels = [
+                    { pct: '25%', color: '#ef4444', text: 'Mật khẩu yếu' },
+                    { pct: '50%', color: '#f59e0b', text: 'Mật khẩu trung bình' },
+                    { pct: '75%', color: '#0d99ff', text: 'Mật khẩu khá mạnh' },
+                    { pct: '100%', color: '#10b266', text: 'Mật khẩu mạnh' }
+                ];
+                var lv = levels[Math.min(levels.length - 1, Math.max(0, score - 1))];
+                bar.style.width = lv.pct;
+                bar.style.backgroundColor = lv.color;
+                label.textContent = lv.text;
+            }
+
+            function updateMatch() {
+                if (!pw || !cpw || !matchHint) return;
+                var ok = cpw.value.length > 0 && cpw.value === pw.value;
+                matchHint.hidden = !ok;
+            }
+
+            pw && pw.addEventListener('input', function () {
+                updateStrength();
+                updateMatch();
+            });
+            cpw && cpw.addEventListener('input', updateMatch);
+        })();
+    </script>
 @endpush

@@ -21,7 +21,7 @@ class PwaShellTest extends TestCase
         $this->get(route('pwa.sw'))
             ->assertOk()
             ->assertHeader('Service-Worker-Allowed', '/app')
-            ->assertSee('sunny-pwa-v6')
+            ->assertSee('sunny-pwa-v7')
             ->assertSee('Bạn đang ngoại tuyến')
             ->assertDontSee("url.pathname.startsWith('/app') || url.pathname.includes('/assets/')");
     }

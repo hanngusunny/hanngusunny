@@ -629,7 +629,13 @@
 
       const rootEl = document.documentElement;
       const requestFs = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
-      if (typeof requestFs !== "function") {
+      const fsEnabled =
+        typeof document.fullscreenEnabled === "boolean"
+          ? document.fullscreenEnabled
+          : typeof document.webkitFullscreenEnabled === "boolean"
+            ? document.webkitFullscreenEnabled
+            : true;
+      if (typeof requestFs !== "function" || fsEnabled === false) {
         return;
       }
 

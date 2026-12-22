@@ -93,6 +93,8 @@ body.os-body .os-main .sn-video-course-title {
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--sn-vl-body);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 body.os-body .os-main .sn-video-course-sub {
@@ -183,7 +185,8 @@ body.os-body .os-main .sn-video-player-frame video[hidden] {
 }
 
 body.os-body .os-main .sn-video-player-frame:fullscreen,
-body.os-body .os-main .sn-video-player-frame:-webkit-full-screen {
+body.os-body .os-main .sn-video-player-frame:-webkit-full-screen,
+body.os-body .os-main .sn-video-player-frame.is-pseudo-fullscreen {
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
@@ -192,6 +195,37 @@ body.os-body .os-main .sn-video-player-frame:-webkit-full-screen {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+body.os-body .os-main .sn-video-player-frame.is-pseudo-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  width: 100vw;
+  height: 100dvh;
+}
+
+body.os-body .os-main .sn-video-pseudo-exit {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 12px;
+  z-index: 10;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 0;
+  background: rgba(23, 28, 34, 0.72);
+  color: #FFFFFF;
+  font-size: 26px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+body.os-body .os-main .sn-video-pseudo-exit[hidden] {
+  display: none !important;
 }
 
 /* Thanh điều khiển dưới video (#445:22598) */
@@ -250,6 +284,8 @@ body.os-body .os-main .sn-video-now-title {
   line-height: 30px;
   font-weight: 700;
   color: var(--sn-vl-body);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 body.os-body .os-main .sn-video-actions {
@@ -595,20 +631,63 @@ body.os-body .os-main .sn-video-empty-desc {
 
 @media (max-width: 900px) {
   body.os-body:has(.sn-video-page) .os-wrap {
-    padding: 12px 12px 84px;
+    padding: 12px 12px calc(86px + env(safe-area-inset-bottom, 0px));
     gap: 14px;
+  }
+
+  body.os-body .os-main .sn-video-surface:has(.sn-video-empty) {
+    min-height: auto;
   }
 }
 
 @media (max-width: 639.98px) {
   body.os-body .os-main .sn-video-surface {
-    padding: 16px;
+    padding: 14px;
     border-radius: 16px;
+    gap: 16px;
+  }
+
+  body.os-body .os-main .sn-video-head {
+    gap: 12px;
+  }
+
+  body.os-body .os-main .sn-video-levels {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  body.os-body .os-main .sn-video-levels::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.os-body .os-main .sn-video-level-pill {
+    flex-shrink: 0;
+    min-height: 36px;
+  }
+
+  body.os-body .os-main .sn-video-theater {
+    gap: 14px;
+  }
+
+  body.os-body .os-main .sn-video-playlist-body {
+    max-height: min(400px, 52dvh);
+  }
+
+  body.os-body .os-main .sn-video-empty {
+    padding: 36px 14px;
   }
 
   body.os-body .os-main .sn-video-course-title {
     font-size: 20px;
     line-height: 28px;
+  }
+
+  body.os-body .os-main .sn-video-now-title {
+    font-size: 17px;
+    line-height: 24px;
   }
 
   body.os-body .os-main .sn-video-controls {
@@ -618,6 +697,10 @@ body.os-body .os-main .sn-video-empty-desc {
 
   body.os-body .os-main .sn-video-actions {
     width: 100%;
+  }
+
+  body.os-body .os-main .sn-video-btn-prev {
+    padding: 12px 16px;
   }
 
   body.os-body .os-main .sn-video-actions .sn-video-btn-primary {
