@@ -1241,9 +1241,7 @@
                 pass_score: 50,
                 max_attempts: 1,
                 sections: [
-                    { id: uid('sec'), title: 'Phần 1 · Nghe' },
-                    { id: uid('sec'), title: 'Phần 2 · Đọc' },
-                    { id: uid('sec'), title: 'Phần 3 · Viết' },
+                    { id: uid('sec'), title: 'Phần 1' },
                 ],
                 preparation_notes: st.defaultPrepNotes,
                 important_notes: st.defaultImportantNotes,

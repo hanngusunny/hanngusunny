@@ -516,8 +516,16 @@ class StudyProgramController extends Controller
                 ->update(['section_key' => $fallbackId]);
             array_splice($sections, (int) $index, 1);
         } else {
-            $data = $request->validate(['title' => ['required', 'string', 'max:140']]);
-            $sections[$index]['title'] = trim($data['title']);
+            $data = $request->validate(['title' => ['nullable', 'string', 'max:140']]);
+            $partNo = ((int) $index) + 1;
+            $rawTitle = trim((string) ($data['title'] ?? ''));
+            if ($rawTitle === '') {
+                $sections[$index]['title'] = "Phần {$partNo}";
+            } elseif (preg_match('/^Phần\s+\d+/iu', $rawTitle)) {
+                $sections[$index]['title'] = $rawTitle;
+            } else {
+                $sections[$index]['title'] = "Phần {$partNo} · {$rawTitle}";
+            }
         }
 
         $assessment->update(['sections_json' => json_encode(array_values($sections), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);

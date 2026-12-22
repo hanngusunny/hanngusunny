@@ -787,7 +787,7 @@ class AdminProgramWorkspaceService
 
         if ($sections === [] && ($isNew || $hasSectionsInput)) {
             $sections = [
-                ['id' => 'sec_1', 'title' => 'Phần 1 · Nghe'],
+                ['id' => 'sec_1', 'title' => 'Phần 1'],
             ];
         }
 
@@ -868,7 +868,14 @@ class AdminProgramWorkspaceService
 
         $sections = $assessment->decodedSections();
         $nextNo = count($sections) + 1;
-        $title = trim($sectionTitle) !== '' ? trim($sectionTitle) : "Phần {$nextNo}";
+        $rawTitle = trim($sectionTitle);
+        if ($rawTitle === '') {
+            $title = "Phần {$nextNo}";
+        } elseif (preg_match('/^Phần\s+\d+/iu', $rawTitle)) {
+            $title = $rawTitle;
+        } else {
+            $title = "Phần {$nextNo} · {$rawTitle}";
+        }
 
         $sections[] = [
             'id' => 'sec_' . $nextNo . '_' . Str::lower(Str::random(4)),

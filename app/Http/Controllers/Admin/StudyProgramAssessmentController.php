@@ -150,11 +150,15 @@ class StudyProgramAssessmentController extends Controller
             }
         }
 
+        $studioQuestions = app(\App\Services\AdminExerciseStudioService::class)
+            ->listAssessmentQuestions($program, $assessment);
+
         return view('admin.programs.assessment', [
             'program' => $program,
             'assessment' => $assessment,
             'sections' => $sections,
             'sectionQuestions' => $sectionQuestions,
+            'studioQuestions' => $studioQuestions,
             'courseAssessment' => $courseAssessment,
             'typeLabels' => QuestionParser::TYPE_LABELS,
             'questionTypes' => $this->extendedQuestionTypes(),

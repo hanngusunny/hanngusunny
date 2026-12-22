@@ -1,15 +1,22 @@
 @extends('layouts.app', ['active' => 'programs'])
 
-@section('title', 'Bài tập sau buổi học')
-
 @php
     $flowGroup = $sessionGroups[$group] ?? $sessionGroups['post_practice'];
+    $flowTitles = [
+        'pre' => 'Bài tập trước buổi học',
+        'post_practice' => 'Bài tập sau buổi học',
+        'review' => 'Bài kiểm tra',
+        'quiz' => 'Trắc nghiệm trong buổi',
+    ];
+    $pageTitle = $flowTitles[$group] ?? ('Bài tập · ' . ($flowGroup['label'] ?? 'Sau buổi học'));
     $isArchived = (bool) ($selectedProgram?->isArchived() ?? false);
     $returnUrl = route('admin.programs.show', ['id' => $selectedProgram->id, 'buoi' => $selectedSession->id]);
 @endphp
 
+@section('title', $pageTitle)
+
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=4">
 @endpush
 
 @section('content')
@@ -20,34 +27,40 @@
     data-target-id="{{ $selectedSession->id }}"
     data-group="{{ $group }}"
     data-group-label="{{ $flowGroup['label'] }}"
+    data-allow-all="{{ !empty($flowGroup['allow_all_types']) ? '1' : '0' }}"
     data-target-title="Buổi {{ $selectedSession->display_number ?? 1 }} · {{ $selectedSession->title }}"
     data-archived="{{ $isArchived ? '1' : '0' }}"
     data-back-url="{{ $returnUrl }}"
     data-finish-url="{{ route('admin.programs.sessions.exercises.finish', [$selectedProgram->id, $selectedSession->id]) }}"
     data-initial-count="{{ count($activeQuestions) }}"
 >
-    <header class="sn-ex-flow-heading">
-        <a href="{{ $returnUrl }}" class="sn-ex-flow-back" aria-label="Quay lại chương trình" title="Quay lại chương trình">
-            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
-        </a>
-        <div>
-            <h1 id="snExFlowTitle">Bài tập sau buổi học</h1>
-            <p id="snExFlowSubtitle">Buổi {{ $selectedSession->display_number ?? 1 }} · {{ $selectedSession->title }} · {{ $selectedSession->level_title ?? $selectedProgram->title }}</p>
+    <div class="sn-ex-flow-card">
+        <header class="sn-ex-flow-heading">
+            <a href="{{ $returnUrl }}" class="sn-ex-flow-back" aria-label="Quay lại chương trình" title="Quay lại chương trình">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            </a>
+            <div class="sn-ex-flow-heading-text">
+                <h1 id="snExFlowTitle">{{ $pageTitle }}</h1>
+                <p id="snExFlowSubtitle">Buổi {{ $selectedSession->display_number ?? 1 }} · {{ $selectedSession->title }} · {{ $selectedSession->level_title ?? $selectedProgram->title }}</p>
+            </div>
+        </header>
+
+        <div class="sn-ex-flow-composer">
+            <nav class="sn-ex-flow-tabs" id="snExFlowTabs" aria-label="Chế độ bài tập" hidden>
+                <button type="button" class="sn-ex-flow-tab is-active" data-ex-flow-tab="edit">Soạn câu hỏi</button>
+                <button type="button" class="sn-ex-flow-tab" data-ex-flow-tab="preview">Xem trước</button>
+            </nav>
+
+            <section class="sn-ex-flow-panel" id="snExFlowPanel" aria-label="Soạn bài tập">
+                <div id="snExFlowBody" class="sn-ex-flow-body"></div>
+            </section>
+
+            <footer class="sn-ex-flow-footer" id="snExFlowFooter">
+                <div id="snExFlowStatus" class="sn-ex-flow-total"></div>
+                <div id="snExFlowActions" class="sn-ex-foot-actions"></div>
+            </footer>
         </div>
-    </header>
-
-    <nav class="sn-ex-flow-tabs" id="snExFlowTabs" aria-label="Chế độ bài tập" hidden>
-        <button type="button" class="sn-ex-flow-tab is-active" data-ex-flow-tab="edit">Soạn câu hỏi</button>
-        <button type="button" class="sn-ex-flow-tab" data-ex-flow-tab="preview">Xem trước</button>
-    </nav>
-
-    <section class="sn-ex-flow-panel" aria-label="Soạn bài tập">
-        <div id="snExFlowBody" class="sn-ex-flow-body"></div>
-        <footer class="sn-ex-flow-footer">
-            <div id="snExFlowStatus" class="sn-ex-foot-status"></div>
-            <div id="snExFlowActions" class="sn-ex-foot-actions"></div>
-        </footer>
-    </section>
+    </div>
 
     <form id="snExFlowFinishForm" method="post" action="{{ route('admin.programs.sessions.exercises.finish', [$selectedProgram->id, $selectedSession->id]) }}" hidden>
         @csrf
@@ -61,8 +74,8 @@
             <h2 id="snExChangeTypeTitle" class="sn-ex-modal-title"></h2>
             <p id="snExChangeTypeMessage" class="sn-ex-modal-desc"></p>
             <div class="sn-ex-modal-actions">
-                <button type="button" class="sn-ex-btn sn-ex-btn-outline" data-ex-type-change-cancel>Hủy</button>
-                <button type="button" class="sn-ex-btn sn-ex-btn-primary" data-ex-type-change-confirm>Đổi dạng</button>
+                <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-cancel" data-ex-type-change-cancel>Hủy</button>
+                <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-primary" data-ex-type-change-confirm>Đổi dạng</button>
             </div>
         </div>
     </div>
@@ -84,5 +97,5 @@
         showPoints: true,
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=5"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=6"></script>
 @endpush
