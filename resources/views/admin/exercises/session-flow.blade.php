@@ -111,5 +111,5 @@
         showPoints: true,
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=13"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=14"></script>
 @endpush

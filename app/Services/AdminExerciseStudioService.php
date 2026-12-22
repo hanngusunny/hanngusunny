@@ -1326,6 +1326,7 @@ class AdminExerciseStudioService
     private function extractSubQuestions(array $rawQuestions): array
     {
         $letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+        $validCodes = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'];
         $out = [];
 
         foreach ($rawQuestions as $q) {
@@ -1334,10 +1335,15 @@ class AdminExerciseStudioService
             }
             $prompt = trim((string) ($q['choice_question'] ?? ''));
             $mode = (string) ($q['answer_mode'] ?? 'choice') === 'fill' ? 'fill' : 'choice';
+            $rawCode = trim((string) ($q['figma_code'] ?? ''));
+            $figmaCode = in_array($rawCode, $validCodes, true)
+                ? $rawCode
+                : ($mode === 'fill' ? '10' : '01');
             $options = array_values(array_map(static fn ($v) => trim((string) $v), (array) ($q['options'] ?? [])));
             $ref = trim((string) ($q['correct_text'] ?? ''));
+            $subData = is_array($q['sub_data'] ?? null) ? $q['sub_data'] : null;
 
-            if ($prompt === '' && $options === [] && $ref === '') {
+            if ($prompt === '' && $options === [] && $ref === '' && $subData === null) {
                 continue;
             }
 
@@ -1347,9 +1353,31 @@ class AdminExerciseStudioService
             $correctLetter = strtolower(trim((string) ($q['correct'] ?? 'a')));
             $correctIdx = array_search($correctLetter, $letters, true);
 
+            if ($subData === null) {
+                if ($figmaCode === '01') {
+                    $subData = [
+                        'prompt' => 'Chọn một đáp án đúng.',
+                        'content' => $prompt,
+                        'options' => $options,
+                        'correct_index' => $correctIdx === false ? null : (int) $correctIdx,
+                        'explanation' => '',
+                    ];
+                } elseif ($figmaCode === '10') {
+                    $subData = [
+                        'prompt' => $prompt,
+                        'content' => $prompt,
+                        'reference' => $ref,
+                    ];
+                } else {
+                    $subData = ['prompt' => $prompt];
+                }
+            }
+
             $out[] = [
                 'prompt' => $prompt,
                 'mode' => $mode,
+                'figma_code' => $figmaCode,
+                'sub_data' => $subData,
                 'options' => $mode === 'choice' ? $options : [],
                 'correct_index' => $correctIdx === false ? null : (int) $correctIdx,
                 'reference' => $ref,
@@ -1367,14 +1395,87 @@ class AdminExerciseStudioService
     private function buildCompositeSubQuestions(array $subQuestions): array
     {
         $letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+        $validCodes = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'];
         $out = [];
 
         foreach ($subQuestions as $sq) {
             if (! is_array($sq)) {
                 continue;
             }
-            $prompt = trim((string) ($sq['prompt'] ?? ''));
+            $rawCode = trim((string) ($sq['figma_code'] ?? ''));
             $mode = (string) ($sq['mode'] ?? 'choice') === 'fill' ? 'fill' : 'choice';
+            $figmaCode = in_array($rawCode, $validCodes, true)
+                ? $rawCode
+                : ($mode === 'fill' ? '10' : '01');
+            $subData = is_array($sq['sub_data'] ?? null) ? $sq['sub_data'] : null;
+
+            if ($figmaCode === '01' && $subData !== null) {
+                $prompt = trim((string) ($subData['content'] ?? $subData['prompt'] ?? $sq['prompt'] ?? ''));
+                $rawOpts = array_map(static fn ($v) => trim((string) $v), (array) ($subData['options'] ?? $sq['options'] ?? []));
+                $origIdx = $subData['correct_index'] ?? $sq['correct_index'] ?? 0;
+                $options = [];
+                $correctLetter = '';
+                foreach ($rawOpts as $i => $optText) {
+                    if ($optText === '') {
+                        continue;
+                    }
+                    $compactIdx = count($options);
+                    $options[] = $optText;
+                    if ((int) $i === (int) $origIdx && isset($letters[$compactIdx])) {
+                        $correctLetter = $letters[$compactIdx];
+                    }
+                }
+                if ($prompt === '' && $options === []) {
+                    continue;
+                }
+                $out[] = [
+                    'answer_mode' => 'choice',
+                    'figma_code' => '01',
+                    'sub_data' => $subData,
+                    'choice_question' => $prompt,
+                    'options' => $options,
+                    'correct' => $correctLetter,
+                    'correct_text' => '',
+                    'points' => $this->parser->normalizeOptionalItemPoints($sq['points'] ?? null),
+                ];
+                continue;
+            }
+
+            if ($figmaCode === '10' && $subData !== null) {
+                $prompt = trim((string) ($subData['content'] ?? $subData['prompt'] ?? $sq['prompt'] ?? ''));
+                $ref = trim((string) ($subData['reference'] ?? $sq['reference'] ?? ''));
+                if ($prompt === '' && $ref === '') {
+                    continue;
+                }
+                $out[] = [
+                    'answer_mode' => 'fill',
+                    'figma_code' => '10',
+                    'sub_data' => $subData,
+                    'choice_question' => $prompt,
+                    'options' => [],
+                    'correct' => 'a',
+                    'correct_text' => $ref,
+                    'points' => $this->parser->normalizeOptionalItemPoints($sq['points'] ?? null),
+                ];
+                continue;
+            }
+
+            if (in_array($figmaCode, ['02', '03', '04', '05', '06', '07', '08', '09', '11'], true) && $subData !== null) {
+                $preview = trim((string) ($subData['content'] ?? $subData['prompt'] ?? $sq['prompt'] ?? ''));
+                $out[] = [
+                    'answer_mode' => $figmaCode === '11' ? 'fill' : 'choice',
+                    'figma_code' => $figmaCode,
+                    'sub_data' => $subData,
+                    'choice_question' => $preview,
+                    'options' => [],
+                    'correct' => 'a',
+                    'correct_text' => '',
+                    'points' => $this->parser->normalizeOptionalItemPoints($sq['points'] ?? null),
+                ];
+                continue;
+            }
+
+            $prompt = trim((string) ($sq['prompt'] ?? ''));
             $rawOpts = array_map(static fn ($v) => trim((string) $v), (array) ($sq['options'] ?? []));
             $ref = trim((string) ($sq['reference'] ?? ''));
 
@@ -1398,6 +1499,7 @@ class AdminExerciseStudioService
                 }
                 $out[] = [
                     'answer_mode' => 'choice',
+                    'figma_code' => '01',
                     'choice_question' => $prompt,
                     'options' => $options,
                     'correct' => $correctLetter,
@@ -1407,6 +1509,7 @@ class AdminExerciseStudioService
             } else {
                 $out[] = [
                     'answer_mode' => 'fill',
+                    'figma_code' => '10',
                     'choice_question' => $prompt,
                     'options' => [],
                     'correct' => 'a',
@@ -1426,16 +1529,29 @@ class AdminExerciseStudioService
     private function validateSubQuestions(array $subQuestions, callable $fail, string $labelPrefix): void
     {
         $letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+        $validCodes = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'];
 
         foreach (array_values($subQuestions) as $idx => $sq) {
             if (! is_array($sq)) {
                 continue;
             }
+            $tag = $labelPrefix.($letters[$idx] ?? (string) ($idx + 1));
+            $rawCode = trim((string) ($sq['figma_code'] ?? ''));
+            $subData = is_array($sq['sub_data'] ?? null) ? $sq['sub_data'] : null;
+
+            if (in_array($rawCode, $validCodes, true) && $subData !== null) {
+                $res = $this->validateStudioPayload($rawCode, $subData);
+                if (! $res['valid']) {
+                    $firstMsg = $res['toast'] !== '' ? $res['toast'] : "Câu hỏi {$tag} chưa đủ thông tin.";
+                    $fail("sub_prompt_{$idx}", "Câu hỏi {$tag}: {$firstMsg}", "Chưa lưu được: câu hỏi {$tag} chưa đủ thông tin.");
+                }
+                continue;
+            }
+
             $prompt = trim((string) ($sq['prompt'] ?? ''));
             $mode = (string) ($sq['mode'] ?? 'choice') === 'fill' ? 'fill' : 'choice';
             $rawOptions = array_map(static fn ($v) => trim((string) $v), (array) ($sq['options'] ?? []));
             $options = array_values(array_filter($rawOptions, static fn ($v) => $v !== ''));
-            $tag = $labelPrefix.($letters[$idx] ?? (string) ($idx + 1));
 
             if ($prompt === '') {
                 $fail("sub_prompt_{$idx}", "Nhập nội dung câu hỏi {$tag}.", "Chưa lưu được: câu hỏi {$tag} chưa có nội dung.");

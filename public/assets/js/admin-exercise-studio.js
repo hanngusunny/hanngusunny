@@ -279,9 +279,9 @@
         }
     };
 
-    const validateCurrent = () => {
-        const code = state.figmaCode;
-        const d = state.data || {};
+    const validateCurrent = (overrideCode = null, overrideData = null) => {
+        const code = overrideCode || state.figmaCode;
+        const d = overrideData || state.data || {};
         const errors = {};
         let toast = '';
 
@@ -293,6 +293,18 @@
         const validateSubQuestions = (items, prefix = '') => {
             (items || []).forEach((sq, idx) => {
                 const tag = `${prefix}${LOWER_LETTERS[idx] || idx + 1}`;
+                const subCode = sq?.figma_code || (sq?.mode === 'fill' ? '10' : '01');
+                if (sq?.sub_data && ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'].includes(subCode)) {
+                    const subCheck = validateCurrent(subCode, sq.sub_data);
+                    if (!subCheck.valid) {
+                        fail(
+                            `sub_prompt_${idx}`,
+                            subCheck.toast || `Câu hỏi ${tag} chưa đủ thông tin.`,
+                            `Chưa lưu được: câu hỏi ${tag} chưa đủ thông tin.`
+                        );
+                    }
+                    return;
+                }
                 const prompt = String(sq?.prompt || '').trim();
                 const mode = sq?.mode === 'fill' ? 'fill' : 'choice';
                 if (!prompt) {
@@ -841,20 +853,26 @@
                     }
 
                     const showAddQuestionBtn = !isComposing && !state.archived;
+                    const partPrefix = `Phần ${secIdx + 1}`;
+                    const optionalSuffix = String(sec.title || '')
+                        .trim()
+                        .replace(/^Phần\s+\d+\s*(?:[·:\-–]\s*)?/iu, '')
+                        .trim();
 
                     return `
                         <section class="sn-exam-flow-part${isActivePart ? ' is-active-stage' : ''}${isErrorEmpty ? ' is-error-empty' : ''}" data-part-id="${esc(sec.id)}">
                             <header class="sn-exam-flow-part-head">
                                 <div class="sn-exam-flow-part-title">
-                                    <strong>${esc(sec.title)}</strong>
+                                    <strong>${esc(partPrefix)}</strong>
+                                    ${state.archived
+                                        ? (optionalSuffix ? `<span class="sn-exam-part-suffix">· ${esc(optionalSuffix)}</span>` : '')
+                                        : `<input type="text" class="sn-exam-part-name-input" data-part-inline-name="${esc(sec.id)}" data-part-index="${secIdx}" value="${esc(optionalSuffix)}" placeholder="Tên phần (không bắt buộc)" aria-label="Tên ${esc(partPrefix)} (không bắt buộc)"${isComposing ? ' disabled' : ''}>`
+                                    }
                                     <span class="sn-ex-flow-count">${partQs.length} câu</span>
                                 </div>
                                 ${state.archived ? '' : `
                                     <div class="sn-exam-flow-part-actions">
-                                        <button type="button" class="sn-ex-icon-btn" data-part-rename="${esc(sec.id)}" data-part-index="${secIdx}" data-part-title="${esc(sec.title)}" title="Đổi tên phần"${isComposing ? ' disabled' : ''}>
-                                            <i class="fa-regular fa-pen-to-square"></i>
-                                        </button>
-                                        <button type="button" class="sn-ex-icon-btn is-danger" data-part-delete="${esc(sec.id)}" data-part-title="${esc(sec.title)}" title="Xóa phần"${isComposing || state.examSections.length <= 1 ? ' disabled' : ''}>
+                                        <button type="button" class="sn-ex-icon-btn is-danger" data-part-delete="${esc(sec.id)}" data-part-title="${esc(sec.title)}" data-part-qcount="${partQs.length}" title="Xóa phần"${isComposing || state.examSections.length <= 1 ? ' disabled' : ''}>
                                             <i class="fa-regular fa-trash-can"></i>
                                         </button>
                                     </div>
@@ -1218,10 +1236,8 @@
         `;
     };
 
-    const renderEditorFormHtml = () => {
-        const code = state.figmaCode;
-        const d = state.data;
-        let inner = renderPointsBarHtml();
+    const renderTypeFieldsHtml = (code, d) => {
+        let inner = '';
 
         if (code === '01' || code === '02') {
             const isMulti = code === '02';
@@ -1605,6 +1621,17 @@
                     <button type="button" class="sn-ex-add-link" data-sent-add><i class="fa-solid fa-plus"></i> Thêm câu</button>
                 </div>
             `;
+        }
+        return inner;
+    };
+
+    const renderEditorFormHtml = () => {
+        const code = state.figmaCode;
+        const d = state.data;
+        let inner = renderPointsBarHtml();
+
+        if (code !== '12' && code !== '13') {
+            inner += renderTypeFieldsHtml(code, d);
         } else if (code === '12') {
             const subs = Array.isArray(d.sub_questions) ? d.sub_questions : [];
             const recording = d.require_recording === true || d.require_recording === 1 || d.require_recording === '1';
@@ -1618,16 +1645,16 @@
                 <div class="sn-ex-parent-card">
                     <div class="sn-ex-field">
                         <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
-                        <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Đọc đoạn văn và trả lời câu hỏi.">${esc(d.prompt || '')}</textarea>
+                        <textarea class="sn-ex-textarea${errCls('prompt')}" data-parent-field="prompt" placeholder="VD: Đọc đoạn văn và trả lời câu hỏi.">${esc(d.prompt || '')}</textarea>
                         ${errHtml('prompt')}
                     </div>
                     <div class="sn-ex-field">
                         <label class="sn-ex-label">Đoạn văn <span class="req">*</span></label>
-                        <textarea class="sn-ex-textarea${errCls('reading_text')}" data-field="reading_text" placeholder="VD: 우리 가족은 네 명이에요. 아버지, 어머니, 동생 그리고 저예요.">${esc(d.reading_text || '')}</textarea>
+                        <textarea class="sn-ex-textarea${errCls('reading_text')}" data-parent-field="reading_text" placeholder="VD: 우리 가족은 네 명이에요. 아버지, 어머니, 동생 그리고 저예요.">${esc(d.reading_text || '')}</textarea>
                         ${errHtml('reading_text')}
                     </div>
                     <label class="sn-ex-switch-row">
-                        <input type="checkbox" data-field-boolean="require_recording"${recording ? ' checked' : ''}>
+                        <input type="checkbox" data-parent-bool="require_recording"${recording ? ' checked' : ''}>
                         <span class="sn-ex-switch" aria-hidden="true"></span>
                         <span>Yêu cầu học viên ghi âm</span>
                     </label>
@@ -1658,7 +1685,7 @@
                 <div class="sn-ex-parent-card">
                     <div class="sn-ex-field">
                         <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
-                        <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Nghe đoạn hội thoại và trả lời câu hỏi.">${esc(d.prompt || '')}</textarea>
+                        <textarea class="sn-ex-textarea${errCls('prompt')}" data-parent-field="prompt" placeholder="VD: Nghe đoạn hội thoại và trả lời câu hỏi.">${esc(d.prompt || '')}</textarea>
                         ${errHtml('prompt')}
                     </div>
                     <div class="sn-ex-field">
@@ -1687,7 +1714,7 @@
                     </div>
                     <div class="sn-ex-field">
                         <label class="sn-ex-label">Chế độ nghe <span class="req">*</span></label>
-                        <select class="sn-ex-select" data-field-num="max_plays">
+                        <select class="sn-ex-select" data-parent-num="max_plays">
                             <option value="0"${plays === 0 ? ' selected' : ''}>Nghe tự do</option>
                             <option value="2"${plays === 2 ? ' selected' : ''}>Nghe 2 lần</option>
                             ${plays > 0 && plays !== 2 ? `<option value="${esc(plays)}" selected>Giữ thiết lập hiện tại · ${esc(plays)} lần nghe</option>` : ''}
@@ -1739,40 +1766,83 @@
         return tokens.map((t) => `<span class="sn-ex-chip">${esc(t)}</span>`).join('');
     };
 
-    const renderSubQuestionPickerCardHtml = (tag, canCancel) => `
-        <div class="sn-ex-subq-picker-card">
-            <header class="sn-ex-subq-picker-head">
-                <strong>Câu ${esc(tag)}</strong>
-                ${canCancel ? '<button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-cancel" style="height:40px;padding:0 16px;font-size:14px;" data-sub-cancel>Hủy</button>' : ''}
-            </header>
-            <div class="sn-ex-picker-grid">
-                <button type="button" class="sn-ex-type-card" data-sub-pick-mode="choice">
-                    <span class="sn-ex-type-num">01</span>
-                    <span class="sn-ex-type-info">
-                        <strong>Trắc nghiệm (1 đáp án)</strong>
-                        <small>Chọn 1 đáp án đúng</small>
-                    </span>
-                </button>
-                <button type="button" class="sn-ex-type-card" data-sub-pick-mode="fill">
-                    <span class="sn-ex-type-num">10</span>
-                    <span class="sn-ex-type-info">
-                        <strong>Tự luận</strong>
-                        <small>Viết câu trả lời ngắn / đoạn văn</small>
-                    </span>
-                </button>
+    const renderSubQuestionPickerCardHtml = (tag, canCancel) => {
+        const autoTypes = cfg.types.filter((t) => t.group === 'auto');
+        const teacherSubTypes = cfg.types.filter((t) => t.code === '10' || t.code === '11');
+        const renderCards = (list) =>
+            list
+                .map(
+                    (t) => `
+                    <button type="button" class="sn-ex-type-card" data-sub-pick-code="${t.code}">
+                        <span class="sn-ex-type-num">${t.number}</span>
+                        <span class="sn-ex-type-info">
+                            <strong>${esc(t.label)}</strong>
+                            <small>${esc(t.desc)}</small>
+                        </span>
+                    </button>
+                `
+                )
+                .join('');
+
+        return `
+            <div class="sn-ex-subq-picker-card">
+                <header class="sn-ex-subq-picker-head">
+                    <strong>Câu ${esc(tag)}</strong>
+                    ${canCancel ? '<button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-cancel" style="height:40px;padding:0 16px;font-size:14px;" data-sub-cancel>Hủy</button>' : ''}
+                </header>
+                <div class="sn-ex-picker-group" style="margin:0;">
+                    <div class="sn-ex-picker-grid">${renderCards(autoTypes)}</div>
+                </div>
+                <div class="sn-ex-picker-group" style="margin:0;">
+                    <div class="sn-ex-picker-head">
+                        <strong>Chấm tay</strong> · giáo viên nhập điểm và nhận xét
+                    </div>
+                    <div class="sn-ex-picker-grid">${renderCards(teacherSubTypes)}</div>
+                </div>
             </div>
-        </div>
-    `;
+        `;
+    };
+
+    const ensureSubData = (sq) => {
+        const subCode = sq?.figma_code || (sq?.mode === 'fill' ? '10' : '01');
+        sq.figma_code = subCode;
+        if (!sq.sub_data || typeof sq.sub_data !== 'object') {
+            sq.sub_data = defaultDataForType(subCode);
+            if (subCode === '01') {
+                sq.sub_data.content = sq.prompt || '';
+                if (Array.isArray(sq.options) && sq.options.length) sq.sub_data.options = [...sq.options];
+                sq.sub_data.correct_index = sq.correct_index ?? null;
+            } else if (subCode === '10') {
+                sq.sub_data.prompt = sq.prompt || '';
+                sq.sub_data.content = sq.prompt || '';
+                sq.sub_data.reference = sq.reference || '';
+            }
+        }
+        return sq.sub_data;
+    };
+
+    const syncSubFromSubData = (sq) => {
+        if (!sq || !sq.sub_data) return;
+        const code = sq.figma_code || '01';
+        const d = sq.sub_data;
+        sq.prompt = String(d.content || d.prompt || '').trim();
+        if (code === '01') {
+            sq.mode = 'choice';
+            sq.options = Array.isArray(d.options) ? d.options : ['', '', '', ''];
+            sq.correct_index = d.correct_index ?? null;
+        } else if (code === '10') {
+            sq.mode = 'fill';
+            sq.reference = d.reference || '';
+        } else {
+            sq.mode = code === '11' ? 'fill' : 'choice';
+        }
+    };
 
     const isSubQuestionReady = (sq) => {
-        if (!sq || !(sq.prompt || '').trim()) return false;
-        if ((sq.mode || 'choice') === 'choice') {
-            const opts = (sq.options || []).map((o) => String(o || '').trim());
-            const filled = opts.filter(Boolean);
-            const cIdx = sq.correct_index === null || sq.correct_index === undefined || sq.correct_index === '' ? -1 : Number(sq.correct_index);
-            return filled.length >= 2 && cIdx >= 0 && Boolean(opts[cIdx]);
-        }
-        return true;
+        if (!sq) return false;
+        const subCode = sq.figma_code || (sq.mode === 'fill' ? '10' : '01');
+        const subData = ensureSubData(sq);
+        return validateCurrent(subCode, subData).valid;
     };
 
     const renderSubQuestionsEditorHtml = (subs, prefix) => {
@@ -1787,8 +1857,8 @@
         const itemsHtml = list
             .map((sq, idx) => {
                 const tag = `${prefix}${LOWER_LETTERS[idx] || idx + 1}`;
-                const mode = sq.mode === 'fill' ? 'fill' : 'choice';
-                const modeLabel = mode === 'fill' ? 'Tự luận' : 'Trắc nghiệm (1 đáp án)';
+                const subCode = sq.figma_code || (sq.mode === 'fill' ? '10' : '01');
+                const modeLabel = getTypeMeta(subCode).label;
                 const isActive = state.activeSubIdx === idx;
 
                 if (isActive && state.activeSubStage === 'picker') {
@@ -1796,8 +1866,7 @@
                 }
 
                 if (isActive && state.activeSubStage === 'editor') {
-                    const opts = Array.isArray(sq.options) && sq.options.length ? sq.options : ['', '', '', ''];
-                    const cIdx = sq.correct_index === null || sq.correct_index === undefined || sq.correct_index === '' ? -1 : Number(sq.correct_index);
+                    const subData = ensureSubData(sq);
                     const ready = isSubQuestionReady(sq);
                     return `
                         <div class="sn-ex-subq-editor-card">
@@ -1811,39 +1880,9 @@
                                     <button type="button" class="sn-ex-change-type-btn" data-sub-convert="${idx}">Đổi dạng</button>
                                 </div>
                             </header>
-                            <div class="sn-ex-field">
-                                <label class="sn-ex-label">Nội dung <span class="req">*</span></label>
-                                <textarea class="sn-ex-textarea${errCls(`sub_prompt_${idx}`)}" style="min-height:80px;" data-sub-prompt="${idx}" placeholder="Nhập nội dung câu hỏi ${esc(tag)}...">${esc(sq.prompt || '')}</textarea>
-                                ${errHtml(`sub_prompt_${idx}`)}
-                            </div>
-                            ${
-                                mode === 'choice'
-                                    ? `<div class="sn-ex-opt-list">
-                                           ${opts
-                                               .map((o, oIdx) => {
-                                                   const isCorrect = cIdx === oIdx;
-                                                   return `
-                                                       <div class="sn-ex-opt-row${isCorrect ? ' is-correct' : ''}">
-                                                           <button type="button" class="sn-ex-radio-btn" data-sub-opt-select="${idx}:${oIdx}" aria-label="Chọn đáp án ${LETTERS[oIdx]}"></button>
-                                                           <span class="sn-ex-opt-letter">${LETTERS[oIdx] || oIdx + 1}</span>
-                                                           <input type="text" class="sn-ex-opt-input" data-sub-opt-input="${idx}:${oIdx}" value="${esc(o)}" placeholder="Nhập đáp án ${LETTERS[oIdx] || oIdx + 1}...">
-                                                           ${isCorrect ? '<span class="sn-ex-correct-tag">Đúng</span>' : ''}
-                                                           ${opts.length > 2 ? `<button type="button" class="sn-ex-row-del" data-sub-opt-del="${idx}:${oIdx}" title="Xóa đáp án"><i class="fa-regular fa-trash-can"></i></button>` : ''}
-                                                       </div>
-                                                   `;
-                                               })
-                                               .join('')}
-                                       </div>
-                                       ${errHtml(`sub_options_${idx}`)}
-                                       ${errHtml(`sub_correct_${idx}`)}
-                                       ${opts.length < 8 ? `<button type="button" class="sn-ex-add-link" data-sub-opt-add="${idx}"><i class="fa-solid fa-plus"></i> Thêm đáp án</button>` : ''}`
-                                    : `<div class="sn-ex-field">
-                                           <label class="sn-ex-label">Đáp án tham khảo</label>
-                                           <textarea class="sn-ex-textarea" style="min-height:76px;" data-sub-ref="${idx}" placeholder="Đáp án tham khảo cho giáo viên (không bắt buộc)...">${esc(sq.reference || '')}</textarea>
-                                       </div>`
-                            }
+                            <div class="sn-ex-subq-editor-body">${renderTypeFieldsHtml(subCode, subData)}</div>
                             <footer class="sn-ex-flow-question-footer">
-                                <div class="sn-ex-flow-question-status${ready ? ' is-ready' : ''}">${ready ? 'Đủ thông tin · có thể lưu' : 'Còn thiếu thông tin bắt buộc'}</div>
+                                <div class="sn-ex-flow-question-status${ready ? ' is-ready' : ''}" data-sub-editor-status>${ready ? 'Đủ thông tin · có thể lưu' : 'Còn thiếu thông tin bắt buộc'}</div>
                                 <div class="sn-ex-foot-actions">
                                     <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-cancel" style="height:42px;padding:0 18px;font-size:14px;" data-sub-cancel>Hủy</button>
                                     <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-primary" style="height:42px;padding:0 18px;font-size:14px;" data-sub-save="${idx}">Lưu câu hỏi nhỏ</button>
@@ -1854,11 +1893,12 @@
                 }
 
                 const ptsText = sq.points != null && sq.points !== '' ? `<span class="sn-ex-flow-qpts">${esc(sq.points)} điểm</span>` : '';
+                const previewText = String(sq.prompt || sq.sub_data?.content || sq.sub_data?.prompt || '').trim();
                 return `
                     <div class="sn-ex-subq-row">
                         <span class="sn-ex-grip" aria-hidden="true"><i class="fa-solid fa-grip-vertical"></i></span>
                         <span class="sn-ex-qnum">${esc(tag)}</span>
-                        <span class="sn-ex-qtext" data-sub-edit="${idx}" title="${esc(sq.prompt || '')}">${esc((sq.prompt || '').trim() || '(Chưa nhập nội dung)')}</span>
+                        <span class="sn-ex-qtext" data-sub-edit="${idx}" title="${esc(previewText)}">${esc(previewText || '(Chưa nhập nội dung)')}</span>
                         ${ptsText}
                         <span class="sn-ex-qbadge">${esc(modeLabel)}</span>
                         <button type="button" class="sn-ex-icon-btn" data-sub-convert="${idx}" title="Đổi dạng câu hỏi nhỏ">${convertSvg}</button>
@@ -2119,9 +2159,22 @@
 
     const renderSubQuestionsPreviewHtml = (subs, prefix) => {
         if (!subs || subs.length === 0) return '';
-        return subs
+        const prevSnapshot = {
+            figmaCode: state.figmaCode,
+            data: state.data,
+            questionNumber: state.questionNumber,
+        };
+        const html = subs
             .map((sq, idx) => {
                 const tag = `${prefix}${LOWER_LETTERS[idx] || idx + 1}`;
+                const subCode = sq.figma_code || (sq.mode === 'fill' ? '10' : '01');
+                if (sq.sub_data && ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'].includes(subCode)) {
+                    state.figmaCode = subCode;
+                    state.data = sq.sub_data;
+                    state.questionNumber = tag;
+                    const rendered = renderStudentPreviewHtml();
+                    return `<div style="padding-top:10px;border-top:1px solid #eef2f7;">${rendered}</div>`;
+                }
                 const opts = (sq.options || []).map((o) => String(o).trim()).filter(Boolean);
                 return `
                     <div style="padding-top:10px;border-top:1px solid #eef2f7;display:flex;flex-direction:column;gap:8px;">
@@ -2146,6 +2199,10 @@
                 `;
             })
             .join('');
+        state.figmaCode = prevSnapshot.figmaCode;
+        state.data = prevSnapshot.data;
+        state.questionNumber = prevSnapshot.questionNumber;
+        return html;
     };
 
     /* ------------------------------------------------------------------
@@ -2157,211 +2214,267 @@
             state.points = Number(e.target.value) || 1;
         });
 
-        // Generic scalar fields
-        bodyEl.querySelectorAll('[data-field]').forEach((el) => {
+        // Composite parent fields (Dạng 12 & 13)
+        bodyEl.querySelectorAll('[data-parent-field]').forEach((el) => {
             el.addEventListener('input', () => {
-                const key = el.dataset.field;
+                const key = el.dataset.parentField;
                 state.data[key] = el.value;
                 clearEditorFieldError(el, key);
-
-                if (el.hasAttribute('data-blanks-prompt')) {
-                    const detected = parseBlanksFromPrompt(el.value);
-                    const prev = Array.isArray(state.data.blanks) ? state.data.blanks : [];
-                    state.data.blanks = detected.map((b, i) => ({
-                        answer: b.answer || prev[i]?.answer || '',
-                        alternative: prev[i]?.alternative || '',
-                    }));
-                    const box = bodyEl.querySelector('#snExBlanksDetected');
-                    if (box) {
-                        box.innerHTML = renderDetectedBlanksHtml(state.data.blanks);
-                        bindBlankRowInputs();
-                    }
-                }
-
-                if (el.hasAttribute('data-wo-sentence')) {
-                    const tokens = splitSentence(el.value, state.data.separator || 'space');
-                    state.data.tokens = tokens;
-                    const box = bodyEl.querySelector('#snExWoTokens');
-                    if (box) box.innerHTML = renderWordOrderTokensHtml(tokens);
-                }
-
                 updateFooterStatusOnly();
             });
         });
-
-        bodyEl.querySelectorAll('[data-field-num]').forEach((el) => {
+        bodyEl.querySelectorAll('[data-parent-num]').forEach((el) => {
             el.addEventListener('change', () => {
-                state.data[el.dataset.fieldNum] = Number(el.value);
+                state.data[el.dataset.parentNum] = Number(el.value);
                 refreshAutoPointsBar();
                 updateFooterStatusOnly();
             });
         });
-        bodyEl.querySelectorAll('[data-field-boolean]').forEach((el) => {
+        bodyEl.querySelectorAll('[data-parent-bool]').forEach((el) => {
             el.addEventListener('change', () => {
-                state.data[el.dataset.fieldBoolean] = el.checked;
+                state.data[el.dataset.parentBool] = el.checked;
                 updateFooterStatusOnly();
+                renderEditorStage();
+            });
+        });
+
+        const activeSub = (['12', '13'].includes(state.figmaCode) && state.activeSubStage === 'editor' && state.activeSubIdx !== null)
+            ? (state.data?.sub_questions?.[state.activeSubIdx] || null)
+            : null;
+        const formRoot = activeSub ? (bodyEl.querySelector('.sn-ex-subq-editor-body') || bodyEl) : bodyEl;
+        const formData = activeSub ? ensureSubData(activeSub) : state.data;
+        const formCode = activeSub ? (activeSub.figma_code || '01') : state.figmaCode;
+        const onFormMutate = () => {
+            if (activeSub) {
+                syncSubFromSubData(activeSub);
+                const subStatusEl = bodyEl.querySelector('[data-sub-editor-status]');
+                if (subStatusEl) {
+                    const ready = isSubQuestionReady(activeSub);
+                    subStatusEl.classList.toggle('is-ready', ready);
+                    subStatusEl.textContent = ready ? 'Đủ thông tin · có thể lưu' : 'Còn thiếu thông tin bắt buộc';
+                }
+            }
+            updateFooterStatusOnly();
+        };
+
+        // Generic scalar fields
+        formRoot.querySelectorAll('[data-field]').forEach((el) => {
+            el.addEventListener('input', () => {
+                const key = el.dataset.field;
+                formData[key] = el.value;
+                clearEditorFieldError(el, key);
+
+                if (el.hasAttribute('data-blanks-prompt')) {
+                    const detected = parseBlanksFromPrompt(el.value);
+                    const prev = Array.isArray(formData.blanks) ? formData.blanks : [];
+                    formData.blanks = detected.map((b, i) => ({
+                        answer: b.answer || prev[i]?.answer || '',
+                        alternative: prev[i]?.alternative || '',
+                    }));
+                    const box = formRoot.querySelector('#snExBlanksDetected');
+                    if (box) {
+                        box.innerHTML = renderDetectedBlanksHtml(formData.blanks);
+                        bindBlankRowInputs(formRoot, formData, onFormMutate);
+                    }
+                }
+
+                if (el.hasAttribute('data-wo-sentence')) {
+                    const tokens = splitSentence(el.value, formData.separator || 'space');
+                    formData.tokens = tokens;
+                    const box = formRoot.querySelector('#snExWoTokens');
+                    if (box) box.innerHTML = renderWordOrderTokensHtml(tokens);
+                }
+
+                onFormMutate();
+            });
+        });
+
+        formRoot.querySelectorAll('[data-field-num]').forEach((el) => {
+            el.addEventListener('change', () => {
+                formData[el.dataset.fieldNum] = Number(el.value);
+                refreshAutoPointsBar();
+                onFormMutate();
+            });
+        });
+        formRoot.querySelectorAll('[data-field-boolean]').forEach((el) => {
+            el.addEventListener('change', () => {
+                formData[el.dataset.fieldBoolean] = el.checked;
+                onFormMutate();
                 renderEditorStage();
             });
         });
 
         // Dạng 01/02 options
-        bodyEl.querySelectorAll('[data-opt-input]').forEach((el) => {
+        formRoot.querySelectorAll('[data-opt-input]').forEach((el) => {
             el.addEventListener('input', () => {
                 const idx = Number(el.dataset.optInput);
-                state.data.options[idx] = el.value;
-                const filledOptions = state.data.options.filter((option) => String(option || '').trim()).length;
+                formData.options[idx] = el.value;
+                const filledOptions = formData.options.filter((option) => String(option || '').trim()).length;
                 if (filledOptions >= 2) {
                     clearEditorFieldError(el, 'options');
-                    if (!state.errors.correct) bodyEl.querySelectorAll('.sn-ex-opt-row.is-error').forEach((row) => row.classList.remove('is-error'));
+                    if (!state.errors.correct) formRoot.querySelectorAll('.sn-ex-opt-row.is-error').forEach((row) => row.classList.remove('is-error'));
                 }
-                updateFooterStatusOnly();
+                onFormMutate();
             });
         });
-        bodyEl.querySelectorAll('[data-opt-select]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-opt-select]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                state.data.correct_index = Number(btn.dataset.optSelect);
+                formData.correct_index = Number(btn.dataset.optSelect);
                 delete state.errors.correct;
+                if (activeSub) syncSubFromSubData(activeSub);
                 renderEditorStage();
             });
         });
-        bodyEl.querySelectorAll('[data-opt-toggle]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-opt-toggle]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const idx = Number(btn.dataset.optToggle);
-                const list = new Set((state.data.correct_indices || []).map(Number));
+                const list = new Set((formData.correct_indices || []).map(Number));
                 if (list.has(idx)) list.delete(idx);
                 else list.add(idx);
-                state.data.correct_indices = Array.from(list).sort((a, b) => a - b);
+                formData.correct_indices = Array.from(list).sort((a, b) => a - b);
                 delete state.errors.correct;
+                if (activeSub) syncSubFromSubData(activeSub);
                 renderEditorStage();
             });
         });
-        bodyEl.querySelectorAll('[data-opt-del]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-opt-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const idx = Number(btn.dataset.optDel);
-                state.data.options.splice(idx, 1);
-                if (state.figmaCode === '01') {
-                    if (state.data.correct_index === idx) state.data.correct_index = null;
-                    else if (state.data.correct_index > idx) state.data.correct_index--;
+                formData.options.splice(idx, 1);
+                if (formCode === '01') {
+                    if (formData.correct_index === idx) formData.correct_index = null;
+                    else if (formData.correct_index > idx) formData.correct_index--;
                 } else {
-                    state.data.correct_indices = (state.data.correct_indices || [])
+                    formData.correct_indices = (formData.correct_indices || [])
                         .filter((i) => i !== idx)
                         .map((i) => (i > idx ? i - 1 : i));
                 }
+                if (activeSub) syncSubFromSubData(activeSub);
                 renderEditorStage();
             });
         });
-        bodyEl.querySelector('[data-opt-add]')?.addEventListener('click', () => {
-            if ((state.data.options || []).length < 8) {
-                state.data.options.push('');
+        formRoot.querySelector('[data-opt-add]')?.addEventListener('click', () => {
+            if ((formData.options || []).length < 8) {
+                formData.options.push('');
+                if (activeSub) syncSubFromSubData(activeSub);
                 renderEditorStage();
             }
         });
 
         // Dạng 03 blanks inputs
-        bindBlankRowInputs();
+        bindBlankRowInputs(formRoot, formData, onFormMutate);
 
         // Dạng 04 Dịch từ
-        bodyEl.querySelectorAll('[data-wt-source]').forEach((el) => {
+        formRoot.querySelectorAll('[data-wt-source]').forEach((el) => {
             el.addEventListener('input', () => {
-                state.data.words[Number(el.dataset.wtSource)].source = el.value;
-                updateFooterStatusOnly();
+                formData.words[Number(el.dataset.wtSource)].source = el.value;
+                onFormMutate();
             });
         });
-        bodyEl.querySelectorAll('[data-wt-answer]').forEach((el) => {
+        formRoot.querySelectorAll('[data-wt-answer]').forEach((el) => {
             el.addEventListener('input', () => {
-                state.data.words[Number(el.dataset.wtAnswer)].answer = el.value;
-                updateFooterStatusOnly();
+                formData.words[Number(el.dataset.wtAnswer)].answer = el.value;
+                onFormMutate();
             });
         });
-        bodyEl.querySelectorAll('[data-wt-del]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-wt-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                state.data.words.splice(Number(btn.dataset.wtDel), 1);
+                formData.words.splice(Number(btn.dataset.wtDel), 1);
+                if (activeSub) syncSubFromSubData(activeSub);
                 renderEditorStage();
             });
         });
-        bodyEl.querySelector('[data-wt-add]')?.addEventListener('click', () => {
-            state.data.words.push({ source: '', answer: '' });
+        formRoot.querySelector('[data-wt-add]')?.addEventListener('click', () => {
+            formData.words.push({ source: '', answer: '' });
+            if (activeSub) syncSubFromSubData(activeSub);
             renderEditorStage();
         });
 
         // Dạng 05 Word Order separator
-        bodyEl.querySelector('[data-wo-sep]')?.addEventListener('change', (e) => {
-            state.data.separator = e.target.value;
-            const tokens = splitSentence(state.data.sentence || '', state.data.separator);
-            state.data.tokens = tokens;
-            const box = bodyEl.querySelector('#snExWoTokens');
+        formRoot.querySelector('[data-wo-sep]')?.addEventListener('change', (e) => {
+            formData.separator = e.target.value;
+            const tokens = splitSentence(formData.sentence || '', formData.separator);
+            formData.tokens = tokens;
+            const box = formRoot.querySelector('#snExWoTokens');
             if (box) box.innerHTML = renderWordOrderTokensHtml(tokens);
-            updateFooterStatusOnly();
+            onFormMutate();
         });
 
         // Dạng 06 Nối từ - từ
-        bodyEl.querySelectorAll('[data-wl-left]').forEach((el) => {
+        formRoot.querySelectorAll('[data-wl-left]').forEach((el) => {
             el.addEventListener('input', () => {
-                state.data.pairs[Number(el.dataset.wlLeft)].left = el.value;
-                updateFooterStatusOnly();
+                formData.pairs[Number(el.dataset.wlLeft)].left = el.value;
+                onFormMutate();
             });
         });
-        bodyEl.querySelectorAll('[data-wl-right]').forEach((el) => {
+        formRoot.querySelectorAll('[data-wl-right]').forEach((el) => {
             el.addEventListener('input', () => {
-                state.data.pairs[Number(el.dataset.wlRight)].right = el.value;
-                updateFooterStatusOnly();
+                formData.pairs[Number(el.dataset.wlRight)].right = el.value;
+                onFormMutate();
             });
         });
-        bodyEl.querySelectorAll('[data-wl-del]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-wl-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                state.data.pairs.splice(Number(btn.dataset.wlDel), 1);
+                formData.pairs.splice(Number(btn.dataset.wlDel), 1);
+                if (activeSub) syncSubFromSubData(activeSub);
                 renderEditorStage();
             });
         });
-        bodyEl.querySelector('[data-wl-add]')?.addEventListener('click', () => {
-            state.data.pairs.push({ left: '', right: '' });
+        formRoot.querySelector('[data-wl-add]')?.addEventListener('click', () => {
+            formData.pairs.push({ left: '', right: '' });
+            if (activeSub) syncSubFromSubData(activeSub);
             renderEditorStage();
         });
 
         // Dạng 07 Nối ảnh - từ
-        bodyEl.querySelectorAll('[data-il-right]').forEach((el) => {
+        formRoot.querySelectorAll('[data-il-right]').forEach((el) => {
             el.addEventListener('input', () => {
-                state.data.pairs[Number(el.dataset.ilRight)].right = el.value;
-                updateFooterStatusOnly();
+                formData.pairs[Number(el.dataset.ilRight)].right = el.value;
+                onFormMutate();
             });
         });
-        bodyEl.querySelectorAll('[data-il-del]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-il-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                state.data.pairs.splice(Number(btn.dataset.ilDel), 1);
+                formData.pairs.splice(Number(btn.dataset.ilDel), 1);
+                if (activeSub) syncSubFromSubData(activeSub);
                 renderEditorStage();
             });
         });
-        bodyEl.querySelector('[data-il-add]')?.addEventListener('click', () => {
-            state.data.pairs.push({ image: '', image_url: '', image_name: '', right: '' });
+        formRoot.querySelector('[data-il-add]')?.addEventListener('click', () => {
+            formData.pairs.push({ image: '', image_url: '', image_name: '', right: '' });
+            if (activeSub) syncSubFromSubData(activeSub);
             renderEditorStage();
         });
 
         // Dạng 08 Phân loại từ
-        bodyEl.querySelectorAll('[data-cat-label]').forEach((el) => {
+        formRoot.querySelectorAll('[data-cat-label]').forEach((el) => {
             el.addEventListener('input', () => {
-                state.data.groups[Number(el.dataset.catLabel)].label = el.value;
-                updateFooterStatusOnly();
+                formData.groups[Number(el.dataset.catLabel)].label = el.value;
+                onFormMutate();
             });
         });
-        bodyEl.querySelectorAll('[data-cat-del]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-cat-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                state.data.groups.splice(Number(btn.dataset.catDel), 1);
+                formData.groups.splice(Number(btn.dataset.catDel), 1);
                 state.catAddingGroupIdx = null;
+                if (activeSub) syncSubFromSubData(activeSub);
                 renderEditorStage();
             });
         });
-        bodyEl.querySelector('[data-cat-add]')?.addEventListener('click', () => {
-            state.data.groups.push({ label: '', words: [] });
+        formRoot.querySelector('[data-cat-add]')?.addEventListener('click', () => {
+            formData.groups.push({ label: '', words: [] });
+            if (activeSub) syncSubFromSubData(activeSub);
             renderEditorStage();
         });
-        bodyEl.querySelectorAll('[data-cat-word-del]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-cat-word-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const [gIdx, wIdx] = btn.dataset.catWordDel.split(':').map(Number);
-                state.data.groups[gIdx].words.splice(wIdx, 1);
+                formData.groups[gIdx].words.splice(wIdx, 1);
+                if (activeSub) syncSubFromSubData(activeSub);
                 renderEditorStage();
             });
         });
-        bodyEl.querySelectorAll('[data-cat-word-open]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-cat-word-open]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 state.catAddingGroupIdx = Number(btn.dataset.catWordOpen);
                 renderEditorStage();
@@ -2370,7 +2483,7 @@
         });
 
         const commitCatWord = (gIdx) => {
-            const input = bodyEl.querySelector(`[data-cat-word-input="${gIdx}"]`);
+            const input = formRoot.querySelector(`[data-cat-word-input="${gIdx}"]`);
             const val = (input?.value || '').trim();
             if (!val) {
                 state.catAddingGroupIdx = null;
@@ -2378,7 +2491,7 @@
                 return;
             }
             const norm = val.toLowerCase();
-            const existsElsewhere = state.data.groups.some((g) =>
+            const existsElsewhere = formData.groups.some((g) =>
                 (g.words || []).some((w) => String(w).trim().toLowerCase() === norm)
             );
             if (existsElsewhere) {
@@ -2386,17 +2499,18 @@
                 input?.select();
                 return;
             }
-            state.data.groups[gIdx].words.push(val);
+            formData.groups[gIdx].words.push(val);
             delete state.errors[`group_words_${gIdx}`];
             state.catAddingGroupIdx = gIdx;
+            if (activeSub) syncSubFromSubData(activeSub);
             renderEditorStage();
             bodyEl.querySelector(`[data-cat-word-input="${gIdx}"]`)?.focus();
         };
 
-        bodyEl.querySelectorAll('[data-cat-word-confirm]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-cat-word-confirm]').forEach((btn) => {
             btn.addEventListener('click', () => commitCatWord(Number(btn.dataset.catWordConfirm)));
         });
-        bodyEl.querySelectorAll('[data-cat-word-input]').forEach((inp) => {
+        formRoot.querySelectorAll('[data-cat-word-input]').forEach((inp) => {
             inp.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
@@ -2410,30 +2524,32 @@
         });
 
         // Dạng 09 Lật thẻ ghép từ - ảnh
-        bodyEl.querySelectorAll('[data-mem-word]').forEach((el) => {
+        formRoot.querySelectorAll('[data-mem-word]').forEach((el) => {
             el.addEventListener('input', () => {
-                state.data.pairs[Number(el.dataset.memWord)].word = el.value;
-                updateFooterStatusOnly();
+                formData.pairs[Number(el.dataset.memWord)].word = el.value;
+                onFormMutate();
             });
         });
-        bodyEl.querySelectorAll('[data-mem-del]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-mem-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                state.data.pairs.splice(Number(btn.dataset.memDel), 1);
+                formData.pairs.splice(Number(btn.dataset.memDel), 1);
+                if (activeSub) syncSubFromSubData(activeSub);
                 renderEditorStage();
             });
         });
-        bodyEl.querySelector('[data-mem-add]')?.addEventListener('click', () => {
-            state.data.pairs.push({ word: '', image: '', image_url: '', image_name: '' });
+        formRoot.querySelector('[data-mem-add]')?.addEventListener('click', () => {
+            formData.pairs.push({ word: '', image: '', image_url: '', image_name: '' });
+            if (activeSub) syncSubFromSubData(activeSub);
             renderEditorStage();
         });
 
         // Shared AJAX Image Upload for Dạng 07 & Dạng 09
-        bodyEl.querySelectorAll('[data-img-trigger]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-img-trigger]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                bodyEl.querySelector(`[data-img-file="${btn.dataset.imgTrigger}"]`)?.click();
+                formRoot.querySelector(`[data-img-file="${btn.dataset.imgTrigger}"]`)?.click();
             });
         });
-        bodyEl.querySelectorAll('[data-img-file]').forEach((input) => {
+        formRoot.querySelectorAll('[data-img-file]').forEach((input) => {
             input.addEventListener('change', async () => {
                 const file = input.files?.[0];
                 if (!file) return;
@@ -2453,10 +2569,11 @@
                         showToast('error', json.message || 'Không tải được ảnh lên.');
                         return;
                     }
-                    state.data.pairs[idx].image = json.path;
-                    state.data.pairs[idx].image_url = json.url;
-                    state.data.pairs[idx].image_name = json.name;
+                    formData.pairs[idx].image = json.path;
+                    formData.pairs[idx].image_url = json.url;
+                    formData.pairs[idx].image_name = json.name;
                     delete state.errors[`pair_image_${idx}`];
+                    if (activeSub) syncSubFromSubData(activeSub);
                     renderEditorStage();
                 } catch {
                     showToast('error', 'Lỗi kết nối khi tải ảnh lên.');
@@ -2465,35 +2582,37 @@
         });
 
         // Dạng 11 Tự luận · Dịch nhiều câu
-        bodyEl.querySelectorAll('[data-sent-prompt]').forEach((el) => {
+        formRoot.querySelectorAll('[data-sent-prompt]').forEach((el) => {
             el.addEventListener('input', () => {
-                state.data.sentences[Number(el.dataset.sentPrompt)].prompt = el.value;
-                updateFooterStatusOnly();
+                formData.sentences[Number(el.dataset.sentPrompt)].prompt = el.value;
+                onFormMutate();
             });
         });
-        bodyEl.querySelectorAll('[data-sent-ref]').forEach((el) => {
+        formRoot.querySelectorAll('[data-sent-ref]').forEach((el) => {
             el.addEventListener('input', () => {
-                state.data.sentences[Number(el.dataset.sentRef)].reference = el.value;
-                updateFooterStatusOnly();
+                formData.sentences[Number(el.dataset.sentRef)].reference = el.value;
+                onFormMutate();
             });
         });
-        bodyEl.querySelectorAll('[data-sent-points]').forEach((el) => {
+        formRoot.querySelectorAll('[data-sent-points]').forEach((el) => {
             el.addEventListener('input', () => {
                 const idx = Number(el.dataset.sentPoints);
                 const raw = String(el.value || '').trim();
-                state.data.sentences[idx].points = raw === '' ? null : Number(raw);
+                formData.sentences[idx].points = raw === '' ? null : Number(raw);
                 refreshAutoPointsBar();
-                updateFooterStatusOnly();
+                onFormMutate();
             });
         });
-        bodyEl.querySelectorAll('[data-sent-del]').forEach((btn) => {
+        formRoot.querySelectorAll('[data-sent-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                state.data.sentences.splice(Number(btn.dataset.sentDel), 1);
+                formData.sentences.splice(Number(btn.dataset.sentDel), 1);
+                if (activeSub) syncSubFromSubData(activeSub);
                 renderEditorStage();
             });
         });
-        bodyEl.querySelector('[data-sent-add]')?.addEventListener('click', () => {
-            state.data.sentences.push({ prompt: '', reference: '', points: null });
+        formRoot.querySelector('[data-sent-add]')?.addEventListener('click', () => {
+            formData.sentences.push({ prompt: '', reference: '', points: null });
+            if (activeSub) syncSubFromSubData(activeSub);
             renderEditorStage();
         });
 
@@ -2537,31 +2656,38 @@
             state.activeSubBackup = null;
             renderEditorStage();
         });
-        bodyEl.querySelectorAll('[data-sub-pick-mode]').forEach((btn) => {
+        bodyEl.querySelectorAll('[data-sub-pick-code]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 if (!Array.isArray(state.data.sub_questions)) state.data.sub_questions = [];
-                const pickedMode = btn.dataset.subPickMode === 'fill' ? 'fill' : 'choice';
+                const pickedCode = btn.dataset.subPickCode || '01';
+                const pickedMode = ['10', '11'].includes(pickedCode) ? 'fill' : 'choice';
+                const freshSubData = defaultDataForType(pickedCode);
                 const idx = state.activeSubIdx !== null ? state.activeSubIdx : state.data.sub_questions.length;
                 if (idx >= state.data.sub_questions.length) {
-                    state.data.sub_questions.push({
+                    const newSub = {
                         prompt: '',
                         mode: pickedMode,
-                        options: pickedMode === 'choice' ? ['', '', '', ''] : [],
+                        figma_code: pickedCode,
+                        sub_data: freshSubData,
+                        options: pickedCode === '01' ? ['', '', '', ''] : [],
                         correct_index: null,
                         reference: '',
                         points: 5,
-                    });
+                    };
+                    syncSubFromSubData(newSub);
+                    state.data.sub_questions.push(newSub);
                     state.activeSubIdx = state.data.sub_questions.length - 1;
                     state.activeSubBackup = null;
                 } else {
                     const existing = state.data.sub_questions[idx];
+                    const keptPrompt = String(existing.sub_data?.prompt || existing.prompt || '').trim();
+                    const keptContent = String(existing.sub_data?.content || existing.prompt || '').trim();
+                    existing.figma_code = pickedCode;
                     existing.mode = pickedMode;
-                    if (pickedMode === 'choice') {
-                        if (!Array.isArray(existing.options) || existing.options.length < 4) {
-                            existing.options = ['', '', '', ''];
-                        }
-                        existing.correct_index = null;
-                    }
+                    existing.sub_data = freshSubData;
+                    if (keptPrompt && 'prompt' in existing.sub_data) existing.sub_data.prompt = keptPrompt;
+                    if (keptContent && 'content' in existing.sub_data) existing.sub_data.content = keptContent;
+                    syncSubFromSubData(existing);
                     state.activeSubIdx = idx;
                 }
                 state.activeSubStage = 'editor';
@@ -2612,8 +2738,11 @@
                 const idx = Number(btn.dataset.subSave);
                 const sq = state.data.sub_questions?.[idx];
                 if (!sq) return;
-                if (!isSubQuestionReady(sq)) {
-                    showToast('error', 'Vui lòng điền nội dung và đáp án đúng cho câu hỏi nhỏ.');
+                syncSubFromSubData(sq);
+                const subCode = sq.figma_code || (sq.mode === 'fill' ? '10' : '01');
+                const check = validateCurrent(subCode, ensureSubData(sq));
+                if (!check.valid) {
+                    showToast('error', check.toast || 'Vui lòng điền đủ thông tin cho câu hỏi nhỏ.');
                     return;
                 }
                 state.activeSubIdx = null;
@@ -2713,20 +2842,20 @@
         });
     };
 
-    const bindBlankRowInputs = () => {
-        bodyEl.querySelectorAll('[data-blank-ans]').forEach((el) => {
+    const bindBlankRowInputs = (rootEl = bodyEl, dataObj = state.data, onMutate = updateFooterStatusOnly) => {
+        rootEl.querySelectorAll('[data-blank-ans]').forEach((el) => {
             el.addEventListener('input', () => {
                 const idx = Number(el.dataset.blankAns);
-                if (!state.data.blanks[idx]) state.data.blanks[idx] = { answer: '', alternative: '' };
-                state.data.blanks[idx].answer = el.value;
-                updateFooterStatusOnly();
+                if (!dataObj.blanks[idx]) dataObj.blanks[idx] = { answer: '', alternative: '' };
+                dataObj.blanks[idx].answer = el.value;
+                onMutate();
             });
         });
-        bodyEl.querySelectorAll('[data-blank-alt]').forEach((el) => {
+        rootEl.querySelectorAll('[data-blank-alt]').forEach((el) => {
             el.addEventListener('input', () => {
                 const idx = Number(el.dataset.blankAlt);
-                if (!state.data.blanks[idx]) state.data.blanks[idx] = { answer: '', alternative: '' };
-                state.data.blanks[idx].alternative = el.value;
+                if (!dataObj.blanks[idx]) dataObj.blanks[idx] = { answer: '', alternative: '' };
+                dataObj.blanks[idx].alternative = el.value;
             });
         });
     };
@@ -3711,27 +3840,118 @@
                 state.examPartDialogAction = null;
             };
 
-            document.getElementById('snExamAddPart')?.addEventListener('click', () => {
+            document.getElementById('snExamAddPart')?.addEventListener('click', async () => {
                 if (state.stage !== 'list' || state.archived) return;
-                openPartDialog({ type: 'add' });
+                const addBtn = document.getElementById('snExamAddPart');
+                if (addBtn) addBtn.disabled = true;
+                try {
+                    const res = await fetch(fullPageHost.dataset.addSectionUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            'X-CSRF-TOKEN': cfg.csrf,
+                        },
+                        body: JSON.stringify({ title: '' }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok || !json.ok) {
+                        throw new Error(json.message || 'Không thể thêm phần thi.');
+                    }
+                    if (Array.isArray(json.exam?.sections)) {
+                        state.examSections = json.exam.sections.map((s) => ({ id: String(s.id), title: String(s.title || '') }));
+                    }
+                    renderDrawer();
+                    const newest = state.examSections[state.examSections.length - 1];
+                    if (newest) {
+                        const newPartEl = bodyEl.querySelector(`[data-part-id="${CSS.escape(newest.id)}"]`);
+                        newPartEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        newPartEl?.querySelector('[data-part-inline-name]')?.focus();
+                    }
+                } catch (err) {
+                    showToast('error', err.message || 'Không thể thêm phần thi.');
+                    if (addBtn) addBtn.disabled = false;
+                }
             });
+
+            const saveInlinePartName = async (input) => {
+                const secId = input.dataset.partInlineName;
+                const secIdx = Number(input.dataset.partIndex || 0);
+                const suffix = (input.value || '').trim();
+                const expectedTitle = suffix !== '' ? `Phần ${secIdx + 1} · ${suffix}` : `Phần ${secIdx + 1}`;
+                const currentSec = state.examSections.find((s) => s.id === secId);
+                if (!currentSec || currentSec.title === expectedTitle) return;
+                try {
+                    const res = await fetch(fullPageHost.dataset.updateSectionUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            'X-CSRF-TOKEN': cfg.csrf,
+                        },
+                        body: JSON.stringify({ action: 'rename', section_id: secId, title: suffix }),
+                    });
+                    const json = await res.json();
+                    if (res.ok && json.ok && Array.isArray(json.sections)) {
+                        state.examSections = json.sections.map((s) => ({ id: String(s.id), title: String(s.title || '') }));
+                    } else {
+                        currentSec.title = expectedTitle;
+                    }
+                } catch {
+                    showToast('error', 'Không thể cập nhật tên phần thi.');
+                }
+            };
+
+            bodyEl.addEventListener('focusout', (ev) => {
+                const nameInput = ev.target.closest('[data-part-inline-name]');
+                if (nameInput) saveInlinePartName(nameInput);
+            });
+
+            bodyEl.addEventListener('keydown', (ev) => {
+                const nameInput = ev.target.closest('[data-part-inline-name]');
+                if (nameInput && ev.key === 'Enter') {
+                    ev.preventDefault();
+                    nameInput.blur();
+                }
+            });
+
+            const deleteExamPartById = async (secId) => {
+                try {
+                    const res = await fetch(fullPageHost.dataset.updateSectionUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            'X-CSRF-TOKEN': cfg.csrf,
+                        },
+                        body: JSON.stringify({ action: 'delete', section_id: secId }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok || !json.ok) {
+                        throw new Error(json.message || 'Không thể xóa phần thi.');
+                    }
+                    if (Array.isArray(json.sections)) {
+                        state.examSections = json.sections.map((s) => ({ id: String(s.id), title: String(s.title || '') }));
+                    }
+                    state.examEmptyErrors.delete(secId);
+                    await fetchList();
+                    renderDrawer();
+                } catch (err) {
+                    showToast('error', err.message || 'Không thể xóa phần thi.');
+                }
+            };
 
             bodyEl.addEventListener('click', (ev) => {
                 if (state.stage !== 'list' || state.archived) return;
-                const renameBtn = ev.target.closest('[data-part-rename]');
-                if (renameBtn) {
-                    openPartDialog({
-                        type: 'rename',
-                        id: renameBtn.dataset.partRename,
-                        index: Number(renameBtn.dataset.partIndex || 0),
-                        title: renameBtn.dataset.partTitle || '',
-                    });
-                    return;
-                }
                 const delBtn = ev.target.closest('[data-part-delete]');
                 if (delBtn) {
                     if (state.examSections.length <= 1) {
                         showToast('error', 'Bài thi cần có ít nhất một phần.');
+                        return;
+                    }
+                    const qCount = Number(delBtn.dataset.partQcount || 0);
+                    if (qCount === 0) {
+                        deleteExamPartById(delBtn.dataset.partDelete);
                         return;
                     }
                     openPartDialog({

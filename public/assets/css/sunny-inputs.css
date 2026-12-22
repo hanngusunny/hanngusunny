@@ -22,7 +22,7 @@ html:not(#_) body :where(
     .sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap,
     .act-search-box, .mb-search-box, .cr-search, .sn-vr-search, .sn-pg-search, .ac-search-box,
     .sn-ex-search-wrap, .sn-tc-search-bar, .sn-tg-search-form, .sn-te-student-search
-) input):not(.sn-ex-flow-points-inline input):not(.sn-ex-subq-points):not(.sn-ex-prev-inline-input):not(.sn-search-input-bare) {
+) input):not(.sn-ex-flow-points-inline input):not(.sn-ex-subq-points):not(.sn-ex-prev-inline-input):not(.sn-search-input-bare):not(.sn-exam-part-name-input) {
     box-sizing: border-box !important;
     background-color: var(--sn-bg-page, #FAFAFA) !important;
     border: 2px solid var(--sn-border, #E4E8ED) !important;

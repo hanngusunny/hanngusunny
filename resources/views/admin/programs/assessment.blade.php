@@ -30,7 +30,7 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=8">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=11">
 @endpush
 
 @section('content')
@@ -181,7 +181,7 @@
         showPoints: true,
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=13"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=15"></script>
 <script>
 (function () {
     const infoDrawer = document.getElementById('snExamInfoDrawer');
