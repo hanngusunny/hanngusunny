@@ -169,7 +169,7 @@ class CourseController extends Controller
         }
 
         $tab = (string) $request->query('tab', 'info');
-        $allowed = array_merge(['info', 'members', 'schedule', 'exams'], $this->extras->extraTabs());
+        $allowed = array_merge(['info', 'members', 'schedule', 'exams', 'records'], $this->extras->extraTabs());
         if (! in_array($tab, $allowed, true)) {
             $tab = 'info';
         }
@@ -178,10 +178,10 @@ class CourseController extends Controller
             return redirect()->route('admin.courses.show', ['id' => $course->id, 'tab' => 'info']);
         }
 
-        if (in_array($tab, ['schedule', 'exams'], true) && ! $course->program_id) {
+        if (in_array($tab, ['schedule', 'exams', 'records'], true) && ! $course->program_id) {
             return redirect()
                 ->route('admin.courses.show', ['id' => $course->id, 'tab' => 'info'])
-                ->with('error', 'Khóa học chưa gắn chương trình — không thể quản lý lịch học hoặc bài thi.');
+                ->with('error', 'Khóa học chưa gắn chương trình — không thể quản lý lịch học, bài thi hoặc video record.');
         }
 
         $course->load(['teacher', 'program', 'room']);
@@ -310,6 +310,33 @@ class CourseController extends Controller
             $data['weekdayLabels'] = $weekdaysForCourse !== [] ? $this->schedule->formatWeekdayLabels($weekdaysForCourse) : '';
         }
 
+        if ($tab === 'records') {
+            $this->sync->ensureMissingSessionsForCourse((int) $course->id, (int) $course->program_id);
+            $course->unsetRelation('sessions');
+            $recordSessions = $course->sessions()->where('status', '!=', 'cancelled')->get()->values();
+            $recordRows = [];
+            foreach ($recordSessions as $idx => $cs) {
+                $display = $cs->studentDisplay();
+                $phase = $cs->livePhase();
+                $hasSchedule = (bool) ($display['hasSchedule'] ?? false);
+                $videos = $cs->decodedRecordVideos();
+                $locked = ! $hasSchedule || $phase !== 'ended';
+                $date = $hasSchedule ? (string) ($display['dateLabel'] ?? '') : '';
+                $time = (string) ($display['timeLabel'] ?? '');
+                $recordRows[] = [
+                    'session_id' => (int) $cs->id,
+                    'number' => $idx + 1,
+                    'title' => (string) $cs->title,
+                    'date' => $date !== '' ? $date : 'Chưa lên lịch',
+                    'time' => $time !== '' ? $time : '—',
+                    'url' => (string) ($videos[0]['url'] ?? ''),
+                    'locked' => $locked,
+                    'lock_hint' => 'Mở khi buổi học kết thúc',
+                ];
+            }
+            $data['recordRows'] = array_reverse($recordRows);
+        }
+
         if ($tab === 'schedule') {
             $sessionChunk = 100;
             $sessionSearch = trim((string) $request->query('q', ''));
@@ -416,6 +443,75 @@ class CourseController extends Controller
         }
 
         return view('admin.courses.workspace', $data);
+    }
+
+    public function saveRecordVideos(Request $request, int $id): \Illuminate\Http\JsonResponse
+    {
+        $course = $this->findCourse($id);
+        if (! $course || $course->isCancelled()) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy khóa học.'], 404);
+        }
+
+        $data = $request->validate([
+            'videos' => ['required', 'array', 'min:1'],
+            'videos.*.session_id' => ['required', 'integer', 'min:1'],
+            'videos.*.url' => ['nullable', 'string', 'max:2048'],
+        ]);
+
+        $orderedIds = $course->sessions()->where('status', '!=', 'cancelled')->pluck('id')->map(static fn ($v) => (int) $v)->all();
+        $numberById = [];
+        foreach ($orderedIds as $idx => $sid) {
+            $numberById[$sid] = $idx + 1;
+        }
+
+        $updates = [];
+        foreach ($data['videos'] as $item) {
+            $courseSession = CourseSession::query()
+                ->where('course_id', $course->id)
+                ->whereKey((int) $item['session_id'])
+                ->where('status', '!=', 'cancelled')
+                ->first();
+            if (! $courseSession) {
+                return response()->json(['ok' => false, 'message' => 'Không tìm thấy buổi học trong lớp này.'], 422);
+            }
+
+            $url = trim((string) ($item['url'] ?? ''));
+            if ($url !== '' && (! str_starts_with(strtolower($url), 'https://') || filter_var($url, FILTER_VALIDATE_URL) === false)) {
+                return response()->json(['ok' => false, 'message' => 'Link video phải là URL hợp lệ bắt đầu bằng https://.'], 422);
+            }
+            if ($url !== '' && (! $courseSession->isTimed() || $courseSession->livePhase() !== 'ended')) {
+                return response()->json(['ok' => false, 'message' => 'Chỉ có thể dán link sau khi buổi học kết thúc.'], 422);
+            }
+
+            $updates[] = [$courseSession, $url];
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($updates, $numberById): void {
+            foreach ($updates as [$courseSession, $url]) {
+                if ($url === '') {
+                    $courseSession->update(['record_videos' => null, 'record_video_url' => null]);
+                    continue;
+                }
+                $num = $numberById[(int) $courseSession->id] ?? 1;
+                $courseSession->update([
+                    'record_videos' => json_encode([[
+                        'id' => 'rec_'.$courseSession->id,
+                        'title' => 'Video record · Buổi '.$num,
+                        'url' => $url,
+                        'source_type' => 'link',
+                        'duration' => '',
+                    ]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'record_video_url' => $url,
+                ]);
+            }
+        });
+
+        $singleCleared = count($updates) === 1 && $updates[0][1] === '';
+
+        return response()->json([
+            'ok' => true,
+            'message' => $singleCleared ? 'Đã xóa link video record.' : 'Đã lưu các link video record.',
+        ]);
     }
 
     public function update(UpdateCourseRequest $request, int $id): RedirectResponse

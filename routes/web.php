@@ -250,6 +250,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/thoi-gian-hoc/bai-kiem-tra/{assessmentId}/khung-gio/{slotId}/luu', [CourseScheduleController::class, 'updateAssessmentSlot'])->name('schedule.assessmentSlots.update');
         Route::post('/{id}/thoi-gian-hoc/bai-kiem-tra/{assessmentId}/khung-gio/{slotId}/xoa', [CourseScheduleController::class, 'destroyAssessmentSlot'])->name('schedule.assessmentSlots.destroy');
         Route::post('/{id}/thoi-gian-hoc/chon-bai-thi', [CourseScheduleController::class, 'updateExamSelection'])->whereNumber('id')->name('schedule.exams.selection');
+        Route::post('/{id}/video-record/luu', [CourseController::class, 'saveRecordVideos'])->whereNumber('id')->name('records.save');
     });
 
     Route::middleware('admin')->prefix('chuong-trinh-hoc')->name('admin.programs.')->group(function () {

@@ -83,7 +83,9 @@
             'upcoming' => ['Đã đặt lịch', 'info'],
         ];
         $examEvents = [];
-        $displayExams = $assessments->values();
+        $displayExams = $assessments
+            ->filter(static fn ($a): bool => $a->isExam() && ((bool) $a->is_selected || $a->completeSlots()->isNotEmpty()))
+            ->values();
         $examCount = $displayExams->count();
     @endphp
     <div id="acExams" class="ac-tab-panel" data-sessions='@json($calSessions)' data-code="{{ $code }}" data-title="{{ $course->title }}">

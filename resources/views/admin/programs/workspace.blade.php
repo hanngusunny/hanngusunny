@@ -86,22 +86,12 @@
 
             <div class="sn-pg-head-actions" id="snPgTopActions" @if ($totalSessions === 0 && count($exams) === 0) hidden @endif>
                 <a href="{{ route('admin.programs.exams.page', $program->id) }}" class="sn-pg-btn sn-pg-btn--white">
-                    <span>Thêm bài thi</span>
+                    <span>Bài thi</span>
                     <svg class="sn-pg-ico-24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9.25" fill="#0D99FF"/>
-                        <path d="M12 8.25V15.75M8.25 12H15.75" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+                        <rect x="4" y="3" width="16" height="18" rx="3" stroke="#0D99FF" stroke-width="1.8"/>
+                        <path d="M8.5 11.5L11 14L15.5 9.5" stroke="#0D99FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                 </a>
-                @unless ($isArchived)
-                    <a href="{{ route('admin.programs.records.page', $program->id) }}" class="sn-pg-btn sn-pg-btn--blue">
-                        <span>Thêm video Record</span>
-                        <svg class="sn-pg-ico-24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <rect x="2.75" y="4.75" width="14.5" height="14.5" rx="3.25" stroke="#FFFFFF" stroke-width="1.9"/>
-                            <path d="M17.25 10.2L21.25 7.75V16.25L17.25 13.8" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-                            <path d="M10 9.5V14.5M7.5 12H12.5" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round"/>
-                        </svg>
-                    </a>
-                @endunless
             </div>
         </header>
 
@@ -226,10 +216,7 @@
                     {{-- Card 3: Bài tập (Trước buổi / Sau buổi / Bài kiểm tra) --}}
                     <section class="sn-pg-block" id="snPgExercisesCard"></section>
 
-                    {{-- Card 4: Video record --}}
-                    <section class="sn-pg-block" id="snPgRecordsCard"></section>
-
-                    {{-- Card 5: Bài thi của chương trình --}}
+                    {{-- Card 4: Bài thi của chương trình --}}
                     <section class="sn-pg-block" id="snPgExamsCard"></section>
                 </div>
             </div>

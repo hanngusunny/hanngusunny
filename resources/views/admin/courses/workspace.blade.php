@@ -4,6 +4,9 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-courses-figma.css') }}?v={{ @filemtime(public_path('assets/css/admin-courses-figma.css')) }}">
+    @if ($tab === 'records')
+        <link rel="stylesheet" href="{{ asset('assets/css/admin-video-record.css') }}?v={{ @filemtime(public_path('assets/css/admin-video-record.css')) }}">
+    @endif
 @endpush
 
 @php
@@ -14,6 +17,7 @@
         if ($course->program_id) {
             $tabs[] = ['schedule', 'Lịch học'];
             $tabs[] = ['exams', 'Thi'];
+            $tabs[] = ['records', 'Video record'];
         }
         $tabs[] = ['members', 'Học sinh'];
     }
@@ -71,6 +75,8 @@
             @include('admin.courses.partials.members')
         @elseif ($tab === 'schedule' || $tab === 'exams')
             @include('admin.courses.partials.schedule')
+        @elseif ($tab === 'records')
+            @include('admin.courses.partials.video-record')
         @elseif ($tab === 'evaluations')
             @include('admin.courses.partials.evaluations')
         @elseif ($tab === 'practice')

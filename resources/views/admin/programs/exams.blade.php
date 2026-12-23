@@ -3,25 +3,46 @@
 @section('title', 'Bài thi · '.$program->title)
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=8">
+    <style>
+        .sn-ex-multi-list{display:flex;flex-direction:column;gap:14px}
+        .sn-ex-multi-card{border:1px solid #E4E8ED;border-radius:16px;padding:18px 20px;background:#fff;display:flex;flex-direction:column;gap:12px}
+        .sn-ex-multi-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+        .sn-ex-multi-title{display:flex;align-items:center;gap:12px;min-width:0}
+        .sn-ex-multi-title strong{font-size:17px;font-weight:700;color:#171C22;display:block}
+        .sn-ex-multi-title small{font-size:13px;color:#62758D}
+        .sn-ex-multi-classes{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid #F0F3F7}
+        .sn-ex-multi-class-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;padding:8px 12px;border-radius:10px;background:#F8FAFC}
+        .sn-ex-multi-class-code{font-weight:700;color:#171C22}
+        .sn-ex-multi-class-win{color:#4B5563}
+        .sn-ex-picker{position:relative}
+        .sn-ex-picker-wrap{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px 0 14px;border:2px solid #E4E8ED;border-radius:12px;background:#FAFAFA}
+        .sn-ex-picker-wrap:focus-within{border-color:#0D99FF;background:#fff;box-shadow:0 0 0 3px rgba(13,153,255,.12)}
+        .sn-ex-picker-input{flex:1 1 auto;min-width:0;height:44px;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;font-size:15px;color:#313B47}
+        .sn-ex-picker-toggle{border:0;background:transparent;color:#62758D;cursor:pointer;display:grid;place-items:center;width:28px;height:28px;border-radius:6px}
+        .sn-ex-picker-panel{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);max-height:220px;overflow-y:auto;background:#fff;border:1px solid #E4E8ED;border-radius:12px;padding:6px;box-shadow:0 10px 28px rgba(15,23,42,.12)}
+        .sn-ex-picker-opt{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px;color:#171C22}
+        .sn-ex-picker-opt:hover{background:#EFF5FD}
+        .sn-ex-picker-opt input{width:16px;height:16px;accent-color:#0D99FF}
+        .sn-ex-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+        .sn-ex-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 12px;border-radius:999px;background:#EFF5FD;border:1px solid #B5D6FA;color:#0D63B8;font-size:13px;font-weight:700}
+        .sn-ex-chip button{border:0;background:transparent;color:#0D63B8;cursor:pointer;font-size:15px;line-height:1;padding:0 2px}
+        .sn-ex-sched-list{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+        .sn-ex-sched-card{border:1px solid #E4E8ED;border-radius:12px;padding:12px 14px;background:#F8FAFC;display:flex;flex-direction:column;gap:10px}
+        .sn-ex-sched-card.is-error{border-color:#FA553C;background:#FFF7F6}
+        .sn-ex-sched-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+        .sn-ex-sched-card-head strong{font-size:14px;font-weight:700;color:#171C22}
+        .sn-ex-sched-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+        .sn-ex-sched-err{margin:0;font-size:12.5px;font-weight:600;color:#DC2626}
+    </style>
 @endpush
 
 @php
-    $formatWindow = static function ($exam): array {
-        $slots = $exam->completeSlots()->sortBy(static fn ($slot) => $slot->dateForInput().' '.$slot->start_time)->values();
-        $first = $slots->first();
-        $last = $slots->last();
-        $openDate = $first?->dateForInput() ?: $exam->dateForInput();
-        $closeDate = $last?->dateForInput() ?: $openDate;
-        $openTime = $first ? substr((string) $first->start_time, 0, 5) : $exam->timeForInput($exam->start_time);
-        $closeTime = $last ? substr((string) $last->end_time, 0, 5) : $exam->timeForInput($exam->end_time);
-        if ($openDate === '' || $openTime === '') return ['', 'Chưa đặt lịch', ''];
-        $label = $openTime.' · '.date('d/m', strtotime($openDate)).' → '.$closeTime.' · '.date('d/m/Y', strtotime($closeDate ?: $openDate));
-        $phase = $exam->timePhase();
-        return [$label, match ($phase) { 'open' => 'Đang mở', 'closed' => 'Đã tổ chức', default => 'Sắp diễn ra' }, $phase];
-    };
     $openDrawer = session('open_exam_drawer') || $errors->any();
-    $footnote = 'Mỗi lớp tối đa 3 bài thi · bài đã tổ chức chỉ sửa được tên · học viên chỉ làm bài trong khung giờ mở – đóng.';
+    $isArchived = $program->isArchived();
+    $hasCourses = $courseChoices->isNotEmpty();
+    $canCreate = ! $isArchived && $examsList->count() < $maxExams;
+    $footnote = 'Bài thi tạo ở Chương trình, chọn nhiều lớp và đặt khung giờ mở – đóng riêng cho từng lớp · tối đa '.$maxExams.' bài thi/chương trình.';
 @endphp
 
 @section('content')
@@ -35,64 +56,73 @@
                     </a>
                     <div>
                         <h1 class="sn-pg-exam-page-title">Bài thi</h1>
-                        <p class="sn-pg-exam-page-subtitle">{{ $program->title }} · mỗi lớp có bài thi và lịch thi riêng</p>
+                        <p class="sn-pg-exam-page-subtitle">{{ $program->title }} · {{ $examsList->count() }}/{{ $maxExams }} bài thi · dùng cho {{ $courseChoices->count() }} lớp</p>
                     </div>
                 </div>
             </div>
-            @if ($selectedCourse && ! $program->isArchived())
-                <button type="button" class="sn-pg-btn sn-pg-btn--orange" data-pg-open-course-exam @disabled($exams->count() >= $maxExams)>
+            @unless ($isArchived)
+                <button type="button" class="sn-pg-btn sn-pg-btn--orange" data-pg-open-course-exam @disabled(! $canCreate)>
                     <span>Tạo bài thi</span>
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#FFFFFF"/><path d="M10 6V14M6 10H14" stroke="#FF7614" stroke-width="2" stroke-linecap="round"/></svg>
                 </button>
-            @endif
+            @endunless
         </header>
 
         <div class="sn-pg-exam-page-body">
-            <div class="sn-pg-exam-toolbar">
-                <button type="button" class="sn-pg-course-picker {{ $selectedCourse ? '' : 'is-placeholder' }}" id="snPgCoursePicker" aria-expanded="false" aria-controls="snPgCourseMenu">
-                    <span class="sn-pg-course-picker-copy"><small>Lớp học</small><strong>{{ $selectedChoice['label'] ?? 'Chọn lớp để tạo bài thi' }}</strong></span>
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="#313B47" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </button>
-                <div id="snPgCourseMenu" class="sn-pg-course-menu" hidden>
-                    <p class="sn-pg-course-menu-label">Lớp đang áp dụng {{ $program->title }}</p>
-                    @foreach ($courseChoices as $choice)
-                        <a href="{{ route('admin.programs.exams.page', ['id' => $program->id, 'lop' => $choice['course']->id]) }}" class="sn-pg-course-option {{ $selectedCourse && (int) $selectedCourse->id === (int) $choice['course']->id ? 'is-selected' : '' }}">
-                            <span>{{ $choice['label'] }}</span>
-                            @if ($selectedCourse && (int) $selectedCourse->id === (int) $choice['course']->id)
-                                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="#0364C6"/><path d="m5 8 2 2 4-4" stroke="#0364C6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                            @endif
-                        </a>
-                    @endforeach
-                </div>
-            </div>
-
             <div class="sn-pg-exam-content">
-                @if (! $selectedCourse)
-                    <div class="sn-pg-exam-empty"><div class="sn-pg-exam-empty-inner">
-                        <div class="sn-pg-exam-empty-art" aria-hidden="true"><svg width="80" height="80" viewBox="0 0 52 52" fill="none"><path d="M13 12.5a5 5 0 0 1 5-5h16a5 5 0 0 1 5 5v27a5 5 0 0 1-5 5H18a5 5 0 0 1-5-5v-27Z" fill="#FFF"/><circle cx="26" cy="25" r="12" fill="#4383F4"/><path d="m22.5 21.5 7 7m0-7-7 7" stroke="#FFF" stroke-width="2.4" stroke-linecap="round"/><path d="M20 39h12" stroke="#D5E3FF" stroke-width="3" stroke-linecap="round"/></svg></div>
-                        <div class="sn-pg-exam-empty-copy"><h2>Chọn lớp trước khi tạo bài thi</h2><p>Bài thi thuộc về từng lớp. Chọn lớp để xem bài thi hiện có hoặc tạo bài thi mới.</p></div>
-                    </div></div>
-                    <p class="sn-pg-exam-footnote">{{ $footnote }}</p>
-                @elseif ($exams->isEmpty())
-                    <div class="sn-pg-exam-empty"><div class="sn-pg-exam-empty-inner">
-                        <div class="sn-pg-exam-empty-art" aria-hidden="true"><svg width="48" height="48" viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="3" fill="#FFF" stroke="#4383F4" stroke-width="1.6"/><path d="M8 8h8M8 12h5M8 16h8" stroke="#4383F4" stroke-width="1.6" stroke-linecap="round"/></svg></div>
-                        <div class="sn-pg-exam-empty-copy"><h2>Lớp chưa có bài thi</h2><p>Tạo bài thi để soạn câu hỏi và đặt lịch riêng cho {{ $selectedCourse->publicCode() }}.</p></div>
-                    </div></div>
+                @if ($examsList->isEmpty())
+                    <div class="sn-pg-exam-empty">
+                        <div class="sn-pg-exam-empty-inner">
+                            <div class="sn-pg-exam-empty-art" aria-hidden="true">
+                                <svg width="64" height="64" viewBox="0 0 52 52" fill="none">
+                                    <path d="M13 12.5a5 5 0 0 1 5-5h16a5 5 0 0 1 5 5v27a5 5 0 0 1-5 5H18a5 5 0 0 1-5-5v-27Z" fill="#FFF" stroke="#CBD5E1" stroke-width="1.5"/>
+                                    <circle cx="26" cy="25" r="11" fill="#4383F4"/>
+                                    <path d="m21.5 25 3 3 6-6" stroke="#FFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                            <div class="sn-pg-exam-empty-copy">
+                                <h2>Chương trình chưa có bài thi</h2>
+                                <p>Tạo bài thi, chọn các lớp áp dụng và đặt khung giờ mở – đóng riêng cho từng lớp.</p>
+                            </div>
+                            @if ($canCreate)
+                                <button type="button" class="sn-pg-btn sn-pg-btn--orange" data-pg-open-course-exam>Tạo bài thi đầu tiên</button>
+                            @endif
+                        </div>
+                    </div>
                     <p class="sn-pg-exam-footnote">{{ $footnote }}</p>
                 @else
-                    @php $courseTitle = preg_replace('/^\s*[A-Z]{2,5}-\d{3,6}\s*[·|–—-]?\s*/u', '', (string) $selectedCourse->title) ?: $selectedCourse->title; @endphp
-                    <div class="sn-pg-exam-list-head"><h2>{{ $selectedChoice['label'] }}</h2><span>{{ $exams->count() }}/{{ $maxExams }} bài thi</span></div>
-                    <div class="sn-pg-exam-list">
-                        @foreach ($exams as $exam)
-                            @php [$windowLabel, $statusLabel, $phase] = $formatWindow($exam); @endphp
-                            @php $editorUrl = $exam->program_assessment_id ? route('admin.programs.assessments.show', [$program->id, $exam->program_assessment_id]) : route('admin.courses.show', ['id' => $selectedCourse->id, 'tab' => 'exams']); @endphp
-                            <div class="sn-pg-exam-row">
-                                <svg class="sn-pg-exam-row-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="2.5" width="14" height="15" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="m7 10 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                <div class="sn-pg-exam-row-main"><strong>{{ $exam->title }}</strong><small>{{ (int) ($exam->questions_count ?? 0) }} câu · {{ (int) ($exam->duration_minutes ?? 0) }} phút</small></div>
-                                @if ($windowLabel !== '') <span class="sn-pg-exam-window">{{ $windowLabel }}</span> @endif
-                                <span class="sn-pg-exam-status {{ $phase === 'open' ? 'sn-pg-exam-status--open' : ($phase === 'upcoming' ? 'sn-pg-exam-status--upcoming' : '') }}">{{ $statusLabel }}</span>
-                                <a href="{{ $editorUrl }}" class="sn-pg-exam-row-edit" title="Sửa bài thi" aria-label="Sửa bài thi"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15.5 5.5 18.5 8.5M4 20l4.3-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-                            </div>
+                    <div class="sn-ex-multi-list">
+                        @foreach ($examsList as $exam)
+                            <article class="sn-ex-multi-card">
+                                <div class="sn-ex-multi-head">
+                                    <div class="sn-ex-multi-title">
+                                        <svg class="sn-pg-exam-row-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="2.5" width="14" height="15" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="m7 10 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                        <div>
+                                            <strong>{{ $exam['title'] }}</strong>
+                                            <small>{{ $exam['questions_count'] }} câu · {{ $exam['duration_minutes'] }} phút · {{ count($exam['classes']) }} lớp áp dụng{{ $exam['any_taken'] ? ' · Đã khóa đề' : '' }}</small>
+                                        </div>
+                                    </div>
+                                    <a href="{{ route('admin.programs.assessments.show', [$program->id, $exam['id']]) }}" class="sn-pg-btn sn-pg-btn--white" style="height:38px;padding:0 14px;font-size:14px;">
+                                        <span>Sửa bài thi</span>
+                                    </a>
+                                </div>
+
+                                @if ($exam['classes'] !== [])
+                                    <div class="sn-ex-multi-classes">
+                                        @foreach ($exam['classes'] as $cls)
+                                            <div class="sn-ex-multi-class-row">
+                                                <span class="sn-ex-multi-class-code">{{ $cls['code'] }} · {{ $cls['title'] }}</span>
+                                                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                                                    <span class="sn-ex-multi-class-win">{{ $cls['window_label'] }}</span>
+                                                    <span class="sn-pg-exam-status {{ $cls['phase'] === 'open' ? 'sn-pg-exam-status--open' : (! $cls['is_taken'] ? 'sn-pg-exam-status--upcoming' : '') }}">{{ $cls['status_label'] }}</span>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @else
+                                    <p style="margin:0;font-size:13px;color:#8092A8;">Chưa gắn lớp nào — bấm Sửa bài thi để chọn lớp và đặt lịch thi.</p>
+                                @endif
+                            </article>
                         @endforeach
                     </div>
                     <p class="sn-pg-exam-footnote">{{ $footnote }}</p>
@@ -102,28 +132,79 @@
     </section>
 </div>
 
+{{-- Drawer · Tạo bài thi (#2584:572, #2584:1201, #2584:1931, #2584:2565) --}}
 <div id="snPgCourseExamOverlay" class="sn-pg-drawer-overlay" @if ($openDrawer) aria-hidden="false" @else hidden aria-hidden="true" @endif>
     <div class="sn-pg-backdrop" data-pg-close-course-exam></div>
     <aside class="sn-pg-drawer sn-pg-drawer--520" role="dialog" aria-modal="true" aria-labelledby="snPgCourseExamTitle">
-        <header class="sn-pg-drawer-head"><div class="sn-pg-drawer-head-text"><h2 id="snPgCourseExamTitle" class="sn-pg-drawer-title">Tạo bài thi · {{ $selectedCourse?->publicCode() }}</h2></div>
-            <button type="button" class="sn-pg-close-btn" data-pg-close-course-exam aria-label="Đóng"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.25" stroke="#313B47" stroke-width="1.8"/><path d="m9.2 9.2 5.6 5.6m0-5.6-5.6 5.6" stroke="#313B47" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-        </header>
-        <form id="snPgCourseExamForm" method="post" action="{{ route('admin.programs.exams.page.store', $program->id) }}" class="sn-pg-drawer-form">
-            @csrf<input type="hidden" name="course_id" value="{{ $selectedCourse?->id }}">
-            <div class="sn-pg-drawer-body">
-                <div class="sn-pg-field"><label for="snPgCourseExamName" class="sn-pg-label">Tên bài thi *</label><input id="snPgCourseExamName" name="title" type="text" required maxlength="255" placeholder="VD: Thi cuối kỳ {{ $program->title }}" value="{{ old('title') }}" class="sn-pg-input @error('title') is-error @enderror">@error('title')<p class="sn-pg-error-msg">{{ $message }}</p>@enderror</div>
-                <div class="sn-pg-field"><label for="snPgCourseExamDuration" class="sn-pg-label">Thời gian làm bài (phút) *</label><input id="snPgCourseExamDuration" name="duration_minutes" type="number" min="1" max="600" required placeholder="VD: 90" value="{{ old('duration_minutes') }}" class="sn-pg-input @error('duration_minutes') is-error @enderror">@error('duration_minutes')<p class="sn-pg-error-msg">{{ $message }}</p>@enderror</div>
-                <p class="sn-pg-exam-section-label">Lịch thi của lớp {{ $selectedCourse?->publicCode() }}</p>
-                <div class="sn-pg-exam-schedule-grid">
-                    <div class="sn-pg-field"><label for="snPgExamOpenDate" class="sn-pg-label">Ngày mở *</label><input id="snPgExamOpenDate" name="open_date" type="date" required value="{{ old('open_date') }}" class="sn-pg-input @error('open_date') is-error @enderror">@error('open_date')<p class="sn-pg-error-msg">{{ $message }}</p>@enderror</div>
-                    <div class="sn-pg-field"><label for="snPgExamOpenTime" class="sn-pg-label">Giờ mở *</label><input id="snPgExamOpenTime" name="open_time" type="time" required value="{{ old('open_time') }}" class="sn-pg-input @error('open_time') is-error @enderror">@error('open_time')<p class="sn-pg-error-msg">{{ $message }}</p>@enderror</div>
-                    <div class="sn-pg-field"><label for="snPgExamCloseDate" class="sn-pg-label">Ngày đóng *</label><input id="snPgExamCloseDate" name="close_date" type="date" required value="{{ old('close_date') }}" class="sn-pg-input @error('close_date') is-error @enderror">@error('close_date')<p class="sn-pg-error-msg">{{ $message }}</p>@enderror</div>
-                    <div class="sn-pg-field"><label for="snPgExamCloseTime" class="sn-pg-label">Giờ đóng *</label><input id="snPgExamCloseTime" name="close_time" type="time" required value="{{ old('close_time') }}" class="sn-pg-input @error('close_time') is-error @enderror">@error('close_time')<p class="sn-pg-error-msg">{{ $message }}</p>@enderror</div>
-                </div>
-                <p class="sn-pg-exam-drawer-note">Học viên của lớp chỉ làm bài trong khung giờ mở – đóng · giờ 24h · sửa lại được ở Khóa học › Thi.</p>
+        <header class="sn-pg-drawer-head">
+            <div class="sn-pg-drawer-head-text">
+                <h2 id="snPgCourseExamTitle" class="sn-pg-drawer-title">Tạo bài thi · {{ $program->title }}</h2>
             </div>
-            <footer class="sn-pg-drawer-foot"><button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-course-exam>Hủy</button><button type="submit" id="snPgCourseExamSubmit" class="sn-pg-btn sn-pg-btn--orange" disabled>Tiếp tục soạn câu hỏi</button></footer>
-        </form>
+            <button type="button" class="sn-pg-close-btn" data-pg-close-course-exam aria-label="Đóng">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.25" stroke="#313B47" stroke-width="1.8"/><path d="m9.2 9.2 5.6 5.6m0-5.6-5.6 5.6" stroke="#313B47" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </button>
+        </header>
+
+        @if (! $hasCourses)
+            <div class="sn-pg-drawer-body" style="justify-content:center;align-items:center;text-align:center;gap:12px;">
+                <p style="font-size:16px;font-weight:700;color:#171C22;margin:0;">Chương trình chưa có lớp nào</p>
+                <p style="font-size:14px;color:#62758D;margin:0;max-width:340px;">Tạo ít nhất 1 lớp áp dụng chương trình {{ $program->title }} trong mục Khóa học trước khi tạo bài thi.</p>
+                <a href="{{ route('admin.courses.create') }}" class="sn-pg-btn sn-pg-btn--orange" style="margin-top:8px;">Đi tới tạo khóa học</a>
+            </div>
+            <footer class="sn-pg-drawer-foot">
+                <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-course-exam>Đóng</button>
+            </footer>
+        @else
+            <form id="snPgCourseExamForm" method="post" action="{{ route('admin.programs.exams.page.store', $program->id) }}" class="sn-pg-drawer-form" novalidate>
+                @csrf
+                <div class="sn-pg-drawer-body">
+                    <div class="sn-pg-field">
+                        <label for="snPgCourseExamName" class="sn-pg-label">Tên bài thi *</label>
+                        <input id="snPgCourseExamName" name="title" type="text" required maxlength="255" placeholder="VD: Thi cuối kỳ {{ $program->title }}" value="{{ old('title') }}" class="sn-pg-input @error('title') is-error @enderror">
+                        @error('title')<p class="sn-pg-error-msg">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div class="sn-pg-field">
+                        <label for="snPgCourseExamDuration" class="sn-pg-label">Thời gian làm bài (phút) *</label>
+                        <input id="snPgCourseExamDuration" name="duration_minutes" type="number" min="1" max="600" required placeholder="VD: 90" value="{{ old('duration_minutes') }}" class="sn-pg-input @error('duration_minutes') is-error @enderror">
+                        @error('duration_minutes')<p class="sn-pg-error-msg">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div class="sn-pg-field">
+                        <label for="snExClassSearch" class="sn-pg-label">Gắn với lớp *</label>
+                        <div class="sn-ex-picker" id="snExClassPicker">
+                            <div class="sn-ex-picker-wrap">
+                                <input type="text" id="snExClassSearch" class="sn-ex-picker-input" placeholder="Tìm và chọn lớp (chọn được nhiều lớp)" autocomplete="off">
+                                <button type="button" id="snExClassToggle" class="sn-ex-picker-toggle" aria-label="Mở danh sách lớp">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </button>
+                            </div>
+                            <div id="snExClassPanel" class="sn-ex-picker-panel" hidden>
+                                @foreach ($courseChoices as $choice)
+                                    <label class="sn-ex-picker-opt" data-ex-class-opt data-search="{{ mb_strtolower($choice['label'].' '.$choice['code'], 'UTF-8') }}">
+                                        <input type="checkbox" value="{{ $choice['id'] }}" data-code="{{ $choice['code'] }}" data-label="{{ $choice['label'] }}">
+                                        <span>{{ $choice['label'] }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            <div id="snExClassChips" class="sn-ex-chips" hidden></div>
+                        </div>
+                        @error('schedules')<p class="sn-pg-error-msg">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div id="snExSchedSection" hidden>
+                        <p class="sn-pg-exam-section-label">Lịch thi từng lớp</p>
+                        <div id="snExSchedList" class="sn-ex-sched-list"></div>
+                    </div>
+
+                    <p class="sn-pg-exam-drawer-note">Mỗi lớp có khung giờ mở – đóng riêng (tối đa 30 ngày) · sửa lại được ở Khóa học › Thi.</p>
+                </div>
+                <footer class="sn-pg-drawer-foot">
+                    <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-course-exam>Hủy</button>
+                    <button type="submit" id="snPgCourseExamSubmit" class="sn-pg-btn sn-pg-btn--orange">Tiếp tục soạn câu hỏi</button>
+                </footer>
+            </form>
+        @endif
     </aside>
 </div>
 @endsection
@@ -131,23 +212,122 @@
 @push('scripts')
 <script>
 (() => {
-    const picker = document.getElementById('snPgCoursePicker');
-    const menu = document.getElementById('snPgCourseMenu');
-    if (picker && menu) {
-        picker.addEventListener('click', () => { const open = picker.getAttribute('aria-expanded') === 'true'; picker.setAttribute('aria-expanded', open ? 'false' : 'true'); menu.hidden = open; });
-        document.addEventListener('click', (event) => { if (!event.target.closest('#snPgCoursePicker, #snPgCourseMenu')) { picker.setAttribute('aria-expanded', 'false'); menu.hidden = true; } });
-        document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { picker.setAttribute('aria-expanded', 'false'); menu.hidden = true; } });
-    }
     const overlay = document.getElementById('snPgCourseExamOverlay');
-    const close = () => { if (!overlay) return; overlay.hidden = true; overlay.setAttribute('aria-hidden', 'true'); document.body.classList.remove('sn-pg-drawer-open'); };
-    document.querySelector('[data-pg-open-course-exam]')?.addEventListener('click', () => { if (!overlay) return; overlay.hidden = false; overlay.setAttribute('aria-hidden', 'false'); document.body.classList.add('sn-pg-drawer-open'); document.getElementById('snPgCourseExamName')?.focus(); });
-    document.querySelectorAll('[data-pg-close-course-exam]').forEach((el) => el.addEventListener('click', close));
-    const form = document.getElementById('snPgCourseExamForm'), submit = document.getElementById('snPgCourseExamSubmit');
-    const required = form ? [...form.querySelectorAll('[required]')] : [];
-    const update = () => { if (submit) submit.disabled = required.some((field) => !String(field.value || '').trim()); };
-    required.forEach((field) => { field.addEventListener('input', update); field.addEventListener('change', update); });
-    update();
-    if (overlay && !overlay.hidden) document.body.classList.add('sn-pg-drawer-open');
+    const form = document.getElementById('snPgCourseExamForm');
+    const openBtns = document.querySelectorAll('[data-pg-open-course-exam]');
+    const closeBtns = document.querySelectorAll('[data-pg-close-course-exam]');
+    const setOpen = (open) => {
+        if (!overlay) return;
+        overlay.hidden = !open;
+        overlay.setAttribute('aria-hidden', open ? 'false' : 'true');
+        if (open) document.getElementById('snPgCourseExamName')?.focus();
+    };
+    openBtns.forEach((b) => b.addEventListener('click', () => setOpen(true)));
+    closeBtns.forEach((b) => b.addEventListener('click', () => setOpen(false)));
+
+    if (!form) return;
+
+    const searchInput = document.getElementById('snExClassSearch');
+    const toggleBtn = document.getElementById('snExClassToggle');
+    const panel = document.getElementById('snExClassPanel');
+    const chipsEl = document.getElementById('snExClassChips');
+    const schedSection = document.getElementById('snExSchedSection');
+    const schedList = document.getElementById('snExSchedList');
+
+    const scheduleState = new Map();
+    const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const filterOpts = () => {
+        const q = norm(searchInput?.value);
+        panel?.querySelectorAll('[data-ex-class-opt]').forEach((el) => {
+            el.hidden = q !== '' && !norm(el.dataset.search).includes(q);
+        });
+    };
+
+    const renderSelected = () => {
+        const checked = Array.from(panel?.querySelectorAll('input[type="checkbox"]:checked') || []);
+        if (chipsEl) {
+            chipsEl.hidden = checked.length === 0;
+            chipsEl.innerHTML = checked.map((cb) => `<span class="sn-ex-chip"><span>${esc(cb.dataset.code || cb.dataset.label)}</span><button type="button" data-uncheck="${esc(cb.value)}" aria-label="Bỏ lớp">×</button></span>`).join('');
+        }
+        if (schedSection) schedSection.hidden = checked.length === 0;
+        if (schedList) {
+            schedList.innerHTML = checked.map((cb, idx) => {
+                const cid = String(cb.value);
+                const st = scheduleState.get(cid) || { open_date: '', open_time: '', close_date: '', close_time: '', error: '' };
+                scheduleState.set(cid, st);
+                return `<div class="sn-ex-sched-card${st.error ? ' is-error' : ''}" data-sched-cid="${esc(cid)}">
+                    <div class="sn-ex-sched-card-head">
+                        <strong>${esc(cb.dataset.label)}</strong>
+                    </div>
+                    <input type="hidden" name="schedules[${idx}][course_id]" value="${esc(cid)}">
+                    <div class="sn-ex-sched-grid">
+                        <div class="sn-pg-field"><label class="sn-pg-label">Ngày mở *</label><input class="sn-pg-input" type="date" name="schedules[${idx}][open_date]" data-sf="open_date" value="${esc(st.open_date)}" required></div>
+                        <div class="sn-pg-field"><label class="sn-pg-label">Giờ mở *</label><input class="sn-pg-input" type="time" name="schedules[${idx}][open_time]" data-sf="open_time" value="${esc(st.open_time)}" required></div>
+                        <div class="sn-pg-field"><label class="sn-pg-label">Ngày đóng *</label><input class="sn-pg-input" type="date" name="schedules[${idx}][close_date]" data-sf="close_date" value="${esc(st.close_date)}" required></div>
+                        <div class="sn-pg-field"><label class="sn-pg-label">Giờ đóng *</label><input class="sn-pg-input" type="time" name="schedules[${idx}][close_time]" data-sf="close_time" value="${esc(st.close_time)}" required></div>
+                    </div>
+                    ${st.error ? `<p class="sn-ex-sched-err">${esc(st.error)}</p>` : ''}
+                </div>`;
+            }).join('');
+        }
+    };
+
+    searchInput?.addEventListener('focus', () => { if (panel) panel.hidden = false; filterOpts(); });
+    searchInput?.addEventListener('click', (e) => { e.stopPropagation(); if (panel) panel.hidden = false; filterOpts(); });
+    searchInput?.addEventListener('input', () => { if (panel) panel.hidden = false; filterOpts(); });
+    toggleBtn?.addEventListener('click', (e) => { e.stopPropagation(); if (panel) panel.hidden = !panel.hidden; filterOpts(); });
+    document.addEventListener('click', (e) => { if (panel && !panel.hidden && !e.target.closest('#snExClassPicker')) panel.hidden = true; });
+
+    panel?.addEventListener('change', renderSelected);
+    chipsEl?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-uncheck]');
+        if (!btn) return;
+        const cb = panel?.querySelector(`input[type="checkbox"][value="${CSS.escape(btn.dataset.uncheck)}"]`);
+        if (cb) { cb.checked = false; renderSelected(); }
+    });
+    schedList?.addEventListener('input', (e) => {
+        const inp = e.target.closest('[data-sf]');
+        const card = inp?.closest('[data-sched-cid]');
+        if (!inp || !card) return;
+        const st = scheduleState.get(card.dataset.schedCid) || {};
+        st[inp.dataset.sf] = inp.value;
+        st.error = '';
+        scheduleState.set(card.dataset.schedCid, st);
+        card.classList.remove('is-error');
+        card.querySelector('.sn-ex-sched-err')?.remove();
+    });
+
+    form.addEventListener('submit', (e) => {
+        const title = (document.getElementById('snPgCourseExamName')?.value || '').trim();
+        const dur = Number(document.getElementById('snPgCourseExamDuration')?.value || 0);
+        const checked = Array.from(panel?.querySelectorAll('input[type="checkbox"]:checked') || []);
+        if (title.length < 3 || dur < 1 || checked.length === 0) {
+            e.preventDefault();
+            alert(checked.length === 0 ? 'Vui lòng chọn ít nhất 1 lớp học.' : 'Vui lòng nhập đầy đủ tên bài thi và thời gian làm bài.');
+            return;
+        }
+        let hasError = false;
+        checked.forEach((cb) => {
+            const cid = String(cb.value);
+            const st = scheduleState.get(cid) || {};
+            if (!st.open_date || !st.open_time || !st.close_date || !st.close_time) {
+                st.error = 'Vui lòng nhập đủ ngày giờ mở và đóng cho lớp này.';
+                hasError = true;
+            } else if (`${st.close_date} ${st.close_time}` <= `${st.open_date} ${st.open_time}`) {
+                st.error = 'Thời gian đóng phải sau thời gian mở.';
+                hasError = true;
+            } else {
+                st.error = '';
+            }
+            scheduleState.set(cid, st);
+        });
+        if (hasError) {
+            e.preventDefault();
+            renderSelected();
+        }
+    });
 })();
 </script>
 @endpush

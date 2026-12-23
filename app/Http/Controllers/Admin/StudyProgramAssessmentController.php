@@ -125,12 +125,53 @@ class StudyProgramAssessmentController extends Controller
         }
 
         $assessment->load('questions');
+        $programCourses = $program->courses()
+            ->where('status', '!=', \App\Models\Course::STATUS_CANCELLED)
+            ->orderBy('title')
+            ->get();
+        foreach ($programCourses as $pc) {
+            $this->sync->ensureMissingAssessmentsForCourse((int) $pc->id, (int) $program->id);
+        }
+
         $courseAssessments = CourseAssessment::query()
             ->where('program_assessment_id', $assessment->id)
             ->with(['course', 'slots'])
+            ->withCount('submissions')
             ->get();
         $courseAssessment = $courseAssessments->firstWhere('course_id', (int) request()->query('course_id'))
+            ?? $courseAssessments->firstWhere('is_selected', true)
             ?? $courseAssessments->first();
+
+        $caByCourseId = $courseAssessments->keyBy('course_id');
+        $examClassOptions = $programCourses->map(static function (\App\Models\Course $c) use ($caByCourseId): array {
+            /** @var ?CourseAssessment $ca */
+            $ca = $caByCourseId->get($c->id);
+            $slots = $ca ? $ca->completeSlots()->sortBy(static fn ($s) => $s->dateForInput().' '.$s->start_time)->values() : collect();
+            $first = $slots->first();
+            $last = $slots->last();
+            $openDate = $first?->dateForInput() ?: ($ca?->dateForInput() ?? '');
+            $closeDate = $last?->dateForInput() ?: $openDate;
+            $openTime = $first ? substr((string) $first->start_time, 0, 5) : ($ca ? $ca->timeForInput($ca->start_time) : '');
+            $closeTime = $last ? substr((string) $last->end_time, 0, 5) : ($ca ? $ca->timeForInput($ca->end_time) : '');
+            $phase = $ca ? $ca->timePhase() : 'unscheduled';
+            $isSelected = $ca ? ((bool) $ca->is_selected || $slots->isNotEmpty()) : false;
+            $isTaken = $ca && $isSelected && ((int) ($ca->submissions_count ?? 0) > 0 || $phase === 'closed');
+
+            return [
+                'course_id' => (int) $c->id,
+                'code' => $c->publicCode(),
+                'title' => (string) $c->title,
+                'label' => $c->publicCode().' · '.(string) $c->title,
+                'is_selected' => $isSelected,
+                'is_taken' => $isTaken,
+                'open_date' => $openDate,
+                'open_time' => $openTime,
+                'close_date' => $closeDate,
+                'close_time' => $closeTime,
+            ];
+        })->values()->all();
+
+        $anyClassTaken = collect($examClassOptions)->contains('is_taken', true);
         $sections = $assessment->decodedSections();
 
         // Older questions were stored without a section. Keep them visible in
@@ -160,6 +201,8 @@ class StudyProgramAssessmentController extends Controller
             'sectionQuestions' => $sectionQuestions,
             'studioQuestions' => $studioQuestions,
             'courseAssessment' => $courseAssessment,
+            'examClassOptions' => $examClassOptions,
+            'anyClassTaken' => $anyClassTaken,
             'typeLabels' => QuestionParser::TYPE_LABELS,
             'questionTypes' => $this->extendedQuestionTypes(),
         ]);
@@ -173,55 +216,127 @@ class StudyProgramAssessmentController extends Controller
         }
 
         $data = $request->validate([
-            'course_id' => ['required', 'integer'],
             'title' => ['required', 'string', 'min:3', 'max:255'],
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:600'],
-            'open_date' => ['required', 'date_format:Y-m-d'],
-            'open_time' => ['required', 'date_format:H:i'],
-            'close_date' => ['required', 'date_format:Y-m-d'],
-            'close_time' => ['required', 'date_format:H:i'],
+            'schedules' => ['required', 'array', 'min:1'],
+            'schedules.*.course_id' => ['required', 'integer', 'min:1'],
+            'schedules.*.open_date' => ['required', 'date_format:Y-m-d'],
+            'schedules.*.open_time' => ['required', 'date_format:H:i'],
+            'schedules.*.close_date' => ['required', 'date_format:Y-m-d'],
+            'schedules.*.close_time' => ['required', 'date_format:H:i'],
         ]);
 
-        $courseAssessment = CourseAssessment::query()
+        $existingMap = CourseAssessment::query()
             ->where('program_assessment_id', $assessment->id)
-            ->where('course_id', (int) $data['course_id'])
-            ->first();
-        if (! $courseAssessment || (int) $courseAssessment->course?->program_id !== (int) $program->id) {
-            return response()->json(['ok' => false, 'message' => 'Không tìm thấy lớp đang gắn với bài thi.'], 422);
-        }
+            ->with(['slots'])
+            ->withCount('submissions')
+            ->get()
+            ->keyBy('course_id');
 
-        $openAt = strtotime($data['open_date'].' '.$data['open_time']);
-        $closeAt = strtotime($data['close_date'].' '.$data['close_time']);
-        if ($openAt === false || $closeAt === false || $closeAt <= $openAt) {
-            return response()->json(['ok' => false, 'message' => 'Thời gian đóng phải sau thời gian mở.'], 422);
-        }
-        $openDay = new \DateTimeImmutable($data['open_date']);
-        $closeDay = new \DateTimeImmutable($data['close_date']);
-        $days = (int) $openDay->diff($closeDay)->format('%a');
-        if ($days > 30) {
-            return response()->json(['ok' => false, 'message' => 'Khung giờ mở bài thi tối đa 30 ngày.'], 422);
-        }
-
-        DB::transaction(function () use ($assessment, $courseAssessment, $data, $openDay, $days): void {
-            $assessment->update(['title' => trim($data['title']), 'duration_minutes' => (int) $data['duration_minutes']]);
-            $this->sync->syncAssessment($assessment->fresh() ?? $assessment);
-            $courseAssessment->refresh();
-            $courseAssessment->update(['title' => trim($data['title']), 'duration_minutes' => (int) $data['duration_minutes'], 'is_selected' => true]);
-            $courseAssessment->slots()->delete();
-            for ($day = 0; $day <= $days; $day++) {
-                $slotDate = $openDay->modify("+{$day} day")->format('Y-m-d');
-                $courseAssessment->slots()->create([
-                    'slot_date' => $slotDate,
-                    'start_time' => $day === 0 ? $data['open_time'].':00' : '00:00:00',
-                    'end_time' => $day === $days ? $data['close_time'].':00' : '23:59:00',
-                    'sort_order' => $day + 1,
-                ]);
+        $takenIds = [];
+        foreach ($existingMap as $cid => $ca) {
+            $isSel = (bool) $ca->is_selected || $ca->completeSlots()->isNotEmpty();
+            if ($isSel && ((int) ($ca->submissions_count ?? 0) > 0 || $ca->timePhase() === 'closed')) {
+                $takenIds[] = (int) $cid;
             }
-            $courseAssessment->unsetRelation('slots');
-            $courseAssessment->syncScheduleFromSlots();
+        }
+        $anyTaken = $takenIds !== [];
+
+        $validCourseIds = $program->courses()
+            ->where('status', '!=', \App\Models\Course::STATUS_CANCELLED)
+            ->pluck('id')
+            ->map(static fn ($v): int => (int) $v)
+            ->all();
+
+        $normalizedSchedules = [];
+        foreach ($data['schedules'] as $row) {
+            $cid = (int) $row['course_id'];
+            if (! in_array($cid, $validCourseIds, true)) {
+                return response()->json(['ok' => false, 'message' => 'Có lớp học không thuộc chương trình này.'], 422);
+            }
+            if (in_array($cid, $takenIds, true)) {
+                $normalizedSchedules[$cid] = ['locked' => true];
+                continue;
+            }
+            $openAt = strtotime($row['open_date'].' '.$row['open_time']);
+            $closeAt = strtotime($row['close_date'].' '.$row['close_time']);
+            if ($openAt === false || $closeAt === false || $closeAt <= $openAt) {
+                return response()->json(['ok' => false, 'message' => 'Thời gian đóng phải sau thời gian mở.'], 422);
+            }
+            $openDay = new \DateTimeImmutable($row['open_date']);
+            $closeDay = new \DateTimeImmutable($row['close_date']);
+            $days = (int) $openDay->diff($closeDay)->format('%a');
+            if ($days > 30) {
+                return response()->json(['ok' => false, 'message' => 'Khung giờ mở bài thi tối đa 30 ngày.'], 422);
+            }
+            $normalizedSchedules[$cid] = [
+                'locked' => false,
+                'open_day' => $openDay,
+                'open_time' => $row['open_time'].':00',
+                'close_time' => $row['close_time'].':00',
+                'days' => $days,
+            ];
+        }
+
+        foreach ($takenIds as $tid) {
+            if (! isset($normalizedSchedules[$tid])) {
+                return response()->json(['ok' => false, 'message' => 'Không thể bỏ lớp đã thi khỏi bài thi.'], 422);
+            }
+        }
+
+        $nextDuration = $anyTaken ? (int) $assessment->duration_minutes : (int) $data['duration_minutes'];
+
+        DB::transaction(function () use ($assessment, $data, $nextDuration, $normalizedSchedules, $takenIds): void {
+            $assessment->update([
+                'title' => trim($data['title']),
+                'duration_minutes' => $nextDuration,
+            ]);
+            $this->sync->syncAssessment($assessment->fresh() ?? $assessment);
+
+            $selectedIds = array_keys($normalizedSchedules);
+            CourseAssessment::query()
+                ->where('program_assessment_id', $assessment->id)
+                ->whereNotIn('course_id', array_merge($selectedIds, $takenIds))
+                ->update(['is_selected' => false]);
+
+            foreach ($normalizedSchedules as $cid => $sched) {
+                if (! empty($sched['locked'])) {
+                    continue;
+                }
+                $ca = CourseAssessment::query()
+                    ->where('program_assessment_id', $assessment->id)
+                    ->where('course_id', $cid)
+                    ->first();
+                if (! $ca) {
+                    continue;
+                }
+                $ca->update([
+                    'title' => trim($data['title']),
+                    'duration_minutes' => $nextDuration,
+                    'is_selected' => true,
+                ]);
+                $ca->slots()->delete();
+                for ($day = 0; $day <= $sched['days']; $day++) {
+                    $slotDate = $sched['open_day']->modify("+{$day} day")->format('Y-m-d');
+                    $ca->slots()->create([
+                        'slot_date' => $slotDate,
+                        'start_time' => $day === 0 ? $sched['open_time'] : '00:00:00',
+                        'end_time' => $day === $sched['days'] ? $sched['close_time'] : '23:59:00',
+                        'sort_order' => $day + 1,
+                    ]);
+                }
+                $ca->unsetRelation('slots');
+                $ca->syncScheduleFromSlots();
+            }
         });
 
-        return response()->json(['ok' => true, 'message' => 'Đã cập nhật thông tin và lịch thi.']);
+        return response()->json([
+            'ok' => true,
+            'message' => 'Đã lưu thay đổi thông tin và lịch thi.',
+            'title' => trim($data['title']),
+            'duration_minutes' => $nextDuration,
+            'class_count' => count($normalizedSchedules),
+        ]);
     }
 
     public function createQuestion(Request $request, int $id, int $assessmentId, ?string $typeSlug = null): RedirectResponse
