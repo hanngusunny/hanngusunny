@@ -84,7 +84,7 @@
         ];
         $examEvents = [];
         $displayExams = $assessments
-            ->filter(static fn ($a): bool => $a->isExam() && ((bool) $a->is_selected || $a->completeSlots()->isNotEmpty()))
+            ->filter(static fn ($a): bool => (bool) $a->is_selected || $a->completeSlots()->isNotEmpty())
             ->values();
         $examCount = $displayExams->count();
     @endphp
@@ -101,7 +101,7 @@
                     </span>
                     <strong style="font-size:20px">Lớp chưa có bài thi</strong>
                     <p>Mỗi lớp tạo tối đa 3 bài thi. Tạo bài thi để soạn câu hỏi và đặt lịch thi cho lớp này.</p>
-                    <a href="{{ route('admin.programs.show', $course->program_id) }}" class="ac-btn ac-btn-blue ac-btn--lg" style="margin-top:8px">Tạo bài thi</a>
+                    <a href="{{ route('admin.programs.exams.page', ['id' => $course->program_id, 'create' => 1]) }}" class="ac-btn ac-btn-blue ac-btn--lg" style="margin-top:8px">Tạo bài thi</a>
                 </div>
             @else
                 <div class="ac-exam-list">

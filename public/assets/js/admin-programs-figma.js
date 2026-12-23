@@ -829,12 +829,12 @@
 
     const renderAllDetailCards = () => {
         updateHeaderMeta();
+        renderExamsCard();
         if (!st.detail) return;
         renderSessionInfoCard();
         renderMaterialsCard();
         renderRecordsCard();
         renderExercisesCard();
-        renderExamsCard();
     };
 
     /* ------------------------------------------------------------------------

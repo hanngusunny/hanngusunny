@@ -51,7 +51,7 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=3">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=9">
 @endpush
 
 @section('content')
@@ -215,10 +215,10 @@
 
                     {{-- Card 3: Bài tập (Trước buổi / Sau buổi / Bài kiểm tra) --}}
                     <section class="sn-pg-block" id="snPgExercisesCard"></section>
-
-                    {{-- Card 4: Bài thi của chương trình --}}
-                    <section class="sn-pg-block" id="snPgExamsCard"></section>
                 </div>
+
+                {{-- Card 4: Bài thi của chương trình (luôn hiển thị dù chưa có buổi học) --}}
+                <section class="sn-pg-block" id="snPgExamsCard" @if (count($exams) === 0) hidden @endif></section>
             </div>
         </div>
     </section>
@@ -253,5 +253,5 @@
         window.SN_PROGRAM_WORKSPACE = @json($workspacePayload);
     </script>
     <script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=6"></script>
-    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=10"></script>
+    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=11"></script>
 @endpush

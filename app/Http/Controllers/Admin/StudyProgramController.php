@@ -237,7 +237,6 @@ class StudyProgramController extends Controller
         })->values();
 
         $programExams = $program->assessments()
-            ->where('assessment_kind', StudyProgramAssessment::KIND_EXAM)
             ->withCount('questions')
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -313,7 +312,7 @@ class StudyProgramController extends Controller
                 ->with('error', 'Chương trình đã lưu trữ, không thể tạo bài thi.');
         }
 
-        if ($program->assessments()->where('assessment_kind', StudyProgramAssessment::KIND_EXAM)->count() >= AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM) {
+        if ($program->assessments()->count() >= AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM) {
             return redirect()->route('admin.programs.exams.page', $program->id)
                 ->with('error', 'Mỗi chương trình tối đa '.AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM.' bài thi.');
         }

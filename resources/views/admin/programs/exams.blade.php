@@ -44,10 +44,10 @@
 @endpush
 
 @php
-    $openDrawer = session('open_exam_drawer') || $errors->any();
     $isArchived = $program->isArchived();
     $hasCourses = $courseChoices->isNotEmpty();
     $canCreate = ! $isArchived && $examsList->count() < $maxExams;
+    $openDrawer = session('open_exam_drawer') || $errors->any() || (request()->boolean('create') && $canCreate);
     $oldSchedules = old('schedules', []);
     $toastMsg = session('success') ?: (request()->query('saved') === '1' ? 'Đã lưu bài thi.' : '');
     $footnote = 'Bài thi tạo ở Chương trình, chọn nhiều lớp và đặt khung giờ mở – đóng riêng cho từng lớp · tối đa '.$maxExams.' bài thi/chương trình.';
@@ -74,7 +74,7 @@
                 </div>
             </div>
             @unless ($isArchived)
-                <button type="button" class="sn-pg-btn sn-pg-btn--orange" data-pg-open-course-exam @disabled(! $canCreate)>
+                <button type="button" class="sn-pg-btn sn-pg-btn--orange" data-pg-open-course-exam @disabled(! $canCreate) title="{{ $canCreate ? 'Tạo bài thi mới' : 'Chương trình đã đạt tối đa '.$maxExams.' bài thi' }}">
                     <span>Tạo bài thi</span>
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#FFFFFF"/><path d="M10 6V14M6 10H14" stroke="#FF7614" stroke-width="2" stroke-linecap="round"/></svg>
                 </button>

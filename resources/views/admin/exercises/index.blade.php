@@ -135,9 +135,9 @@
                 <div class="sn-ex-nav-head">
                     <strong>{{ $selectedProgram->title }}</strong>
                     @if ($mode === 'exam' && ! $isArchived)
-                        <button type="button" class="sn-ex-nav-add-btn" data-ex-assessment-new data-default-kind="exam">
+                        <a href="{{ route('admin.programs.exams.page', ['id' => $selectedProgram->id, 'create' => 1]) }}" class="sn-ex-nav-add-btn" style="text-decoration:none;">
                             <i class="fa-solid fa-plus"></i> Tạo bài thi
-                        </button>
+                        </a>
                     @elseif ($mode === 'assessment' && ! $isArchived)
                         <button type="button" class="sn-ex-nav-add-btn" data-ex-assessment-new data-default-kind="test">
                             <i class="fa-solid fa-plus"></i> Tạo bài KT
@@ -472,9 +472,9 @@
                             @endif
                         </p>
                         @if ($mode === 'exam' && ! $isArchived)
-                            <button type="button" class="sn-ex-btn sn-ex-btn-primary" data-ex-assessment-new data-default-kind="exam">
+                            <a href="{{ route('admin.programs.exams.page', ['id' => $selectedProgram->id, 'create' => 1]) }}" class="sn-ex-btn sn-ex-btn-primary" style="text-decoration:none;">
                                 <i class="fa-solid fa-plus"></i> Tạo bài thi
-                            </button>
+                            </a>
                         @elseif ($mode === 'assessment' && ! $isArchived)
                             <button type="button" class="sn-ex-btn sn-ex-btn-primary" data-ex-assessment-new data-default-kind="test">
                                 <i class="fa-solid fa-plus"></i> Tạo bài kiểm tra
