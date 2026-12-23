@@ -79,10 +79,17 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
         $itemOptions        = is_array($phatAmQuestion['options'] ?? null) ? array_values($phatAmQuestion['options']) : [];
         $itemTrueFalseItems = is_array($phatAmQuestion['true_false_items'] ?? null) ? $phatAmQuestion['true_false_items'] : [];
         $itemMultiChoiceItems = is_array($phatAmQuestion['multi_choice_items'] ?? null) ? $phatAmQuestion['multi_choice_items'] : [];
+        $itemWordLinkPairs = $questionPairModel->normalizeWordLinkPairRows(is_array($phatAmQuestion['word_link_pairs'] ?? null) ? $phatAmQuestion['word_link_pairs'] : []);
+        $itemFillBlanks = $questionPairModel->normalizeFillBlanksData(is_array($phatAmQuestion['fill_blanks'] ?? null) ? $phatAmQuestion['fill_blanks'] : []);
+        $itemFillBlanksLineGroups = $questionPairModel->parseFillBlanksLineGroups((string) ($itemFillBlanks['template'] ?? ''));
         $itemUid            = (string) $questionId . '-' . (string) $itemIndex;
         $savedItemAnswer    = is_array($savedPhatAmAnswers[$itemIndex] ?? null)
             ? $savedPhatAmAnswers[$itemIndex]
             : [];
+        $savedItemJson      = $savedItemAnswer !== []
+            ? (string) json_encode($savedItemAnswer, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+            : '';
+        $savedMultiChoiceKeys = $questionPairModel->parseMultiSelectLetters((string) ($savedItemAnswer['choice'] ?? ''));
         $savedFillText      = trim((string) ($savedItemAnswer['text'] ?? ''));
       ?>
       <li
@@ -174,12 +181,42 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
                 }
               ?>
               <label class="session-quiz-option session-quiz-option--multi">
-                <input type="checkbox" value="<?= esc($key) ?>" data-phat-am-multi-select-choice>
+                <input type="checkbox" value="<?= esc($key) ?>" data-phat-am-multi-select-choice<?= in_array($key, $savedMultiChoiceKeys, true) ? ' checked' : '' ?>>
                 <span class="session-quiz-option-key"><?= esc($label) ?></span>
                 <span class="session-quiz-option-text course-rich-content"><?= app(\App\Support\Questions\QuestionBankItemModel::class)->renderOptionContent($optText, $label) ?></span>
               </label>
             <?php endforeach ?>
-            <input type="hidden" value="" data-phat-am-multi-select-output>
+            <input type="hidden" value="<?= esc(implode(',', $savedMultiChoiceKeys), 'attr') ?>" data-phat-am-multi-select-output>
+          </div>
+        <?php elseif ($itemAnswerMode === 'word_link'): ?>
+          <div
+            class="session-word-link-board session-phat-am-answer"
+            data-session-word-link-board
+            data-app-base="<?= esc(rtrim(base_url(), '/')) ?>"
+            data-word-link-pairs="<?= esc(json_encode($itemWordLinkPairs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>"
+          >
+            <div class="session-word-link-columns">
+              <div class="session-word-link-column session-word-link-column--left">
+                <h4 class="session-word-link-column-title"><i class="bi bi-layout-sidebar-inset"></i> Bên trái</h4>
+                <div class="session-word-link-items" data-word-link-left></div>
+              </div>
+              <div class="session-word-link-column session-word-link-column--right">
+                <h4 class="session-word-link-column-title"><i class="bi bi-layout-sidebar-inset-reverse"></i> Bên phải</h4>
+                <div class="session-word-link-items" data-word-link-right></div>
+              </div>
+            </div>
+            <input type="hidden" value="<?= esc($savedItemJson, 'attr') ?>" data-word-link-complete-input data-phat-am-word-link-output>
+            <p class="session-word-link-status" data-word-link-status></p>
+          </div>
+        <?php elseif ($itemAnswerMode === 'fill_blanks'): ?>
+          <div class="session-fill-blanks-board session-phat-am-answer" data-session-fill-blanks-board>
+            <?= view('courses/_session_fill_blanks_student_sentence', [
+                'fillBlanksLineGroups' => $itemFillBlanksLineGroups,
+                'questionId'           => $itemUid,
+                'inputIdPrefix'        => 'phat-am-blank',
+                'completeInputAttrs'   => 'data-phat-am-fill-blanks-output' . ($savedItemJson !== '' ? ' value="' . esc($savedItemJson, 'attr') . '"' : ''),
+            ]) ?>
+            <p class="session-fill-blanks-status" data-fill-blanks-status></p>
           </div>
         <?php else: ?>
           <div class="session-quiz-options session-phat-am-choice-answer">

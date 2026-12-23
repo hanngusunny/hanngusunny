@@ -324,13 +324,33 @@
                                         <span class="mb-metric-num {{ $m['assessments_graded'] === 0 ? 'is-zero' : '' }}">{{ $m['assessments_graded'] }}</span>
                                     </td>
                                     <td class="is-action">
-                                        <button
-                                            type="button"
-                                            class="mb-link-btn"
-                                            data-mb-view-teacher="{{ $teacher->id }}"
-                                        >
-                                            Xem
-                                        </button>
+                                        <div class="mb-row-actions">
+                                            <button
+                                                type="button"
+                                                class="mb-icon-btn mb-icon-btn--edit"
+                                                title="Sửa giáo viên"
+                                                aria-label="Sửa {{ $teacher->name }}"
+                                                data-mb-open-edit
+                                                data-id="{{ $teacher->id }}"
+                                                data-full-name="{{ $teacher->full_name }}"
+                                                data-username="{{ $teacher->username }}"
+                                                data-phone="{{ $teacher->phone }}"
+                                                data-email="{{ $teacher->email }}"
+                                                data-role="{{ $teacher->role }}"
+                                                data-status="{{ $teacher->status }}"
+                                                data-student-code="{{ $teacher->student_code }}"
+                                                data-course-ids="{{ implode(',', $teacherCourseIds) }}"
+                                            >
+                                                <img src="{{ asset('assets/images/admin-member-edit.svg') }}" width="18" height="18" alt="">
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="mb-link-btn"
+                                                data-mb-view-teacher="{{ $teacher->id }}"
+                                            >
+                                                Xem
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
@@ -425,6 +445,7 @@
                                                 data-role="{{ $user->role }}"
                                                 data-status="{{ $user->status }}"
                                                 data-student-code="{{ $user->student_code }}"
+                                                data-course-id="{{ $activeTab === 'student' ? ($studentCourseIdMap[$user->id] ?? '') : '' }}"
                                                 data-course-ids=""
                                             >
                                                 <img src="{{ asset('assets/images/admin-member-edit.svg') }}" width="18" height="18" alt="">

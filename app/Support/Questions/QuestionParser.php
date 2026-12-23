@@ -916,11 +916,16 @@ private function resolveOptionsJson(string $type, array $options, array $pairBun
                 return null;
             }
 
-            return json_encode([
+            $payload = [
                 'word_order'      => $pairBundle['word_order'],
                 'memory_pairs'    => $pairBundle['memory_pairs'],
                 'word_link_pairs' => $pairBundle['word_link_pairs'],
-            ], JSON_UNESCAPED_UNICODE);
+            ];
+            if ($hasFigmaQuestion) {
+                $payload['figma_question'] = $figmaQuestion;
+            }
+
+            return json_encode($payload, JSON_UNESCAPED_UNICODE);
         }
 
         if ($this->isPairMatchType($type)) {
@@ -936,11 +941,18 @@ private function resolveOptionsJson(string $type, array $options, array $pairBun
 
         if ($type === 'fill') {
             $essayTranslate = $this->normalizeEssayTranslateData($pairBundle['essay_translate'] ?? []);
+            $payload = [];
 
             if ($this->hasEssayTranslateDraftContent($essayTranslate)) {
-                return json_encode([
-                    'essay_translate' => $essayTranslate,
-                ], JSON_UNESCAPED_UNICODE);
+                $payload['essay_translate'] = $essayTranslate;
+            }
+
+            if ($hasFigmaQuestion) {
+                $payload['figma_question'] = $figmaQuestion;
+            }
+
+            if ($payload !== []) {
+                return json_encode($payload, JSON_UNESCAPED_UNICODE);
             }
 
             return null;
@@ -2004,7 +2016,7 @@ public function normalizePhatAmQuestion(array $data): array
             $mode = 'choice';
         }
 
-        if (! in_array($mode, ['choice', 'fill', 'true_false', 'multi_choice', 'multi_select'], true)) {
+        if (! in_array($mode, ['choice', 'fill', 'true_false', 'multi_choice', 'multi_select', 'word_link', 'fill_blanks'], true)) {
             $mode = 'choice';
         }
 
@@ -2028,7 +2040,7 @@ public function normalizePhatAmQuestion(array $data): array
             $correct = 'a';
         }
 
-        return [
+        $normalized = [
             'answer_mode'        => $mode,
             'choice_question'    => trim((string) ($data['choice_question'] ?? '')),
             'options'            => $options,
@@ -2036,8 +2048,20 @@ public function normalizePhatAmQuestion(array $data): array
             'correct_text'       => trim((string) ($data['correct_text'] ?? ($data['correct'] ?? ''))),
             'true_false_items'   => $this->normalizeTrueFalseItems(is_array($data['true_false_items'] ?? null) ? $data['true_false_items'] : []),
             'multi_choice_items' => $this->normalizeMultiChoiceItems(is_array($data['multi_choice_items'] ?? null) ? $data['multi_choice_items'] : []),
+            'word_link_pairs'    => $this->normalizeWordLinkPairRows(is_array($data['word_link_pairs'] ?? null) ? $data['word_link_pairs'] : []),
+            'fill_blanks'        => $this->normalizeFillBlanksData(is_array($data['fill_blanks'] ?? null) ? $data['fill_blanks'] : []),
             'points'             => $this->normalizeOptionalItemPoints($data['points'] ?? null),
         ];
+
+        $figmaCode = trim((string) ($data['figma_code'] ?? ''));
+        if (in_array($figmaCode, ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'], true)) {
+            $normalized['figma_code'] = $figmaCode;
+        }
+        if (isset($data['sub_data']) && is_array($data['sub_data'])) {
+            $normalized['sub_data'] = $data['sub_data'];
+        }
+
+        return $normalized;
     }
 
 public function normalizePhatAmItem(array $data): array
@@ -3872,7 +3896,7 @@ public function normalizeListeningQuestion(array $data): array
     {
         $mode = trim((string) ($data['answer_mode'] ?? 'choice'));
 
-        if (! in_array($mode, ['choice', 'fill', 'true_false', 'multi_choice', 'word_link', 'fill_blanks'], true)) {
+        if (! in_array($mode, ['choice', 'fill', 'true_false', 'multi_choice', 'multi_select', 'word_link', 'fill_blanks'], true)) {
             $mode = 'choice';
         }
 

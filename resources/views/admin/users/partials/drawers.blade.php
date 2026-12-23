@@ -183,10 +183,11 @@
                         </button>
                         <div class="mb-multiselect-panel" id="mb-course-panel" hidden>
                             @forelse ($activeCourses as $c)
+                                @php $courseLabel = trim((string) ($c['title'] ?? '')) !== '' ? (string) $c['title'] : (string) $c['code']; @endphp
                                 <label class="mb-course-option">
-                                    <input type="checkbox" name="course_ids[]" value="{{ $c['id'] }}" data-course-title="{{ $c['code'] }} · {{ $c['program_title'] !== '' ? $c['program_title'] : $c['title'] }}">
+                                    <input type="checkbox" name="course_ids[]" value="{{ $c['id'] }}" data-course-title="{{ $courseLabel }}">
                                     <span class="mb-course-opt-body">
-                                        <span class="mb-course-opt-title">{{ $c['code'] }} · {{ $c['program_title'] !== '' ? $c['program_title'] : $c['title'] }}</span>
+                                        <span class="mb-course-opt-title">{{ $courseLabel }}</span>
                                     </span>
                                 </label>
                             @empty
@@ -203,9 +204,10 @@
                     <label class="mb-label" for="mb-f-course-id">Khóa học <span class="mb-req">*</span></label>
                     <div class="mb-select-wrap">
                         <select id="mb-f-course-id" name="course_id" class="mb-select" required>
-                            <option value="" selected disabled>Chọn khóa học của học sinh</option>
+                            <option value="">Chọn khóa học của học sinh</option>
                             @foreach ($activeCourses as $c)
-                                <option value="{{ $c['id'] }}">{{ $c['code'] }} · {{ $c['program_title'] !== '' ? $c['program_title'] : $c['title'] }}</option>
+                                @php $courseLabel = trim((string) ($c['title'] ?? '')) !== '' ? (string) $c['title'] : (string) $c['code']; @endphp
+                                <option value="{{ $c['id'] }}">{{ $courseLabel }}</option>
                             @endforeach
                         </select>
                         <span class="mb-select-arrow" aria-hidden="true">
@@ -266,6 +268,28 @@
         <div class="mb-modal-actions">
             <button type="button" class="mb-btn mb-btn--secondary" data-mb-close="delete">Hủy</button>
             <button type="button" class="mb-btn mb-btn--danger" id="mb-delete-confirm">Xóa tài khoản</button>
+        </div>
+    </div>
+</div>
+
+{{-- 3b. Course Change Confirmation Modal --}}
+<div class="mb-overlay mb-overlay--modal" id="mb-course-change-modal" hidden aria-hidden="true">
+    <div class="mb-backdrop" data-mb-close="course-change"></div>
+    <div class="mb-modal" role="dialog" aria-modal="true" aria-labelledby="mb-course-change-title">
+        <div class="mb-modal-ico" style="background:#FFF4E8;color:#FF7614;" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+        </div>
+        <h3 class="mb-modal-title" id="mb-course-change-title">Xác nhận đổi khóa học?</h3>
+        <p class="mb-modal-desc" id="mb-course-change-desc">
+            Bạn có chắc chắn muốn đổi khóa học không?
+        </p>
+        <div class="mb-modal-actions">
+            <button type="button" class="mb-btn mb-btn--secondary" data-mb-close="course-change">Hủy</button>
+            <button type="button" class="mb-btn mb-btn--primary" id="mb-course-change-confirm">Xác nhận đổi</button>
         </div>
     </div>
 </div>

@@ -32,6 +32,7 @@ class UpdateUserRequest extends FormRequest
             'email' => trim((string) $this->input('email', '')),
             'full_name' => trim((string) $this->input('full_name', '')),
             'student_code' => $studentCode !== '' ? $studentCode : null,
+            'course_id' => ((int) $this->input('course_id', 0)) > 0 ? (int) $this->input('course_id') : null,
             'course_ids' => $courseIds,
         ]);
     }
@@ -49,6 +50,7 @@ class UpdateUserRequest extends FormRequest
             'role' => ['required', Rule::in(UserRole::keys())],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'student_code' => ['nullable', 'string', 'max:32', Rule::unique('users', 'student_code')->ignore($id)],
+            'course_id' => ['nullable', 'integer', Rule::exists('courses', 'id')->where('status', 'active')->where('is_hidden', false)],
             'course_ids' => ['nullable', 'array'],
             'course_ids.*' => ['integer', 'exists:courses,id'],
         ];
@@ -71,6 +73,7 @@ class UpdateUserRequest extends FormRequest
             'email.unique' => 'Email đã được sử dụng.',
             'password.min' => 'Mật khẩu tối thiểu 6 ký tự',
             'student_code.unique' => 'Mã học viên đã được sử dụng.',
+            'course_id.exists' => 'Khóa học được chọn không còn hoạt động.',
             'course_ids.*.exists' => 'Khóa học được chọn không tồn tại.',
         ];
     }

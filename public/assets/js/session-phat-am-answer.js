@@ -94,6 +94,14 @@
       return itemWrap.querySelector("[data-phat-am-multi-select-output]")?.value.trim() || "";
     }
 
+    if (mode === "word_link") {
+      return itemWrap.querySelector("[data-phat-am-word-link-output]")?.value.trim() || "";
+    }
+
+    if (mode === "fill_blanks") {
+      return itemWrap.querySelector("[data-phat-am-fill-blanks-output]")?.value.trim() || "";
+    }
+
     return "";
   };
 

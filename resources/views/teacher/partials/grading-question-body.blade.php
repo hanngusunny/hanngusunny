@@ -326,6 +326,7 @@
             ? $parser->decodePhatAmStudentAnswersPayload($selected)
             : $parser->decodeListeningStudentAnswersPayload($selected);
         $paPrompt = $isPhatAm ? trim((string) ($bundle['prompt'] ?? '')) : '';
+        $paRequireRecording = $isPhatAm && $parser->normalizePhatAmRequireRecording($bundle['require_recording'] ?? false);
         $paRecording = $isPhatAm ? $parser->decodePhatAmStudentRecording($selected) : '';
         $paRecUrl = $paRecording !== '' ? $parser->resolvePhatAmRecordingUrl($paRecording) : '';
         $listenCfg = ! $isPhatAm ? $parser->decodeListeningConfig($question) : null;
@@ -386,7 +387,7 @@
             </div>
         @endif
 
-        @if ($isPhatAm && ($paRecUrl !== '' || $parser->hasPhatAmRecordingInSubmission($selected)))
+        @if ($isPhatAm && ($paRequireRecording || $paRecUrl !== '' || $parser->hasPhatAmRecordingInSubmission($selected)))
             <div class="sn-tg-sub-card">
                 <div class="sn-tg-sub-head">
                     <span class="sn-tg-sub-badge is-orange">Ghi âm</span>
@@ -408,6 +409,11 @@
                 $subPrompt = trim((string) ($subQ['choice_question'] ?? ''));
                 $subAns = is_array($submittedSub[$subIdx] ?? null) ? $submittedSub[$subIdx] : [];
                 $subVal = trim((string) ($subAns['text'] ?? $subAns['answer'] ?? $subAns['selected'] ?? $subAns['choice'] ?? ''));
+                if ($subVal === '' && is_array($subAns['blanks'] ?? null) && $subAns['blanks'] !== []) {
+                    $subVal = implode(' · ', array_map(static fn ($v) => trim((string) $v) !== '' ? trim((string) $v) : '—', $subAns['blanks']));
+                } elseif ($subVal === '' && is_array($subAns['links'] ?? null) && $subAns['links'] !== []) {
+                    $subVal = 'Đã nối '.count($subAns['links']).' cặp';
+                }
                 if ($subVal !== '' && in_array($subMode, ['choice', 'multi_select'], true)) {
                     $subOpts = is_array($subQ['options'] ?? null) ? array_values($subQ['options']) : [];
                     $chosenKeys = $subMode === 'multi_select'

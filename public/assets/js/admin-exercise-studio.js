@@ -2115,7 +2115,7 @@
                 </div>
             `;
         } else if (code === '12') {
-            const subs = (d.sub_questions || []).filter((s) => (s.prompt || '').trim());
+            const subs = (d.sub_questions || []).filter(hasSubQuestionPreviewContent);
             const recording = d.require_recording === true || d.require_recording === 1 || d.require_recording === '1';
             const waveSegs = Array.from({ length: 32 }, (_, idx) => `<span class="sn-ex-prev-record-seg${idx < 14 ? ' is-filled' : ''}"></span>`).join('');
             cardInner = `
@@ -2135,7 +2135,7 @@
                 ${renderSubQuestionsPreviewHtml(subs, '1')}
             `;
         } else if (code === '13') {
-            const subs = (d.sub_questions || []).filter((s) => (s.prompt || '').trim());
+            const subs = (d.sub_questions || []).filter(hasSubQuestionPreviewContent);
             const maxPlays = Number(d.max_plays ?? 0);
             const playsLabel = maxPlays === 0 ? 'Nghe tự do · Không giới hạn lượt nghe' : maxPlays === 2 ? 'Nghe 2 lần' : `Tối đa ${maxPlays} lần nghe`;
             cardInner = `
@@ -2157,6 +2157,21 @@
         return `<div class="sn-ex-prev-card">${cardInner}</div>`;
     };
 
+    const hasSubQuestionPreviewContent = (sq) => {
+        if (!sq || typeof sq !== 'object') return false;
+        if (String(sq.prompt || '').trim()) return true;
+        if (Array.isArray(sq.options) && sq.options.some((o) => String(o || '').trim())) return true;
+        const sd = sq.sub_data;
+        if (!sd || typeof sd !== 'object') return false;
+        if (String(sd.prompt || '').trim() || String(sd.content || '').trim() || String(sd.sentence || '').trim()) return true;
+        if (Array.isArray(sd.options) && sd.options.some((o) => String(o || '').trim())) return true;
+        if (Array.isArray(sd.words) && sd.words.some((w) => String(w?.source || '').trim() || String(w?.answer || '').trim())) return true;
+        if (Array.isArray(sd.pairs) && sd.pairs.some((p) => String(p?.left || p?.word || p?.image || '').trim() || String(p?.right || '').trim())) return true;
+        if (Array.isArray(sd.groups) && sd.groups.some((g) => String(g?.label || '').trim() || (Array.isArray(g?.words) && g.words.length > 0))) return true;
+        if (Array.isArray(sd.sentences) && sd.sentences.some((s) => String(s?.prompt || '').trim())) return true;
+        return false;
+    };
+
     const renderSubQuestionsPreviewHtml = (subs, prefix) => {
         if (!subs || subs.length === 0) return '';
         const prevSnapshot = {
@@ -2164,44 +2179,48 @@
             data: state.data,
             questionNumber: state.questionNumber,
         };
-        const html = subs
-            .map((sq, idx) => {
-                const tag = `${prefix}${LOWER_LETTERS[idx] || idx + 1}`;
-                const subCode = sq.figma_code || (sq.mode === 'fill' ? '10' : '01');
-                if (sq.sub_data && ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'].includes(subCode)) {
-                    state.figmaCode = subCode;
-                    state.data = sq.sub_data;
-                    state.questionNumber = tag;
-                    const rendered = renderStudentPreviewHtml();
-                    return `<div style="padding-top:10px;border-top:1px solid #eef2f7;">${rendered}</div>`;
-                }
-                const opts = (sq.options || []).map((o) => String(o).trim()).filter(Boolean);
-                return `
-                    <div style="padding-top:10px;border-top:1px solid #eef2f7;display:flex;flex-direction:column;gap:8px;">
-                        <strong style="font-size:13.5px;color:#0f172a;">${esc(tag)}. ${esc(sq.prompt)}</strong>
-                        ${
-                            sq.mode === 'choice' && opts.length
-                                ? `<div class="sn-ex-prev-choices">
-                                       ${opts
-                                           .map(
-                                               (o, oIdx) => `
-                                               <div class="sn-ex-prev-opt" style="cursor:default;">
-                                                   <span class="sn-ex-prev-opt-badge">${LETTERS[oIdx]}</span>
-                                                   <span>${esc(o)}</span>
-                                               </div>
-                                           `
-                                           )
-                                           .join('')}
-                                   </div>`
-                                : `<input type="text" class="sn-ex-input" style="height:36px;" placeholder="Nhập câu trả lời...">`
-                        }
-                    </div>
-                `;
-            })
-            .join('');
-        state.figmaCode = prevSnapshot.figmaCode;
-        state.data = prevSnapshot.data;
-        state.questionNumber = prevSnapshot.questionNumber;
+        let html = '';
+        try {
+            html = subs
+                .map((sq, idx) => {
+                    const tag = `${prefix}${LOWER_LETTERS[idx] || idx + 1}`;
+                    const subCode = sq.figma_code || (sq.mode === 'fill' ? '10' : '01');
+                    if (sq.sub_data && ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'].includes(subCode)) {
+                        state.figmaCode = subCode;
+                        state.data = sq.sub_data;
+                        state.questionNumber = tag;
+                        const rendered = renderStudentPreviewHtml();
+                        return `<div style="padding-top:10px;border-top:1px solid #eef2f7;">${rendered}</div>`;
+                    }
+                    const opts = (sq.options || []).map((o) => String(o).trim()).filter(Boolean);
+                    return `
+                        <div style="padding-top:10px;border-top:1px solid #eef2f7;display:flex;flex-direction:column;gap:8px;">
+                            <strong style="font-size:13.5px;color:#0f172a;">${esc(tag)}. ${esc(sq.prompt)}</strong>
+                            ${
+                                sq.mode === 'choice' && opts.length
+                                    ? `<div class="sn-ex-prev-choices">
+                                           ${opts
+                                               .map(
+                                                   (o, oIdx) => `
+                                                   <div class="sn-ex-prev-opt" style="cursor:default;">
+                                                       <span class="sn-ex-prev-opt-badge">${LETTERS[oIdx]}</span>
+                                                       <span>${esc(o)}</span>
+                                                   </div>
+                                               `
+                                               )
+                                               .join('')}
+                                       </div>`
+                                    : `<input type="text" class="sn-ex-input" style="height:36px;" placeholder="Nhập câu trả lời...">`
+                            }
+                        </div>
+                    `;
+                })
+                .join('');
+        } finally {
+            state.figmaCode = prevSnapshot.figmaCode;
+            state.data = prevSnapshot.data;
+            state.questionNumber = prevSnapshot.questionNumber;
+        }
         return html;
     };
 
@@ -2232,6 +2251,8 @@
         });
         bodyEl.querySelectorAll('[data-parent-bool]').forEach((el) => {
             el.addEventListener('change', () => {
+                const activeSq = (state.activeSubIdx !== null) ? state.data?.sub_questions?.[state.activeSubIdx] : null;
+                if (activeSq) syncSubFromSubData(activeSq);
                 state.data[el.dataset.parentBool] = el.checked;
                 updateFooterStatusOnly();
                 renderEditorStage();

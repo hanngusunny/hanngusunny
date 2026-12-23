@@ -570,8 +570,7 @@ class AdminExerciseStudioService
             $questionPrompt = trim($promptPlain);
 
             return [
-                // Older studio questions stored the reading passage in both fields.
-                'prompt' => $questionPrompt === $storedPrompt ? '' : $questionPrompt,
+                'prompt' => $questionPrompt,
                 'reading_text' => $storedPrompt,
                 'require_recording' => (bool) ($pa['require_recording'] ?? false),
                 'max_duration_seconds' => (int) ($pa['max_duration_seconds'] ?? 60),
@@ -1462,15 +1461,119 @@ class AdminExerciseStudioService
 
             if (in_array($figmaCode, ['02', '03', '04', '05', '06', '07', '08', '09', '11'], true) && $subData !== null) {
                 $preview = trim((string) ($subData['content'] ?? $subData['prompt'] ?? $sq['prompt'] ?? ''));
+                $subPoints = $this->parser->normalizeOptionalItemPoints($sq['points'] ?? null);
+
+                if ($figmaCode === '02') {
+                    $rawOpts = array_map(static fn ($v) => trim((string) $v), (array) ($subData['options'] ?? []));
+                    $selectedSet = array_flip(array_map('intval', (array) ($subData['correct_indices'] ?? [])));
+                    $options = [];
+                    $correctLetters = [];
+                    foreach ($rawOpts as $i => $optText) {
+                        if ($optText === '') {
+                            continue;
+                        }
+                        $compactIdx = count($options);
+                        $options[] = $optText;
+                        if (isset($selectedSet[$i]) && isset($letters[$compactIdx])) {
+                            $correctLetters[] = $letters[$compactIdx];
+                        }
+                    }
+                    $out[] = [
+                        'answer_mode' => 'multi_select',
+                        'figma_code' => '02',
+                        'sub_data' => $subData,
+                        'choice_question' => $preview,
+                        'options' => $options,
+                        'correct' => implode(',', $correctLetters),
+                        'correct_text' => '',
+                        'points' => $subPoints,
+                    ];
+                    continue;
+                }
+
+                if ($figmaCode === '03') {
+                    $rawContent = trim((string) ($subData['content'] ?? ''));
+                    $parsed = $this->parser->parseFillBlanksBracketTemplate($rawContent);
+                    $blanksInput = is_array($subData['blanks'] ?? null) ? array_values($subData['blanks']) : [];
+                    $answers = [];
+                    $alternatives = [];
+                    foreach ($parsed['answers'] as $idx => $ans) {
+                        $overrideAns = trim((string) ($blanksInput[$idx]['answer'] ?? ''));
+                        $answers[] = $overrideAns !== '' ? $overrideAns : trim((string) $ans);
+                        $alternatives[] = trim((string) ($blanksInput[$idx]['alternative'] ?? ''));
+                    }
+                    $out[] = [
+                        'answer_mode' => 'fill_blanks',
+                        'figma_code' => '03',
+                        'sub_data' => $subData,
+                        'choice_question' => trim((string) ($subData['prompt'] ?? '')) ?: $preview,
+                        'options' => [],
+                        'correct' => 'a',
+                        'correct_text' => '',
+                        'fill_blanks' => [
+                            'template' => $parsed['template'],
+                            'answers' => $answers,
+                            'alternatives' => $alternatives,
+                        ],
+                        'points' => $subPoints,
+                    ];
+                    continue;
+                }
+
+                if ($figmaCode === '06' || $figmaCode === '07') {
+                    $pairs = [];
+                    foreach ((array) ($subData['pairs'] ?? []) as $pair) {
+                        if (! is_array($pair)) {
+                            continue;
+                        }
+                        $aVal = trim((string) ($figmaCode === '07' ? ($pair['image'] ?? '') : ($pair['left'] ?? '')));
+                        $bVal = trim((string) ($pair['right'] ?? ''));
+                        if ($aVal !== '' && $bVal !== '') {
+                            $pairs[] = [
+                                'a_type' => $figmaCode === '07' ? 'image' : 'text',
+                                'a_value' => $aVal,
+                                'b_type' => 'text',
+                                'b_value' => $bVal,
+                            ];
+                        }
+                    }
+                    $out[] = [
+                        'answer_mode' => 'word_link',
+                        'figma_code' => $figmaCode,
+                        'sub_data' => $subData,
+                        'choice_question' => trim((string) ($subData['prompt'] ?? '')) ?: $preview,
+                        'options' => [],
+                        'correct' => 'a',
+                        'correct_text' => '',
+                        'word_link_pairs' => $pairs,
+                        'points' => $subPoints,
+                    ];
+                    continue;
+                }
+
+                // Types 04, 05, 08, 09, 11: keep full sub_data for studio/preview & provide fill answer_mode for student/teacher
+                $refText = '';
+                if ($figmaCode === '05') {
+                    $refText = trim((string) ($subData['sentence'] ?? ''));
+                } elseif ($figmaCode === '11') {
+                    $refLines = [];
+                    foreach ((array) ($subData['sentences'] ?? []) as $sIdx => $sRow) {
+                        $sRef = trim((string) ($sRow['reference'] ?? ''));
+                        if ($sRef !== '') {
+                            $refLines[] = '('.($sIdx + 1).') '.$sRef;
+                        }
+                    }
+                    $refText = implode("\n", $refLines);
+                }
                 $out[] = [
-                    'answer_mode' => $figmaCode === '11' ? 'fill' : 'choice',
+                    'answer_mode' => 'fill',
                     'figma_code' => $figmaCode,
                     'sub_data' => $subData,
                     'choice_question' => $preview,
                     'options' => [],
                     'correct' => 'a',
-                    'correct_text' => '',
-                    'points' => $this->parser->normalizeOptionalItemPoints($sq['points'] ?? null),
+                    'correct_text' => $refText,
+                    'points' => $subPoints,
                 ];
                 continue;
             }

@@ -20,6 +20,8 @@
         activeTeacherPayload: null,
         editingUserId: null,
         deletingUserId: null,
+        lastConfirmedStudentCourseId: '',
+        pendingCourseChange: null,
     };
     const overlayFocusReturn = new WeakMap();
 
@@ -564,11 +566,47 @@
             }
         }
         if (coursesField) coursesField.hidden = !isTeacher;
-        if (studentCourseField) studentCourseField.hidden = !(isStudent && !isEdit);
+        if (studentCourseField) studentCourseField.hidden = !isStudent;
         if (studentCourseSelect) studentCourseSelect.required = isStudent && !isEdit;
-        if (studentCourseHint) studentCourseHint.hidden = !(isStudent && !isEdit);
+        if (studentCourseHint) studentCourseHint.hidden = !isStudent;
         if (studentCodeField) studentCodeField.hidden = !isStudent;
         if (adminNote) adminNote.hidden = !isAdmin;
+    }
+
+    const courseChangeModal = document.getElementById('mb-course-change-modal');
+    const courseChangeDesc = document.getElementById('mb-course-change-desc');
+    const courseChangeConfirm = document.getElementById('mb-course-change-confirm');
+
+    function getStudentCourseLabel(courseId) {
+        if (!studentCourseSelect || !courseId) return '';
+        const opt = Array.from(studentCourseSelect.options).find((o) => String(o.value) === String(courseId));
+        return opt ? opt.textContent.trim() : '';
+    }
+
+    function openCourseChangeModal(message, onConfirm, onCancel) {
+        state.pendingCourseChange = { onConfirm, onCancel };
+        if (courseChangeDesc) courseChangeDesc.textContent = message;
+        openOverlay(courseChangeModal);
+    }
+
+    function cancelCourseChangeModal() {
+        const pending = state.pendingCourseChange;
+        state.pendingCourseChange = null;
+        closeOverlay(courseChangeModal);
+        if (pending && typeof pending.onCancel === 'function') {
+            pending.onCancel();
+        }
+    }
+
+    if (courseChangeConfirm) {
+        courseChangeConfirm.addEventListener('click', () => {
+            const pending = state.pendingCourseChange;
+            state.pendingCourseChange = null;
+            closeOverlay(courseChangeModal);
+            if (pending && typeof pending.onConfirm === 'function') {
+                pending.onConfirm();
+            }
+        });
     }
 
     function openMemberForm(isEdit, data = {}) {
@@ -604,7 +642,14 @@
         memberForm.elements.role.value = data.role || config.defaultRole || 'student';
         memberForm.elements.status.value = data.status || 'active';
         memberForm.elements.student_code.value = data.studentCode || '';
-        if (studentCourseSelect) studentCourseSelect.value = '';
+        const initialStudentCourseId = isEdit && data.courseId ? String(data.courseId).trim() : '';
+        if (studentCourseSelect) {
+            studentCourseSelect.value = initialStudentCourseId;
+            if (studentCourseSelect.value !== initialStudentCourseId) {
+                studentCourseSelect.value = '';
+            }
+        }
+        state.lastConfirmedStudentCourseId = studentCourseSelect ? studentCourseSelect.value : '';
 
         // Reset & pre-check teacher courses
         const selectedIds = (Array.isArray(data.courseIds)
@@ -638,7 +683,51 @@
             coursePanel.hidden = !willOpen;
             courseTrigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
         });
-        coursePanel.addEventListener('change', updateCourseTriggerText);
+        coursePanel.addEventListener('change', (e) => {
+            const cb = e.target.closest('input[type="checkbox"]');
+            if (cb && state.editingUserId) {
+                const courseTitle = cb.getAttribute('data-course-title') || 'khóa học này';
+                const willCheck = cb.checked;
+                const msg = willCheck
+                    ? `Bạn có chắc chắn muốn đổi/thêm khóa học phụ trách “${courseTitle}” cho giáo viên này không?`
+                    : `Bạn có chắc chắn muốn bỏ khóa học phụ trách “${courseTitle}” của giáo viên này không?`;
+                openCourseChangeModal(
+                    msg,
+                    () => updateCourseTriggerText(),
+                    () => {
+                        cb.checked = !willCheck;
+                        updateCourseTriggerText();
+                    }
+                );
+                return;
+            }
+            updateCourseTriggerText();
+        });
+    }
+
+    if (studentCourseSelect) {
+        studentCourseSelect.addEventListener('change', () => {
+            const nextVal = studentCourseSelect.value || '';
+            const prevVal = state.lastConfirmedStudentCourseId || '';
+            if (state.editingUserId && prevVal !== '' && nextVal !== prevVal) {
+                const oldLabel = getStudentCourseLabel(prevVal) || 'khóa học hiện tại';
+                const newLabel = nextVal ? (getStudentCourseLabel(nextVal) || 'khóa học mới') : 'Chưa chọn khóa học';
+                const msg = nextVal
+                    ? `Bạn có chắc chắn muốn đổi khóa học của học sinh từ “${oldLabel}” sang “${newLabel}” không?`
+                    : `Bạn có chắc chắn muốn bỏ khóa học “${oldLabel}” của học sinh này không?`;
+                openCourseChangeModal(
+                    msg,
+                    () => {
+                        state.lastConfirmedStudentCourseId = nextVal;
+                    },
+                    () => {
+                        studentCourseSelect.value = prevVal;
+                    }
+                );
+                return;
+            }
+            state.lastConfirmedStudentCourseId = nextVal;
+        });
     }
 
     if (memberForm) {
@@ -727,6 +816,7 @@
                 role: btn.dataset.role,
                 status: btn.dataset.status,
                 studentCode: btn.dataset.studentCode,
+                courseId: btn.dataset.courseId || '',
                 courseIds: btn.dataset.courseIds || '',
             });
         });
@@ -824,6 +914,7 @@
             if (target === 'teacher') closeOverlay(teacherDrawer);
             if (target === 'member') closeOverlay(memberDrawer);
             if (target === 'delete') closeOverlay(deleteModal);
+            if (target === 'course-change') cancelCourseChangeModal();
         });
     });
 
@@ -853,7 +944,8 @@
 
         if (e.key !== 'Escape') return;
         closeAllDropdowns(null);
-        if (deleteModal && !deleteModal.hidden) closeOverlay(deleteModal);
+        if (courseChangeModal && !courseChangeModal.hidden) cancelCourseChangeModal();
+        else if (deleteModal && !deleteModal.hidden) closeOverlay(deleteModal);
         else if (memberDrawer && !memberDrawer.hidden) closeOverlay(memberDrawer);
         else if (teacherDrawer && !teacherDrawer.hidden) closeOverlay(teacherDrawer);
     });
