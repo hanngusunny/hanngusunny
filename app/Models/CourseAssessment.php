@@ -64,6 +64,11 @@ class CourseAssessment extends Model
         return $this->hasMany(CourseAssessmentQuestion::class, 'course_assessment_id')->orderBy('sort_order')->orderBy('id');
     }
 
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(CourseAssessmentSubmission::class, 'course_assessment_id');
+    }
+
     public function slots(): HasMany
     {
         return $this->hasMany(CourseAssessmentSlot::class, 'course_assessment_id')
