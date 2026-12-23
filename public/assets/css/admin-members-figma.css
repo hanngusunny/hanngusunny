@@ -1524,6 +1524,125 @@
     text-align: center;
 }
 
+/* Searchable Multi-select Classes Picker (Student #2315:12988) */
+.mb-searchable-select {
+    position: relative;
+}
+
+.mb-searchable-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 12px 0 16px;
+    border-radius: 12px;
+    border: 2px solid var(--mb-border);
+    background: #FAFAFA;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mb-searchable-input-wrap:focus-within,
+.mb-searchable-input-wrap.is-open {
+    border-color: var(--mb-blue);
+    background: #FFFFFF;
+    box-shadow: 0 0 0 3px rgba(13, 153, 255, 0.12);
+}
+
+.mb-searchable-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 44px;
+    border: 0 !important;
+    outline: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 400;
+    color: #313B47;
+}
+
+.mb-searchable-input::placeholder {
+    color: #8092A8;
+}
+
+.mb-searchable-toggle {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--mb-body);
+    cursor: pointer;
+    border-radius: 6px;
+    transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.mb-searchable-toggle[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+.mb-searchable-panel {
+    margin-top: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.mb-selected-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.mb-selected-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px 5px 12px;
+    border-radius: 999px;
+    background: #EFF5FD;
+    border: 1px solid #B5D6FA;
+    color: #0D63B8;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    max-width: 100%;
+}
+
+.mb-selected-chip-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mb-selected-chip-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #0D63B8;
+    cursor: pointer;
+    font-size: 15px;
+    line-height: 1;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mb-selected-chip-remove:hover {
+    background: rgba(13, 153, 255, 0.16);
+    color: #084A8C;
+}
+
 /* Delete Confirm Modal */
 .mb-modal {
     position: relative;

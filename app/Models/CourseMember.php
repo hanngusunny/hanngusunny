@@ -145,8 +145,6 @@ class CourseMember extends Model
 
     public function applyActiveUserKey(): void
     {
-        $this->active_user_key = $this->status === self::STATUS_ACTIVE && (int) $this->user_id > 0
-            ? (int) $this->user_id
-            : null;
+        $this->active_user_key = null;
     }
 }

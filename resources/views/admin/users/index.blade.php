@@ -445,8 +445,7 @@
                                                 data-role="{{ $user->role }}"
                                                 data-status="{{ $user->status }}"
                                                 data-student-code="{{ $user->student_code }}"
-                                                data-course-id="{{ $activeTab === 'student' ? ($studentCourseIdMap[$user->id] ?? '') : '' }}"
-                                                data-course-ids=""
+                                                data-course-ids="{{ $activeTab === 'student' ? implode(',', $studentCourseIdsMap[$user->id] ?? []) : '' }}"
                                             >
                                                 <img src="{{ asset('assets/images/admin-member-edit.svg') }}" width="18" height="18" alt="">
                                             </button>

@@ -169,54 +169,83 @@
                     <p class="mb-field-error" data-error-for="password" hidden></p>
                 </div>
 
-                {{-- Teacher-only: Multi-select Assigned Courses (#1328:71373, #1331:128222) --}}
+                {{-- Teacher-only: Searchable Multi-select Classes (#2315:9416 / #2554:95463) --}}
                 <div class="mb-field" id="mb-courses-field" data-field="course_ids" hidden>
-                    <label class="mb-label">Khóa phụ trách <span class="mb-req">*</span></label>
-                    <div class="mb-multiselect" id="mb-course-multiselect">
-                        <button type="button" class="mb-multiselect-trigger" id="mb-course-trigger" aria-expanded="false">
-                            <span class="mb-multiselect-text is-placeholder" id="mb-course-trigger-text">
-                                Chọn khóa học (chọn được nhiều khóa)
-                            </span>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"/>
-                            </svg>
-                        </button>
-                        <div class="mb-multiselect-panel" id="mb-course-panel" hidden>
+                    <label class="mb-label" for="mb-teacher-course-search">Lớp học</label>
+                    <div class="mb-searchable-select" id="mb-course-multiselect">
+                        <div class="mb-searchable-input-wrap" id="mb-teacher-course-wrap">
+                            <input
+                                type="text"
+                                id="mb-teacher-course-search"
+                                class="mb-searchable-input"
+                                placeholder="Tìm và chọn lớp (chọn được nhiều lớp)"
+                                autocomplete="off"
+                                aria-expanded="false"
+                                aria-controls="mb-course-panel"
+                            >
+                            <button type="button" class="mb-searchable-toggle" id="mb-teacher-course-toggle" aria-label="Mở danh sách lớp học" aria-expanded="false">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="6 9 12 15 18 9"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="mb-multiselect-panel mb-searchable-panel" id="mb-course-panel" hidden>
                             @forelse ($activeCourses as $c)
                                 @php $courseLabel = trim((string) ($c['title'] ?? '')) !== '' ? (string) $c['title'] : (string) $c['code']; @endphp
-                                <label class="mb-course-option">
+                                <label class="mb-course-option" data-teacher-course-option data-search-text="{{ mb_strtolower($courseLabel.' '.$c['code'].' '.$c['program_title'], 'UTF-8') }}">
                                     <input type="checkbox" name="course_ids[]" value="{{ $c['id'] }}" data-course-title="{{ $courseLabel }}">
                                     <span class="mb-course-opt-body">
                                         <span class="mb-course-opt-title">{{ $courseLabel }}</span>
                                     </span>
                                 </label>
                             @empty
-                                <p class="mb-course-empty">Chưa có khóa học nào đang hoạt động.</p>
+                                <p class="mb-course-empty">Chưa có lớp học nào đang hoạt động.</p>
                             @endforelse
+                            <p class="mb-course-empty" id="mb-teacher-course-no-match" hidden>Không tìm thấy lớp học phù hợp.</p>
                         </div>
+                        <div class="mb-selected-chips" id="mb-teacher-course-chips" hidden></div>
                     </div>
-                    <p class="mb-field-hint" id="mb-teacher-course-hint">Chọn các khóa giáo viên phụ trách để hiện trong Lịch dạy và Chấm điểm.</p>
+                    <p class="mb-field-hint" id="mb-teacher-course-hint">Chọn các lớp giáo viên phụ trách để hiện trong Lịch dạy và Chấm điểm. Có thể để trống, rồi chọn giáo viên khi tạo khóa học.</p>
                     <p class="mb-field-error" data-error-for="course_ids" hidden></p>
                 </div>
 
-                {{-- Student-only: Student Code (#1328:73111, #1328:73955) --}}
-                <div class="mb-field" id="mb-student-course-field" data-field="course_id" hidden>
-                    <label class="mb-label" for="mb-f-course-id">Khóa học <span class="mb-req">*</span></label>
-                    <div class="mb-select-wrap">
-                        <select id="mb-f-course-id" name="course_id" class="mb-select" required>
-                            <option value="">Chọn khóa học của học sinh</option>
-                            @foreach ($activeCourses as $c)
+                {{-- Student-only: Searchable Multi-select Classes (#2315:12988 / #2554:95408) --}}
+                <div class="mb-field" id="mb-student-course-field" data-field="course_ids" hidden>
+                    <label class="mb-label" for="mb-student-course-search">Lớp học</label>
+                    <div class="mb-searchable-select" id="mb-student-course-multiselect">
+                        <div class="mb-searchable-input-wrap" id="mb-student-course-wrap">
+                            <input
+                                type="text"
+                                id="mb-student-course-search"
+                                class="mb-searchable-input"
+                                placeholder="Tìm và chọn lớp (chọn được nhiều lớp)"
+                                autocomplete="off"
+                                aria-expanded="false"
+                                aria-controls="mb-student-course-panel"
+                            >
+                            <button type="button" class="mb-searchable-toggle" id="mb-student-course-toggle" aria-label="Mở danh sách lớp học" aria-expanded="false">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="6 9 12 15 18 9"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="mb-multiselect-panel mb-searchable-panel" id="mb-student-course-panel" hidden>
+                            @forelse ($activeCourses as $c)
                                 @php $courseLabel = trim((string) ($c['title'] ?? '')) !== '' ? (string) $c['title'] : (string) $c['code']; @endphp
-                                <option value="{{ $c['id'] }}">{{ $courseLabel }}</option>
-                            @endforeach
-                        </select>
-                        <span class="mb-select-arrow" aria-hidden="true">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"/>
-                            </svg>
-                        </span>
+                                <label class="mb-course-option" data-student-course-option data-search-text="{{ mb_strtolower($courseLabel.' '.$c['code'].' '.$c['program_title'], 'UTF-8') }}">
+                                    <input type="checkbox" name="course_ids[]" value="{{ $c['id'] }}" data-course-title="{{ $courseLabel }}">
+                                    <span class="mb-course-opt-body">
+                                        <span class="mb-course-opt-title">{{ $courseLabel }}</span>
+                                    </span>
+                                </label>
+                            @empty
+                                <p class="mb-course-empty">Chưa có lớp học nào đang hoạt động.</p>
+                            @endforelse
+                            <p class="mb-course-empty" id="mb-student-course-no-match" hidden>Không tìm thấy lớp học phù hợp.</p>
+                        </div>
+                        <div class="mb-selected-chips" id="mb-student-course-chips" hidden></div>
                     </div>
-                    <p class="mb-field-error" data-error-for="course_id" hidden></p>
+                    <p class="mb-field-error" data-error-for="course_ids" hidden></p>
                 </div>
 
                 <div class="mb-field" id="mb-student-code-field" data-field="student_code" hidden>
@@ -233,7 +262,7 @@
                     <p class="mb-field-error" data-error-for="student_code" hidden></p>
                 </div>
                 <p class="mb-field-hint mb-student-course-hint" id="mb-student-course-hint" hidden>
-                    Học sinh được xếp vào khóa đã chọn để hiện lịch học và bài tập. Mã học viên tự tạo khi lưu.
+                    Có thể chọn nhiều lớp hoặc để trống, rồi thêm học sinh khi tạo khóa học. Mã học viên tự tạo khi lưu.
                 </p>
                 <p class="mb-field-hint mb-admin-note" id="mb-admin-note" hidden>
                     Quản trị viên có quyền quản lý chương trình, khóa học và thành viên.

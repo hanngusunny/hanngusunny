@@ -177,10 +177,25 @@
         }
         const multiWrap = document.getElementById('mb-course-multiselect');
         const multiPanel = document.getElementById('mb-course-panel');
-        const multiTrigger = document.getElementById('mb-course-trigger');
+        const teacherSearchWrap = document.getElementById('mb-teacher-course-wrap');
+        const teacherSearchInput = document.getElementById('mb-teacher-course-search');
+        const teacherToggleBtn = document.getElementById('mb-teacher-course-toggle');
         if (multiWrap && multiPanel && !multiPanel.hidden && !e.target.closest('#mb-course-multiselect')) {
             multiPanel.hidden = true;
-            if (multiTrigger) multiTrigger.setAttribute('aria-expanded', 'false');
+            if (teacherSearchWrap) teacherSearchWrap.classList.remove('is-open');
+            if (teacherSearchInput) teacherSearchInput.setAttribute('aria-expanded', 'false');
+            if (teacherToggleBtn) teacherToggleBtn.setAttribute('aria-expanded', 'false');
+        }
+        const stuMultiWrap = document.getElementById('mb-student-course-multiselect');
+        const stuMultiPanel = document.getElementById('mb-student-course-panel');
+        const stuSearchWrap = document.getElementById('mb-student-course-wrap');
+        const stuSearchInput = document.getElementById('mb-student-course-search');
+        const stuToggleBtn = document.getElementById('mb-student-course-toggle');
+        if (stuMultiWrap && stuMultiPanel && !stuMultiPanel.hidden && !e.target.closest('#mb-student-course-multiselect')) {
+            stuMultiPanel.hidden = true;
+            if (stuSearchWrap) stuSearchWrap.classList.remove('is-open');
+            if (stuSearchInput) stuSearchInput.setAttribute('aria-expanded', 'false');
+            if (stuToggleBtn) stuToggleBtn.setAttribute('aria-expanded', 'false');
         }
     });
 
@@ -477,13 +492,21 @@
     const passwordField = memberForm?.querySelector('[data-field="password"]');
     const coursesField = document.getElementById('mb-courses-field');
     const studentCourseField = document.getElementById('mb-student-course-field');
-    const studentCourseSelect = document.getElementById('mb-f-course-id');
+    const studentCourseWrap = document.getElementById('mb-student-course-wrap');
+    const studentCourseSearch = document.getElementById('mb-student-course-search');
+    const studentCourseToggle = document.getElementById('mb-student-course-toggle');
+    const studentCoursePanel = document.getElementById('mb-student-course-panel');
+    const studentCourseChips = document.getElementById('mb-student-course-chips');
+    const studentCourseNoMatch = document.getElementById('mb-student-course-no-match');
     const studentCourseHint = document.getElementById('mb-student-course-hint');
     const adminNote = document.getElementById('mb-admin-note');
     const studentCodeField = document.getElementById('mb-student-code-field');
-    const courseTrigger = document.getElementById('mb-course-trigger');
-    const courseTriggerText = document.getElementById('mb-course-trigger-text');
+    const teacherCourseWrap = document.getElementById('mb-teacher-course-wrap');
+    const teacherCourseSearch = document.getElementById('mb-teacher-course-search');
+    const teacherCourseToggle = document.getElementById('mb-teacher-course-toggle');
     const coursePanel = document.getElementById('mb-course-panel');
+    const teacherCourseChips = document.getElementById('mb-teacher-course-chips');
+    const teacherCourseNoMatch = document.getElementById('mb-teacher-course-no-match');
 
     function clearFormErrors() {
         if (!memberForm) return;
@@ -535,17 +558,97 @@
         }
     }
 
+    function setTeacherCoursePanelOpen(open) {
+        if (!coursePanel) return;
+        coursePanel.hidden = !open;
+        if (teacherCourseWrap) teacherCourseWrap.classList.toggle('is-open', open);
+        if (teacherCourseSearch) teacherCourseSearch.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (teacherCourseToggle) teacherCourseToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    function filterTeacherCourseOptions() {
+        if (!coursePanel) return;
+        const q = normalizeSearch(teacherCourseSearch?.value || '');
+        const options = Array.from(coursePanel.querySelectorAll('[data-teacher-course-option]'));
+        let visibleCount = 0;
+        options.forEach((opt) => {
+            const hay = normalizeSearch(opt.getAttribute('data-search-text') || opt.textContent || '');
+            const matched = !q || hay.includes(q);
+            opt.hidden = !matched;
+            if (matched) visibleCount += 1;
+        });
+        if (teacherCourseNoMatch) {
+            teacherCourseNoMatch.hidden = options.length === 0 || visibleCount > 0;
+        }
+    }
+
     function updateCourseTriggerText() {
-        if (!courseTriggerText || !coursePanel) return;
+        if (!teacherCourseChips || !coursePanel) return;
         const checked = Array.from(coursePanel.querySelectorAll('input[type="checkbox"]:checked'));
         if (checked.length === 0) {
-            courseTriggerText.textContent = 'Chọn khóa học (chọn được nhiều khóa)';
-            courseTriggerText.classList.add('is-placeholder');
-        } else {
-            const titles = checked.map((cb) => cb.getAttribute('data-course-title') || '').filter(Boolean);
-            courseTriggerText.textContent = titles.join(', ');
-            courseTriggerText.classList.remove('is-placeholder');
+            teacherCourseChips.innerHTML = '';
+            teacherCourseChips.hidden = true;
+            return;
         }
+        teacherCourseChips.innerHTML = checked.map((cb) => {
+            const title = cb.getAttribute('data-course-title') || '';
+            return `<span class="mb-selected-chip">
+                <span class="mb-selected-chip-text">${esc(title)}</span>
+                <button type="button" class="mb-selected-chip-remove" data-remove-teacher-course="${esc(cb.value)}" aria-label="Bỏ lớp ${esc(title)}">×</button>
+            </span>`;
+        }).join('');
+        teacherCourseChips.hidden = false;
+    }
+
+    function normalizeSearch(str) {
+        return String(str || '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/đ/g, 'd')
+            .trim();
+    }
+
+    function setStudentCoursePanelOpen(open) {
+        if (!studentCoursePanel) return;
+        studentCoursePanel.hidden = !open;
+        if (studentCourseWrap) studentCourseWrap.classList.toggle('is-open', open);
+        if (studentCourseSearch) studentCourseSearch.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (studentCourseToggle) studentCourseToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    function filterStudentCourseOptions() {
+        if (!studentCoursePanel) return;
+        const q = normalizeSearch(studentCourseSearch?.value || '');
+        const options = Array.from(studentCoursePanel.querySelectorAll('[data-student-course-option]'));
+        let visibleCount = 0;
+        options.forEach((opt) => {
+            const hay = normalizeSearch(opt.getAttribute('data-search-text') || opt.textContent || '');
+            const matched = !q || hay.includes(q);
+            opt.hidden = !matched;
+            if (matched) visibleCount += 1;
+        });
+        if (studentCourseNoMatch) {
+            studentCourseNoMatch.hidden = options.length === 0 || visibleCount > 0;
+        }
+    }
+
+    function renderStudentCourseChips() {
+        if (!studentCourseChips || !studentCoursePanel) return;
+        const checked = Array.from(studentCoursePanel.querySelectorAll('input[type="checkbox"]:checked'));
+        if (checked.length === 0) {
+            studentCourseChips.innerHTML = '';
+            studentCourseChips.hidden = true;
+            return;
+        }
+        studentCourseChips.innerHTML = checked.map((cb) => {
+            const title = cb.getAttribute('data-course-title') || '';
+            return `<span class="mb-selected-chip">
+                <span class="mb-selected-chip-text">${esc(title)}</span>
+                <button type="button" class="mb-selected-chip-remove" data-remove-student-course="${esc(cb.value)}" aria-label="Bỏ lớp ${esc(title)}">×</button>
+            </span>`;
+        }).join('');
+        studentCourseChips.hidden = false;
     }
 
     function syncRoleConditionalFields() {
@@ -566,8 +669,17 @@
             }
         }
         if (coursesField) coursesField.hidden = !isTeacher;
+        if (coursePanel) {
+            coursePanel.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+                cb.disabled = !isTeacher;
+            });
+        }
         if (studentCourseField) studentCourseField.hidden = !isStudent;
-        if (studentCourseSelect) studentCourseSelect.required = isStudent && !isEdit;
+        if (studentCoursePanel) {
+            studentCoursePanel.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+                cb.disabled = !isStudent;
+            });
+        }
         if (studentCourseHint) studentCourseHint.hidden = !isStudent;
         if (studentCodeField) studentCodeField.hidden = !isStudent;
         if (adminNote) adminNote.hidden = !isAdmin;
@@ -576,12 +688,6 @@
     const courseChangeModal = document.getElementById('mb-course-change-modal');
     const courseChangeDesc = document.getElementById('mb-course-change-desc');
     const courseChangeConfirm = document.getElementById('mb-course-change-confirm');
-
-    function getStudentCourseLabel(courseId) {
-        if (!studentCourseSelect || !courseId) return '';
-        const opt = Array.from(studentCourseSelect.options).find((o) => String(o.value) === String(courseId));
-        return opt ? opt.textContent.trim() : '';
-    }
 
     function openCourseChangeModal(message, onConfirm, onCancel) {
         state.pendingCourseChange = { onConfirm, onCancel };
@@ -642,30 +748,34 @@
         memberForm.elements.role.value = data.role || config.defaultRole || 'student';
         memberForm.elements.status.value = data.status || 'active';
         memberForm.elements.student_code.value = data.studentCode || '';
-        const initialStudentCourseId = isEdit && data.courseId ? String(data.courseId).trim() : '';
-        if (studentCourseSelect) {
-            studentCourseSelect.value = initialStudentCourseId;
-            if (studentCourseSelect.value !== initialStudentCourseId) {
-                studentCourseSelect.value = '';
-            }
-        }
-        state.lastConfirmedStudentCourseId = studentCourseSelect ? studentCourseSelect.value : '';
 
-        // Reset & pre-check teacher courses
+        // Reset & pre-check teacher & student courses
         const selectedIds = (Array.isArray(data.courseIds)
             ? data.courseIds
             : String(data.courseIds || '').split(','))
             .map((v) => String(v).trim())
             .filter(Boolean);
 
+        if (teacherCourseSearch) teacherCourseSearch.value = '';
         if (coursePanel) {
-            coursePanel.hidden = true;
             coursePanel.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
                 cb.checked = selectedIds.includes(String(cb.value));
             });
+            filterTeacherCourseOptions();
         }
-        if (courseTrigger) courseTrigger.setAttribute('aria-expanded', 'false');
+        setTeacherCoursePanelOpen(false);
         updateCourseTriggerText();
+
+        if (studentCourseSearch) studentCourseSearch.value = '';
+        if (studentCoursePanel) {
+            studentCoursePanel.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+                cb.checked = selectedIds.includes(String(cb.value));
+            });
+            filterStudentCourseOptions();
+        }
+        setStudentCoursePanelOpen(false);
+        renderStudentCourseChips();
+
         syncRoleConditionalFields();
 
         openOverlay(memberDrawer);
@@ -676,21 +786,44 @@
         roleSelect.addEventListener('change', syncRoleConditionalFields);
     }
 
-    if (courseTrigger && coursePanel) {
-        courseTrigger.addEventListener('click', (e) => {
+    if (teacherCourseSearch && coursePanel) {
+        teacherCourseSearch.addEventListener('focus', () => {
+            setTeacherCoursePanelOpen(true);
+            filterTeacherCourseOptions();
+        });
+        teacherCourseSearch.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setTeacherCoursePanelOpen(true);
+            filterTeacherCourseOptions();
+        });
+        teacherCourseSearch.addEventListener('input', () => {
+            setTeacherCoursePanelOpen(true);
+            filterTeacherCourseOptions();
+        });
+    }
+
+    if (teacherCourseToggle && coursePanel) {
+        teacherCourseToggle.addEventListener('click', (e) => {
             e.stopPropagation();
             const willOpen = coursePanel.hidden;
-            coursePanel.hidden = !willOpen;
-            courseTrigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            setTeacherCoursePanelOpen(willOpen);
+            if (willOpen) {
+                filterTeacherCourseOptions();
+                teacherCourseSearch?.focus();
+            }
         });
+    }
+
+    if (coursePanel) {
         coursePanel.addEventListener('change', (e) => {
             const cb = e.target.closest('input[type="checkbox"]');
-            if (cb && state.editingUserId) {
-                const courseTitle = cb.getAttribute('data-course-title') || 'khóa học này';
+            if (!cb) return;
+            if (state.editingUserId) {
+                const courseTitle = cb.getAttribute('data-course-title') || 'lớp học này';
                 const willCheck = cb.checked;
                 const msg = willCheck
-                    ? `Bạn có chắc chắn muốn đổi/thêm khóa học phụ trách “${courseTitle}” cho giáo viên này không?`
-                    : `Bạn có chắc chắn muốn bỏ khóa học phụ trách “${courseTitle}” của giáo viên này không?`;
+                    ? `Bạn có chắc chắn muốn thêm lớp học “${courseTitle}” cho giáo viên này không?`
+                    : `Bạn có chắc chắn muốn bỏ lớp học “${courseTitle}” của giáo viên này không?`;
                 openCourseChangeModal(
                     msg,
                     () => updateCourseTriggerText(),
@@ -705,28 +838,105 @@
         });
     }
 
-    if (studentCourseSelect) {
-        studentCourseSelect.addEventListener('change', () => {
-            const nextVal = studentCourseSelect.value || '';
-            const prevVal = state.lastConfirmedStudentCourseId || '';
-            if (state.editingUserId && prevVal !== '' && nextVal !== prevVal) {
-                const oldLabel = getStudentCourseLabel(prevVal) || 'khóa học hiện tại';
-                const newLabel = nextVal ? (getStudentCourseLabel(nextVal) || 'khóa học mới') : 'Chưa chọn khóa học';
-                const msg = nextVal
-                    ? `Bạn có chắc chắn muốn đổi khóa học của học sinh từ “${oldLabel}” sang “${newLabel}” không?`
-                    : `Bạn có chắc chắn muốn bỏ khóa học “${oldLabel}” của học sinh này không?`;
+    if (teacherCourseChips && coursePanel) {
+        teacherCourseChips.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-remove-teacher-course]');
+            if (!btn) return;
+            const val = btn.getAttribute('data-remove-teacher-course') || '';
+            const cb = Array.from(coursePanel.querySelectorAll('input[type="checkbox"]'))
+                .find((item) => String(item.value) === String(val));
+            if (!cb) return;
+            if (state.editingUserId) {
+                const courseTitle = cb.getAttribute('data-course-title') || 'lớp học này';
+                openCourseChangeModal(
+                    `Bạn có chắc chắn muốn bỏ lớp học “${courseTitle}” của giáo viên này không?`,
+                    () => {
+                        cb.checked = false;
+                        updateCourseTriggerText();
+                    },
+                    () => {}
+                );
+                return;
+            }
+            cb.checked = false;
+            updateCourseTriggerText();
+        });
+    }
+
+    if (studentCourseSearch && studentCoursePanel) {
+        studentCourseSearch.addEventListener('focus', () => {
+            setStudentCoursePanelOpen(true);
+            filterStudentCourseOptions();
+        });
+        studentCourseSearch.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setStudentCoursePanelOpen(true);
+            filterStudentCourseOptions();
+        });
+        studentCourseSearch.addEventListener('input', () => {
+            setStudentCoursePanelOpen(true);
+            filterStudentCourseOptions();
+        });
+    }
+
+    if (studentCourseToggle && studentCoursePanel) {
+        studentCourseToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = studentCoursePanel.hidden;
+            setStudentCoursePanelOpen(willOpen);
+            if (willOpen) {
+                filterStudentCourseOptions();
+                studentCourseSearch?.focus();
+            }
+        });
+    }
+
+    if (studentCoursePanel) {
+        studentCoursePanel.addEventListener('change', (e) => {
+            const cb = e.target.closest('input[type="checkbox"]');
+            if (!cb) return;
+            if (state.editingUserId) {
+                const courseTitle = cb.getAttribute('data-course-title') || 'lớp học này';
+                const willCheck = cb.checked;
+                const msg = willCheck
+                    ? `Bạn có chắc chắn muốn thêm lớp học “${courseTitle}” cho học sinh này không?`
+                    : `Bạn có chắc chắn muốn bỏ lớp học “${courseTitle}” của học sinh này không?`;
                 openCourseChangeModal(
                     msg,
+                    () => renderStudentCourseChips(),
                     () => {
-                        state.lastConfirmedStudentCourseId = nextVal;
-                    },
-                    () => {
-                        studentCourseSelect.value = prevVal;
+                        cb.checked = !willCheck;
+                        renderStudentCourseChips();
                     }
                 );
                 return;
             }
-            state.lastConfirmedStudentCourseId = nextVal;
+            renderStudentCourseChips();
+        });
+    }
+
+    if (studentCourseChips && studentCoursePanel) {
+        studentCourseChips.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-remove-student-course]');
+            if (!btn) return;
+            const val = btn.getAttribute('data-remove-student-course') || '';
+            const cb = Array.from(studentCoursePanel.querySelectorAll('input[type="checkbox"]'))
+                .find((item) => String(item.value) === String(val));
+            if (!cb) return;
+            if (state.editingUserId) {
+                const courseTitle = cb.getAttribute('data-course-title') || 'lớp học này';
+                openCourseChangeModal(
+                    `Bạn có chắc chắn muốn bỏ lớp học “${courseTitle}” của học sinh này không?`,
+                    () => {
+                        cb.checked = false;
+                        renderStudentCourseChips();
+                    },
+                    () => {}
+                );
+                return;
+            }
+            cb.checked = false;
+            renderStudentCourseChips();
         });
     }
 

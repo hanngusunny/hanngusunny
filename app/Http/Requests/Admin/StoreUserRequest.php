@@ -52,19 +52,15 @@ class StoreUserRequest extends FormRequest
         ];
 
         $role = (string) $this->input('role');
-        if (in_array($role, [UserRole::TEACHER, UserRole::LECTURER], true)) {
-            $rules['course_ids'] = ['required', 'array', 'min:1'];
-        } else {
-            $rules['course_ids'] = ['nullable', 'array'];
-        }
+        $rules['course_ids'] = ['nullable', 'array'];
 
         $courseExists = Rule::exists('courses', 'id')
             ->where('status', 'active')
             ->where('is_hidden', false);
+        $rules['course_id'] = ['nullable', 'integer', $courseExists];
         if (in_array($role, UserRole::learnerRoles(), true)) {
-            $rules['course_id'] = ['required', 'integer', $courseExists];
-        } else {
-            $rules['course_id'] = ['nullable', 'integer', $courseExists];
+            $rules['course_ids'] = ['nullable', 'array'];
+            $rules['course_ids.*'] = ['integer', $courseExists];
         }
 
         return $rules;

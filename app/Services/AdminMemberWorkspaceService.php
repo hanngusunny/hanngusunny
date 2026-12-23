@@ -150,7 +150,7 @@ class AdminMemberWorkspaceService
 
         $teacherMetrics = [];
         $teacherCourseIdsMap = [];
-        $studentCourseIdMap = [];
+        $studentCourseIdsMap = [];
         if ($activeTab === self::TAB_TEACHER) {
             $teacherIds = $users->getCollection()->pluck('id')->map(static fn ($id): int => (int) $id)->all();
             $teacherMetrics = $this->computeWeeklyMetricsForTeachers($teacherIds, $selectedWeek);
@@ -161,9 +161,10 @@ class AdminMemberWorkspaceService
                 $memberRows = CourseMember::query()
                     ->whereIn('user_id', $studentIds)
                     ->where('status', CourseMember::STATUS_ACTIVE)
+                    ->orderBy('id')
                     ->get(['user_id', 'course_id']);
                 foreach ($memberRows as $mRow) {
-                    $studentCourseIdMap[(int) $mRow->user_id] = (int) $mRow->course_id;
+                    $studentCourseIdsMap[(int) $mRow->user_id][] = (int) $mRow->course_id;
                 }
             }
         }
@@ -224,7 +225,7 @@ class AdminMemberWorkspaceService
             'users' => $users,
             'teacherMetrics' => $teacherMetrics,
             'teacherCourseIdsMap' => $teacherCourseIdsMap,
-            'studentCourseIdMap' => $studentCourseIdMap,
+            'studentCourseIdsMap' => $studentCourseIdsMap,
             'weekOptions' => $weekOptions,
             'selectedWeek' => $selectedWeek,
             'activeCourses' => $activeCourses,
@@ -858,15 +859,24 @@ class AdminMemberWorkspaceService
                     ->update(['teacher_id' => (int) $user->id]);
             }
 
-            if ($courseId > 0 && in_array((string) $user->role, UserRole::learnerRoles(), true)) {
-                $membership = new CourseMember([
-                    'course_id' => $courseId,
-                    'user_id' => (int) $user->id,
-                    'status' => CourseMember::STATUS_ACTIVE,
-                    'joined_at' => now(),
-                ]);
-                $membership->applyActiveUserKey();
-                $membership->save();
+            if (in_array((string) $user->role, UserRole::learnerRoles(), true)) {
+                $targetCourseIds = $courseIds !== []
+                    ? array_values(array_unique(array_map('intval', $courseIds)))
+                    : ($courseId > 0 ? [$courseId] : []);
+                $now = now();
+                foreach ($targetCourseIds as $cid) {
+                    if ($cid <= 0) {
+                        continue;
+                    }
+                    $membership = new CourseMember([
+                        'course_id' => $cid,
+                        'user_id' => (int) $user->id,
+                        'status' => CourseMember::STATUS_ACTIVE,
+                        'joined_at' => $now,
+                    ]);
+                    $membership->applyActiveUserKey();
+                    $membership->save();
+                }
             }
 
             return $user;
@@ -917,40 +927,56 @@ class AdminMemberWorkspaceService
                     ->update(['teacher_id' => (int) $user->id]);
             }
 
-            if ($courseId > 0 && in_array((string) $user->role, UserRole::learnerRoles(), true)) {
-                $currentActive = CourseMember::query()
+            if (in_array((string) $user->role, UserRole::learnerRoles(), true)) {
+                $targetCourseIds = $courseIds !== []
+                    ? array_values(array_unique(array_filter(array_map('intval', $courseIds), static fn (int $id): bool => $id > 0)))
+                    : ($courseId > 0 ? [$courseId] : []);
+                $now = now();
+
+                $activeRows = CourseMember::query()
                     ->where('user_id', (int) $user->id)
                     ->where('status', CourseMember::STATUS_ACTIVE)
-                    ->first();
+                    ->get();
 
-                if (! $currentActive || (int) $currentActive->course_id !== $courseId) {
-                    $now = now();
-                    if ($currentActive) {
-                        $currentActive->fill([
+                foreach ($activeRows as $row) {
+                    if (! in_array((int) $row->course_id, $targetCourseIds, true)) {
+                        $row->fill([
                             'status' => CourseMember::STATUS_LEFT,
                             'left_at' => $now,
                         ]);
-                        $currentActive->applyActiveUserKey();
-                        $currentActive->save();
+                        $row->applyActiveUserKey();
+                        $row->save();
+                    }
+                }
+
+                $stillActiveIds = $activeRows
+                    ->filter(static fn (CourseMember $r): bool => in_array((int) $r->course_id, $targetCourseIds, true))
+                    ->pluck('course_id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->all();
+
+                foreach ($targetCourseIds as $cid) {
+                    if (in_array($cid, $stillActiveIds, true)) {
+                        continue;
                     }
 
-                    $targetRow = CourseMember::query()
-                        ->where('course_id', $courseId)
+                    $existing = CourseMember::query()
+                        ->where('course_id', $cid)
                         ->where('user_id', (int) $user->id)
                         ->first();
 
-                    if ($targetRow) {
-                        $targetRow->fill([
+                    if ($existing) {
+                        $existing->fill([
                             'status' => CourseMember::STATUS_ACTIVE,
                             'joined_at' => $now,
                             'left_at' => null,
                             'completed_at' => null,
                         ]);
-                        $targetRow->applyActiveUserKey();
-                        $targetRow->save();
+                        $existing->applyActiveUserKey();
+                        $existing->save();
                     } else {
                         $membership = new CourseMember([
-                            'course_id' => $courseId,
+                            'course_id' => $cid,
                             'user_id' => (int) $user->id,
                             'status' => CourseMember::STATUS_ACTIVE,
                             'joined_at' => $now,
