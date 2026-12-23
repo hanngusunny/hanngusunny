@@ -3,6 +3,10 @@
 @section('title', $room->title.' · Lớp học')
 @section('body_class', 'page-classroom-room')
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/classroom-annotation.css') }}?v=1">
+@endpush
+
 @php
     $roomId = (int) $room->id;
     $roomHeadline = trim((string) ($roomHeadline ?? $room->title));
@@ -137,6 +141,10 @@
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <path d="M6.44 2H17.55C21.11 2 22 2.89 22 6.44V12.77C22 16.33 21.11 17.21 17.56 17.21H6.44C2.89 17.22 2 16.33 2 12.78V6.44C2 2.89 2.89 2 6.44 2ZM12 17.22V22M2 13H22M7.5 22H16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
+                </button>
+
+                <button type="button" class="meeting-ctrl-btn" id="ctrlAnnotateBtn" title="Vẽ & chú thích trên màn hình chia sẻ" aria-label="Vẽ chú thích" hidden>
+                    <i class="fa-solid fa-pen-nib" aria-hidden="true"></i>
                 </button>
 
                 <button type="button" class="meeting-ctrl-btn" id="ctrlChatBtn" title="Mở / đóng Chat" aria-label="Mở / đóng Chat">
@@ -677,6 +685,12 @@
 
 @push('scripts')
     <script src="https://{{ $jitsiDomain }}/external_api.js"></script>
-    <script src="{{ asset('assets/js/classroom-room.js') }}?v=31"></script>
+    <script src="{{ asset('assets/js/annotation/coords.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/annotation/store.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/annotation/renderer.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/annotation/sync.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/annotation/toolbar.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/annotation/index.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/classroom-room.js') }}?v=32"></script>
     <script src="{{ asset('assets/js/classroom-polls.js') }}?v=6"></script>
 @endpush

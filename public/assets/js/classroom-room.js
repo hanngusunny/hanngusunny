@@ -80,6 +80,16 @@
   let jitsiDomain = cfg.jitsiDomain || "8x8.vc";
   let localScreenSharing = false;
   let remoteScreenSharing = false;
+  let remoteScreenSharerIds = [];
+  const annotationBridge = window.SunnyAnnotationBridge || null;
+  if (annotationBridge && videoWrap) {
+    annotationBridge.init({
+      videoWrap,
+      toggleBtn: document.getElementById("ctrlAnnotateBtn"),
+      cfg,
+      notify: (msg, type) => showBreakToast(msg, type),
+    });
+  }
   let pipWindow = null;
   let pipSidebarPlaceholder = null;
   let pingTimer = null;
@@ -1729,11 +1739,27 @@
     api.addListener("screenSharingStatusChanged", (payload) => {
       localScreenSharing = Boolean(payload && payload.on);
       syncScreenShareLayout();
+      annotationBridge?.onScreenShareStateChange({
+        localSharing: localScreenSharing,
+        remoteSharing: remoteScreenSharing,
+        sharerIds: remoteScreenSharerIds,
+      });
     });
 
     api.addListener("contentSharingParticipantsChanged", (participants) => {
-      remoteScreenSharing = Array.isArray(participants) && participants.length > 0;
+      const list = Array.isArray(participants)
+        ? participants
+        : Array.isArray(participants && participants.data)
+          ? participants.data
+          : [];
+      remoteScreenSharerIds = list.map((id) => String(id || "")).filter(Boolean);
+      remoteScreenSharing = remoteScreenSharerIds.length > 0;
       syncScreenShareLayout();
+      annotationBridge?.onScreenShareStateChange({
+        localSharing: localScreenSharing,
+        remoteSharing: remoteScreenSharing,
+        sharerIds: remoteScreenSharerIds,
+      });
     });
   };
 
@@ -1745,6 +1771,7 @@
     clearTimeout(breakToastTimer);
     closeSettingsPopover();
     closeMeetingPip();
+    annotationBridge?.destroy();
     if (jitsiApi) {
       try {
         jitsiApi.dispose();
@@ -1891,6 +1918,7 @@
     jitsiDomain = domain || jitsiDomain;
     jitsiApi = new JitsiMeetExternalAPI(jitsiDomain, buildJitsiOptions(roomName, jwt, breakoutIndex));
     attachScreenShareListeners(jitsiApi);
+    annotationBridge?.attachJitsiApi(jitsiApi);
     ensureJitsiIframePermissions();
 
     if (container && typeof MutationObserver !== "undefined") {
@@ -1902,6 +1930,7 @@
       ignoreJitsiClose = false;
       jitsiRemountAttempts = 0;
       localJitsiParticipantId = String(payload?.id || "");
+      annotationBridge?.setParticipantIdentity(localJitsiParticipantId, displayName);
       ensureJitsiIframePermissions();
       try {
         jitsiApi.executeCommand("displayName", displayName);
@@ -2070,6 +2099,11 @@
     const silent = Boolean(options.silent);
 
     try {
+      annotationBridge?.detachJitsiApi();
+      annotationBridge?.resetForRoomSwitch();
+      localScreenSharing = false;
+      remoteScreenSharing = false;
+      remoteScreenSharerIds = [];
       if (jitsiApi) {
         try {
           jitsiApi.dispose();

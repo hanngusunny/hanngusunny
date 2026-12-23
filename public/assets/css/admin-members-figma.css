@@ -2386,3 +2386,37 @@
 .mb-page-btn.is-disabled {
     opacity: 1;
 }
+
+/* Full viewport height layout for Members screen */
+.os-main:has(.mb-page) {
+    display: flex;
+    flex-direction: column;
+}
+
+.mb-page {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+}
+
+.mb-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.mb-surface {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.mb-table-wrap,
+.mb-surface > .mb-empty-state {
+    flex: 1;
+}
+
+.mb-pagination-bar {
+    margin-top: auto;
+}
