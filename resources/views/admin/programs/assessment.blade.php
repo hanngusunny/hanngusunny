@@ -25,6 +25,15 @@
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=8">
     <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=11">
+    <style>
+        .sn-edit-picker-wrap{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 10px 0 14px;border:2px solid #E4E8ED;border-radius:12px;background:#FAFAFA;transition:border-color .15s ease,background-color .15s ease,box-shadow .15s ease}
+        .sn-edit-picker-wrap:focus-within,.sn-edit-picker-wrap.is-open{border-color:#0D99FF;background:#fff;box-shadow:0 0 0 3px rgba(13,153,255,.12)}
+        .sn-edit-picker-input,.sn-edit-picker-input:hover,.sn-edit-picker-input:focus,.sn-edit-picker-input:focus-visible{flex:1 1 auto;min-width:0;width:100%;height:40px!important;min-height:40px!important;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;border-radius:0!important;padding:0!important;margin:0!important;font-size:14.5px!important;color:#313B47!important}
+        .sn-edit-picker-toggle{flex:0 0 auto;border:0;background:transparent;color:#62758D;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border-radius:8px}
+        .sn-edit-picker-toggle:hover{background:#EFF5FD;color:#0D99FF}
+        .sn-edit-picker-toggle svg{transition:transform .15s ease}
+        .sn-edit-picker-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+    </style>
 @endpush
 
 @section('content')
@@ -128,7 +137,12 @@
             <div>
                 <strong style="display:block;margin-bottom:6px;font-size:13.5px;color:#313B47;">Gắn với lớp *</strong>
                 <div style="position:relative;" id="snEditClassPicker">
-                    <input type="text" id="snEditClassSearch" placeholder="{{ $anyClassTaken ? 'Tìm và chọn thêm lớp' : 'Tìm và chọn lớp (chọn được nhiều lớp)' }}" autocomplete="off" style="width:100%;height:44px;padding:0 14px;border:1.5px solid #E4E8ED;border-radius:10px;background:#FAFAFA;">
+                    <div class="sn-edit-picker-wrap" id="snEditClassWrap">
+                        <input type="text" id="snEditClassSearch" class="sn-edit-picker-input" placeholder="{{ $anyClassTaken ? 'Tìm và chọn thêm lớp' : 'Tìm và chọn lớp (chọn được nhiều lớp)' }}" autocomplete="off" aria-expanded="false">
+                        <button type="button" id="snEditClassToggle" class="sn-edit-picker-toggle" aria-label="Mở danh sách lớp" aria-expanded="false">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </button>
+                    </div>
                     <div id="snEditClassPanel" hidden style="position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);max-height:200px;overflow-y:auto;background:#fff;border:1px solid #E4E8ED;border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(15,23,42,.12);"></div>
                 </div>
                 <div id="snEditClassChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
@@ -209,15 +223,35 @@
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
     const classOptions = @json($examClassOptions);
+    const pickerWrap = document.getElementById('snEditClassWrap');
     const searchInput = document.getElementById('snEditClassSearch');
+    const toggleBtn = document.getElementById('snEditClassToggle');
     const panel = document.getElementById('snEditClassPanel');
     const chipsEl = document.getElementById('snEditClassChips');
     const schedList = document.getElementById('snEditSchedList');
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
+    const joinDt = (d, t) => (d && t ? `${d}T${String(t).slice(0, 5)}` : '');
+    const splitDt = (dt) => {
+        const s = String(dt || '').trim();
+        if (!s.includes('T')) return { date: '', time: '' };
+        const [d, t] = s.split('T');
+        return { date: d || '', time: (t || '').slice(0, 5) };
+    };
+    const setPanelOpen = (open) => {
+        if (!panel) return;
+        panel.hidden = !open;
+        pickerWrap?.classList.toggle('is-open', open);
+        searchInput?.setAttribute('aria-expanded', open ? 'true' : 'false');
+        toggleBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
 
-    const stateMap = new Map(classOptions.map((c) => [String(c.course_id), { ...c }]));
+    const stateMap = new Map(classOptions.map((c) => [String(c.course_id), {
+        ...c,
+        open_at: joinDt(c.open_date, c.open_time),
+        close_at: joinDt(c.close_date, c.close_time),
+    }]));
 
     const renderPanel = () => {
         if (!panel) return;
@@ -249,20 +283,19 @@
                         ${c.is_taken ? '<span style="padding:2px 8px;border-radius:999px;background:#E2E8F0;color:#475569;font-size:11.5px;font-weight:700;">Đã thi</span>' : ''}
                     </div>
                     <div class="sn-exam-info-grid">
-                        <label>Ngày mở *<input type="date" data-ef="open_date" value="${esc(c.open_date)}" ${c.is_taken ? 'disabled' : 'required'}></label>
-                        <label>Giờ mở *<input type="time" data-ef="open_time" value="${esc(c.open_time)}" ${c.is_taken ? 'disabled' : 'required'}></label>
-                        <label>Ngày đóng *<input type="date" data-ef="close_date" value="${esc(c.close_date)}" ${c.is_taken ? 'disabled' : 'required'}></label>
-                        <label>Giờ đóng *<input type="time" data-ef="close_time" value="${esc(c.close_time)}" ${c.is_taken ? 'disabled' : 'required'}></label>
+                        <label>Mở bài *<input type="datetime-local" data-ef="open_at" value="${esc(c.open_at)}" ${c.is_taken ? 'disabled' : 'required'}></label>
+                        <label>Đóng bài *<input type="datetime-local" data-ef="close_at" value="${esc(c.close_at)}" ${c.is_taken ? 'disabled' : 'required'}></label>
                     </div>
                 </div>
             `).join('');
         }
     };
 
-    searchInput?.addEventListener('focus', () => { if (panel) panel.hidden = false; renderPanel(); });
-    searchInput?.addEventListener('click', (e) => { e.stopPropagation(); if (panel) panel.hidden = false; renderPanel(); });
-    searchInput?.addEventListener('input', () => { if (panel) panel.hidden = false; renderPanel(); });
-    document.addEventListener('click', (e) => { if (panel && !panel.hidden && !e.target.closest('#snEditClassPicker')) panel.hidden = true; });
+    searchInput?.addEventListener('focus', () => { setPanelOpen(true); renderPanel(); });
+    searchInput?.addEventListener('click', (e) => { e.stopPropagation(); setPanelOpen(true); renderPanel(); });
+    searchInput?.addEventListener('input', () => { setPanelOpen(true); renderPanel(); });
+    toggleBtn?.addEventListener('click', (e) => { e.stopPropagation(); const next = Boolean(panel?.hidden); setPanelOpen(next); if (next) { renderPanel(); searchInput?.focus(); } });
+    document.addEventListener('click', (e) => { if (panel && !panel.hidden && !e.target.closest('#snEditClassPicker')) setPanelOpen(false); });
 
     panel?.addEventListener('change', (e) => {
         const cb = e.target.closest('input[type="checkbox"]');
@@ -281,15 +314,24 @@
         const card = inp?.closest('[data-edit-cid]');
         if (!inp || !card) return;
         const st = stateMap.get(String(card.dataset.editCid));
-        if (st && !st.is_taken) st[inp.dataset.ef] = inp.value;
+        if (st && !st.is_taken) {
+            st[inp.dataset.ef] = inp.value;
+            const o = splitDt(st.open_at);
+            const c = splitDt(st.close_at);
+            st.open_date = o.date;
+            st.open_time = o.time;
+            st.close_date = c.date;
+            st.close_time = c.time;
+        }
     });
 
     document.getElementById('snExamInfoOpen')?.addEventListener('click', () => {
+        setPanelOpen(false);
         renderPanel();
         renderSelected();
         if (infoDrawer) infoDrawer.hidden = false;
     });
-    const closeInfo = () => { if (infoDrawer) infoDrawer.hidden = true; };
+    const closeInfo = () => { setPanelOpen(false); if (infoDrawer) infoDrawer.hidden = true; };
     document.getElementById('snExamInfoClose')?.addEventListener('click', closeInfo);
     document.getElementById('snExamInfoCancel')?.addEventListener('click', closeInfo);
     infoDrawer?.addEventListener('click', (event) => { if (event.target === infoDrawer) closeInfo(); });
@@ -306,25 +348,31 @@
         }
         for (const c of selected) {
             if (c.is_taken) continue;
-            if (!c.open_date || !c.open_time || !c.close_date || !c.close_time) {
-                if (infoError) { infoError.textContent = `Thiếu ngày giờ mở/đóng cho lớp ${c.code}.`; infoError.hidden = false; }
+            const o = splitDt(c.open_at);
+            const cl = splitDt(c.close_at);
+            if (!o.date || !o.time || !cl.date || !cl.time) {
+                if (infoError) { infoError.textContent = `Thiếu thời gian mở bài/đóng bài cho lớp ${c.code}.`; infoError.hidden = false; }
                 return;
             }
-            if (`${c.close_date} ${c.close_time}` <= `${c.open_date} ${c.open_time}`) {
-                if (infoError) { infoError.textContent = `Giờ đóng phải sau giờ mở (${c.code}).`; infoError.hidden = false; }
+            if (`${cl.date} ${cl.time}` <= `${o.date} ${o.time}`) {
+                if (infoError) { infoError.textContent = `Thời gian đóng bài phải sau mở bài (${c.code}).`; infoError.hidden = false; }
                 return;
             }
         }
         pendingPayload = {
             title: (infoForm.elements.title?.value || '').trim(),
             duration_minutes: Number(infoForm.elements.duration_minutes?.value || 0),
-            schedules: selected.map((c) => ({
-                course_id: Number(c.course_id),
-                open_date: c.open_date || '2026-01-01',
-                open_time: c.open_time || '00:00',
-                close_date: c.close_date || '2026-01-01',
-                close_time: c.close_time || '23:59',
-            })),
+            schedules: selected.map((c) => {
+                const o = splitDt(c.open_at);
+                const cl = splitDt(c.close_at);
+                return {
+                    course_id: Number(c.course_id),
+                    open_date: o.date || c.open_date || '2026-01-01',
+                    open_time: o.time || c.open_time || '00:00',
+                    close_date: cl.date || c.close_date || '2026-01-01',
+                    close_time: cl.time || c.close_time || '23:59',
+                };
+            }),
         };
         if (confirmDesc) {
             confirmDesc.textContent = `Áp dụng cho ${selected.length} lớp (${selected.map((c) => c.code).join(', ')}). Học viên các lớp sẽ nhận thông báo lịch thi; lịch ở Khóa học → lớp → Thi cũng cập nhật theo.`;

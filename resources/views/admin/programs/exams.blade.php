@@ -16,10 +16,14 @@
         .sn-ex-multi-class-code{font-weight:700;color:#171C22}
         .sn-ex-multi-class-win{color:#4B5563}
         .sn-ex-picker{position:relative}
-        .sn-ex-picker-wrap{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px 0 14px;border:2px solid #E4E8ED;border-radius:12px;background:#FAFAFA}
-        .sn-ex-picker-wrap:focus-within{border-color:#0D99FF;background:#fff;box-shadow:0 0 0 3px rgba(13,153,255,.12)}
-        .sn-ex-picker-input{flex:1 1 auto;min-width:0;height:44px;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;font-size:15px;color:#313B47}
-        .sn-ex-picker-toggle{border:0;background:transparent;color:#62758D;cursor:pointer;display:grid;place-items:center;width:28px;height:28px;border-radius:6px}
+        .sn-ex-picker-wrap{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 10px 0 14px;border:2px solid #E4E8ED;border-radius:12px;background:#FAFAFA;transition:border-color .15s ease,background-color .15s ease,box-shadow .15s ease}
+        .sn-ex-picker-wrap:focus-within,.sn-ex-picker-wrap.is-open{border-color:#0D99FF;background:#fff;box-shadow:0 0 0 3px rgba(13,153,255,.12)}
+        .sn-ex-picker-input,.sn-ex-picker-input:hover,.sn-ex-picker-input:focus,.sn-ex-picker-input:focus-visible{flex:1 1 auto;min-width:0;width:100%;height:42px!important;min-height:42px!important;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;border-radius:0!important;padding:0!important;margin:0!important;font-size:15px!important;color:#313B47!important}
+        .sn-ex-picker-input::placeholder{color:#8092A8}
+        .sn-ex-picker-toggle{flex:0 0 auto;border:0;background:transparent;color:#62758D;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border-radius:8px;transition:background-color .15s ease,color .15s ease}
+        .sn-ex-picker-toggle:hover{background:#EFF5FD;color:#0D99FF}
+        .sn-ex-picker-toggle svg{transition:transform .15s ease}
+        .sn-ex-picker-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
         .sn-ex-picker-panel{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);max-height:220px;overflow-y:auto;background:#fff;border:1px solid #E4E8ED;border-radius:12px;padding:6px;box-shadow:0 10px 28px rgba(15,23,42,.12)}
         .sn-ex-picker-opt{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px;color:#171C22}
         .sn-ex-picker-opt:hover{background:#EFF5FD}
@@ -173,9 +177,9 @@
                     <div class="sn-pg-field">
                         <label for="snExClassSearch" class="sn-pg-label">Gắn với lớp *</label>
                         <div class="sn-ex-picker" id="snExClassPicker">
-                            <div class="sn-ex-picker-wrap">
-                                <input type="text" id="snExClassSearch" class="sn-ex-picker-input" placeholder="Tìm và chọn lớp (chọn được nhiều lớp)" autocomplete="off">
-                                <button type="button" id="snExClassToggle" class="sn-ex-picker-toggle" aria-label="Mở danh sách lớp">
+                            <div class="sn-ex-picker-wrap" id="snExClassWrap">
+                                <input type="text" id="snExClassSearch" class="sn-ex-picker-input" placeholder="Tìm và chọn lớp (chọn được nhiều lớp)" autocomplete="off" aria-expanded="false">
+                                <button type="button" id="snExClassToggle" class="sn-ex-picker-toggle" aria-label="Mở danh sách lớp" aria-expanded="false">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
                                 </button>
                             </div>
@@ -227,6 +231,7 @@
 
     if (!form) return;
 
+    const pickerWrap = document.getElementById('snExClassWrap');
     const searchInput = document.getElementById('snExClassSearch');
     const toggleBtn = document.getElementById('snExClassToggle');
     const panel = document.getElementById('snExClassPanel');
@@ -237,6 +242,19 @@
     const scheduleState = new Map();
     const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const splitDt = (dt) => {
+        const s = String(dt || '').trim();
+        if (!s.includes('T')) return { date: '', time: '' };
+        const [d, t] = s.split('T');
+        return { date: d || '', time: (t || '').slice(0, 5) };
+    };
+    const setPanelOpen = (open) => {
+        if (!panel) return;
+        panel.hidden = !open;
+        pickerWrap?.classList.toggle('is-open', open);
+        searchInput?.setAttribute('aria-expanded', open ? 'true' : 'false');
+        toggleBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
 
     const filterOpts = () => {
         const q = norm(searchInput?.value);
@@ -255,18 +273,22 @@
         if (schedList) {
             schedList.innerHTML = checked.map((cb, idx) => {
                 const cid = String(cb.value);
-                const st = scheduleState.get(cid) || { open_date: '', open_time: '', close_date: '', close_time: '', error: '' };
+                const st = scheduleState.get(cid) || { open_at: '', close_at: '', error: '' };
                 scheduleState.set(cid, st);
+                const o = splitDt(st.open_at);
+                const c = splitDt(st.close_at);
                 return `<div class="sn-ex-sched-card${st.error ? ' is-error' : ''}" data-sched-cid="${esc(cid)}">
                     <div class="sn-ex-sched-card-head">
                         <strong>${esc(cb.dataset.label)}</strong>
                     </div>
                     <input type="hidden" name="schedules[${idx}][course_id]" value="${esc(cid)}">
+                    <input type="hidden" name="schedules[${idx}][open_date]" data-sh="open_date" value="${esc(o.date)}">
+                    <input type="hidden" name="schedules[${idx}][open_time]" data-sh="open_time" value="${esc(o.time)}">
+                    <input type="hidden" name="schedules[${idx}][close_date]" data-sh="close_date" value="${esc(c.date)}">
+                    <input type="hidden" name="schedules[${idx}][close_time]" data-sh="close_time" value="${esc(c.time)}">
                     <div class="sn-ex-sched-grid">
-                        <div class="sn-pg-field"><label class="sn-pg-label">Ngày mở *</label><input class="sn-pg-input" type="date" name="schedules[${idx}][open_date]" data-sf="open_date" value="${esc(st.open_date)}" required></div>
-                        <div class="sn-pg-field"><label class="sn-pg-label">Giờ mở *</label><input class="sn-pg-input" type="time" name="schedules[${idx}][open_time]" data-sf="open_time" value="${esc(st.open_time)}" required></div>
-                        <div class="sn-pg-field"><label class="sn-pg-label">Ngày đóng *</label><input class="sn-pg-input" type="date" name="schedules[${idx}][close_date]" data-sf="close_date" value="${esc(st.close_date)}" required></div>
-                        <div class="sn-pg-field"><label class="sn-pg-label">Giờ đóng *</label><input class="sn-pg-input" type="time" name="schedules[${idx}][close_time]" data-sf="close_time" value="${esc(st.close_time)}" required></div>
+                        <div class="sn-pg-field"><label class="sn-pg-label">Mở bài *</label><input class="sn-pg-input" type="datetime-local" data-sf="open_at" value="${esc(st.open_at)}" required></div>
+                        <div class="sn-pg-field"><label class="sn-pg-label">Đóng bài *</label><input class="sn-pg-input" type="datetime-local" data-sf="close_at" value="${esc(st.close_at)}" required></div>
                     </div>
                     ${st.error ? `<p class="sn-ex-sched-err">${esc(st.error)}</p>` : ''}
                 </div>`;
@@ -274,11 +296,11 @@
         }
     };
 
-    searchInput?.addEventListener('focus', () => { if (panel) panel.hidden = false; filterOpts(); });
-    searchInput?.addEventListener('click', (e) => { e.stopPropagation(); if (panel) panel.hidden = false; filterOpts(); });
-    searchInput?.addEventListener('input', () => { if (panel) panel.hidden = false; filterOpts(); });
-    toggleBtn?.addEventListener('click', (e) => { e.stopPropagation(); if (panel) panel.hidden = !panel.hidden; filterOpts(); });
-    document.addEventListener('click', (e) => { if (panel && !panel.hidden && !e.target.closest('#snExClassPicker')) panel.hidden = true; });
+    searchInput?.addEventListener('focus', () => { setPanelOpen(true); filterOpts(); });
+    searchInput?.addEventListener('click', (e) => { e.stopPropagation(); setPanelOpen(true); filterOpts(); });
+    searchInput?.addEventListener('input', () => { setPanelOpen(true); filterOpts(); });
+    toggleBtn?.addEventListener('click', (e) => { e.stopPropagation(); const next = Boolean(panel?.hidden); setPanelOpen(next); if (next) { filterOpts(); searchInput?.focus(); } });
+    document.addEventListener('click', (e) => { if (panel && !panel.hidden && !e.target.closest('#snExClassPicker')) setPanelOpen(false); });
 
     panel?.addEventListener('change', renderSelected);
     chipsEl?.addEventListener('click', (e) => {
@@ -295,6 +317,13 @@
         st[inp.dataset.sf] = inp.value;
         st.error = '';
         scheduleState.set(card.dataset.schedCid, st);
+        const o = splitDt(st.open_at);
+        const c = splitDt(st.close_at);
+        const setH = (k, v) => { const el = card.querySelector(`[data-sh="${k}"]`); if (el) el.value = v; };
+        setH('open_date', o.date);
+        setH('open_time', o.time);
+        setH('close_date', c.date);
+        setH('close_time', c.time);
         card.classList.remove('is-error');
         card.querySelector('.sn-ex-sched-err')?.remove();
     });
@@ -312,11 +341,13 @@
         checked.forEach((cb) => {
             const cid = String(cb.value);
             const st = scheduleState.get(cid) || {};
-            if (!st.open_date || !st.open_time || !st.close_date || !st.close_time) {
-                st.error = 'Vui lòng nhập đủ ngày giờ mở và đóng cho lớp này.';
+            const o = splitDt(st.open_at);
+            const c = splitDt(st.close_at);
+            if (!o.date || !o.time || !c.date || !c.time) {
+                st.error = 'Vui lòng chọn đủ thời gian mở bài và đóng bài cho lớp này.';
                 hasError = true;
-            } else if (`${st.close_date} ${st.close_time}` <= `${st.open_date} ${st.open_time}`) {
-                st.error = 'Thời gian đóng phải sau thời gian mở.';
+            } else if (`${c.date} ${c.time}` <= `${o.date} ${o.time}`) {
+                st.error = 'Thời gian đóng bài phải sau thời gian mở bài.';
                 hasError = true;
             } else {
                 st.error = '';
