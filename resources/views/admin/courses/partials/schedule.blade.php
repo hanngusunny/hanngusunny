@@ -154,16 +154,23 @@
                                         </button>
                                     </div>
                                 </div>
+                                @php
+                                    $openAtVal = ($openDate !== '' && $openTime !== '') ? $openDate.'T'.substr($openTime, 0, 5) : '';
+                                    $closeAtVal = ($closeDate !== '' && $closeTime !== '') ? $closeDate.'T'.substr($closeTime, 0, 5) : '';
+                                @endphp
                                 <div class="ac-exam-edit-fields">
-                                    <label class="ac-inline-field"><small>Ngày mở</small><input type="date" name="open_date" class="ac-inline-input ac-inline-input--date" value="{{ $openDate }}"></label>
-                                    <label class="ac-inline-field"><small>Giờ mở</small><input type="text" name="open_time" class="ac-inline-input ac-inline-input--time" value="{{ $openTime }}" data-ac-time maxlength="5" placeholder="19:30"></label>
-                                    <div class="ac-inline-field">
-                                        <small>Đóng lúc</small>
-                                        <div class="ac-close-combo">
-                                            <input type="text" name="close_time" class="ac-inline-input ac-inline-input--time" style="width:82px" value="{{ $closeTime }}" data-ac-time maxlength="5" placeholder="23:59">
-                                            <input type="date" name="close_date" class="ac-inline-input ac-inline-input--date" style="width:146px" value="{{ $closeDate }}">
-                                        </div>
-                                    </div>
+                                    <input type="hidden" name="open_date" value="{{ $openDate }}">
+                                    <input type="hidden" name="open_time" value="{{ $openTime }}">
+                                    <input type="hidden" name="close_date" value="{{ $closeDate }}">
+                                    <input type="hidden" name="close_time" value="{{ $closeTime }}">
+                                    <label class="ac-inline-field">
+                                        <small>Mở bài</small>
+                                        <input type="datetime-local" class="ac-inline-input ac-inline-input--datetime" data-ac-exam-dt="open" value="{{ $openAtVal }}">
+                                    </label>
+                                    <label class="ac-inline-field">
+                                        <small>Đóng bài</small>
+                                        <input type="datetime-local" class="ac-inline-input ac-inline-input--datetime" data-ac-exam-dt="close" value="{{ $closeAtVal }}">
+                                    </label>
                                     <div class="ac-inline-actions">
                                         <button type="button" class="ac-btn ac-btn-outline ac-btn-outline--blue ac-btn--lg" data-ac-exam-cancel>Hủy</button>
                                         <button type="submit" class="ac-btn ac-btn-primary ac-btn--lg">Lưu lịch</button>

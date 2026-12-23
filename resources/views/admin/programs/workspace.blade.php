@@ -88,8 +88,8 @@
                 <a href="{{ route('admin.programs.exams.page', $program->id) }}" class="sn-pg-btn sn-pg-btn--white">
                     <span>Bài thi</span>
                     <svg class="sn-pg-ico-24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <rect x="4" y="3" width="16" height="18" rx="3" stroke="#0D99FF" stroke-width="1.8"/>
-                        <path d="M8.5 11.5L11 14L15.5 9.5" stroke="#0D99FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="12" cy="12" r="9.25" fill="#0D99FF"/>
+                        <path d="M12 8.25V15.75M8.25 12H15.75" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
                     </svg>
                 </a>
             </div>

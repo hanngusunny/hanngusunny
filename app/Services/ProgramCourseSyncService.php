@@ -514,7 +514,7 @@ class ProgramCourseSyncService
                     'status' => 'active',
                 ];
                 if (Schema::hasColumn('course_assessments', 'is_selected')) {
-                    $createPayload['is_selected'] = true;
+                    $createPayload['is_selected'] = ! $item->isExam();
                 }
 
                 $created = CourseAssessment::query()->create($createPayload);

@@ -978,6 +978,17 @@
     width: 168px;
 }
 
+html:not(#_) body .ac-page .ac-inline-input--datetime {
+    width: 224px !important;
+    min-width: 210px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 0 12px !important;
+    font-size: 14px !important;
+    line-height: 20px !important;
+    background-color: #FFFFFF !important;
+}
+
 .ac-inline-input.has-error {
     border-color: var(--ac-danger) !important;
     background: #FFF9F8 !important;

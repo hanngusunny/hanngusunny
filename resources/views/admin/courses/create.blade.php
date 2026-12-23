@@ -8,7 +8,7 @@
 
 @section('content')
 <div class="ac-page">
-    <form class="ac-card" method="post" action="{{ route('admin.courses.store') }}" id="acCreateForm" novalidate style="max-width:760px">
+    <form class="ac-card" method="post" action="{{ route('admin.courses.store') }}" id="acCreateForm" novalidate>
         @csrf
         <div class="ac-detail-title-row">
             <a href="{{ route('admin.courses.index') }}" class="ac-back-btn" aria-label="Về danh sách khóa học">

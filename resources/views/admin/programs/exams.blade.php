@@ -36,7 +36,9 @@
         .sn-ex-sched-card.is-error{border-color:#FA553C;background:#FFF7F6}
         .sn-ex-sched-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
         .sn-ex-sched-card-head strong{font-size:14px;font-weight:700;color:#171C22}
-        .sn-ex-sched-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+        .sn-ex-sched-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+        .sn-ex-sched-grid .sn-pg-field{min-width:0}
+        html:not(#_) body .sn-ex-sched-grid input[type="datetime-local"]{width:100%!important;min-width:0!important;max-width:100%!important;padding:8px 10px!important;min-height:44px!important;font-size:13px!important;line-height:20px!important}
         .sn-ex-sched-err{margin:0;font-size:12.5px;font-weight:600;color:#DC2626}
     </style>
 @endpush
@@ -46,11 +48,18 @@
     $isArchived = $program->isArchived();
     $hasCourses = $courseChoices->isNotEmpty();
     $canCreate = ! $isArchived && $examsList->count() < $maxExams;
+    $oldSchedules = old('schedules', []);
+    $toastMsg = session('success') ?: (request()->query('saved') === '1' ? 'Đã lưu bài thi.' : '');
     $footnote = 'Bài thi tạo ở Chương trình, chọn nhiều lớp và đặt khung giờ mở – đóng riêng cho từng lớp · tối đa '.$maxExams.' bài thi/chương trình.';
 @endphp
 
 @section('content')
 <div class="sn-pg-page" id="snProgramExamsPage">
+    @if ($toastMsg !== '')
+        <div id="snExPageToast" role="status" aria-live="polite" style="position:fixed;z-index:1000;right:28px;top:24px;padding:14px 18px;border-radius:12px;background:#24834A;color:#fff;font-size:14px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.16);">
+            {{ $toastMsg }}
+        </div>
+    @endif
     <section class="sn-pg-card sn-pg-exam-page">
         <header class="sn-pg-exam-page-head">
             <div>
@@ -165,13 +174,13 @@
                     <div class="sn-pg-field">
                         <label for="snPgCourseExamName" class="sn-pg-label">Tên bài thi *</label>
                         <input id="snPgCourseExamName" name="title" type="text" required maxlength="255" placeholder="VD: Thi cuối kỳ {{ $program->title }}" value="{{ old('title') }}" class="sn-pg-input @error('title') is-error @enderror">
-                        @error('title')<p class="sn-pg-error-msg">{{ $message }}</p>@enderror
+                        <p id="snExErrTitle" class="sn-pg-error-msg" @unless($errors->has('title')) hidden @endunless>{{ $errors->first('title') }}</p>
                     </div>
 
                     <div class="sn-pg-field">
                         <label for="snPgCourseExamDuration" class="sn-pg-label">Thời gian làm bài (phút) *</label>
                         <input id="snPgCourseExamDuration" name="duration_minutes" type="number" min="1" max="600" required placeholder="VD: 90" value="{{ old('duration_minutes') }}" class="sn-pg-input @error('duration_minutes') is-error @enderror">
-                        @error('duration_minutes')<p class="sn-pg-error-msg">{{ $message }}</p>@enderror
+                        <p id="snExErrDuration" class="sn-pg-error-msg" @unless($errors->has('duration_minutes')) hidden @endunless>{{ $errors->first('duration_minutes') }}</p>
                     </div>
 
                     <div class="sn-pg-field">
@@ -193,7 +202,7 @@
                             </div>
                             <div id="snExClassChips" class="sn-ex-chips" hidden></div>
                         </div>
-                        @error('schedules')<p class="sn-pg-error-msg">{{ $message }}</p>@enderror
+                        <p id="snExErrClasses" class="sn-pg-error-msg" @unless($errors->has('schedules')) hidden @endunless>{{ $errors->first('schedules') }}</p>
                     </div>
 
                     <div id="snExSchedSection" hidden>
@@ -239,14 +248,27 @@
     const schedSection = document.getElementById('snExSchedSection');
     const schedList = document.getElementById('snExSchedList');
 
+    const toastEl = document.getElementById('snExPageToast');
+    if (toastEl) {
+        setTimeout(() => { toastEl.style.transition = 'opacity .25s'; toastEl.style.opacity = '0'; setTimeout(() => toastEl.remove(), 260); }, 3600);
+    }
+
+    const oldSchedules = @json($oldSchedules);
     const scheduleState = new Map();
     const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const joinDt = (d, t) => (d && t ? `${d}T${String(t).slice(0, 5)}` : '');
     const splitDt = (dt) => {
         const s = String(dt || '').trim();
         if (!s.includes('T')) return { date: '', time: '' };
         const [d, t] = s.split('T');
         return { date: d || '', time: (t || '').slice(0, 5) };
+    };
+    const setFieldErr = (id, msg) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = msg || '';
+        el.hidden = !msg;
     };
     const setPanelOpen = (open) => {
         if (!panel) return;
@@ -309,14 +331,15 @@
         const cb = panel?.querySelector(`input[type="checkbox"][value="${CSS.escape(btn.dataset.uncheck)}"]`);
         if (cb) { cb.checked = false; renderSelected(); }
     });
-    schedList?.addEventListener('input', (e) => {
-        const inp = e.target.closest('[data-sf]');
-        const card = inp?.closest('[data-sched-cid]');
-        if (!inp || !card) return;
-        const st = scheduleState.get(card.dataset.schedCid) || {};
-        st[inp.dataset.sf] = inp.value;
-        st.error = '';
-        scheduleState.set(card.dataset.schedCid, st);
+    const syncCardFromDom = (card) => {
+        if (!card) return;
+        const cid = card.dataset.schedCid;
+        const st = scheduleState.get(cid) || { open_at: '', close_at: '', error: '' };
+        const openInp = card.querySelector('[data-sf="open_at"]');
+        const closeInp = card.querySelector('[data-sf="close_at"]');
+        if (openInp) st.open_at = openInp.value;
+        if (closeInp) st.close_at = closeInp.value;
+        scheduleState.set(cid, st);
         const o = splitDt(st.open_at);
         const c = splitDt(st.close_at);
         const setH = (k, v) => { const el = card.querySelector(`[data-sh="${k}"]`); if (el) el.value = v; };
@@ -324,20 +347,66 @@
         setH('open_time', o.time);
         setH('close_date', c.date);
         setH('close_time', c.time);
+    };
+
+    const onSchedInput = (e) => {
+        const inp = e.target.closest('[data-sf]');
+        const card = inp?.closest('[data-sched-cid]');
+        if (!inp || !card) return;
+        syncCardFromDom(card);
+        const st = scheduleState.get(card.dataset.schedCid);
+        if (st) st.error = '';
         card.classList.remove('is-error');
         card.querySelector('.sn-ex-sched-err')?.remove();
-    });
+    };
+    schedList?.addEventListener('input', onSchedInput);
+    schedList?.addEventListener('change', onSchedInput);
+
+    document.getElementById('snPgCourseExamName')?.addEventListener('input', () => setFieldErr('snExErrTitle', ''));
+    document.getElementById('snPgCourseExamDuration')?.addEventListener('input', () => setFieldErr('snExErrDuration', ''));
+    panel?.addEventListener('change', () => setFieldErr('snExErrClasses', ''));
+
+    // Restore old('schedules') after server validation error
+    if (Array.isArray(oldSchedules) && oldSchedules.length > 0 && panel) {
+        oldSchedules.forEach((row) => {
+            const cid = String(row?.course_id || '');
+            if (!cid) return;
+            const cb = panel.querySelector(`input[type="checkbox"][value="${CSS.escape(cid)}"]`);
+            if (cb) cb.checked = true;
+            scheduleState.set(cid, {
+                open_at: joinDt(row.open_date, row.open_time),
+                close_at: joinDt(row.close_date, row.close_time),
+                error: '',
+            });
+        });
+        renderSelected();
+    }
 
     form.addEventListener('submit', (e) => {
+        schedList?.querySelectorAll('[data-sched-cid]').forEach(syncCardFromDom);
+
         const title = (document.getElementById('snPgCourseExamName')?.value || '').trim();
         const dur = Number(document.getElementById('snPgCourseExamDuration')?.value || 0);
         const checked = Array.from(panel?.querySelectorAll('input[type="checkbox"]:checked') || []);
-        if (title.length < 3 || dur < 1 || checked.length === 0) {
-            e.preventDefault();
-            alert(checked.length === 0 ? 'Vui lòng chọn ít nhất 1 lớp học.' : 'Vui lòng nhập đầy đủ tên bài thi và thời gian làm bài.');
-            return;
-        }
+
         let hasError = false;
+        setFieldErr('snExErrTitle', '');
+        setFieldErr('snExErrDuration', '');
+        setFieldErr('snExErrClasses', '');
+
+        if (title.length < 3) {
+            setFieldErr('snExErrTitle', 'Vui lòng nhập tên bài thi (tối thiểu 3 ký tự).');
+            hasError = true;
+        }
+        if (dur < 1 || dur > 600) {
+            setFieldErr('snExErrDuration', 'Thời gian làm bài từ 1 đến 600 phút.');
+            hasError = true;
+        }
+        if (checked.length === 0) {
+            setFieldErr('snExErrClasses', 'Vui lòng chọn ít nhất 1 lớp học.');
+            hasError = true;
+        }
+
         checked.forEach((cb) => {
             const cid = String(cb.value);
             const st = scheduleState.get(cid) || {};
@@ -350,7 +419,13 @@
                 st.error = 'Thời gian đóng bài phải sau thời gian mở bài.';
                 hasError = true;
             } else {
-                st.error = '';
+                const diffDays = (new Date(`${c.date}T00:00:00`) - new Date(`${o.date}T00:00:00`)) / 86400000;
+                if (diffDays > 30) {
+                    st.error = 'Khung giờ mở bài thi tối đa 30 ngày.';
+                    hasError = true;
+                } else {
+                    st.error = '';
+                }
             }
             scheduleState.set(cid, st);
         });

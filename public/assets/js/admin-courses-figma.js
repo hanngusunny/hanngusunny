@@ -459,11 +459,37 @@
                 const cal = $('#acFullCal'); cal.hidden = !cal.hidden; renderCal();
             }
         });
-        exams.addEventListener('change', (e) => { const f = e.target.closest('[data-ac-exam-form]'); if (f) conflictWarn(f); });
+        const syncExamDatetimeFields = (form) => {
+            if (!form) return;
+            const openDt = $('[data-ac-exam-dt="open"]', form);
+            const closeDt = $('[data-ac-exam-dt="close"]', form);
+            if (openDt) {
+                const raw = String(openDt.value || '').trim();
+                const [d, t] = raw.includes('T') ? raw.split('T') : ['', ''];
+                if (form.open_date) form.open_date.value = d || '';
+                if (form.open_time) form.open_time.value = (t || '').slice(0, 5);
+            }
+            if (closeDt) {
+                const raw = String(closeDt.value || '').trim();
+                const [d, t] = raw.includes('T') ? raw.split('T') : ['', ''];
+                if (form.close_date) form.close_date.value = d || '';
+                if (form.close_time) form.close_time.value = (t || '').slice(0, 5);
+            }
+        };
+
+        exams.addEventListener('input', (e) => {
+            const f = e.target.closest('[data-ac-exam-form]');
+            if (f && e.target.matches('[data-ac-exam-dt]')) {
+                syncExamDatetimeFields(f);
+                conflictWarn(f);
+            }
+        });
+        exams.addEventListener('change', (e) => { const f = e.target.closest('[data-ac-exam-form]'); if (f) { syncExamDatetimeFields(f); conflictWarn(f); } });
         exams.addEventListener('submit', async (e) => {
             const form = e.target.closest('[data-ac-exam-form]');
             if (!form) return;
             e.preventDefault();
+            syncExamDatetimeFields(form);
             const err = $('[data-ac-exam-error]', form);
             const v = { open_date: form.open_date.value, open_time: normTime(form.open_time.value) || '', close_date: form.close_date.value || form.open_date.value, close_time: normTime(form.close_time.value) || '' };
             if (!v.open_date || !v.open_time || !v.close_time) { err.hidden = false; err.textContent = 'Nhập đủ ngày mở, giờ mở và giờ đóng (24h).'; return; }

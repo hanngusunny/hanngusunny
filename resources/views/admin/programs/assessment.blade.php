@@ -33,6 +33,9 @@
         .sn-edit-picker-toggle:hover{background:#EFF5FD;color:#0D99FF}
         .sn-edit-picker-toggle svg{transition:transform .15s ease}
         .sn-edit-picker-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+        .sn-exam-info-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:10px!important}
+        .sn-exam-info-grid label{min-width:0}
+        html:not(#_) body .sn-exam-info-grid input[type="datetime-local"]{width:100%!important;min-width:0!important;max-width:100%!important;padding:8px 10px!important;min-height:44px!important;font-size:13px!important;line-height:20px!important}
     </style>
 @endpush
 
@@ -48,6 +51,7 @@
     data-target-title="{{ $assessment->title }}"
     data-archived="{{ $lockQuestions ? '1' : '0' }}"
     data-back-url="{{ $returnUrl }}"
+    data-finish-url="{{ route('admin.programs.exams.page', ['id' => $program->id, 'saved' => 1]) }}"
     data-add-section-url="{{ route('admin.programs.exams.sections.add', [$program->id, $assessment->id]) }}"
     data-update-section-url="{{ route('admin.programs.exams.sections.update', [$program->id, $assessment->id]) }}"
 >
@@ -211,7 +215,7 @@
         showPoints: true,
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=16"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=17"></script>
 <script>
 (function () {
     const infoDrawer = document.getElementById('snExamInfoDrawer');

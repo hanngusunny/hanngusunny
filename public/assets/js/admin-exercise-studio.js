@@ -3428,7 +3428,7 @@
                         return;
                     }
                     state.sessionCreatedQuestionIds = [];
-                    window.location.href = fullPageHost.dataset.backUrl;
+                    window.location.href = fullPageHost.dataset.finishUrl || fullPageHost.dataset.backUrl;
                     return;
                 }
                 const countInput = document.getElementById('snExFlowAddedCount');
