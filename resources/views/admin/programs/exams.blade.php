@@ -5,16 +5,17 @@
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=8">
     <style>
-        .sn-ex-multi-list{display:flex;flex-direction:column;gap:14px}
-        .sn-ex-multi-card{border:1px solid #E4E8ED;border-radius:16px;padding:18px 20px;background:#fff;display:flex;flex-direction:column;gap:12px}
+        .sn-ex-multi-list{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;background:#F4F5F7}
+        .sn-ex-multi-card{border:1px solid #E4E8ED;border-radius:14px;padding:16px 18px;background:#fff;display:flex;flex-direction:column;gap:12px}
         .sn-ex-multi-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
         .sn-ex-multi-title{display:flex;align-items:center;gap:12px;min-width:0}
-        .sn-ex-multi-title strong{font-size:17px;font-weight:700;color:#171C22;display:block}
-        .sn-ex-multi-title small{font-size:13px;color:#62758D}
-        .sn-ex-multi-classes{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid #F0F3F7}
-        .sn-ex-multi-class-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;padding:8px 12px;border-radius:10px;background:#F8FAFC}
+        .sn-ex-multi-title strong{font-size:16px;font-weight:700;color:#171C22;display:block;line-height:22px}
+        .sn-ex-multi-title small{font-size:13px;color:#62758D;line-height:18px}
+        .sn-ex-multi-classes{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid #EEF1F5}
+        .sn-ex-multi-class-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;padding:9px 12px;border-radius:10px;background:#F8FAFC}
         .sn-ex-multi-class-code{font-weight:700;color:#171C22}
-        .sn-ex-multi-class-win{color:#4B5563}
+        .sn-ex-multi-class-win{color:#313B47;font-weight:600}
+        .sn-pg-exam-status--unscheduled{background:#FFF7ED;color:#C2410C}
         .sn-ex-picker{position:relative}
         .sn-ex-picker-wrap{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 10px 0 14px;border:2px solid #E4E8ED;border-radius:12px;background:#FAFAFA;transition:border-color .15s ease,background-color .15s ease,box-shadow .15s ease}
         .sn-ex-picker-wrap:focus-within,.sn-ex-picker-wrap.is-open{border-color:#0D99FF;background:#fff;box-shadow:0 0 0 3px rgba(13,153,255,.12)}
@@ -123,11 +124,20 @@
                                 @if ($exam['classes'] !== [])
                                     <div class="sn-ex-multi-classes">
                                         @foreach ($exam['classes'] as $cls)
+                                            @php
+                                                $statusCls = $cls['phase'] === 'open'
+                                                    ? 'sn-pg-exam-status--open'
+                                                    : ($cls['is_taken']
+                                                        ? ''
+                                                        : (! empty($cls['is_scheduled']) ? 'sn-pg-exam-status--upcoming' : 'sn-pg-exam-status--unscheduled'));
+                                            @endphp
                                             <div class="sn-ex-multi-class-row">
                                                 <span class="sn-ex-multi-class-code">{{ $cls['code'] }} · {{ $cls['title'] }}</span>
                                                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                                                    <span class="sn-ex-multi-class-win">{{ $cls['window_label'] }}</span>
-                                                    <span class="sn-pg-exam-status {{ $cls['phase'] === 'open' ? 'sn-pg-exam-status--open' : (! $cls['is_taken'] ? 'sn-pg-exam-status--upcoming' : '') }}">{{ $cls['status_label'] }}</span>
+                                                    @if ($cls['window_label'] !== '')
+                                                        <span class="sn-ex-multi-class-win">{{ $cls['window_label'] }}</span>
+                                                    @endif
+                                                    <span class="sn-pg-exam-status {{ $statusCls }}">{{ $cls['status_label'] }}</span>
                                                 </div>
                                             </div>
                                         @endforeach

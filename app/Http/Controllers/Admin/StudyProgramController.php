@@ -265,18 +265,20 @@ class StudyProgramController extends Controller
                 $closeDate = $last?->dateForInput() ?: $openDate;
                 $openTime = $first ? substr((string) $first->start_time, 0, 5) : $ca->timeForInput($ca->start_time);
                 $closeTime = $last ? substr((string) $last->end_time, 0, 5) : $ca->timeForInput($ca->end_time);
-                $windowLabel = ($openDate !== '' && $openTime !== '')
+                $isScheduled = $openDate !== '' && $openTime !== '';
+                $windowLabel = $isScheduled
                     ? $openTime.' · '.date('d/m', strtotime($openDate)).' → '.$closeTime.' · '.date('d/m/Y', strtotime($closeDate ?: $openDate))
-                    : 'Chưa đặt lịch';
+                    : '';
                 $phase = $ca->timePhase();
                 $isTaken = (int) ($ca->submissions_count ?? 0) > 0 || $phase === 'closed';
-                $statusLabel = $isTaken ? 'Đã thi' : ($phase === 'open' ? 'Đang mở' : ($openDate !== '' ? 'Đã đặt lịch' : 'Chưa đặt lịch'));
+                $statusLabel = $isTaken ? 'Đã thi' : ($phase === 'open' ? 'Đang mở' : ($isScheduled ? 'Đã đặt lịch' : 'Chưa đặt lịch'));
 
                 return [
                     'course_id' => (int) $ca->course_id,
                     'code' => $ca->course?->publicCode() ?? '',
                     'title' => (string) ($ca->course?->title ?? ''),
                     'window_label' => $windowLabel,
+                    'is_scheduled' => $isScheduled,
                     'phase' => $phase,
                     'is_taken' => $isTaken,
                     'status_label' => $statusLabel,
