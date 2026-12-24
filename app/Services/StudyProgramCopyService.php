@@ -20,26 +20,48 @@ class StudyProgramCopyService
     {
     }
 
-    public function copy(StudyProgram $source, int $teacherId): StudyProgram
-    {
+    public function copy(
+        StudyProgram $source,
+        int $teacherId,
+        ?string $customTitle = null,
+        bool $includeSessions = true,
+        bool $includeExams = true,
+    ): StudyProgram {
         if ($teacherId <= 0) {
             $teacherId = (int) $source->teacher_id;
         }
 
         set_time_limit(180);
 
-        return DB::transaction(function () use ($source, $teacherId) {
+        return DB::transaction(function () use ($source, $teacherId, $customTitle, $includeSessions, $includeExams) {
+            $title = trim((string) ($customTitle ?? ''));
+            if ($title === '') {
+                $title = $this->copyTitle((string) $source->title);
+            }
+
             $copy = StudyProgram::query()->create([
-                'title' => $this->copyTitle((string) $source->title),
+                'title' => mb_substr($title, 0, 255),
                 'description' => $source->description,
                 'teacher_id' => $teacherId,
                 'status' => 'active',
             ]);
 
             $levelMap = $this->copyLevels($source, $copy);
-            $reviewMap = $this->copyKnowledgeReviews($source, $copy);
-            $this->copyAssessments($source, $copy);
-            $this->copySessions($source, $copy, $levelMap, $reviewMap);
+            if ($levelMap === []) {
+                $copy->levels()->create([
+                    'title' => $copy->title,
+                    'sort_order' => 1,
+                ]);
+            }
+
+            if ($includeSessions) {
+                $reviewMap = $this->copyKnowledgeReviews($source, $copy);
+                $this->copySessions($source, $copy, $levelMap, $reviewMap);
+            }
+
+            if ($includeExams) {
+                $this->copyAssessments($source, $copy);
+            }
 
             return $copy;
         });
@@ -121,6 +143,7 @@ class StudyProgramCopyService
                 'title' => $assessment->title,
                 'description' => $assessment->description,
                 'duration_minutes' => $assessment->duration_minutes,
+                'assessment_kind' => $assessment->assessment_kind ?? StudyProgramAssessment::KIND_EXAM,
                 'exam_type' => $assessment->exam_type,
                 'pass_score' => $assessment->pass_score,
                 'max_attempts' => $assessment->max_attempts ?? 1,

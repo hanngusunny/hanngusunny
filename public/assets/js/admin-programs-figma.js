@@ -96,7 +96,147 @@
             });
         });
 
+        // Auto-hide index page toast
+        const indexToast = document.getElementById('snPgIndexToast');
+        if (indexToast) {
+            window.setTimeout(() => {
+                indexToast.hidden = true;
+            }, 4200);
+        }
+
+        // Copy & Delete Program Modals (Figma #2652:21700, #2652:21946, #2652:22104)
+        const copyModal = document.getElementById('snPgCopyModal');
+        const copyForm = document.getElementById('snPgCopyForm');
+        const copyTitleEl = document.getElementById('snPgCopyTitle');
+        const copyNameInput = document.getElementById('snPgCopyName');
+        const copyErrEl = document.getElementById('snPgCopyErr');
+        const copySessionsCb = document.getElementById('snPgCopySessions');
+        const copySessionsLbl = document.getElementById('snPgCopySessionsLabel');
+        const copyExamsCb = document.getElementById('snPgCopyExams');
+        const copyExamsLbl = document.getElementById('snPgCopyExamsLabel');
+
+        const delProgModal = document.getElementById('snPgDeleteProgramModal');
+        const delProgForm = document.getElementById('snPgDelProgForm');
+        const delProgTitleEl = document.getElementById('snPgDelProgTitle');
+        const delProgDescEl = document.getElementById('snPgDelProgDesc');
+
+        const delBlkModal = document.getElementById('snPgDeleteBlockedModal');
+        const delBlkTitleEl = document.getElementById('snPgDelBlkTitle');
+        const delBlkDescEl = document.getElementById('snPgDelBlkDesc');
+
+        const syncIndexBodyLock = () => {
+            const anyOpen = [overlay, copyModal, delProgModal, delBlkModal].some((el) => el && !el.hidden);
+            document.body.style.overflow = anyOpen ? 'hidden' : '';
+        };
+
+        const setModalVisible = (modal, visible) => {
+            if (!modal) return;
+            modal.hidden = !visible;
+            modal.setAttribute('aria-hidden', visible ? 'false' : 'true');
+            syncIndexBodyLock();
+        };
+
+        const closeAllIndexModals = () => {
+            setModalVisible(copyModal, false);
+            setModalVisible(delProgModal, false);
+            setModalVisible(delBlkModal, false);
+        };
+
+        document.querySelectorAll('[data-pg-open-copy]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                btn.closest('.sn-pg-more-drop')?.removeAttribute('open');
+                const title = btn.dataset.programTitle || '';
+                const sessionsCount = Number(btn.dataset.sessionsCount || 0);
+                const examsCount = Number(btn.dataset.examsCount || 0);
+                if (copyForm) copyForm.action = btn.dataset.copyUrl || '';
+                if (copyTitleEl) copyTitleEl.textContent = `Sao chép chương trình ${title}`;
+                if (copyNameInput) {
+                    copyNameInput.value = `${title} (bản sao)`;
+                    copyNameInput.classList.remove('is-error');
+                }
+                if (copyErrEl) {
+                    copyErrEl.textContent = '';
+                    copyErrEl.hidden = true;
+                }
+                if (copySessionsCb) copySessionsCb.checked = true;
+                if (copySessionsLbl) copySessionsLbl.textContent = `Buổi học, tài liệu và bài tập (${sessionsCount} buổi)`;
+                if (copyExamsCb) copyExamsCb.checked = true;
+                if (copyExamsLbl) copyExamsLbl.textContent = `Bài thi (${examsCount} bài thi · không gồm lớp và giờ thi)`;
+                setModalVisible(copyModal, true);
+                window.setTimeout(() => {
+                    copyNameInput?.focus();
+                    copyNameInput?.select();
+                }, 40);
+            });
+        });
+
+        copyNameInput?.addEventListener('input', () => {
+            copyNameInput.classList.remove('is-error');
+            if (copyErrEl) {
+                copyErrEl.textContent = '';
+                copyErrEl.hidden = true;
+            }
+        });
+
+        copyForm?.addEventListener('submit', (e) => {
+            const val = (copyNameInput?.value || '').trim();
+            if (val.length < 3) {
+                e.preventDefault();
+                copyNameInput?.classList.add('is-error');
+                if (copyErrEl) {
+                    copyErrEl.textContent = val === ''
+                        ? 'Vui lòng nhập tên chương trình mới.'
+                        : 'Tên chương trình cần ít nhất 3 ký tự.';
+                    copyErrEl.hidden = false;
+                }
+                copyNameInput?.focus();
+            }
+        });
+
+        document.querySelectorAll('[data-pg-open-delete-program]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                btn.closest('.sn-pg-more-drop')?.removeAttribute('open');
+                const title = btn.dataset.programTitle || '';
+                const sessionsCount = Number(btn.dataset.sessionsCount || 0);
+                const coursesCount = Number(btn.dataset.coursesCount || 0);
+
+                if (coursesCount > 0) {
+                    if (delBlkTitleEl) delBlkTitleEl.textContent = `Không thể xóa ${title}`;
+                    if (delBlkDescEl) {
+                        delBlkDescEl.textContent = `Chương trình đang dùng cho ${coursesCount} khóa. Chỉ xóa được chương trình chưa gắn khóa học nào.`;
+                    }
+                    setModalVisible(delBlkModal, true);
+                    return;
+                }
+
+                if (delProgForm) delProgForm.action = btn.dataset.deleteUrl || '';
+                if (delProgTitleEl) delProgTitleEl.textContent = `Xóa chương trình ${title}?`;
+                if (delProgDescEl) {
+                    delProgDescEl.textContent = sessionsCount > 0
+                        ? `${sessionsCount} buổi cùng tài liệu, bài tập và bài thi của chương trình sẽ bị xóa và không khôi phục được.`
+                        : 'Tất cả nội dung của chương trình sẽ bị xóa và không khôi phục được.';
+                }
+                setModalVisible(delProgModal, true);
+            });
+        });
+
+        document.querySelectorAll('[data-pg-copy-close]').forEach((el) => {
+            el.addEventListener('click', () => setModalVisible(copyModal, false));
+        });
+        document.querySelectorAll('[data-pg-delprog-close]').forEach((el) => {
+            el.addEventListener('click', () => setModalVisible(delProgModal, false));
+        });
+        document.querySelectorAll('[data-pg-delblk-close]').forEach((el) => {
+            el.addEventListener('click', () => setModalVisible(delBlkModal, false));
+        });
+
         document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (copyModal && !copyModal.hidden) { setModalVisible(copyModal, false); return; }
+                if (delProgModal && !delProgModal.hidden) { setModalVisible(delProgModal, false); return; }
+                if (delBlkModal && !delBlkModal.hidden) { setModalVisible(delBlkModal, false); return; }
+                if (overlay && !overlay.hidden) { closeCreate(); return; }
+            }
             if (!overlay || overlay.hidden) return;
             if (e.key === 'Tab') {
                 const focusable = focusableIn(overlay);
@@ -110,10 +250,6 @@
                     e.preventDefault();
                     first.focus();
                 }
-                return;
-            }
-            if (e.key === 'Escape') {
-                closeCreate();
             }
         });
 
@@ -2456,21 +2592,32 @@
         if (ceChips) {
             ceChips.hidden = checked.length === 0;
             ceChips.innerHTML = checked
-                .map((cb) => `<span class="sn-pg-ce-chip"><span>${esc(cb.dataset.code || cb.dataset.label)}</span><button type="button" data-ce-uncheck="${esc(cb.value)}" aria-label="Bỏ lớp">×</button></span>`)
+                .map((cb) => `
+                    <span class="sn-pg-ce-chip">
+                        <span>${esc(cb.dataset.code || cb.dataset.label)}</span>
+                        <button type="button" data-ce-uncheck="${esc(cb.value)}" aria-label="Bỏ lớp">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9.25" stroke="currentColor" stroke-width="1.8"/>
+                                <path d="M9.2 9.2L14.8 14.8M14.8 9.2L9.2 14.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            </svg>
+                        </button>
+                    </span>
+                `)
                 .join('');
         }
         if (ceSchedSection) ceSchedSection.hidden = checked.length === 0;
         if (ceSchedList) {
             ceSchedList.innerHTML = checked.map((cb, idx) => {
                 const cid = String(cb.value);
-                const rowSt = st.ceSchedules.get(cid) || { open_at: '', close_at: '', error: '' };
+                const rowSt = st.ceSchedules.get(cid) || { open_at: '', close_at: '', open_err: '', close_err: '' };
                 st.ceSchedules.set(cid, rowSt);
                 const o = ceSplitDt(rowSt.open_at);
                 const c = ceSplitDt(rowSt.close_at);
+                const codeTitle = cb.dataset.code || cb.dataset.label;
                 return `
-                    <div class="sn-pg-ce-sched-card${rowSt.error ? ' is-error' : ''}" data-ce-sched-cid="${esc(cid)}">
+                    <div class="sn-pg-ce-sched-card" data-ce-sched-cid="${esc(cid)}">
                         <div class="sn-pg-ce-sched-head">
-                            <strong>${esc(cb.dataset.label)}</strong>
+                            <strong title="${esc(cb.dataset.label)}">${esc(codeTitle)}</strong>
                         </div>
                         <input type="hidden" name="schedules[${idx}][course_id]" value="${esc(cid)}">
                         <input type="hidden" name="schedules[${idx}][open_date]" data-ce-sh="open_date" value="${esc(o.date)}">
@@ -2478,10 +2625,17 @@
                         <input type="hidden" name="schedules[${idx}][close_date]" data-ce-sh="close_date" value="${esc(c.date)}">
                         <input type="hidden" name="schedules[${idx}][close_time]" data-ce-sh="close_time" value="${esc(c.time)}">
                         <div class="sn-pg-ce-sched-grid">
-                            <div class="sn-pg-field"><label class="sn-pg-label">Mở bài *</label><input class="sn-pg-input" type="datetime-local" data-ce-sf="open_at" value="${esc(rowSt.open_at)}" required></div>
-                            <div class="sn-pg-field"><label class="sn-pg-label">Đóng bài *</label><input class="sn-pg-input" type="datetime-local" data-ce-sf="close_at" value="${esc(rowSt.close_at)}" required></div>
+                            <div class="sn-pg-field">
+                                <label class="sn-pg-label">Mở bài *</label>
+                                <input class="sn-pg-input${rowSt.open_err ? ' is-error' : ''}" type="datetime-local" data-ce-sf="open_at" value="${esc(rowSt.open_at)}" required>
+                                ${rowSt.open_err ? `<p class="sn-pg-ce-field-err">${esc(rowSt.open_err)}</p>` : ''}
+                            </div>
+                            <div class="sn-pg-field">
+                                <label class="sn-pg-label">Đóng bài *</label>
+                                <input class="sn-pg-input${rowSt.close_err ? ' is-error' : ''}" type="datetime-local" data-ce-sf="close_at" value="${esc(rowSt.close_at)}" required>
+                                ${rowSt.close_err ? `<p class="sn-pg-ce-field-err">${esc(rowSt.close_err)}</p>` : ''}
+                            </div>
                         </div>
-                        ${rowSt.error ? `<p class="sn-pg-ce-sched-err">${esc(rowSt.error)}</p>` : ''}
                     </div>
                 `;
             }).join('');
@@ -2585,9 +2739,12 @@
         if (!inp || !card) return;
         ceSyncCardFromDom(card);
         const rowSt = st.ceSchedules.get(card.dataset.ceSchedCid);
-        if (rowSt) rowSt.error = '';
-        card.classList.remove('is-error');
-        card.querySelector('.sn-pg-ce-sched-err')?.remove();
+        if (rowSt) {
+            if (inp.dataset.ceSf === 'open_at') rowSt.open_err = '';
+            if (inp.dataset.ceSf === 'close_at') rowSt.close_err = '';
+        }
+        inp.classList.remove('is-error');
+        inp.closest('.sn-pg-field')?.querySelector('.sn-pg-ce-field-err')?.remove();
     };
     ceSchedList?.addEventListener('input', ceOnSchedChange);
     ceSchedList?.addEventListener('change', ceOnSchedChange);
@@ -2621,22 +2778,30 @@
 
         checked.forEach((cb) => {
             const cid = String(cb.value);
-            const rowSt = st.ceSchedules.get(cid) || {};
+            const rowSt = st.ceSchedules.get(cid) || { open_at: '', close_at: '', open_err: '', close_err: '' };
             const o = ceSplitDt(rowSt.open_at);
             const c = ceSplitDt(rowSt.close_at);
-            if (!o.date || !o.time || !c.date || !c.time) {
-                rowSt.error = 'Vui lòng chọn đủ thời gian mở bài và đóng bài cho lớp này.';
+            rowSt.open_err = '';
+            rowSt.close_err = '';
+
+            if (!o.date || !o.time) {
+                rowSt.open_err = 'Chọn giờ mở bài';
                 hasError = true;
-            } else if (`${c.date} ${c.time}` <= `${o.date} ${o.time}`) {
-                rowSt.error = 'Thời gian đóng bài phải sau thời gian mở bài.';
+            }
+            if (!c.date || !c.time) {
+                rowSt.close_err = 'Chọn giờ đóng bài';
                 hasError = true;
-            } else {
-                const diffDays = (new Date(`${c.date}T00:00:00`) - new Date(`${o.date}T00:00:00`)) / 86400000;
-                if (diffDays > 30) {
-                    rowSt.error = 'Khung giờ mở bài thi tối đa 30 ngày.';
+            }
+            if (!rowSt.open_err && !rowSt.close_err) {
+                if (`${c.date} ${c.time}` <= `${o.date} ${o.time}`) {
+                    rowSt.close_err = 'Giờ đóng phải sau giờ mở';
                     hasError = true;
                 } else {
-                    rowSt.error = '';
+                    const diffDays = (new Date(`${c.date}T00:00:00`) - new Date(`${o.date}T00:00:00`)) / 86400000;
+                    if (diffDays > 30) {
+                        rowSt.close_err = 'Khung giờ tối đa 30 ngày';
+                        hasError = true;
+                    }
                 }
             }
             st.ceSchedules.set(cid, rowSt);

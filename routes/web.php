@@ -264,6 +264,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [StudyProgramController::class, 'index'])->name('index');
         Route::post('/store', [StudyProgramController::class, 'store'])->name('store');
         Route::post('/{id}/sao-chep', [StudyProgramController::class, 'copy'])->name('copy');
+        Route::post('/{id}/xoa', [StudyProgramController::class, 'destroy'])->name('destroy');
         Route::get('/{id}', [StudyProgramController::class, 'show'])->name('show');
         Route::get('/{id}/video-record', [StudyProgramController::class, 'videoRecordPage'])->name('records.page');
         Route::post('/{id}/video-record/luu-tat-ca', [StudyProgramController::class, 'saveRecordVideoLinks'])->name('records.save-all');

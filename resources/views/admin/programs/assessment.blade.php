@@ -9,11 +9,11 @@
     $selectedClassOptions = array_values(array_filter($examClassOptions, static fn (array $o): bool => ! empty($o['is_selected'])));
     $selectedCodes = array_values(array_filter(array_map(static fn (array $o): string => (string) ($o['code'] ?? ''), $selectedClassOptions)));
 
-    $subtitleParts = [];
-    if ($selectedCodes !== []) {
-        $subtitleParts[] = implode(', ', $selectedCodes);
-    }
-    $subtitleParts[] = $assessment->durationLabel();
+    $subtitleParts = [
+        (string) $program->title,
+        $assessment->durationLabel(),
+        count($selectedClassOptions).' lớp',
+    ];
     if ($anyClassTaken) {
         $subtitleParts[] = 'Đã thi ở ít nhất 1 lớp (khóa câu hỏi)';
     }
@@ -51,7 +51,7 @@
     data-target-title="{{ $assessment->title }}"
     data-archived="{{ $lockQuestions ? '1' : '0' }}"
     data-back-url="{{ $returnUrl }}"
-    data-finish-url="{{ route('admin.programs.show', ['id' => $program->id, 'saved_exam' => 1]) }}"
+    data-finish-url="{{ route('admin.programs.show', array_filter(['id' => $program->id, 'saved_exam' => 1, 'exam_id' => $assessment->id, 'created' => request()->boolean('created') ? 1 : null])) }}"
     data-add-section-url="{{ route('admin.programs.exams.sections.add', [$program->id, $assessment->id]) }}"
     data-update-section-url="{{ route('admin.programs.exams.sections.update', [$program->id, $assessment->id]) }}"
 >

@@ -2829,42 +2829,45 @@
     padding: 5px 10px 5px 12px;
     border-radius: 999px;
     background: #EFF5FD;
-    border: 1px solid #B5D6FA;
-    color: #0D63B8;
+    border: 1px solid #0D99FF;
+    color: #0D99FF;
     font-size: 13px;
+    line-height: 18px;
     font-weight: 700;
 }
 
 .sn-pg-ce-chip button {
     border: 0;
     background: transparent;
-    color: #0D63B8;
+    color: #313B47;
     cursor: pointer;
-    font-size: 15px;
-    line-height: 1;
-    padding: 0 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    width: 16px;
+    height: 16px;
+}
+
+.sn-pg-ce-chip button:hover {
+    color: #FA553C;
 }
 
 .sn-pg-ce-sched-list {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    margin-top: 6px;
+    margin-top: 8px;
 }
 
 .sn-pg-ce-sched-card {
     border: 1px solid #E4E8ED;
-    border-radius: 12px;
-    padding: 12px 14px;
-    background: #F8FAFC;
+    border-radius: 14px;
+    padding: 16px;
+    background: #FFFFFF;
     display: flex;
     flex-direction: column;
     gap: 10px;
-}
-
-.sn-pg-ce-sched-card.is-error {
-    border-color: #FA553C;
-    background: #FFF7F6;
 }
 
 .sn-pg-ce-sched-head {
@@ -2876,6 +2879,7 @@
 
 .sn-pg-ce-sched-head strong {
     font-size: 14px;
+    line-height: 20px;
     font-weight: 700;
     color: #171C22;
 }
@@ -2883,7 +2887,7 @@
 .sn-pg-ce-sched-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 10px;
+    gap: 12px;
 }
 
 .sn-pg-ce-sched-grid .sn-pg-field {
@@ -2898,13 +2902,20 @@ html:not(#_) body .sn-pg-ce-sched-grid input[type="datetime-local"] {
     min-height: 44px !important;
     font-size: 13px !important;
     line-height: 20px !important;
+    border-radius: 12px !important;
 }
 
-.sn-pg-ce-sched-err {
-    margin: 0;
+html:not(#_) body .sn-pg-ce-sched-grid input[type="datetime-local"].is-error {
+    border-color: #FA553C !important;
+    background: #FFF7F6 !important;
+}
+
+.sn-pg-ce-field-err {
+    margin: 4px 0 0;
     font-size: 12.5px;
+    line-height: 17px;
     font-weight: 600;
-    color: #DC2626;
+    color: #FA553C;
 }
 
 @media (max-width: 640px) {
@@ -2917,4 +2928,118 @@ html:not(#_) body .sn-pg-ce-sched-grid input[type="datetime-local"] {
     .sn-pg-ce-sched-grid {
         grid-template-columns: 1fr;
     }
+}
+
+/* ============================================================================
+   PROGRAM LIST ROW OVERFLOW MENU & COPY / DELETE MODALS (Figma #2652:21199..22104)
+   ============================================================================ */
+.sn-pg-more-drop {
+    position: relative;
+}
+
+.sn-pg-more-trigger {
+    list-style: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    background: #F4F5F7;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color .14s ease;
+    user-select: none;
+}
+
+.sn-pg-more-trigger::-webkit-details-marker {
+    display: none;
+}
+
+.sn-pg-more-trigger:hover,
+.sn-pg-more-drop[open] .sn-pg-more-trigger {
+    background: #E8EDF3;
+}
+
+.sn-pg-more-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 40;
+    min-width: 224px;
+    padding: 8px;
+    border-radius: 16px;
+    background: #FFFFFF;
+    border: 1px solid #EEF0F3;
+    box-shadow: 0 12px 32px rgba(23, 28, 34, 0.14);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.sn-pg-more-menu-item {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    border-radius: 10px;
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    color: #171C22;
+    cursor: pointer;
+    transition: background-color .12s ease;
+}
+
+.sn-pg-more-menu-item:hover {
+    background: #F4F5F7;
+}
+
+.sn-pg-more-menu-item--danger {
+    color: #FA553C;
+}
+
+.sn-pg-more-menu-item--danger:hover {
+    background: #FFF3F1;
+}
+
+.sn-pg-copy-modal {
+    width: min(520px, calc(100vw - 32px));
+}
+
+.sn-pg-copy-body {
+    gap: 14px;
+}
+
+.sn-pg-copy-checks {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.sn-pg-copy-check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    color: #313B47;
+    cursor: pointer;
+}
+
+.sn-pg-copy-check-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: #0D99FF;
+    cursor: pointer;
+    flex: 0 0 18px;
+}
+
+.sn-pg-copy-note {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 20px;
+    color: #63758D;
 }

@@ -63,7 +63,7 @@ class StudyProgramController extends Controller
             ->with('success', "Đã tạo {$program->title}.");
     }
 
-    public function copy(int $id, StudyProgramCopyService $copier): RedirectResponse
+    public function copy(Request $request, int $id, StudyProgramCopyService $copier): RedirectResponse
     {
         $program = $this->findProgram($id);
 
@@ -71,11 +71,69 @@ class StudyProgramController extends Controller
             return redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy chương trình.');
         }
 
-        $copy = $copier->copy($program, (int) (auth()->id() ?: 0));
+        $data = $request->validate([
+            'title' => ['nullable', 'string', 'min:3', 'max:255'],
+            'include_sessions' => ['nullable', 'boolean'],
+            'include_exams' => ['nullable', 'boolean'],
+        ], [
+            'title.min' => 'Tên chương trình cần ít nhất 3 ký tự.',
+            'title.max' => 'Tên chương trình tối đa 255 ký tự.',
+        ]);
+
+        $customTitle = isset($data['title']) && trim((string) $data['title']) !== ''
+            ? trim((string) $data['title'])
+            : null;
+        $includeSessions = $request->has('include_sessions') ? $request->boolean('include_sessions') : true;
+        $includeExams = $request->has('include_exams') ? $request->boolean('include_exams') : true;
+
+        $copy = $copier->copy(
+            $program,
+            (int) (auth()->id() ?: 0),
+            $customTitle,
+            $includeSessions,
+            $includeExams
+        );
 
         return redirect()
-            ->route('admin.programs.show', ['id' => $copy->id])
-            ->with('success', 'Đã tạo bản sao: '.$copy->title);
+            ->route('admin.programs.index')
+            ->with('success', "Đã sao chép {$program->title} thành {$copy->title}");
+    }
+
+    public function destroy(int $id): RedirectResponse
+    {
+        $program = $this->findProgram($id);
+
+        if (! $program) {
+            return redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy chương trình.');
+        }
+
+        $activeCoursesCount = $program->courses()
+            ->where('status', '!=', Course::STATUS_CANCELLED)
+            ->count();
+
+        if ($activeCoursesCount > 0) {
+            return redirect()
+                ->route('admin.programs.index')
+                ->with('error', "Không thể xóa {$program->title}. Chương trình đang dùng cho {$activeCoursesCount} khóa. Chỉ xóa được chương trình chưa gắn khóa học nào.");
+        }
+
+        $title = (string) $program->title;
+
+        DB::transaction(function () use ($program): void {
+            $assessmentIds = $program->assessments()->pluck('id')->all();
+            if ($assessmentIds !== []) {
+                // Preserve any historical/detached course assessments instead of cascade-deleting them.
+                CourseAssessment::query()
+                    ->whereIn('program_assessment_id', $assessmentIds)
+                    ->update(['program_assessment_id' => null]);
+            }
+
+            $program->delete();
+        });
+
+        return redirect()
+            ->route('admin.programs.index')
+            ->with('success', "Đã xóa chương trình {$title}");
     }
 
     public function show(Request $request, int $id): View|RedirectResponse
@@ -105,7 +163,15 @@ class StudyProgramController extends Controller
         $payload = $this->workspace->buildWorkspacePayload($program, $selectedSessionId ?: null);
         $payload['openDrawer'] = $openDrawer;
         if ($request->query('saved_exam') === '1' && ! session()->has('success')) {
-            session()->flash('success', 'Đã lưu bài thi.');
+            $savedExamId = (int) $request->query('exam_id', 0);
+            $matchedExam = collect($payload['exams'] ?? [])->firstWhere('id', $savedExamId);
+            if ($matchedExam) {
+                $verb = $request->boolean('created') ? 'Đã tạo bài thi' : 'Đã lưu bài thi';
+                $clsCount = (int) ($matchedExam['classes_count'] ?? 0);
+                session()->flash('success', "{$verb} {$matchedExam['title']} · gắn {$clsCount} lớp");
+            } else {
+                session()->flash('success', 'Đã lưu bài thi.');
+            }
         }
 
         return view('admin.programs.workspace', $payload);
@@ -416,7 +482,7 @@ class StudyProgramController extends Controller
             return $assessment;
         });
 
-        return redirect()->route('admin.programs.assessments.show', [$program->id, $assessment->id])
+        return redirect()->route('admin.programs.assessments.show', ['id' => $program->id, 'assessmentId' => $assessment->id, 'created' => 1])
             ->with('success', 'Đã tạo bài thi. Tiếp tục soạn câu hỏi.');
     }
 

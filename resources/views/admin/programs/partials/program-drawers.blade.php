@@ -323,7 +323,7 @@
 {{-- 9. Drawer Tạo bài thi · Chương trình (560px) — Figma BT-A 02..03a (#2625:2, #2625:387, #2625:636, #2625:885) --}}
 <div id="snPgCreateExamOverlay" class="sn-pg-drawer-overlay" hidden aria-hidden="true">
     <div class="sn-pg-backdrop" data-pg-close-drawer="createExam"></div>
-    <aside class="sn-pg-drawer sn-pg-drawer--560" role="dialog" aria-modal="true" aria-labelledby="snPgCreateExamTitle">
+    <aside class="sn-pg-drawer sn-pg-drawer--520" role="dialog" aria-modal="true" aria-labelledby="snPgCreateExamTitle">
         <header class="sn-pg-drawer-head">
             <div class="sn-pg-drawer-head-text sn-pg-drawer-head-with-ico">
                 <span class="sn-pg-block-ico" aria-hidden="true">
@@ -380,8 +380,6 @@
                     <p class="sn-pg-exam-section-label">Lịch thi từng lớp</p>
                     <div id="snPgCeSchedList" class="sn-pg-ce-sched-list"></div>
                 </div>
-
-                <p class="sn-pg-exam-drawer-note">Mỗi lớp có khung giờ mở – đóng riêng (tối đa 30 ngày) · sửa lại được ở Khóa học › Thi.</p>
             </div>
             <footer class="sn-pg-drawer-foot">
                 <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-drawer="createExam">Hủy</button>

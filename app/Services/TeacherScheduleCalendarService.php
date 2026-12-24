@@ -284,6 +284,12 @@ class TeacherScheduleCalendarService
             $lessonTitle = trim((string) ($matches[2] ?? ''));
         }
 
+        if (mb_strtolower($lessonTitle, 'UTF-8') === 'buổi học' || mb_strtolower($lessonTitle, 'UTF-8') === mb_strtolower($shortTitle, 'UTF-8')) {
+            $lessonTitle = '';
+        }
+
+        $displayTitle = $lessonTitle !== '' ? "{$shortTitle}: {$lessonTitle}" : $shortTitle;
+
         $levelTitle = trim((string) ($session->programSession?->level?->title ?? ''));
         if ($levelTitle === '') {
             $levelTitle = (string) ($courseMeta['level_title'] ?? '');
@@ -336,6 +342,7 @@ class TeacherScheduleCalendarService
             'title' => $rawTitle,
             'short_title' => $shortTitle,
             'lesson_title' => $lessonTitle,
+            'display_title' => $displayTitle,
             'session_number' => $sessionNumber,
             'description' => (string) ($session->description ?? ''),
             'date' => $date,

@@ -522,6 +522,19 @@ body.os-body .os-main .sn-ts-event-title {
     text-overflow: ellipsis;
 }
 
+body.os-body .os-main .sn-ts-event.is-week .sn-ts-event-row1 {
+    align-items: flex-start;
+}
+
+body.os-body .os-main .sn-ts-event.is-week .sn-ts-event-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    word-break: break-word;
+    line-height: 15px;
+}
+
 body.os-body .os-main .sn-ts-live-tag {
     display: inline-flex;
     align-items: center;
@@ -804,6 +817,14 @@ body.os-body .os-main .sn-ts-month-event-row2 {
     align-items: center;
     gap: 4px;
     min-width: 0;
+}
+
+body.os-body .os-main .sn-ts-month-event-course {
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 /* ---------- Popover chi tiết buổi dạy (#602:68840 / #549:2897) ---------- */

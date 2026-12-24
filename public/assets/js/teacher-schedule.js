@@ -469,6 +469,18 @@
     return session.start_time || '';
   }
 
+  function buildSessionDisplayTitle(session) {
+    if (session.display_title) {
+      return String(session.display_title);
+    }
+    const shortTitle = String(session.short_title || '').trim();
+    const lessonTitle = String(session.lesson_title || '').trim();
+    if (shortTitle && lessonTitle) {
+      return `${shortTitle}: ${lessonTitle}`;
+    }
+    return shortTitle || String(session.title || 'Buổi học');
+  }
+
   function buildTimelineEventHtml(positioned, startHour, isWeekMode) {
     const s = positioned.session;
     const { isDone, isLive, statusText } = eventPhaseMeta(s);
@@ -488,11 +500,13 @@
       `sn-ts-event--${color}`,
       isDone ? 'is-done' : '',
       isLive ? 'is-live' : '',
+      isWeekMode ? 'is-week' : '',
       heightPx < 58 ? 'is-short' : '',
       String(s.id) === String(activePopoverSessionId) ? 'is-active' : '',
     ].filter(Boolean).join(' ');
 
-    const shortTitle = escapeHtml(s.short_title || s.title || 'Buổi học');
+    const rawDisplayTitle = buildSessionDisplayTitle(s);
+    const displayTitle = escapeHtml(rawDisplayTitle);
     const courseTitle = escapeHtml(s.course_title || '');
     const timeRange = escapeHtml(buildTimeRangeCompact(s));
     const liveBadge = isLive ? '<span class="sn-ts-live-tag">LIVE</span>' : '';
@@ -505,13 +519,14 @@
       type="button"
       class="${classes}"
       data-session-id="${escapeHtml(s.id)}"
+      title="${displayTitle}"
       style="top:${topPx}px;height:${heightPx}px;left:${leftStyle};width:${widthStyle};"
       aria-haspopup="dialog"
     >
       <span class="sn-ts-event-bar" aria-hidden="true"></span>
       <span class="sn-ts-event-body">
         <span class="sn-ts-event-row1">
-          <span class="sn-ts-event-title">${shortTitle}</span>
+          <span class="sn-ts-event-title">${displayTitle}</span>
           ${liveBadge}
         </span>
         ${showCourse ? `<span class="sn-ts-event-course">${courseTitle}</span>` : ''}
@@ -717,18 +732,21 @@
           String(s.id) === String(activePopoverSessionId) ? 'is-active' : '',
         ].filter(Boolean).join(' ');
 
-        const shortTitle = String(s.short_title || s.title || 'Buổi học');
+        const displayTitle = buildSessionDisplayTitle(s);
         const courseTitle = String(s.course_title || '');
-        const compactHeading = courseTitle ? `${shortTitle} · ${courseTitle}` : shortTitle;
         const liveBadge = isLive ? '<span class="sn-ts-live-tag">LIVE</span>' : '';
         const timeRange = escapeHtml(buildTimeRangeCompact(s));
+        const tooltip = courseTitle ? `${displayTitle} · ${courseTitle}` : displayTitle;
+        const metaRow2 = courseTitle
+          ? `<span class="sn-ts-month-event-course">${escapeHtml(courseTitle)} ·</span><span class="sn-ts-event-time">${timeRange}</span>`
+          : `<span class="sn-ts-event-time">${timeRange}</span>`;
 
-        html += `<button type="button" class="${classes}" data-session-id="${escapeHtml(s.id)}" title="${escapeHtml(compactHeading)}" aria-haspopup="dialog">
+        html += `<button type="button" class="${classes}" data-session-id="${escapeHtml(s.id)}" title="${escapeHtml(tooltip)}" aria-haspopup="dialog">
           <span class="sn-ts-event-bar" aria-hidden="true"></span>
           <span class="sn-ts-event-body">
-            <span class="sn-ts-month-event-title">${escapeHtml(compactHeading)}</span>
+            <span class="sn-ts-month-event-title">${escapeHtml(displayTitle)}</span>
             <span class="sn-ts-month-event-row2">
-              <span class="sn-ts-event-time">${timeRange}</span>
+              ${metaRow2}
               ${liveBadge}
             </span>
           </span>
@@ -748,9 +766,7 @@
     const courseParts = [session.course_title, session.level_title].filter(Boolean);
     const coursePillLabel = escapeHtml(courseParts.join(' · ') || 'Khóa học');
 
-    const fullTitle = session.lesson_title
-      ? `${session.short_title} · ${session.lesson_title}`
-      : (session.title || session.short_title || 'Buổi học');
+    const fullTitle = buildSessionDisplayTitle(session);
 
     const dateObj = parseDateKey(session.date);
     const dateFull = formatFullDateLabel(dateObj);
@@ -787,7 +803,7 @@
 
     if (rt.uiState === 'ended') {
       statusClass = 'sn-ts-pop-status--done';
-      statusLabel = rt.phase === 'cancelled' ? 'Đã hủy' : 'Đã kết thúc';
+      statusLabel = rt.phase === 'cancelled' ? 'Đã hủy' : 'Đã học';
       statusIcon = tickCircleIcon;
       footText = rt.phase === 'cancelled'
         ? 'Buổi học đã bị hủy'
@@ -813,7 +829,7 @@
 
     const modalSubtitle = [
       session.course_title,
-      session.short_title,
+      fullTitle,
       session.time_label ? `(${session.time_label})` : '',
     ].filter(Boolean).join(' · ');
 
