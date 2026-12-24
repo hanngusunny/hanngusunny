@@ -928,7 +928,6 @@
         const card = $('snPgExamsCard');
         if (!card) return;
         const exams = st.exams || [];
-        const canCreate = !st.archived && exams.length < st.maxExams;
         card.hidden = false;
 
         const rowsHtml = exams.length === 0
@@ -962,8 +961,7 @@
                     type="button"
                     class="sn-pg-ghost-blue"
                     data-pg-open-create-exam
-                    ${canCreate ? '' : 'disabled'}
-                    title="${canCreate ? 'Tạo bài thi mới' : `Mỗi chương trình tối đa ${st.maxExams} bài thi`}"
+                    title="Tạo bài thi mới"
                 >
                     <i class="fa-solid fa-plus"></i>
                     <span>Thêm</span>
@@ -2679,10 +2677,6 @@
 
     const openCreateExamDrawer = () => {
         if (st.archived) return;
-        if (st.exams.length >= st.maxExams) {
-            showToast('error', `Mỗi chương trình tối đa ${st.maxExams} bài thi.`);
-            return;
-        }
         renderCreateExamClassOptions();
         openDrawer('createExam');
         window.setTimeout(() => ceTitle?.focus(), 40);

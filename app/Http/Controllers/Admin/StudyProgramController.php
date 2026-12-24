@@ -383,11 +383,6 @@ class StudyProgramController extends Controller
                 ->with('error', 'Chương trình đã lưu trữ, không thể tạo bài thi.');
         }
 
-        if ($program->assessments()->count() >= AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM) {
-            return back()
-                ->with('error', 'Mỗi chương trình tối đa '.AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM.' bài thi.');
-        }
-
         $data = $request->validate([
             'title' => ['required', 'string', 'min:3', 'max:255'],
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:600'],
