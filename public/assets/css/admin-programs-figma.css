@@ -2597,13 +2597,56 @@
     background: #FFFFFF;
 }
 
-.sn-pg-attach-item.is-locked {
+.sn-pg-attach-item.is-locked,
+.sn-pg-attach-item.is-attached {
     cursor: default;
 }
 
-.sn-pg-attach-item.is-locked:hover {
+.sn-pg-attach-item.is-locked:hover,
+.sn-pg-attach-item.is-attached:hover {
     border-color: #E4E8ED;
     background: #FFFFFF;
+}
+
+.sn-pg-attach-item.is-removing {
+    border-color: #FCA5A5;
+    background: #FFF7F6;
+}
+
+.sn-pg-attach-item.is-removing .sn-pg-attach-name {
+    text-decoration: line-through;
+    color: #8092A8;
+}
+
+.sn-pg-attach-item.is-removing .sn-pg-attach-sub {
+    color: #DC2626;
+}
+
+.sn-pg-attach-detach-btn {
+    flex: 0 0 auto;
+    border: 1px solid #FCA5A5;
+    background: #FFFFFF;
+    color: #DC2626;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color .14s ease, border-color .14s ease, color .14s ease;
+}
+
+.sn-pg-attach-detach-btn:hover {
+    background: #FEF2F2;
+}
+
+.sn-pg-attach-detach-btn.is-undo {
+    border-color: #CBD5E1;
+    color: #313B47;
+}
+
+.sn-pg-attach-detach-btn.is-undo:hover {
+    background: #F4F5F7;
 }
 
 .sn-pg-attach-item.is-disabled {

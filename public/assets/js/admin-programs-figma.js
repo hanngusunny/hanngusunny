@@ -2389,17 +2389,31 @@
 
         const renderCourseCard = (c, mode) => {
             const cid = Number(c.id);
-            const isChecked = mode === 'attached'
-                ? !st.attachSelectedRemove.has(cid)
-                : st.attachSelectedAdd.has(cid);
-            const isLockedAttached = mode === 'attached' && !c.can_detach;
-            const isDisabledAvailable = mode === 'available' && !c.can_attach;
-            const isInputDisabled = isLockedAttached || isDisabledAvailable;
-            const isNewlySelected = mode === 'available' && isChecked;
             const pillCls = statusPillClass(c.lifecycle_tone);
+
+            if (mode === 'attached') {
+                const isRemoving = st.attachSelectedRemove.has(cid);
+                const detachActionHtml = c.can_detach
+                    ? `<button type="button" class="sn-pg-attach-detach-btn${isRemoving ? ' is-undo' : ''}" data-attach-toggle-detach="${cid}">${isRemoving ? 'Hoàn tác' : 'Gỡ'}</button>`
+                    : '';
+
+                return `
+                    <div class="sn-pg-attach-item is-attached${isRemoving ? ' is-removing' : ''}" data-attach-row="${cid}">
+                        <span class="sn-pg-attach-info">
+                            <span class="sn-pg-attach-name">${esc(c.display_title)}</span>
+                            <span class="sn-pg-attach-sub">${esc(isRemoving ? 'Sẽ gỡ khỏi chương trình khi bấm Lưu' : c.subtitle)}</span>
+                        </span>
+                        <span class="sn-pg-pill ${pillCls}">${esc(c.lifecycle_label)}</span>
+                        ${detachActionHtml}
+                    </div>
+                `;
+            }
+
+            const isChecked = st.attachSelectedAdd.has(cid);
+            const isDisabledAvailable = !c.can_attach;
             const stateCls = isDisabledAvailable
                 ? ' is-disabled'
-                : (isLockedAttached ? ' is-locked' : (isNewlySelected ? ' is-selected' : ''));
+                : (isChecked ? ' is-selected' : '');
 
             return `
                 <label class="sn-pg-attach-item${stateCls}" data-attach-row="${cid}">
@@ -2408,9 +2422,9 @@
                             type="checkbox"
                             class="sn-pg-attach-cb"
                             data-attach-cb="${cid}"
-                            data-attach-mode="${mode}"
+                            data-attach-mode="available"
                             ${isChecked ? 'checked' : ''}
-                            ${isInputDisabled ? 'disabled' : ''}
+                            ${isDisabledAvailable ? 'disabled' : ''}
                         >
                         <span class="sn-pg-attach-cb-box" aria-hidden="true">
                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
@@ -2482,6 +2496,14 @@
     attachListEl?.addEventListener('click', (e) => {
         if (e.target.closest('[data-attach-expand]')) {
             st.attachExpanded = true;
+            renderAttachCoursesList();
+            return;
+        }
+        const detachBtn = e.target.closest('[data-attach-toggle-detach]');
+        if (detachBtn) {
+            const cid = Number(detachBtn.dataset.attachToggleDetach);
+            if (st.attachSelectedRemove.has(cid)) st.attachSelectedRemove.delete(cid);
+            else st.attachSelectedRemove.add(cid);
             renderAttachCoursesList();
         }
     });

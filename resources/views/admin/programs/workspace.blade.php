@@ -57,7 +57,7 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=3">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=15">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=16">
 @endpush
 
 @section('content')
@@ -264,5 +264,5 @@
         window.SN_PROGRAM_WORKSPACE = @json($workspacePayload);
     </script>
     <script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=6"></script>
-    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=15"></script>
+    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=16"></script>
 @endpush
