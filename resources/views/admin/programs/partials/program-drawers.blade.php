@@ -306,15 +306,6 @@
                         autocomplete="off"
                     >
                 </div>
-                <label class="sn-pg-attach-filter" for="snPgAttachStatusFilter">
-                    <span class="sn-pg-attach-filter-lbl">Trạng thái</span>
-                    <select id="snPgAttachStatusFilter" class="sn-pg-attach-filter-sel" aria-label="Lọc theo trạng thái">
-                        <option value="">Tất cả trạng thái</option>
-                        <option value="learning">Đang học</option>
-                        <option value="upcoming">Sắp khai giảng</option>
-                        <option value="ended">Đã kết thúc</option>
-                    </select>
-                </label>
             </div>
 
             <div id="snPgAttachCoursesList" class="sn-pg-attach-list">

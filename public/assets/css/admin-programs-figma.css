@@ -2581,18 +2581,75 @@
     background: #FFFFFF;
 }
 
+.sn-pg-attach-item.is-locked {
+    cursor: default;
+}
+
+.sn-pg-attach-item.is-locked:hover {
+    border-color: #E4E8ED;
+    background: #FFFFFF;
+}
+
 .sn-pg-attach-item.is-disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
 
-.sn-pg-attach-cb {
+.sn-pg-attach-cb-wrap {
+    position: relative;
     flex: 0 0 20px;
     width: 20px;
     height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sn-pg-attach-cb {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     margin: 0;
-    accent-color: #0D99FF;
+    opacity: 0;
     cursor: pointer;
+}
+
+.sn-pg-attach-cb-box {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    border: 1.5px solid #CBD5E1;
+    background: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color .14s ease, border-color .14s ease;
+    pointer-events: none;
+}
+
+.sn-pg-attach-cb-box svg {
+    opacity: 0;
+    transform: scale(0.8);
+    transition: opacity .14s ease, transform .14s ease;
+}
+
+.sn-pg-attach-cb:checked + .sn-pg-attach-cb-box {
+    background: #0D99FF;
+    border-color: #0D99FF;
+}
+
+.sn-pg-attach-cb:checked + .sn-pg-attach-cb-box svg {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.sn-pg-attach-cb:focus-visible + .sn-pg-attach-cb-box {
+    box-shadow: 0 0 0 3px rgba(13, 153, 255, .24);
+}
+
+.sn-pg-attach-item.is-locked .sn-pg-attach-cb {
+    cursor: default;
 }
 
 .sn-pg-attach-item.is-disabled .sn-pg-attach-cb {

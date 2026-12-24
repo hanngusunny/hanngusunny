@@ -2206,7 +2206,6 @@
        ATTACH COURSES DRAWER (Figma GK-01..GK-05)
        ------------------------------------------------------------------------ */
     const attachSearchEl = $('snPgAttachSearch');
-    const attachStatusEl = $('snPgAttachStatusFilter');
     const attachListEl = $('snPgAttachCoursesList');
     const attachSubmitEl = $('snPgAttachCoursesSubmit');
 
@@ -2221,6 +2220,7 @@
         const addCount = st.attachSelectedAdd.size;
         const remCount = st.attachSelectedRemove.size;
         const totalChanges = addCount + remCount;
+        const hasSelectableAvailable = (st.attachAvailable || []).some((c) => Boolean(c.can_attach));
         attachSubmitEl.disabled = st.attachSaving || totalChanges === 0;
         if (st.attachSaving) {
             attachSubmitEl.textContent = 'Đang lưu...';
@@ -2229,7 +2229,7 @@
         } else if (remCount > 0) {
             attachSubmitEl.textContent = 'Lưu';
         } else {
-            attachSubmitEl.textContent = 'Gắn khóa';
+            attachSubmitEl.textContent = hasSelectableAvailable ? 'Gắn khóa' : 'Lưu';
         }
     };
 
@@ -2242,11 +2242,9 @@
         }
 
         const q = normSearch(attachSearchEl?.value || '');
-        const statusFilter = String(attachStatusEl?.value || '').trim();
-        const hasFilter = q !== '' || statusFilter !== '';
+        const hasFilter = q !== '';
 
         const matchItem = (c) => {
-            if (statusFilter && c.lifecycle_phase !== statusFilter) return false;
             if (!q) return true;
             const hay = normSearch(`${c.code} ${c.title} ${c.display_title} ${c.subtitle}`);
             return hay.includes(q);
@@ -2260,20 +2258,32 @@
             const isChecked = mode === 'attached'
                 ? !st.attachSelectedRemove.has(cid)
                 : st.attachSelectedAdd.has(cid);
-            const isDisabled = mode === 'attached' ? !c.can_detach : !c.can_attach;
+            const isLockedAttached = mode === 'attached' && !c.can_detach;
+            const isDisabledAvailable = mode === 'available' && !c.can_attach;
+            const isInputDisabled = isLockedAttached || isDisabledAvailable;
             const isNewlySelected = mode === 'available' && isChecked;
             const pillCls = statusPillClass(c.lifecycle_tone);
+            const stateCls = isDisabledAvailable
+                ? ' is-disabled'
+                : (isLockedAttached ? ' is-locked' : (isNewlySelected ? ' is-selected' : ''));
 
             return `
-                <label class="sn-pg-attach-item${isNewlySelected ? ' is-selected' : ''}${isDisabled ? ' is-disabled' : ''}" data-attach-row="${cid}">
-                    <input
-                        type="checkbox"
-                        class="sn-pg-attach-cb"
-                        data-attach-cb="${cid}"
-                        data-attach-mode="${mode}"
-                        ${isChecked ? 'checked' : ''}
-                        ${isDisabled ? 'disabled' : ''}
-                    >
+                <label class="sn-pg-attach-item${stateCls}" data-attach-row="${cid}">
+                    <span class="sn-pg-attach-cb-wrap">
+                        <input
+                            type="checkbox"
+                            class="sn-pg-attach-cb"
+                            data-attach-cb="${cid}"
+                            data-attach-mode="${mode}"
+                            ${isChecked ? 'checked' : ''}
+                            ${isInputDisabled ? 'disabled' : ''}
+                        >
+                        <span class="sn-pg-attach-cb-box" aria-hidden="true">
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                                <path d="M2.2 6.2L4.8 8.8L9.8 3.4" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </span>
+                    </span>
                     <span class="sn-pg-attach-info">
                         <span class="sn-pg-attach-name">${esc(c.display_title)}</span>
                         <span class="sn-pg-attach-sub">${esc(c.subtitle)}</span>
@@ -2289,12 +2299,14 @@
         if (attachedFiltered.length === 0) {
             parts.push('<p class="sn-pg-muted-sm">Chưa có khóa học nào phù hợp.</p>');
         } else {
-            const visibleAttached = (!st.attachExpanded && !hasFilter && attachedFiltered.length > 3)
-                ? attachedFiltered.slice(0, 3)
+            const recentCount = attachedFiltered.filter((c) => Boolean(c.is_recent)).length;
+            const defaultLimit = 3 + recentCount;
+            const visibleAttached = (!st.attachExpanded && !hasFilter && attachedFiltered.length > defaultLimit)
+                ? attachedFiltered.slice(0, defaultLimit)
                 : attachedFiltered;
             visibleAttached.forEach((c) => parts.push(renderCourseCard(c, 'attached')));
-            if (!st.attachExpanded && !hasFilter && attachedFiltered.length > 3) {
-                const remain = attachedFiltered.length - 3;
+            if (!st.attachExpanded && !hasFilter && attachedFiltered.length > defaultLimit) {
+                const remain = attachedFiltered.length - defaultLimit;
                 parts.push(`<button type="button" class="sn-pg-attach-more-btn" data-attach-expand>và ${remain} khóa khác</button>`);
             }
         }
@@ -2316,7 +2328,6 @@
         st.attachSelectedRemove = new Set();
         st.attachExpanded = false;
         if (attachSearchEl) attachSearchEl.value = '';
-        if (attachStatusEl) attachStatusEl.value = '';
         st.attachLoading = true;
         renderAttachCoursesList();
         openDrawer('attachCourses');
@@ -2334,7 +2345,6 @@
     };
 
     attachSearchEl?.addEventListener('input', renderAttachCoursesList);
-    attachStatusEl?.addEventListener('change', renderAttachCoursesList);
     attachListEl?.addEventListener('click', (e) => {
         if (e.target.closest('[data-attach-expand]')) {
             st.attachExpanded = true;
