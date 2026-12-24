@@ -491,12 +491,20 @@ class StudyProgramAssessmentController extends Controller
             'description' => ['nullable', 'string'],
             'duration_minutes' => ['nullable', 'integer', 'min:1', 'max:600'],
             'assessment_kind' => ['nullable', 'string', 'in:test,exam'],
+            'program_session_id' => ['nullable', 'integer', 'min:1'],
         ], [
             'title.required' => 'Vui lòng nhập tên bài kiểm tra.',
         ]);
 
         if (empty($data['assessment_kind'])) {
             unset($data['assessment_kind']);
+        }
+
+        if (array_key_exists('program_session_id', $data)) {
+            $kind = $data['assessment_kind'] ?? null;
+            $data['program_session_id'] = ($kind === StudyProgramAssessment::KIND_EXAM || empty($data['program_session_id']))
+                ? null
+                : (int) $data['program_session_id'];
         }
 
         $description = trim((string) ($data['description'] ?? ''));

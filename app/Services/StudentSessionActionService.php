@@ -11,6 +11,7 @@ use App\Models\CourseSessionAttendance;
 use App\Models\CourseSessionQuestion;
 use App\Models\CourseSessionQuizAnswer;
 use App\Models\CourseSessionReflection;
+use App\Models\OnlineRoomParticipant;
 use App\Support\PwaClient;
 use App\Support\StudentQuizGrader;
 use Illuminate\Http\JsonResponse;
@@ -226,7 +227,7 @@ class StudentSessionActionService
         $returnUrl = $this->dashboardReturn($session);
 
         if (empty($row['is_viewable']) || ($row['phase'] ?? '') === 'cancelled') {
-            $msg = 'Buổi học này chưa mở nhận xét.';
+            $msg = 'Buổi học này chưa mở feedback.';
 
             return $expectsJson
                 ? response()->json(['ok' => false, 'message' => $msg], 403)
@@ -234,6 +235,44 @@ class StudentSessionActionService
         }
 
         $sessionId = (int) $session->id;
+        $isSessionEnded = ($row['phase'] ?? '') === 'ended' || ($row['status'] ?? '') === 'completed';
+        $hasLeftRoomAfterJoining = false;
+
+        if (! $isSessionEnded) {
+            $attendance = CourseSessionAttendance::query()
+                ->where('session_id', $sessionId)
+                ->where('user_id', $userId)
+                ->first();
+
+            if ($attendance !== null) {
+                $roomId = (int) ($row['online_room_id'] ?? $session->course?->online_room_id ?? 0);
+
+                if ($roomId > 0) {
+                    $participant = OnlineRoomParticipant::query()
+                        ->where('room_id', $roomId)
+                        ->where('user_id', $userId)
+                        ->first();
+
+                    if (
+                        $participant !== null
+                        && $participant->left_at !== null
+                        && ! $participant->is_online
+                        && ($attendance->joined_at === null || $participant->left_at->greaterThanOrEqualTo($attendance->joined_at))
+                    ) {
+                        $hasLeftRoomAfterJoining = true;
+                    }
+                }
+            }
+        }
+
+        if (! $isSessionEnded && ! $hasLeftRoomAfterJoining) {
+            $msg = 'Bạn chỉ có thể gửi feedback sau khi buổi học kết thúc hoặc sau khi rời phòng học.';
+
+            return $expectsJson
+                ? response()->json(['ok' => false, 'message' => $msg], 403)
+                : redirect()->to($returnUrl)->with('error', $msg);
+        }
+
         $sessionShortLabel = CourseSessionReflection::sessionShortLabel(
             (string) ($row['title'] ?? $session->title ?? ''),
             (int) ($session->sort_order ?? 0)
@@ -241,7 +280,7 @@ class StudentSessionActionService
         $existing = CourseSessionReflection::getForUser($sessionId, $userId);
 
         if ($existing !== null && $existing->hasReview()) {
-            $msg = 'Bạn đã nhận xét buổi học này rồi. Mỗi buổi chỉ được nhận xét 1 lần.';
+            $msg = 'Bạn đã gửi feedback buổi học này rồi. Mỗi buổi chỉ được feedback 1 lần.';
 
             return $expectsJson
                 ? response()->json([
@@ -273,7 +312,7 @@ class StudentSessionActionService
         }
 
         $payload = $reflection->toStudentPayload($sessionShortLabel);
-        $successMsg = 'Cảm ơn bạn đã gửi nhận xét buổi học!';
+        $successMsg = 'Cảm ơn bạn đã gửi feedback buổi học!';
 
         if ($expectsJson) {
             return response()->json([

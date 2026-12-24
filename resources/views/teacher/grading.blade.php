@@ -17,6 +17,8 @@
     $dateFrom = (string) ($dateFrom ?? '');
     $dateTo = (string) ($dateTo ?? '');
     $scoreFilter = (string) ($scoreFilter ?? 'all');
+    $lessonOptions = is_array($lessonOptions ?? null) ? $lessonOptions : [];
+    $lessonFilter = (string) ($lessonFilter ?? 'all');
     $statusCounts = is_array($statusCounts ?? null) ? $statusCounts : [
         'all' => (int) ($pagination['total'] ?? 0), 'pending' => 0, 'draft' => 0, 'graded' => 0,
     ];
@@ -43,7 +45,6 @@
         'today' => 'Hôm nay',
         '7d' => '7 ngày qua',
         '30d' => '30 ngày qua',
-        'custom' => 'Tùy chọn',
     ];
 
     $scoreOptions = [
@@ -65,14 +66,11 @@
     if ($statusFilter !== 'all') {
         $activeChips[] = $statusOptions[$statusFilter] ?? $statusFilter;
     }
-    if ($timeFilter !== 'all') {
-        if ($timeFilter === 'custom' && ($dateFrom !== '' || $dateTo !== '')) {
-            $fromTxt = $dateFrom !== '' ? date('d/m/Y', strtotime($dateFrom)) : '…';
-            $toTxt = $dateTo !== '' ? date('d/m/Y', strtotime($dateTo)) : '…';
-            $activeChips[] = "{$fromTxt} – {$toTxt}";
-        } else {
-            $activeChips[] = $timeOptions[$timeFilter] ?? $timeFilter;
-        }
+    if ($timeFilter !== 'all' && isset($timeOptions[$timeFilter])) {
+        $activeChips[] = $timeOptions[$timeFilter];
+    }
+    if ($lessonFilter !== 'all' && isset($lessonOptions[$lessonFilter])) {
+        $activeChips[] = $lessonOptions[$lessonFilter];
     }
     if ($scoreFilter !== 'all') {
         $activeChips[] = $scoreOptions[$scoreFilter] ?? $scoreFilter;
@@ -144,11 +142,8 @@
                     @if ($timeFilter !== 'all')
                         <input type="hidden" name="thoi_gian" value="{{ $timeFilter }}">
                     @endif
-                    @if ($timeFilter === 'custom' && $dateFrom !== '')
-                        <input type="hidden" name="tu_ngay" value="{{ $dateFrom }}">
-                    @endif
-                    @if ($timeFilter === 'custom' && $dateTo !== '')
-                        <input type="hidden" name="den_ngay" value="{{ $dateTo }}">
+                    @if ($lessonFilter !== 'all')
+                        <input type="hidden" name="buoi_hoc" value="{{ $lessonFilter }}">
                     @endif
                     @if ($scoreFilter !== 'all')
                         <input type="hidden" name="diem" value="{{ $scoreFilter }}">
@@ -254,21 +249,10 @@
                                 <div class="sn-tg-filter-chips">
                                     @foreach ($timeOptions as $tmKey => $tmLabel)
                                         <label class="sn-tg-fchip{{ $timeFilter === $tmKey ? ' is-selected' : '' }}">
-                                            <input type="radio" name="thoi_gian" value="{{ $tmKey }}" data-tg-time-radio @checked($timeFilter === $tmKey)>
+                                            <input type="radio" name="thoi_gian" value="{{ $tmKey }}" @checked($timeFilter === $tmKey)>
                                             <span>{{ $tmLabel }}</span>
                                         </label>
                                     @endforeach
-                                </div>
-
-                                <div class="sn-tg-date-range" id="snTgCustomDateRange" @if ($timeFilter !== 'custom') hidden @endif>
-                                    <label>
-                                        <small>Từ ngày</small>
-                                        <input type="date" name="tu_ngay" value="{{ $dateFrom }}">
-                                    </label>
-                                    <label>
-                                        <small>Đến ngày</small>
-                                        <input type="date" name="den_ngay" value="{{ $dateTo }}">
-                                    </label>
                                 </div>
                             </div>
 
@@ -276,23 +260,25 @@
                                 <label class="sn-tg-filter-label" for="snTgFilterLesson">Buổi học</label>
                                 <select class="sn-tg-filter-select" id="snTgFilterLesson" name="buoi_hoc">
                                     <option value="all">Tất cả buổi học</option>
-                                    @foreach (($lessonOptions ?? []) as $lsKey => $lsLabel)
-                                        <option value="{{ $lsKey }}" @selected(($lessonFilter ?? 'all') === (string) $lsKey)>{{ $lsLabel }}</option>
+                                    @foreach ($lessonOptions as $lsKey => $lsLabel)
+                                        <option value="{{ $lsKey }}" @selected($lessonFilter === (string) $lsKey)>{{ $lsLabel }}</option>
                                     @endforeach
                                 </select>
                             </div>
 
-                            <div class="sn-tg-filter-group">
-                                <span class="sn-tg-filter-label">Điểm</span>
-                                <div class="sn-tg-filter-chips">
-                                    @foreach ($scoreOptions as $scKey => $scLabel)
-                                        <label class="sn-tg-fchip{{ $scoreFilter === $scKey ? ' is-selected' : '' }}">
-                                            <input type="radio" name="diem" value="{{ $scKey }}" @checked($scoreFilter === $scKey)>
-                                            <span>{{ $scLabel }}</span>
-                                        </label>
-                                    @endforeach
+                            @if (! in_array($activeTab, [\App\Services\TeacherGradingService::TAB_PRE, \App\Services\TeacherGradingService::TAB_POST], true))
+                                <div class="sn-tg-filter-group">
+                                    <span class="sn-tg-filter-label">Điểm</span>
+                                    <div class="sn-tg-filter-chips">
+                                        @foreach ($scoreOptions as $scKey => $scLabel)
+                                            <label class="sn-tg-fchip{{ $scoreFilter === $scKey ? ' is-selected' : '' }}">
+                                                <input type="radio" name="diem" value="{{ $scKey }}" @checked($scoreFilter === $scKey)>
+                                                <span>{{ $scLabel }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
                                 </div>
-                            </div>
+                            @endif
 
                             <div class="sn-tg-filter-group">
                                 <span class="sn-tg-filter-label">Sắp xếp theo</span>
@@ -371,6 +357,7 @@
                                 $rowType = (string) ($row['content_type_label'] ?? '');
                                 $rowStatus = (string) ($row['status'] ?? 'pending');
                                 $rowStatusLabel = (string) ($row['status_label'] ?? 'Chờ chấm');
+                                $isPassFailRow = ! empty($row['is_pass_fail_only']) || ($row['source'] ?? '') === 'session';
                                 $rowScore = (string) ($row['score_display'] ?? '—');
                                 $rowUrl = (string) ($row['detail_url'] ?? '#');
                                 $isMutedScore = $rowScore === '—' || $rowScore === '';
@@ -398,7 +385,9 @@
 
                                 <div class="sn-tg-row-right">
                                     <span class="sn-tg-status-pill sn-tg-status-pill--{{ $rowStatus }}">{{ $rowStatusLabel }}</span>
-                                    <span class="sn-tg-score{{ $isMutedScore ? ' is-muted' : '' }}">{{ $rowScore }}</span>
+                                    @if (! $isPassFailRow)
+                                        <span class="sn-tg-score{{ $isMutedScore ? ' is-muted' : '' }}">{{ $rowScore }}</span>
+                                    @endif
                                 </div>
                             </a>
                         @endforeach

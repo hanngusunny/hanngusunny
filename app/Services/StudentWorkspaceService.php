@@ -11,6 +11,7 @@ use App\Models\CourseSessionAttendance;
 use App\Models\CourseSessionQuestion;
 use App\Models\CourseSessionQuizAnswer;
 use App\Models\CourseSessionReflection;
+use App\Models\OnlineRoomParticipant;
 use App\Models\StudyProgramKnowledgeReview;
 use App\Support\StudentQuizGrader;
 
@@ -197,6 +198,31 @@ class StudentWorkspaceService
             ? $reflection->toStudentPayload($sessionShortLabel)
             : null;
 
+        $isSessionEnded = ($row['phase'] ?? '') === 'ended' || ($row['status'] ?? '') === 'completed';
+        $hasLeftRoomAfterJoining = false;
+
+        if ($attendance !== null) {
+            $roomId = (int) ($row['online_room_id'] ?? $course->online_room_id ?? 0);
+
+            if ($roomId > 0) {
+                $participant = OnlineRoomParticipant::query()
+                    ->where('room_id', $roomId)
+                    ->where('user_id', $userId)
+                    ->first();
+
+                if (
+                    $participant !== null
+                    && $participant->left_at !== null
+                    && ! $participant->is_online
+                    && ($attendance->joined_at === null || $participant->left_at->greaterThanOrEqualTo($attendance->joined_at))
+                ) {
+                    $hasLeftRoomAfterJoining = true;
+                }
+            }
+        }
+
+        $canGiveFeedback = $teacherReview !== null || $isSessionEnded || $hasLeftRoomAfterJoining;
+
         return [
             'session' => $row,
             'course' => [
@@ -210,6 +236,7 @@ class StudentWorkspaceService
             'phaseLabels' => CourseSession::phaseLabels(),
             'teacherName' => (string) ($course->teacher?->name ?? ''),
             'teacherReview' => $teacherReview,
+            'canGiveFeedback' => $canGiveFeedback,
             'sessionShortLabel' => $sessionShortLabel,
             'attendance' => $attendance?->toArray(),
             'attendeeCount' => CourseSessionAttendance::countBySession($sessionId),

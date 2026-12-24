@@ -280,11 +280,7 @@ class StudentCourseVideoLibraryService
                 continue;
             }
 
-            $preVideos = $this->extractVideos($session, $programSessionsMap);
-            $postRecordVideos = (($session['phase'] ?? '') === 'ended')
-                ? $this->extractRecordVideos($session)
-                : [];
-            $sessionVideos = array_merge($preVideos, $postRecordVideos);
+            $sessionVideos = $this->extractVideos($session, $programSessionsMap);
             if ($sessionVideos === []) {
                 continue;
             }
@@ -298,41 +294,22 @@ class StudentCourseVideoLibraryService
                     StudentCourseNavService::TAB_PRE
                 ).'#session-pre-materials'
                 : '';
-            $postDetailUrl = $publicCode !== ''
-                ? $this->nav->dashboardSessionUrl(
-                    $levelId > 0 ? $levelId : $fallbackLevel,
-                    $publicCode,
-                    StudentCourseNavService::TAB_POST
-                ).'#session-record-video'
-                : '';
 
             $isLearning = ($sessionId === $nearestSessionId && $nearestSessionId > 0)
                 || (string) ($session['phase'] ?? '') === 'live';
             $statusKey = $isLearning ? 'learning' : 'done';
             $statusLabel = $isLearning ? 'Đang học' : 'Đã học';
             $videoCountInSession = count($sessionVideos);
-            $preCountInSession = count($preVideos);
-            $postCountInSession = count($postRecordVideos);
 
             foreach ($sessionVideos as $video) {
                 $globalIndex++;
                 $playableCount++;
                 $videoIndex = (int) ($video['index'] ?? 1);
-                $isPostRecord = ! empty($video['is_post_record']);
-                if ($isPostRecord) {
-                    $kicker = 'Buổi '.$displaySessionNo.' · Video sau buổi học'
-                        .($postCountInSession > 1 ? ' '.$videoIndex : '');
-                    $displayTitle = 'Buổi '.$displaySessionNo.': '.$cleanTitle
-                        .' (Video sau buổi học'.($postCountInSession > 1 ? ' '.$videoIndex : '').')';
-                    $itemTitle = $sessionTitle.' — Video sau buổi học'.($postCountInSession > 1 ? ' '.$videoIndex : '');
-                    $itemDetailUrl = $postDetailUrl;
-                } else {
-                    $kicker = 'Buổi '.$displaySessionNo.($preCountInSession > 1 ? ' · Video '.$videoIndex : '');
-                    $displayTitle = 'Buổi '.$displaySessionNo.': '.$cleanTitle
-                        .($preCountInSession > 1 ? ' (Video '.$videoIndex.')' : '');
-                    $itemTitle = $sessionTitle.' — Video '.$videoIndex;
-                    $itemDetailUrl = $preDetailUrl;
-                }
+                $kicker = 'Buổi '.$displaySessionNo.($videoCountInSession > 1 ? ' · Video '.$videoIndex : '');
+                $displayTitle = 'Buổi '.$displaySessionNo.': '.$cleanTitle
+                    .($videoCountInSession > 1 ? ' (Video '.$videoIndex.')' : '');
+                $itemTitle = $sessionTitle.' — Video '.$videoIndex;
+                $itemDetailUrl = $preDetailUrl;
 
                 $idx = count($items);
                 if ($firstPlayableIdx === null) {
@@ -359,7 +336,7 @@ class StudentCourseVideoLibraryService
                     'status' => $statusKey,
                     'status_label' => $statusLabel,
                     'is_locked' => false,
-                    'is_post_record' => $isPostRecord,
+                    'is_post_record' => false,
                     'file_id' => (string) ($video['file_id'] ?? ''),
                     'player_type' => (string) ($video['player_type'] ?? 'drive'),
                     'embed_src' => (string) ($video['embed_src'] ?? ''),

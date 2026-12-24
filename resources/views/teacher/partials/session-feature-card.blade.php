@@ -35,7 +35,8 @@
     $gradingUrl = (string) ($session['grading_url'] ?? route('teacher.grading', ['trang_thai' => 'pending']));
     $roomUrl = trim((string) ($session['room_lobby_url'] ?? ''));
     $roomId = (int) ($session['room_id'] ?? 0);
-    $showEnterRoom = in_array($uiState, ['join_available', 'ongoing'], true) && $roomUrl !== '';
+    $canReopenRoom = ! empty($session['can_reopen_room']) && $roomUrl !== '';
+    $showEnterRoom = (in_array($uiState, ['join_available', 'ongoing'], true) || $canReopenRoom) && $roomUrl !== '';
 
     $timeLabel = $hasSchedule ? trim((string) ($display['timeLabel'] ?? '')) : '';
     $weekdayFull = $hasSchedule
@@ -68,6 +69,8 @@
 
     if ($uiState === 'ongoing') {
         $helperText = "Lớp đang diễn ra · {$joinedStudentCount}/{$memberCount} học viên đã vào";
+    } elseif ($canReopenRoom) {
+        $helperText = 'Buổi học đã kết thúc sớm · vẫn còn trong khung giờ, bạn có thể vào lại lớp';
     } elseif ($showEnterRoom) {
         $helperText = 'Lớp học đã mở, bạn có thể vào lớp';
     } elseif ($hasSchedule && $opensAtLabel !== '') {
@@ -76,7 +79,7 @@
         $helperText = 'Lịch buổi dạy sẽ được cập nhật sớm';
     }
 
-    $enterCtaLabel = ($uiState === 'ongoing' && $hasTeacherJoined) ? 'Vào lại lớp' : 'Vào lớp';
+    $enterCtaLabel = ($canReopenRoom || ($uiState === 'ongoing' && $hasTeacherJoined)) ? 'Vào lại lớp' : 'Vào lớp';
     $modalSubtitle = implode(' · ', array_values(array_filter([
         $courseTitle,
         $levelTitle !== '' ? $levelTitle : null,
@@ -183,7 +186,7 @@
         </div>
     </div>
 
-    @if ($uiState !== 'ended')
+    @if ($uiState !== 'ended' || $canReopenRoom)
         <footer class="sn-td-session-foot">
             <p class="sn-td-session-note">{{ $helperText }}</p>
 

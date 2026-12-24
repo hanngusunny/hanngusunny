@@ -206,11 +206,16 @@ class StudentCoursePageService
             false
         );
 
+        $selectedSessionId = (int) ($panel['sessionDetail']['sessionId'] ?? 0);
+        $hasSessionAssessments = $selectedSessionId > 0
+            && $this->assessments->hasTestsForSession((int) $course->id, $selectedSessionId);
+
         $courseAssessments = $panel['workspaceTab'] === StudentCourseNavService::TAB_ASSESSMENTS
             ? $this->assessments->listForStudentCourse(
                 (int) $course->id,
                 $userId,
-                StudyProgramAssessment::KIND_TEST
+                StudyProgramAssessment::KIND_TEST,
+                $selectedSessionId
             )
             : [];
 
@@ -228,6 +233,7 @@ class StudentCoursePageService
             'workspaceTab' => $panel['workspaceTab'],
             'contentTab' => $panel['contentTab'],
             'hasSessionKnowledgeReview' => $panel['hasSessionKnowledgeReview'],
+            'hasSessionAssessments' => $hasSessionAssessments,
             'courseAssessments' => $courseAssessments,
         ];
     }

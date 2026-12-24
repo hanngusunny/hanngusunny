@@ -31,6 +31,7 @@ class StudyProgramAssessment extends Model
         'duration_minutes',
         'exam_type',
         'assessment_kind',
+        'program_session_id',
         'pass_score',
         'max_attempts',
         'sections_json',
@@ -42,6 +43,11 @@ class StudyProgramAssessment extends Model
     public function program(): BelongsTo
     {
         return $this->belongsTo(StudyProgram::class, 'program_id');
+    }
+
+    public function programSession(): BelongsTo
+    {
+        return $this->belongsTo(StudyProgramSession::class, 'program_session_id');
     }
 
     public function questions(): HasMany

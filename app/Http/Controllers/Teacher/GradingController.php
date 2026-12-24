@@ -36,7 +36,8 @@ class GradingController extends Controller
             (string) ($request->query('thoi_gian') ?: 'all'),
             (string) ($request->query('tu_ngay') ?: ''),
             (string) ($request->query('den_ngay') ?: ''),
-            (string) ($request->query('diem') ?: 'all')
+            (string) ($request->query('diem') ?: 'all'),
+            (string) ($request->query('buoi_hoc') ?: 'all')
         );
 
         if ($payload === null) {
@@ -177,12 +178,14 @@ class GradingController extends Controller
             $questionEarned = null;
             $questionMax = null;
             $scoreState = 'full';
+            $verdictLabel = 'Đúng';
             if (is_array($detail['all_questions'] ?? null)) {
                 foreach ($detail['all_questions'] as $qEntry) {
                     if ((string) ($qEntry['answer_key'] ?? '') === $answerKey) {
                         $questionEarned = $qEntry['earned_points'] ?? null;
                         $questionMax = $qEntry['max_points'] ?? null;
                         $scoreState = (string) ($qEntry['score_state'] ?? 'full');
+                        $verdictLabel = (string) ($qEntry['verdict_label'] ?? ($scoreState === 'full' ? 'Đúng' : ($scoreState === 'pending' ? 'Chờ chấm' : 'Sai')));
                         break;
                     }
                 }
@@ -193,6 +196,10 @@ class GradingController extends Controller
                 'message' => $message,
                 'answer_key' => $answerKey,
                 'complete' => true,
+                'is_pass_fail_only' => ! empty($detail['is_pass_fail_only']),
+                'verdict_label' => $verdictLabel,
+                'correct_count' => (int) ($detail['correct_count'] ?? 0),
+                'total_count' => (int) ($detail['total_count'] ?? 0),
                 'question_earned' => $questionEarned,
                 'question_earned_display' => $questionEarned !== null ? $grading->formatScoreVi((float) $questionEarned) : '—',
                 'question_max' => $questionMax,

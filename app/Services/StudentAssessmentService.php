@@ -53,12 +53,48 @@ class StudentAssessmentService
     }
 
     /**
+     * Kiểm tra buổi học cụ thể có bài kiểm tra (KIND_TEST) nào đang hoạt động và có câu hỏi không.
+     */
+    public function hasTestsForSession(int $courseId, int $courseSessionId): bool
+    {
+        if ($courseId <= 0 || $courseSessionId <= 0 || ! Schema::hasColumn('course_assessments', 'course_session_id')) {
+            return false;
+        }
+
+        $query = CourseAssessment::query()
+            ->where('course_id', $courseId)
+            ->where('course_session_id', $courseSessionId)
+            ->where('status', '!=', 'cancelled')
+            ->whereHas('questions');
+
+        if (Schema::hasColumn('course_assessments', 'is_selected')) {
+            $query->where('is_selected', true);
+        }
+
+        if (Schema::hasColumn('course_assessments', 'assessment_kind')) {
+            $query->where(static function ($sub): void {
+                $sub->whereNull('assessment_kind')
+                    ->orWhere('assessment_kind', '')
+                    ->orWhere('assessment_kind', StudyProgramAssessment::KIND_TEST);
+            });
+        }
+
+        return $query->exists();
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
-    public function listForStudentCourse(int $courseId, int $userId, ?string $kind = null): array
+    public function listForStudentCourse(int $courseId, int $userId, ?string $kind = null, ?int $courseSessionId = null): array
     {
         if ($courseId <= 0 || $userId <= 0) {
             return [];
+        }
+
+        if ($kind === StudyProgramAssessment::KIND_TEST && $courseSessionId !== null) {
+            if ($courseSessionId <= 0 || ! Schema::hasColumn('course_assessments', 'course_session_id')) {
+                return [];
+            }
         }
 
         CourseAssessmentSubmission::reconcileForCourse($courseId);
@@ -84,6 +120,10 @@ class StudentAssessmentService
                         ->orWhere('assessment_kind', StudyProgramAssessment::KIND_TEST);
                 });
             }
+        }
+
+        if ($kind === StudyProgramAssessment::KIND_TEST && $courseSessionId !== null) {
+            $query->where('course_session_id', $courseSessionId);
         }
 
         $assessments = $query

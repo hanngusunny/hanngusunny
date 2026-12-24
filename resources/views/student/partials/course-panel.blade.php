@@ -9,14 +9,14 @@
         <header class="sn-course-assessments-head">
             <div>
                 <h2 class="sn-exam-heading" id="snCourseAssessmentsHeading">Bài kiểm tra</h2>
-                <p class="sn-course-assessments-sub">Hoàn thành các bài kiểm tra trong khóa học theo lịch giáo viên đã mở.</p>
+                <p class="sn-course-assessments-sub">Hoàn thành bài kiểm tra của buổi học này theo lịch giáo viên đã mở.</p>
             </div>
         </header>
 
         @include('student.partials.assessment-cards', [
             'assessments' => $courseAssessments ?? [],
-            'emptyTitle' => 'Chưa có bài kiểm tra nào',
-            'emptyDesc' => 'Bài kiểm tra sẽ hiển thị tại đây khi giáo viên lên lịch trong khóa học của bạn.',
+            'emptyTitle' => 'Buổi học này không có bài kiểm tra',
+            'emptyDesc' => 'Bài kiểm tra sẽ hiển thị tại đây khi buổi học này có bài kiểm tra được giáo viên mở.',
             'defaultItemTitle' => 'Bài kiểm tra',
             'closedFallbackText' => 'Bài kiểm tra đã kết thúc',
             'takeQuery' => [

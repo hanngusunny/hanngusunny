@@ -77,7 +77,12 @@
         data-end-ts="{{ $endTs !== null ? (int) $endTs : '' }}"
         data-now-ts="{{ $serverNowTs }}"
     >
-        {{-- Top bar: Trình độ & 3 trạng thái buổi học --}}
+        @php
+            $showJoinAction = $canJoinClass && $publicCode !== '';
+            $joinButtonLabel = ! empty($session['has_attended']) ? 'Vào lại lớp học' : 'Vào lớp học';
+        @endphp
+
+        {{-- Top bar: Trình độ & trạng thái / nút vào lớp --}}
         <header class="sn-session-top-bar">
             <div class="sn-session-badges-left">
                 @if ($levelTitle !== '')
@@ -87,7 +92,7 @@
                 @endif
             </div>
 
-            <div>
+            <div class="sn-session-top-right">
                 @if ($overviewStatus === 'live')
                     <span class="sn-session-status-badge is-live">
                         <svg class="sn-status-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -99,24 +104,49 @@
                         </svg>
                         <span data-sn-status-label>Đang live</span>
                     </span>
-                @elseif ($overviewStatus === 'ended')
-                    <span class="sn-session-status-badge is-ended">
-                        <svg class="sn-status-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.9"/>
-                            <path d="M8.5 12.3l2.3 2.3 4.8-4.9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                        <span data-sn-status-label>Đã kết thúc</span>
-                    </span>
-                @else
-                    <span class="sn-session-status-badge is-countdown">
-                        <svg class="sn-status-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <circle cx="12" cy="13" r="7.5" stroke="currentColor" stroke-width="1.9"/>
-                            <path d="M12 9.2V13l2.6 1.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-                            <path d="M5.2 4.8L3.4 6.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                            <path d="M18.8 4.8l1.8 1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                        </svg>
-                        <span data-sn-status-label>{{ $overviewStatusLabel }}</span>
-                    </span>
+                @elseif (! $showJoinAction)
+                    @if ($overviewStatus === 'ended')
+                        <span class="sn-session-status-badge is-ended">
+                            <svg class="sn-status-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.9"/>
+                                <path d="M8.5 12.3l2.3 2.3 4.8-4.9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span data-sn-status-label>Đã kết thúc</span>
+                        </span>
+                    @else
+                        <span class="sn-session-status-badge is-countdown">
+                            <svg class="sn-status-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="13" r="7.5" stroke="currentColor" stroke-width="1.9"/>
+                                <path d="M12 9.2V13l2.6 1.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M5.2 4.8L3.4 6.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                <path d="M18.8 4.8l1.8 1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                            <span data-sn-status-label>{{ $overviewStatusLabel }}</span>
+                        </span>
+                    @endif
+                @endif
+
+                @if ($showJoinAction)
+                    <form method="post" action="{{ route('student.session.join', $publicCode) }}" class="sn-session-join-form">
+                        @csrf
+                        <x-sunny.button
+                            variant="secondary"
+                            size="sm"
+                            type="submit"
+                            class="sn-session-join-btn"
+                            iconRight="fa-solid fa-video"
+                            data-open-join-modal
+                            data-submit-form="1"
+                            data-room-url="{{ route('student.session.join', $publicCode) }}"
+                            data-room-id="{{ (int) ($session['online_room_id'] ?? 0) }}"
+                            data-modal-subtitle="{{ trim(implode(' · ', array_filter([$levelTitle, $sessionPrefix, $sessionTopic, $scheduleTime]))) }}"
+                            data-teacher-name="{{ auth()->user()?->name ?? 'Học viên' }}"
+                            data-teacher-initials="{{ collect(preg_split('/\s+/u', trim((string) (auth()->user()?->name ?? 'HV'))))->filter()->map(fn ($part) => mb_substr($part, 0, 1, 'UTF-8'))->take(-2)->implode('') ?: 'HV' }}"
+                            data-default-label="{{ $joinButtonLabel }}"
+                        >
+                            <span class="sn-td-cta-label">{{ $joinButtonLabel }}</span>
+                        </x-sunny.button>
+                    </form>
                 @endif
             </div>
         </header>
@@ -171,30 +201,6 @@
                 </div>
             </div>
         </div>
-
-        {{-- Action Bar: Chỉ render khi Đang live hoặc Còn <= 15 phút --}}
-        @if ($canJoinClass && $publicCode !== '')
-            <footer class="sn-session-action-bar">
-                <form method="post" action="{{ route('student.session.join', $publicCode) }}" class="inline-block m-0">
-                    @csrf
-                    <x-sunny.button
-                        variant="secondary"
-                        type="submit"
-                        iconRight="fa-solid fa-video"
-                        data-open-join-modal
-                        data-submit-form="1"
-                        data-room-url="{{ route('student.session.join', $publicCode) }}"
-                        data-room-id="{{ (int) ($session['online_room_id'] ?? 0) }}"
-                        data-modal-subtitle="{{ trim(implode(' · ', array_filter([$levelTitle, $sessionPrefix, $sessionTopic, $scheduleTime]))) }}"
-                        data-teacher-name="{{ auth()->user()?->name ?? 'Học viên' }}"
-                        data-teacher-initials="{{ collect(preg_split('/\s+/u', trim((string) (auth()->user()?->name ?? 'HV'))))->filter()->map(fn ($part) => mb_substr($part, 0, 1, 'UTF-8'))->take(-2)->implode('') ?: 'HV' }}"
-                        data-default-label="{{ ! empty($session['has_attended']) ? 'Vào lại lớp học' : 'Vào lớp học' }}"
-                    >
-                        {{ ! empty($session['has_attended']) ? 'Vào lại lớp học' : 'Vào lớp học' }}
-                    </x-sunny.button>
-                </form>
-            </footer>
-        @endif
 
         @if ($canJoinClass && ! empty($session['waiting_teacher']))
             <p class="text-xs text-amber-700 bg-amber-50 p-3 rounded-xl border border-amber-200 mt-2 flex items-center gap-2">

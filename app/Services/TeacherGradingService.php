@@ -65,6 +65,7 @@ class TeacherGradingService
         string $dateFrom = '',
         string $dateTo = '',
         string $scoreFilter = 'all',
+        string $lessonFilter = 'all',
     ): ?array {
         if ($teacherId <= 0 || ! $this->tablesReady()) {
             return null;
@@ -120,12 +121,17 @@ class TeacherGradingService
         $courseLevelsById = $this->resolveCourseLevels($courses);
         $selectedCourseLevel = $courseLevelsById[$courseId] ?? '';
 
+        $lessonOptions = $this->buildLessonOptions($courseId);
+        $lessonFilter = trim($lessonFilter);
+        if ($lessonFilter === '' || $lessonFilter === 'all' || ! array_key_exists($lessonFilter, $lessonOptions)) {
+            $lessonFilter = 'all';
+        }
+
         $filterQuery = array_filter([
             'q' => $search !== '' ? $search : null,
             'trang_thai' => $statusFilter !== 'all' ? $statusFilter : null,
             'thoi_gian' => $timeFilter !== 'all' ? $timeFilter : null,
-            'tu_ngay' => ($timeFilter === 'custom' && $dateFrom !== '') ? $dateFrom : null,
-            'den_ngay' => ($timeFilter === 'custom' && $dateTo !== '') ? $dateTo : null,
+            'buoi_hoc' => $lessonFilter !== 'all' ? $lessonFilter : null,
             'diem' => $scoreFilter !== 'all' ? $scoreFilter : null,
             'sap_xep' => $sort !== 'priority' ? $sort : null,
         ], static fn ($v) => $v !== null && $v !== '');
@@ -195,7 +201,7 @@ class TeacherGradingService
             'graded' => $this->countStatus($tabItems, 'graded'),
         ];
 
-        $filteredItems = $this->filterItems($tabItems, $search, $statusFilter, $timeFilter, $dateFrom, $dateTo, $scoreFilter);
+        $filteredItems = $this->filterItems($tabItems, $search, $statusFilter, $timeFilter, $dateFrom, $dateTo, $scoreFilter, $lessonFilter);
         $filteredItems = $this->sortItems($filteredItems, $sort);
 
         foreach ($filteredItems as &$item) {
@@ -263,6 +269,8 @@ class TeacherGradingService
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,
             'scoreFilter' => $scoreFilter,
+            'lessonOptions' => $lessonOptions,
+            'lessonFilter' => $lessonFilter,
             'statusCounts' => $statusCounts,
             'sort' => $sort,
             'filterQuery' => $filterQuery,
@@ -1200,6 +1208,7 @@ class TeacherGradingService
             $items[] = [
                 'key' => $prefix.'-'.$sid.'-'.$uid,
                 'source' => 'session',
+                'is_pass_fail_only' => true,
                 'course_id' => $courseId,
                 'course_title' => $g['course_title'],
                 'level_title' => $courseLevelTitle,
@@ -1223,7 +1232,7 @@ class TeacherGradingService
                 'pending_manual' => $pendingManual,
                 'manual_count' => $manualCount,
                 'total_questions' => $totalQ,
-                'score_display' => $status === 'graded' ? $this->formatScoreVi($earnedTotal).' / 100' : '—',
+                'score_display' => '',
                 'detail_url' => '',
             ];
         }
@@ -1499,6 +1508,7 @@ class TeacherGradingService
                     'key' => 'ass-'.$assessmentId.'-'.$uid,
                     'source' => 'assessment',
                     'assessment_id' => $assessmentId,
+                    'session_id' => (int) ($assessment->course_session_id ?? 0),
                     'course_id' => $courseId,
                     'course_title' => $courseTitle,
                     'level_title' => $courseLevelTitle,
@@ -1701,11 +1711,13 @@ class TeacherGradingService
         $totalQ = max(1, $rawQuestions->count());
         $weight = round(100.0 / $totalQ, 2);
 
+        $isPassFailOnly = $source === 'session';
         $allQuestions = [];
         $manualQuestions = [];
         $autoQuestions = [];
         $pendingManualLabels = [];
         $totalEarned = 0.0;
+        $correctCount = 0;
         $latestSubmittedAt = '';
         $latestGradedAt = '';
 
@@ -1751,6 +1763,12 @@ class TeacherGradingService
 
             $scoreState = $this->resolveScoreState($earned, $weight, $isManual, $isGraded);
             $gradeMode = $this->resolveSessionGradeMode($qNorm, $selected);
+            $isCorrectVerdict = $isGraded && ($scoreState === 'full' || ! empty($ansRow['is_correct']));
+            $verdictState = ! $isGraded ? 'pending' : ($isCorrectVerdict ? 'full' : 'zero');
+            $verdictLabel = ! $isGraded ? 'Chờ chấm' : ($isCorrectVerdict ? 'Đúng' : 'Sai');
+            if ($verdictState === 'full') {
+                $correctCount++;
+            }
 
             $entry = [
                 'index' => $idx + 1,
@@ -1759,6 +1777,7 @@ class TeacherGradingService
                 'answer_id' => $answerId,
                 'answer_key' => $answerId > 0 ? $answerPrefix.$answerId : '',
                 'source' => $source,
+                'is_pass_fail_only' => $isPassFailOnly,
                 'question' => $qNorm,
                 'question_type' => $qType,
                 'question_type_label' => $this->questionTypeLabel($qType),
@@ -1771,7 +1790,10 @@ class TeacherGradingService
                 'earned_points' => $earned,
                 'max_points_display' => $this->formatScoreVi($weight),
                 'earned_points_display' => $earned !== null ? $this->formatScoreVi($earned) : '—',
-                'score_state' => $scoreState,
+                'score_state' => $isPassFailOnly ? $verdictState : $scoreState,
+                'verdict_state' => $verdictState,
+                'verdict_label' => $verdictLabel,
+                'is_correct' => $isCorrectVerdict,
                 'grade_mode' => $gradeMode,
                 'teacher_comment' => (string) ($ansRow['teacher_comment'] ?? ''),
                 'teacher_graded_at' => $gradedAt,
@@ -1812,6 +1834,9 @@ class TeacherGradingService
 
         return [
             'source' => $source,
+            'is_pass_fail_only' => $isPassFailOnly,
+            'correct_count' => $correctCount,
+            'total_count' => count($allQuestions),
             'submission_key' => $submissionKey,
             'course_id' => $courseId,
             'course_title' => (string) $course->title,
@@ -2315,6 +2340,39 @@ class TeacherGradingService
     }
 
     /**
+     * Danh sách các buổi học của khóa cho dropdown lọc "Buổi học".
+     *
+     * @return array<string, string>
+     */
+    private function buildLessonOptions(int $courseId): array
+    {
+        if ($courseId <= 0 || ! Schema::hasTable('course_sessions')) {
+            return [];
+        }
+
+        $sessions = CourseSession::query()
+            ->where('course_id', $courseId)
+            ->where('status', '!=', 'cancelled')
+            ->inProgramOrder()
+            ->get(['id', 'title', 'sort_order']);
+
+        $options = [];
+        foreach ($sessions->values() as $idx => $session) {
+            $sid = (string) ((int) $session->id);
+            $rawTitle = trim((string) ($session->title ?? ''));
+            if ($rawTitle === '') {
+                $ordinal = (int) ($session->sort_order ?? 0) ?: ($idx + 1);
+                $label = 'Buổi '.$ordinal;
+            } else {
+                $label = $rawTitle;
+            }
+            $options[$sid] = $label;
+        }
+
+        return $options;
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $items
      * @return list<array<string, mixed>>
      */
@@ -2326,11 +2384,15 @@ class TeacherGradingService
         string $dateFrom = '',
         string $dateTo = '',
         string $scoreFilter = 'all',
+        string $lessonFilter = 'all',
     ): array {
         $needle = mb_strtolower($search, 'UTF-8');
         $todayYmd = date('Y-m-d');
         $cutoff7d = date('Y-m-d', strtotime('-6 days'));
         $cutoff30d = date('Y-m-d', strtotime('-29 days'));
+        $targetSessionId = ($lessonFilter !== '' && $lessonFilter !== 'all' && ctype_digit($lessonFilter))
+            ? (int) $lessonFilter
+            : 0;
 
         return array_values(array_filter($items, static function (array $item) use (
             $needle,
@@ -2339,12 +2401,20 @@ class TeacherGradingService
             $dateFrom,
             $dateTo,
             $scoreFilter,
+            $targetSessionId,
             $todayYmd,
             $cutoff7d,
             $cutoff30d
         ): bool {
             if ($statusFilter !== 'all' && ($item['status'] ?? '') !== $statusFilter) {
                 return false;
+            }
+
+            if ($targetSessionId > 0) {
+                $itemSessionId = (int) ($item['session_id'] ?? 0);
+                if ($itemSessionId !== $targetSessionId) {
+                    return false;
+                }
             }
 
             if ($scoreFilter !== 'all') {

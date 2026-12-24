@@ -29,26 +29,20 @@
       event.stopPropagation();
     });
 
-    const customDateWrap = document.getElementById("snTgCustomDateRange");
-    filterMenu.querySelectorAll("[data-tg-time-radio]").forEach((radio) => {
-      radio.addEventListener("change", () => {
-        if (customDateWrap) {
-          customDateWrap.hidden = radio.value !== "custom";
-        }
-      });
-    });
-
     const headCountPill = document.getElementById("snTgFilterHeadCount");
+    const lessonSelect = document.getElementById("snTgFilterLesson");
     const updateFilterHeadCount = () => {
       if (!headCountPill) return;
       const statusVal = filterMenu.querySelector('input[name="trang_thai"]:checked')?.value || "all";
       const timeVal = filterMenu.querySelector('input[name="thoi_gian"]:checked')?.value || "all";
+      const lessonVal = lessonSelect ? (lessonSelect.value || "all") : "all";
       const scoreVal = filterMenu.querySelector('input[name="diem"]:checked')?.value || "all";
       const sortVal = filterMenu.querySelector('input[name="sap_xep"]:checked')?.value || "priority";
 
       let count = 0;
       if (statusVal !== "all") count += 1;
       if (timeVal !== "all") count += 1;
+      if (lessonVal !== "all") count += 1;
       if (scoreVal !== "all") count += 1;
       if (sortVal !== "priority") count += 1;
 
@@ -57,6 +51,10 @@
         headCountPill.textContent = `${count} bộ lọc đang chọn`;
       }
     };
+
+    if (lessonSelect) {
+      lessonSelect.addEventListener("change", updateFilterHeadCount);
+    }
 
     filterMenu.querySelectorAll(".sn-tg-fchip input[type=\"radio\"]").forEach((radio) => {
       radio.addEventListener("change", () => {
@@ -476,7 +474,14 @@
     }
   };
 
+  const isPassFailMode = workspace.dataset.passFail === "1" || workspace.dataset.source === "session";
+  const totalCorrectEl = workspace.querySelector("[data-total-correct]");
+
   const updateSummaryUi = (data) => {
+    if (totalCorrectEl && data.correct_count !== null && data.correct_count !== undefined) {
+      totalCorrectEl.textContent = String(data.correct_count);
+    }
+
     if (totalEarnedEl) {
       if (typeof data.points_earned_display === "string" && data.points_earned_display !== "") {
         totalEarnedEl.textContent = data.points_earned_display;
@@ -498,15 +503,18 @@
 
       if (pendingHintEl) {
         if (pending === 0) {
-          pendingHintEl.textContent = "Tất cả câu hỏi đã có điểm · Sẵn sàng gửi kết quả";
+          pendingHintEl.textContent = isPassFailMode
+            ? "Tất cả câu hỏi đã chấm xong · Sẵn sàng gửi kết quả"
+            : "Tất cả câu hỏi đã có điểm · Sẵn sàng gửi kết quả";
           pendingHintEl.classList.add("is-ready");
         } else {
           const labels = Array.isArray(data.pending_manual_labels) ? data.pending_manual_labels : [];
+          const suffix = isPassFailMode ? "chưa chấm Đúng/Sai" : "chưa có điểm";
           if (labels.length > 0) {
             const shown = labels.slice(0, 6).join(", ") + (labels.length > 6 ? "…" : "");
-            pendingHintEl.textContent = `Còn ${pending} câu chấm tay (${shown}) chưa có điểm`;
+            pendingHintEl.textContent = `Còn ${pending} câu chấm tay (${shown}) ${suffix}`;
           } else {
-            pendingHintEl.textContent = `Còn ${pending} câu chấm tay chưa có điểm`;
+            pendingHintEl.textContent = `Còn ${pending} câu chấm tay ${suffix}`;
           }
           pendingHintEl.classList.remove("is-ready");
         }
@@ -598,8 +606,13 @@
         typeof data.score_state === "string" && data.score_state !== ""
           ? data.score_state
           : computeScoreState(data.question_earned, maxPts);
+      const badgeLabel = isPassFailMode
+        ? (typeof data.verdict_label === "string" && data.verdict_label !== ""
+            ? data.verdict_label
+            : (scoreState === "full" ? "Đúng" : scoreState === "pending" ? "Chờ chấm" : "Sai"))
+        : earnedDisplay;
 
-      updateScoreBadge(qId, earnedDisplay, scoreState);
+      updateScoreBadge(qId, badgeLabel, scoreState);
 
       if (qId && data.complete !== false) {
         const navPill = workspace.querySelector(`[data-qnav-btn="manual"][data-qnav-qid="${qId}"]`);

@@ -105,12 +105,14 @@
                         </div>
                     </div>
 
-                    <div class="sn-result-stat-item sn-result-stat-item--score">
-                        <div class="sn-result-stat-copy">
-                            <span>Điểm</span>
-                            <strong>{{ $score }} / 100</strong>
+                    @if ($showPoints)
+                        <div class="sn-result-stat-item sn-result-stat-item--score">
+                            <div class="sn-result-stat-copy">
+                                <span>Điểm</span>
+                                <strong>{{ $score }} / 100</strong>
+                            </div>
                         </div>
-                    </div>
+                    @endif
                 </div>
             </div>
         </div>

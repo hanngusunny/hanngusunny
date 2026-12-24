@@ -25,7 +25,7 @@ class AdminActivityWorkspaceService
     public const TAB_COMMENTS = 'comments';
     public const TAB_REFLECTIONS = 'reflections';
     public const TAB_ATTENDANCE = 'attendance';
-    public const PER_PAGE = 8;
+    public const PER_PAGE = 10;
 
     /** @var list<string> */
     private const AVATAR_TONES = ['blue', 'orange', 'green', 'pink', 'purple'];
@@ -777,7 +777,7 @@ class AdminActivityWorkspaceService
         usort($allItems, static fn (array $a, array $b): int => $b['sort_ts'] <=> $a['sort_ts']);
 
         $total = count($allItems);
-        $perPage = 5;
+        $perPage = self::PER_PAGE;
         $slice = array_slice($allItems, ($page - 1) * $perPage, $perPage);
         $paginator = new LengthAwarePaginator(
             $slice,
@@ -1098,7 +1098,7 @@ class AdminActivityWorkspaceService
         $paginator = $query
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
-            ->paginate(4)
+            ->paginate(self::PER_PAGE)
             ->withQueryString();
 
         $rows = [];
@@ -1298,7 +1298,7 @@ class AdminActivityWorkspaceService
             ->orderByDesc('cs.session_date')
             ->orderByDesc('cs.start_time')
             ->orderByDesc('cs.id')
-            ->paginate(5)
+            ->paginate(self::PER_PAGE)
             ->withQueryString();
 
         $sessionIds = array_map(static fn ($r): int => (int) $r->session_id, $paginator->items());
@@ -1702,21 +1702,30 @@ class AdminActivityWorkspaceService
         $raw = trim($raw);
         if ($raw !== '' && str_starts_with($raw, '{')) {
             $decoded = json_decode($raw, true);
-            if (is_array($decoded) && ($decoded['type'] ?? '') === 'composite_fill_review') {
-                $parts = [];
-                $main = trim((string) ($decoded['comment'] ?? ''));
-                if ($main !== '') {
-                    $parts[] = $main;
-                }
-                foreach (($decoded['items'] ?? []) as $item) {
-                    if (is_array($item)) {
-                        $sub = trim((string) ($item['comment'] ?? ''));
-                        if ($sub !== '') {
-                            $parts[] = $sub;
+            if (is_array($decoded)) {
+                $type = (string) ($decoded['type'] ?? '');
+                if ($type === 'composite_fill_review') {
+                    $parts = [];
+                    $main = trim((string) ($decoded['comment'] ?? ''));
+                    if ($main !== '') {
+                        $parts[] = $main;
+                    }
+                    foreach (($decoded['items'] ?? []) as $item) {
+                        if (is_array($item)) {
+                            $sub = trim((string) ($item['comment'] ?? ''));
+                            if ($sub !== '') {
+                                $parts[] = $sub;
+                            }
                         }
                     }
+                    $raw = implode(' · ', $parts);
+                } elseif ($type === 'phat_am_review' || array_key_exists('text', $decoded) || array_key_exists('comment', $decoded)) {
+                    $text = trim((string) ($decoded['text'] ?? $decoded['comment'] ?? ''));
+                    if ($text === '' && ! empty($decoded['recording'])) {
+                        $text = 'Đã gửi nhận xét bằng ghi âm.';
+                    }
+                    $raw = $text;
                 }
-                $raw = implode(' · ', $parts);
             }
         }
 

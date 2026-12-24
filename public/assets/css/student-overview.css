@@ -217,6 +217,23 @@ body.os-body {
     gap: 10px;
 }
 
+.sn-session-top-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.sn-session-join-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.sn-session-join-btn {
+    white-space: nowrap;
+}
+
 .sn-session-level-badge {
     display: inline-flex;
     align-items: center;

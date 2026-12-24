@@ -62,11 +62,6 @@
                         <i class="fa-solid fa-copy" aria-hidden="true"></i>
                     </button>
                 </div>
-
-                <span class="meeting-rec-pill" id="meetingRecPill" aria-label="Đang ghi hình buổi học">
-                    <span class="meeting-rec-dot" aria-hidden="true"></span>
-                    <span id="meetingRecTimer">Đang ghi hình · 00:00:00</span>
-                </span>
             @endif
 
             <span class="meeting-live-badge meeting-live-badge--figma" aria-label="Đang phát trực tiếp">
@@ -691,6 +686,6 @@
     <script src="{{ asset('assets/js/annotation/sync.js') }}?v=1"></script>
     <script src="{{ asset('assets/js/annotation/toolbar.js') }}?v=1"></script>
     <script src="{{ asset('assets/js/annotation/index.js') }}?v=1"></script>
-    <script src="{{ asset('assets/js/classroom-room.js') }}?v=32"></script>
+    <script src="{{ asset('assets/js/classroom-room.js') }}?v=33"></script>
     <script src="{{ asset('assets/js/classroom-polls.js') }}?v=6"></script>
 @endpush

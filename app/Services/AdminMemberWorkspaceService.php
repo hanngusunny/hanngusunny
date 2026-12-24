@@ -19,7 +19,7 @@ class AdminMemberWorkspaceService
     public const TAB_ADMIN = 'admin';
     public const TAB_TEACHER = 'teacher';
     public const TAB_STUDENT = 'student';
-    public const PER_PAGE = 8;
+    public const PER_PAGE = 10;
 
     /** @var list<string> */
     private const AVATAR_TONES = ['blue', 'orange', 'green', 'pink', 'purple'];
@@ -1089,21 +1089,30 @@ class AdminMemberWorkspaceService
         $raw = trim($raw);
         if ($raw !== '' && str_starts_with($raw, '{')) {
             $decoded = json_decode($raw, true);
-            if (is_array($decoded) && ($decoded['type'] ?? '') === 'composite_fill_review') {
-                $parts = [];
-                $main = trim((string) ($decoded['comment'] ?? ''));
-                if ($main !== '') {
-                    $parts[] = $main;
-                }
-                foreach (($decoded['items'] ?? []) as $item) {
-                    if (is_array($item)) {
-                        $sub = trim((string) ($item['comment'] ?? ''));
-                        if ($sub !== '') {
-                            $parts[] = $sub;
+            if (is_array($decoded)) {
+                $type = (string) ($decoded['type'] ?? '');
+                if ($type === 'composite_fill_review') {
+                    $parts = [];
+                    $main = trim((string) ($decoded['comment'] ?? ''));
+                    if ($main !== '') {
+                        $parts[] = $main;
+                    }
+                    foreach (($decoded['items'] ?? []) as $item) {
+                        if (is_array($item)) {
+                            $sub = trim((string) ($item['comment'] ?? ''));
+                            if ($sub !== '') {
+                                $parts[] = $sub;
+                            }
                         }
                     }
+                    $raw = implode(' · ', $parts);
+                } elseif ($type === 'phat_am_review' || array_key_exists('text', $decoded) || array_key_exists('comment', $decoded)) {
+                    $text = trim((string) ($decoded['text'] ?? $decoded['comment'] ?? ''));
+                    if ($text === '' && ! empty($decoded['recording'])) {
+                        $text = 'Đã gửi nhận xét bằng ghi âm.';
+                    }
+                    $raw = $text;
                 }
-                $raw = implode(' · ', $parts);
             }
         }
 

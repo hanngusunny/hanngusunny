@@ -471,8 +471,23 @@ class ProgramCourseSyncService
             ->orderBy('id')
             ->get();
 
+        $hasCourseSessionCol = Schema::hasColumn('course_assessments', 'course_session_id');
+
         foreach ($courses as $course) {
+            $sessionMap = $hasCourseSessionCol
+                ? CourseSession::query()
+                    ->where('course_id', $course->id)
+                    ->whereNotNull('program_session_id')
+                    ->pluck('id', 'program_session_id')
+                    ->all()
+                : [];
+
             foreach ($items as $index => $item) {
+                $mappedSessionId = (! $item->isExam() && ! empty($item->program_session_id))
+                    ? (int) ($sessionMap[(int) $item->program_session_id] ?? 0)
+                    : 0;
+                $courseSessionId = $mappedSessionId > 0 ? $mappedSessionId : null;
+
                 $existing = CourseAssessment::query()
                     ->where('course_id', $course->id)
                     ->where('program_assessment_id', $item->id)
@@ -480,7 +495,7 @@ class ProgramCourseSyncService
                     ->first();
 
                 if ($existing) {
-                    $existing->update([
+                    $updatePayload = [
                         'title' => $item->title,
                         'description' => $item->description,
                         'duration_minutes' => $item->duration_minutes,
@@ -492,7 +507,11 @@ class ProgramCourseSyncService
                         'preparation_notes' => $item->preparation_notes,
                         'important_notes' => $item->important_notes,
                         'sort_order' => $index,
-                    ]);
+                    ];
+                    if ($hasCourseSessionCol) {
+                        $updatePayload['course_session_id'] = $courseSessionId;
+                    }
+                    $existing->update($updatePayload);
                     $this->syncAssessmentQuestions($item->id, $existing->id);
                     continue;
                 }
@@ -513,6 +532,9 @@ class ProgramCourseSyncService
                     'sort_order' => $index,
                     'status' => 'active',
                 ];
+                if ($hasCourseSessionCol) {
+                    $createPayload['course_session_id'] = $courseSessionId;
+                }
                 if (Schema::hasColumn('course_assessments', 'is_selected')) {
                     $createPayload['is_selected'] = ! $item->isExam();
                 }
@@ -538,8 +560,21 @@ class ProgramCourseSyncService
 
         $createdCount = 0;
         $hasSelectedCol = Schema::hasColumn('course_assessments', 'is_selected');
+        $hasCourseSessionCol = Schema::hasColumn('course_assessments', 'course_session_id');
+        $sessionMap = $hasCourseSessionCol
+            ? CourseSession::query()
+                ->where('course_id', $courseId)
+                ->whereNotNull('program_session_id')
+                ->pluck('id', 'program_session_id')
+                ->all()
+            : [];
 
         foreach ($items as $index => $item) {
+            $mappedSessionId = (! $item->isExam() && ! empty($item->program_session_id))
+                ? (int) ($sessionMap[(int) $item->program_session_id] ?? 0)
+                : 0;
+            $courseSessionId = $mappedSessionId > 0 ? $mappedSessionId : null;
+
             $existing = CourseAssessment::query()
                 ->where('course_id', $courseId)
                 ->where('program_assessment_id', $item->id)
@@ -547,7 +582,7 @@ class ProgramCourseSyncService
                 ->first();
 
             if ($existing) {
-                $existing->update([
+                $updatePayload = [
                     'title' => $item->title,
                     'description' => $item->description,
                     'duration_minutes' => $item->duration_minutes,
@@ -559,7 +594,11 @@ class ProgramCourseSyncService
                     'preparation_notes' => $item->preparation_notes,
                     'important_notes' => $item->important_notes,
                     'sort_order' => $index,
-                ]);
+                ];
+                if ($hasCourseSessionCol) {
+                    $updatePayload['course_session_id'] = $courseSessionId;
+                }
+                $existing->update($updatePayload);
                 continue;
             }
 
@@ -579,6 +618,9 @@ class ProgramCourseSyncService
                 'sort_order' => $index,
                 'status' => 'active',
             ];
+            if ($hasCourseSessionCol) {
+                $payload['course_session_id'] = $courseSessionId;
+            }
             if ($hasSelectedCol) {
                 $payload['is_selected'] = true;
             }

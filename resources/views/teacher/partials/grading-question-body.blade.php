@@ -15,6 +15,7 @@
     $selected = (string) ($entry['selected_answer'] ?? '');
     $source = (string) ($entry['source'] ?? 'session');
     $isAssessment = $source === 'assessment';
+    $isPassFailOnly = ! empty($entry['is_pass_fail_only']) || ! empty($detail['is_pass_fail_only']) || $source === 'session';
     $maxPoints = (float) ($entry['max_points'] ?? 0);
     $earnedPoints = $entry['earned_points'] ?? null;
     $isManual = ! empty($entry['is_manual']);
@@ -196,7 +197,9 @@
                     <th>Từ cho sẵn</th>
                     <th>Học sinh điền</th>
                     <th>Kết quả tự động</th>
-                    <th class="is-right">Điểm</th>
+                    @if (! $isPassFailOnly)
+                        <th class="is-right">Điểm</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -235,11 +238,13 @@
                                 <span class="sn-tg-verdict-chip{{ ! $isOk ? ' is-no' : '' }}">Sai</span>
                             </div>
                         </td>
-                        <td class="is-right">
-                            <span class="sn-tg-wt-pts{{ ! $isOk ? ' is-zero' : '' }}">
-                                {{ $gradingService->formatScoreVi($rowPts) }} / {{ $gradingService->formatScoreVi($itemWeight) }}
-                            </span>
-                        </td>
+                        @if (! $isPassFailOnly)
+                            <td class="is-right">
+                                <span class="sn-tg-wt-pts{{ ! $isOk ? ' is-zero' : '' }}">
+                                    {{ $gradingService->formatScoreVi($rowPts) }} / {{ $gradingService->formatScoreVi($itemWeight) }}
+                                </span>
+                            </td>
+                        @endif
                     </tr>
                 @endforeach
             </tbody>
@@ -443,7 +448,15 @@
                 <div class="sn-tg-sub-head">
                     <span class="sn-tg-sub-badge {{ $isSubFill ? 'is-orange' : 'is-blue' }}">{{ $subCode }}</span>
                     <strong>{{ $isSubFill ? 'Tự luận' : 'Trắc nghiệm' }}</strong>
-                    @if ($subWeight > 0)
+                    @if ($isPassFailOnly)
+                        @if ($subEarned !== null)
+                            <div class="sn-tg-sub-score">
+                                <span class="sn-tg-score-chip {{ ($subWeight > 0 && $subEarned >= $subWeight - 0.01) ? 'is-full' : 'is-zero' }}">
+                                    {{ ($subWeight > 0 && $subEarned >= $subWeight - 0.01) ? 'Đúng' : 'Sai' }}
+                                </span>
+                            </div>
+                        @endif
+                    @elseif ($subWeight > 0)
                         <div class="sn-tg-sub-score">
                             @if ($canGradeComp && $isAssessment)
                                 <input
@@ -530,11 +543,11 @@
                 <div class="sn-tg-verdict-group" role="radiogroup">
                     <label class="sn-tg-verdict-opt is-ok">
                         <input type="radio" name="is_correct" value="1" @checked($isGraded && ! empty($answerRow['is_correct'])) required>
-                        <span>Đúng ({{ $gradingService->formatScoreVi($maxPoints) }} đ)</span>
+                        <span>{{ $isPassFailOnly ? 'Đúng' : 'Đúng ('.$gradingService->formatScoreVi($maxPoints).' đ)' }}</span>
                     </label>
                     <label class="sn-tg-verdict-opt is-no">
                         <input type="radio" name="is_correct" value="0" @checked($isGraded && empty($answerRow['is_correct'])) required>
-                        <span>Sai (0 đ)</span>
+                        <span>{{ $isPassFailOnly ? 'Sai' : 'Sai (0 đ)' }}</span>
                     </label>
                 </div>
             </div>
@@ -622,11 +635,11 @@
                     <div class="sn-tg-verdict-group" role="radiogroup">
                         <label class="sn-tg-verdict-opt is-ok">
                             <input type="radio" name="is_correct" value="1" @checked($isGraded && ! empty($answerRow['is_correct'])) required>
-                            <span>Đúng ({{ $gradingService->formatScoreVi($maxPoints) }} đ)</span>
+                            <span>{{ $isPassFailOnly ? 'Đúng' : 'Đúng ('.$gradingService->formatScoreVi($maxPoints).' đ)' }}</span>
                         </label>
                         <label class="sn-tg-verdict-opt is-no">
                             <input type="radio" name="is_correct" value="0" @checked($isGraded && empty($answerRow['is_correct'])) required>
-                            <span>Sai (0 đ)</span>
+                            <span>{{ $isPassFailOnly ? 'Sai' : 'Sai (0 đ)' }}</span>
                         </label>
                     </div>
                 </div>

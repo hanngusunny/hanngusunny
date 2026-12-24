@@ -230,6 +230,9 @@ class TeacherCourseManageService
         $courseWeeksMap = [];
         $liveSessionModel = null;
         $liveSessionOrdinal = 0;
+        $reopenableSessionModel = null;
+        $reopenableSessionOrdinal = 0;
+        $nowTs = time();
 
         foreach ($rawSessions as $index => $session) {
             $ordinal = $index + 1;
@@ -242,6 +245,17 @@ class TeacherCourseManageService
             if ($phase === 'live' && $liveSessionModel === null) {
                 $liveSessionModel = $session;
                 $liveSessionOrdinal = $ordinal;
+            } elseif (
+                $phase === 'ended'
+                && $session->status === 'completed'
+                && $reopenableSessionModel === null
+                && $session->isTimed()
+            ) {
+                $w = $session->window();
+                if ($nowTs >= ($w['early'] ?? 0) && $nowTs <= ($w['end'] ?? 0)) {
+                    $reopenableSessionModel = $session;
+                    $reopenableSessionOrdinal = $ordinal;
+                }
             }
 
             if ($phase === 'ended') {
@@ -357,6 +371,10 @@ class TeacherCourseManageService
                 }
                 if ($onlineRoom !== null) {
                     $roomLobbyUrl = $this->classroom->lobbyUrl((int) $onlineRoom->id);
+                }
+                if ($liveSessionModel === null && $reopenableSessionModel !== null) {
+                    $liveSessionModel = $reopenableSessionModel;
+                    $liveSessionOrdinal = $reopenableSessionOrdinal;
                 }
                 $canEnterRoom = $liveSessionModel !== null && $onlineRoom !== null && $roomLobbyUrl !== null;
 

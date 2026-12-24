@@ -872,16 +872,26 @@ body.os-body .os-main .sn-review-modal-title,
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 48px;
+    gap: 8px;
+    width: auto;
     height: 48px;
-    padding: 0;
-    border-radius: 9999px;
+    padding: 0 18px;
+    border-radius: 12px;
     background: #FFFFFF;
     border: 1px solid #0D99FF;
     box-shadow: 0px 4px 0px 0px #088AE9;
+    font-family: 'Nunito', system-ui, sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 24px;
     color: #141B34;
+    white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.12s ease, transform 0.12s ease, color 0.15s ease;
+}
+
+.sn-session-dd-trigger-label {
+    white-space: nowrap;
 }
 
 .sn-session-dd > summary.sn-session-dd-trigger::-webkit-details-marker {
@@ -2498,8 +2508,10 @@ body.os-body .os-main .sn-quiz-modal-title,
     }
 
     .sn-session-dd > summary.sn-session-dd-trigger {
-        width: 44px;
+        width: auto;
         height: 44px;
+        padding: 0 14px;
+        font-size: 14px;
     }
 
     .sn-session-dd-popover {

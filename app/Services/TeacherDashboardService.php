@@ -453,6 +453,13 @@ class TeacherDashboardService
             $uiState = 'scheduled';
         }
 
+        $canReopenRoom = $phase === 'ended'
+            && $session->status === 'completed'
+            && $startTs !== null
+            && $endTs !== null
+            && $now >= ($earlyTs ?? $startTs)
+            && $now <= $endTs;
+
         return [
             'id' => (int) $session->id,
             'course_id' => (int) $session->course_id,
@@ -467,6 +474,7 @@ class TeacherDashboardService
             'phase' => $phase,
             'ui_state' => $uiState,
             'is_joinable' => $session->isJoinable(),
+            'can_reopen_room' => $canReopenRoom,
             'is_ongoing' => $isOngoing,
             'starts_in_minutes' => $startsInMinutes,
             'countdown_label' => $countdownLabel,

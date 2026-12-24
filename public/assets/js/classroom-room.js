@@ -51,7 +51,6 @@
   const breakoutCapacityField = document.getElementById("breakoutCapacityField");
   const breakoutAssignModeInputs = document.querySelectorAll('input[name="breakoutAssignMode"]');
   const topbarBackEndBtn = document.getElementById("topbarBackEndBtn");
-  const meetingRecTimer = document.getElementById("meetingRecTimer");
   const meetingShareBadge = document.getElementById("meetingShareBadge");
   const ctrlMicBtn = document.getElementById("ctrlMicBtn");
   const ctrlCamBtn = document.getElementById("ctrlCamBtn");
@@ -92,11 +91,22 @@
   }
   let pipWindow = null;
   let pipSidebarPlaceholder = null;
+  let pipSlideTimer = null;
+  let pipSlideCaptureInFlight = false;
+  let pipShareSection = null;
+  let pipShareStatusLabel = null;
+  let pipStopShareBtn = null;
+  let pipSlideImg = null;
+  let pipSlidePlaceholder = null;
+  let pipMicBtn = null;
+  let pipCamBtn = null;
+  let pipShareBtn = null;
+  let pipMuteAllBtn = null;
+  let pipEndBtn = null;
   let pingTimer = null;
   let participantsTimer = null;
   let breakDurationTimer = null;
   let breakToastTimer = null;
-  let recTimer = null;
   let studentBreakOutAt = null;
   let lastBreakouts = [];
   let lastBreakoutSession = null;
@@ -301,20 +311,6 @@
     return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
   };
 
-  const startRecordingTimer = () => {
-    if (!meetingRecTimer) return;
-    const rawStart = Number(cfg.sessionStartedTs || 0);
-    const nowSec = Math.floor(Date.now() / 1000);
-    const baseStart = rawStart > 0 && rawStart <= nowSec ? rawStart : nowSec;
-    const update = () => {
-      const elapsed = Math.max(0, Math.floor(Date.now() / 1000) - baseStart);
-      meetingRecTimer.textContent = "Đang ghi hình · " + formatElapsedClock(elapsed);
-    };
-    update();
-    clearInterval(recTimer);
-    recTimer = setInterval(update, 1000);
-  };
-
   const getEffectiveAudioMuted = () =>
     lastAudioMuted !== null
       ? Boolean(lastAudioMuted)
@@ -364,6 +360,7 @@
       ctrlRaiseHandBtn.setAttribute("aria-pressed", localHandRaised ? "true" : "false");
       ctrlRaiseHandBtn.title = localHandRaised ? "Hạ tay" : "Giơ tay phát biểu";
     }
+    syncPipControlsState();
   };
 
   const closeSettingsPopover = () => {
@@ -1564,6 +1561,119 @@
     }
   };
 
+  const syncAutoPipHandler = () => {
+    if (!("mediaSession" in navigator) || typeof navigator.mediaSession.setActionHandler !== "function") {
+      return;
+    }
+    try {
+      if (cfg.isModerator && localScreenSharing && supportsDocumentPip()) {
+        navigator.mediaSession.setActionHandler("enterpictureinpicture", () => {
+          if (localScreenSharing && !isMeetingPipOpen()) {
+            openMeetingPip();
+          }
+        });
+      } else {
+        navigator.mediaSession.setActionHandler("enterpictureinpicture", null);
+      }
+    } catch (e) {
+      /* ignore unsupported mediaSession action */
+    }
+  };
+
+  const stopPipSlidePreview = () => {
+    if (pipSlideTimer) {
+      clearInterval(pipSlideTimer);
+      pipSlideTimer = null;
+    }
+    pipSlideCaptureInFlight = false;
+  };
+
+  const capturePipSlideFrame = async () => {
+    if (!isMeetingPipOpen() || !(localScreenSharing || remoteScreenSharing)) {
+      stopPipSlidePreview();
+      return;
+    }
+    if (pipSlideCaptureInFlight || !jitsiApi || typeof jitsiApi.captureLargeVideoScreenshot !== "function") {
+      return;
+    }
+    pipSlideCaptureInFlight = true;
+    try {
+      const res = await jitsiApi.captureLargeVideoScreenshot();
+      const dataUrl = res && typeof res.dataURL === "string" ? res.dataURL : "";
+      if (dataUrl && pipSlideImg && isMeetingPipOpen()) {
+        pipSlideImg.src = dataUrl;
+        pipSlideImg.hidden = false;
+        if (pipSlidePlaceholder) {
+          pipSlidePlaceholder.hidden = true;
+        }
+      }
+    } catch (e) {
+      /* ignore transient screenshot errors */
+    } finally {
+      pipSlideCaptureInFlight = false;
+    }
+  };
+
+  const syncPipSharePreview = () => {
+    const active = localScreenSharing || remoteScreenSharing;
+    if (!isMeetingPipOpen() || !pipShareSection) {
+      stopPipSlidePreview();
+      return;
+    }
+
+    pipShareSection.hidden = !active;
+    if (pipShareStatusLabel) {
+      pipShareStatusLabel.textContent = localScreenSharing
+        ? "Trình chiếu (Bạn đang chia sẻ)"
+        : "Đang chia sẻ màn hình";
+    }
+    if (pipStopShareBtn) {
+      pipStopShareBtn.hidden = !localScreenSharing;
+    }
+
+    if (active) {
+      if (!pipSlideTimer) {
+        capturePipSlideFrame();
+        pipSlideTimer = setInterval(capturePipSlideFrame, 1000);
+      }
+    } else {
+      stopPipSlidePreview();
+      if (pipSlideImg) {
+        pipSlideImg.hidden = true;
+        pipSlideImg.removeAttribute("src");
+      }
+      if (pipSlidePlaceholder) {
+        pipSlidePlaceholder.hidden = false;
+      }
+    }
+  };
+
+  const syncPipControlsState = () => {
+    if (!isMeetingPipOpen()) return;
+    const audioMuted = getEffectiveAudioMuted();
+    const videoMuted = getEffectiveVideoMuted();
+
+    if (pipMicBtn) {
+      pipMicBtn.classList.toggle("is-off", audioMuted);
+      pipMicBtn.setAttribute("aria-pressed", audioMuted ? "true" : "false");
+      pipMicBtn.title = audioMuted ? "Bật micro" : "Tắt micro";
+      const icon = pipMicBtn.querySelector("i");
+      if (icon) icon.className = audioMuted ? "fa-solid fa-microphone-slash" : "fa-solid fa-microphone";
+    }
+    if (pipCamBtn) {
+      pipCamBtn.classList.toggle("is-off", videoMuted);
+      pipCamBtn.setAttribute("aria-pressed", videoMuted ? "true" : "false");
+      pipCamBtn.title = videoMuted ? "Bật camera" : "Tắt camera";
+      const icon = pipCamBtn.querySelector("i");
+      if (icon) icon.className = videoMuted ? "fa-solid fa-video-slash" : "fa-solid fa-video";
+    }
+    if (pipShareBtn) {
+      pipShareBtn.classList.toggle("is-active", Boolean(localScreenSharing));
+      pipShareBtn.setAttribute("aria-pressed", localScreenSharing ? "true" : "false");
+      pipShareBtn.title = localScreenSharing ? "Dừng chia sẻ màn hình" : "Chia sẻ màn hình";
+    }
+  };
+
   const syncScreenShareLayout = () => {
     const active = localScreenSharing || remoteScreenSharing;
     if (meetingShell) {
@@ -1573,6 +1683,8 @@
       meetingPipPrompt.hidden = !(localScreenSharing && supportsDocumentPip() && !isMeetingPipOpen());
     }
     syncFloatingControlStates();
+    syncAutoPipHandler();
+    syncPipSharePreview();
     if (active) {
       exitBrowserFullscreen();
       focusParticipantsPanel();
@@ -1620,6 +1732,18 @@
   };
 
   const restoreSidebarFromPip = () => {
+    stopPipSlidePreview();
+    pipShareSection = null;
+    pipShareStatusLabel = null;
+    pipStopShareBtn = null;
+    pipSlideImg = null;
+    pipSlidePlaceholder = null;
+    pipMicBtn = null;
+    pipCamBtn = null;
+    pipShareBtn = null;
+    pipMuteAllBtn = null;
+    pipEndBtn = null;
+
     if (!meetingSidebar) return;
 
     if (pipSidebarPlaceholder && pipSidebarPlaceholder.parentNode) {
@@ -1691,8 +1815,53 @@
     pipWindow.document.body.style.margin = "0";
     pipWindow.document.body.style.height = "100%";
     pipWindow.document.body.style.minHeight = "100%";
-    pipWindow.document.body.style.background = "#ffffff";
+    pipWindow.document.body.style.background = "#101820";
     pipWindow.document.body.style.overflow = "hidden";
+
+    const pipDoc = pipWindow.document;
+    const pipLayout = pipDoc.createElement("div");
+    pipLayout.className = "meeting-pip-layout";
+
+    // 1. Khối preview slide đang chia sẻ (tự động cập nhật khi trượt slide)
+    pipShareSection = pipDoc.createElement("section");
+    pipShareSection.className = "meeting-pip-share-section";
+    pipShareSection.setAttribute("aria-label", "Xem trước slide đang chia sẻ");
+    pipShareSection.hidden = !(localScreenSharing || remoteScreenSharing);
+    pipShareSection.innerHTML =
+      '<div class="meeting-pip-share-bar">' +
+        '<span class="meeting-pip-share-status">' +
+          '<span class="meeting-pip-share-dot" aria-hidden="true"></span>' +
+          '<span class="meeting-pip-share-label">Trình chiếu (Bạn đang chia sẻ)</span>' +
+        '</span>' +
+        '<button type="button" class="meeting-pip-stop-share-btn" title="Dừng chia sẻ màn hình">Dừng chia sẻ</button>' +
+      '</div>' +
+      '<div class="meeting-pip-slide-stage">' +
+        '<img class="meeting-pip-slide-img" alt="Slide đang chia sẻ" hidden>' +
+        '<div class="meeting-pip-slide-placeholder">' +
+          '<i class="fa-solid fa-display" aria-hidden="true"></i>' +
+          '<span>Đang tải khung hình slide…</span>' +
+        '</div>' +
+      '</div>';
+
+    pipShareStatusLabel = pipShareSection.querySelector(".meeting-pip-share-label");
+    pipStopShareBtn = pipShareSection.querySelector(".meeting-pip-stop-share-btn");
+    pipSlideImg = pipShareSection.querySelector(".meeting-pip-slide-img");
+    pipSlidePlaceholder = pipShareSection.querySelector(".meeting-pip-slide-placeholder");
+
+    if (pipStopShareBtn) {
+      pipStopShareBtn.addEventListener("click", () => {
+        if (!jitsiApi) return;
+        try {
+          jitsiApi.executeCommand("toggleShareScreen");
+        } catch (e) {
+          /* ignore */
+        }
+      });
+    }
+
+    // 2. Khung danh sách học viên / câu hỏi
+    const pipSidebarSlot = pipDoc.createElement("div");
+    pipSidebarSlot.className = "meeting-pip-sidebar-slot";
 
     pipSidebarPlaceholder = document.createElement("div");
     pipSidebarPlaceholder.className = "meeting-sidebar-pip-placeholder";
@@ -1705,7 +1874,52 @@
       '<button type="button" class="btn btn-ghost btn-sm" id="closeMeetingPipFromMainBtn">Đóng PiP</button>' +
       "</div>";
     meetingSidebar.after(pipSidebarPlaceholder);
-    pipWindow.document.body.appendChild(meetingSidebar);
+    pipSidebarSlot.appendChild(meetingSidebar);
+
+    // 3. Thanh điều khiển nhanh ở đáy PiP (Mic, Cam, Chia sẻ, Tắt mic cả lớp, Kết thúc)
+    const pipControls = pipDoc.createElement("div");
+    pipControls.className = "meeting-pip-controls";
+    pipControls.innerHTML =
+      '<button type="button" class="meeting-pip-ctrl-btn" data-pip-mic title="Bật / tắt micro" aria-label="Bật / tắt micro"><i class="fa-solid fa-microphone" aria-hidden="true"></i></button>' +
+      '<button type="button" class="meeting-pip-ctrl-btn" data-pip-cam title="Bật / tắt camera" aria-label="Bật / tắt camera"><i class="fa-solid fa-video" aria-hidden="true"></i></button>' +
+      '<button type="button" class="meeting-pip-ctrl-btn" data-pip-share title="Chia sẻ / dừng chia sẻ màn hình" aria-label="Chia sẻ màn hình"><i class="fa-solid fa-desktop" aria-hidden="true"></i></button>' +
+      (cfg.isModerator
+        ? '<button type="button" class="meeting-pip-ctrl-btn" data-pip-mute-all title="Tắt mic cả lớp" aria-label="Tắt mic cả lớp"><i class="fa-solid fa-volume-xmark" aria-hidden="true"></i></button>'
+        : "") +
+      '<button type="button" class="meeting-pip-ctrl-btn is-danger" data-pip-end title="' + (cfg.isModerator ? "Quay lại lớp để kết thúc" : "Rời phòng") + '" aria-label="' + (cfg.isModerator ? "Kết thúc lớp" : "Rời phòng") + '"><i class="fa-solid fa-phone-slash" aria-hidden="true"></i></button>';
+
+    pipMicBtn = pipControls.querySelector("[data-pip-mic]");
+    pipCamBtn = pipControls.querySelector("[data-pip-cam]");
+    pipShareBtn = pipControls.querySelector("[data-pip-share]");
+    pipMuteAllBtn = pipControls.querySelector("[data-pip-mute-all]");
+    pipEndBtn = pipControls.querySelector("[data-pip-end]");
+
+    pipMicBtn?.addEventListener("click", () => {
+      try { jitsiApi?.executeCommand("toggleAudio"); } catch (e) { /* ignore */ }
+    });
+    pipCamBtn?.addEventListener("click", () => {
+      try { jitsiApi?.executeCommand("toggleVideo"); } catch (e) { /* ignore */ }
+    });
+    pipShareBtn?.addEventListener("click", () => {
+      try { jitsiApi?.executeCommand("toggleShareScreen"); } catch (e) { /* ignore */ }
+    });
+    pipMuteAllBtn?.addEventListener("click", () => {
+      muteAllStudents();
+    });
+    pipEndBtn?.addEventListener("click", () => {
+      if (cfg.isModerator) {
+        try { window.focus(); } catch (e) { /* ignore */ }
+        openEndClassModal();
+        closeMeetingPip();
+      } else {
+        ctrlLeaveRoomBtn?.click();
+      }
+    });
+
+    pipLayout.appendChild(pipShareSection);
+    pipLayout.appendChild(pipSidebarSlot);
+    pipLayout.appendChild(pipControls);
+    pipDoc.body.appendChild(pipLayout);
     if (meetingShell) meetingShell.classList.add("is-pip-active");
 
     const focusBtn = pipSidebarPlaceholder.querySelector("#focusMeetingPipBtn");
@@ -1722,6 +1936,8 @@
     });
 
     if (meetingPipPrompt) meetingPipPrompt.hidden = true;
+    syncPipControlsState();
+    syncPipSharePreview();
     updateMeetingPipButton();
   };
 
@@ -1767,8 +1983,11 @@
     clearInterval(pingTimer);
     clearInterval(participantsTimer);
     clearInterval(breakDurationTimer);
-    clearInterval(recTimer);
     clearTimeout(breakToastTimer);
+    stopPipSlidePreview();
+    if ("mediaSession" in navigator && typeof navigator.mediaSession.setActionHandler === "function") {
+      try { navigator.mediaSession.setActionHandler("enterpictureinpicture", null); } catch (e) { /* ignore */ }
+    }
     closeSettingsPopover();
     closeMeetingPip();
     annotationBridge?.destroy();
@@ -2401,7 +2620,6 @@
   });
 
   syncFloatingControlStates();
-  startRecordingTimer();
   initJitsi();
   setupRoomMetaCopy();
   bindPresenceKeepAlive();

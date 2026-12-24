@@ -430,13 +430,191 @@ body.cr-body.page-classroom-room.meeting-pip-body {
   color: #fff;
 }
 
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  background: #101820;
+  overflow: hidden;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-share-section {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 10px;
+  background: #171c22;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-share-section[hidden] {
+  display: none !important;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-share-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-share-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-share-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-share-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+  flex-shrink: 0;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-stop-share-btn {
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9999px;
+  background: #0d99ff;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-stop-share-btn:hover {
+  background: #088ae9;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-slide-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 210px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0b1120;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-slide-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #0b1120;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-slide-img[hidden],
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-slide-placeholder[hidden] {
+  display: none !important;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-slide-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-slide-placeholder i {
+  font-size: 20px;
+  color: #38bdf8;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-sidebar-slot {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  background: #ffffff;
+}
+
 body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-sidebar {
   display: flex !important;
   width: 100%;
   height: 100%;
-  min-height: 100%;
+  min-height: 0;
   border-left: 0;
-  background: #0f172a;
+  border-radius: 0 !important;
+  background: #ffffff;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-controls,
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #171c22;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-ctrl-btn {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 9999px;
+  background: #313b47;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-ctrl-btn:hover {
+  background: #425060;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-ctrl-btn.is-off {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-ctrl-btn.is-active {
+  background: #0d99ff;
+  color: #ffffff;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-ctrl-btn.is-danger {
+  width: 48px;
+  background: #ef4444;
+  color: #ffffff;
+}
+
+body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-pip-ctrl-btn.is-danger:hover {
+  background: #dc2626;
 }
 
 body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-sidebar-panel.is-active {
@@ -4435,5 +4613,172 @@ body.cr-body.page-classroom-room .meeting-shell--figma .meeting-settings-bg-btn:
 
   body.cr-body.page-classroom-room .meeting-shell--figma.is-student-room .meeting-ctrl-end-btn span {
     display: none;
+  }
+
+  /* Tránh trùng nút Rời phòng ở footer vì thanh điều khiển video đã có nút Rời phòng */
+  body.cr-body.page-classroom-room .meeting-shell--figma.is-student-room .meeting-footer-leave-form {
+    display: none !important;
+  }
+}
+
+/* Mobile Landscape (điện thoại xoay ngang, chiều cao thấp <= 540px): ưu tiên tối đa diện tích video */
+@media (max-height: 540px) and (orientation: landscape) {
+  body.cr-body.page-classroom-room .meeting-shell--figma {
+    height: 100dvh;
+    min-height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-topbar {
+    height: auto !important;
+    min-height: 0 !important;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 4px calc(10px + env(safe-area-inset-left, 0px)) !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-topbar-left {
+    gap: 8px !important;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-topbar-right {
+    gap: 6px !important;
+    flex-shrink: 0;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-back {
+    width: 28px !important;
+    height: 28px !important;
+    flex-shrink: 0;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-back svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-title {
+    font-size: 13px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-subtitle,
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-user--figma {
+    display: none !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-live-badge--figma {
+    padding: 3px 8px !important;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+    gap: 4px !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-live-badge--figma svg {
+    width: 13px !important;
+    height: 13px !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-tool-chip {
+    height: 28px !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-body,
+  body.cr-body.page-classroom-room .meeting-shell--figma.is-screen-sharing .meeting-body {
+    grid-template-columns: 1fr !important;
+    padding: 0 calc(4px + env(safe-area-inset-right, 0px)) 4px calc(4px + env(safe-area-inset-left, 0px)) !important;
+    gap: 0 !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-sidebar {
+    display: none;
+  }
+
+  body.cr-body.page-classroom-room.meeting-pip-body--sidebar .meeting-shell--figma .meeting-sidebar {
+    display: flex !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-video-wrap {
+    border-radius: 10px !important;
+    min-height: 0 !important;
+    height: 100% !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-floating-controls {
+    bottom: 6px !important;
+    padding: 4px 6px !important;
+    gap: 4px !important;
+    border-radius: 14px !important;
+    max-width: calc(100% - 12px) !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-ctrl-btn {
+    width: 32px !important;
+    height: 32px !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-ctrl-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-ctrl-end-btn {
+    height: 32px !important;
+    width: auto !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+    border-radius: 10px !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma.is-student-room .meeting-ctrl-end-btn span {
+    display: inline !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-break-toast {
+    bottom: 44px !important;
+    padding: 6px 12px !important;
+    font-size: 12px !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-footer {
+    padding: 3px calc(10px + env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)) !important;
+    min-height: 0 !important;
+    gap: 8px !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-footer-leave-form {
+    display: none !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-mobile-answers-btn {
+    display: inline-flex !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-footer-student {
+    width: 100% !important;
+    flex-wrap: nowrap !important;
+    justify-content: center !important;
+    gap: 8px !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-shell--figma .meeting-footer-student .btn {
+    flex: 1 1 0 !important;
+    max-width: 240px;
+    min-height: 30px !important;
+    height: 30px !important;
+    padding: 0 12px !important;
+    font-size: 12px !important;
+    border-radius: 8px !important;
+  }
+
+  body.cr-body.page-classroom-room .meeting-poll-modal {
+    max-height: calc(100dvh - 12px) !important;
   }
 }

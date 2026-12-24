@@ -815,8 +815,32 @@
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
+        flex-wrap: wrap !important;
         gap: 8px !important;
         margin: 0 !important;
+    }
+
+    body.is-student-mobile .sn-session-top-right {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-end !important;
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+        margin-left: auto !important;
+    }
+
+    body.is-student-mobile .sn-session-join-form {
+        display: inline-flex !important;
+        margin: 0 !important;
+    }
+
+    body.is-student-mobile .sn-session-join-btn {
+        height: 32px !important;
+        padding: 0 12px !important;
+        font-size: 12px !important;
+        line-height: 16px !important;
+        border-radius: 10px !important;
+        white-space: nowrap !important;
     }
 
     body.is-student-mobile .sn-session-level-badge {
@@ -1433,15 +1457,20 @@
         margin: 0 !important;
     }
 
-    /* Circular icon-only Star review & Chevron picker triggers (#1140:37247) */
+    /* Session picker pill & Circular icon-only Star review triggers (#1140:37247) */
     body.is-student-mobile .sn-session-dd-trigger {
-        width: 40px !important;
+        width: auto !important;
         height: 40px !important;
-        border-radius: 9999px !important;
+        border-radius: 12px !important;
         background: #F4F5F7 !important;
         border: 0 !important;
         box-shadow: none !important;
-        padding: 0 !important;
+        padding: 0 12px !important;
+        gap: 6px !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        line-height: 18px !important;
+        white-space: nowrap !important;
     }
 
     body.is-student-mobile .sn-review-trigger-btn {

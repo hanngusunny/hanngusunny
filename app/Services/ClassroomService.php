@@ -368,6 +368,7 @@ class ClassroomService
         $roomId = (int) $room->id;
         if ($this->isModerator($room, $user)) {
             Cache::forget($this->endedCacheKey($roomId));
+            $this->reopenEndedSessionIfWithinWindow($roomId);
         }
 
         $this->participants->joinRoom($roomId, (int) $user->id, $this->participantRole($room, $user));
@@ -380,8 +381,42 @@ class ClassroomService
             $this->markStudentAttendance($roomId, (int) $user->id);
         }
 
-        if ($room->status === 'scheduled') {
+        if (in_array($room->status, ['scheduled', 'ended'], true)) {
             $room->update(['status' => 'live']);
+        }
+    }
+
+    /**
+     * Nếu giáo viên lỡ tay bấm Kết thúc nhưng vẫn còn trong khung giờ học theo lịch,
+     * tự động mở lại buổi học khi giáo viên vào lại phòng.
+     */
+    private function reopenEndedSessionIfWithinWindow(int $roomId): void
+    {
+        $course = Course::findByOnlineRoomId($roomId);
+        if ($course === null) {
+            return;
+        }
+
+        $now = time();
+        $today = date('Y-m-d', $now);
+
+        $candidates = CourseSession::query()
+            ->where('course_id', (int) $course->id)
+            ->where('status', 'completed')
+            ->whereDate('session_date', $today)
+            ->orderByDesc('start_time')
+            ->get();
+
+        foreach ($candidates as $candidate) {
+            if (! $candidate->isTimed()) {
+                continue;
+            }
+            $window = $candidate->window();
+            if ($now >= ($window['early'] ?? 0) && $now <= ($window['end'] ?? 0)) {
+                $candidate->status = 'scheduled';
+                $candidate->save();
+                break;
+            }
         }
     }
 

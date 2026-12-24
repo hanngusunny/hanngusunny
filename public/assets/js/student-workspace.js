@@ -832,7 +832,7 @@
             syncMiniStars(popoverStars, rating);
 
             if (popoverTitle) {
-                popoverTitle.textContent = 'Nhận xét của bạn · ' + shortLabel;
+                popoverTitle.textContent = 'Feedback của bạn · ' + shortLabel;
             }
             if (popoverRatingLabel) {
                 popoverRatingLabel.textContent = labelText;
@@ -987,7 +987,7 @@
                         applySubmittedReview(result.data.review);
                         closeModal();
                         if (window.TemplateUI && typeof window.TemplateUI.toast === 'function') {
-                            window.TemplateUI.toast('success', result.data.message || 'Cảm ơn bạn đã gửi nhận xét buổi học!');
+                            window.TemplateUI.toast('success', result.data.message || 'Cảm ơn bạn đã gửi feedback buổi học!');
                         }
                         return;
                     }
@@ -996,7 +996,7 @@
                         applySubmittedReview(result.data.review);
                         closeModal();
                         if (window.TemplateUI && typeof window.TemplateUI.toast === 'function') {
-                            window.TemplateUI.toast('info', result.data.message || 'Bạn đã nhận xét buổi học này rồi.');
+                            window.TemplateUI.toast('info', result.data.message || 'Bạn đã gửi feedback buổi học này rồi.');
                         }
                         return;
                     }
@@ -1006,7 +1006,7 @@
                         : null;
                     const errMsg = Array.isArray(firstFieldErr) && firstFieldErr[0]
                         ? firstFieldErr[0]
-                        : (result.data && result.data.message) || 'Không thể gửi nhận xét lúc này. Vui lòng thử lại.';
+                        : (result.data && result.data.message) || 'Không thể gửi feedback lúc này. Vui lòng thử lại.';
                     showError(errMsg);
                 })
                 .catch(function () {
@@ -1015,7 +1015,7 @@
                 .finally(function () {
                     isSubmitting = false;
                     if (submitBtn) {
-                        submitBtn.textContent = 'Gửi nhận xét';
+                        submitBtn.textContent = 'Gửi feedback';
                         submitBtn.disabled = selectedRating < 1;
                     }
                 });

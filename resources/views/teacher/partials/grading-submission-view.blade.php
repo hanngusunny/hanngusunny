@@ -23,6 +23,8 @@
     ]);
     $isDraft = ! empty($detail['is_draft']);
     $isAssessment = ($detail['source'] ?? '') === 'assessment';
+    $isPassFailOnly = ! empty($detail['is_pass_fail_only']) || ($detail['source'] ?? '') === 'session';
+    $correctCount = (int) ($detail['correct_count'] ?? 0);
     $allowRetake = ! empty($detail['allow_retake']);
 
     // Tổng hợp nhận xét giáo viên đầu tiên nếu có
@@ -55,7 +57,7 @@
 
         <div class="sn-tg-view-top-right">
             @if (! $isDraft && $manualCount > 0 && ! empty($detail['edit_url']))
-                <a class="sn-tg-edit-link" href="{{ $detail['edit_url'] }}">Chỉnh sửa điểm</a>
+                <a class="sn-tg-edit-link" href="{{ $detail['edit_url'] }}">{{ $isPassFailOnly ? 'Chỉnh sửa kết quả' : 'Chỉnh sửa điểm' }}</a>
             @endif
             @if ($isAssessment && ! $isDraft)
                 @if ($allowRetake && ! empty($detail['retake_revoke_url']))
@@ -98,8 +100,13 @@
                 </div>
 
                 <div class="sn-tg-view-score-col">
-                    <span class="sn-tg-view-score-kicker">Tổng điểm</span>
-                    <strong class="sn-tg-view-score-big">{{ $detail['total_earned_display'] ?? '0' }} / {{ $detail['total_possible_display'] ?? '100' }}</strong>
+                    @if ($isPassFailOnly)
+                        <span class="sn-tg-view-score-kicker">Kết quả</span>
+                        <strong class="sn-tg-view-score-big">{{ $correctCount }} / {{ $totalCount }} câu đúng</strong>
+                    @else
+                        <span class="sn-tg-view-score-kicker">Tổng điểm</span>
+                        <strong class="sn-tg-view-score-big">{{ $detail['total_earned_display'] ?? '0' }} / {{ $detail['total_possible_display'] ?? '100' }}</strong>
+                    @endif
                 </div>
             </div>
 
@@ -161,8 +168,12 @@
                                 <strong class="sn-tg-qtype">{{ $aq['question_type_label'] ?? 'Trắc nghiệm' }}</strong>
                                 <span class="sn-tg-qhead-spacer"></span>
                                 <div class="sn-tg-qscore-wrap">
-                                    <span class="sn-tg-qscore-box is-{{ (string) ($aq['score_state'] ?? 'full') }}">{{ $aq['earned_points_display'] ?? '0' }}</span>
-                                    <span class="sn-tg-qscore-max">/ {{ $aq['max_points_display'] ?? '0' }} điểm</span>
+                                    @if ($isPassFailOnly)
+                                        <span class="sn-tg-qscore-box is-{{ (string) ($aq['verdict_state'] ?? ($aq['score_state'] ?? 'full')) }}">{{ $aq['verdict_label'] ?? (($aq['score_state'] ?? '') === 'full' ? 'Đúng' : 'Sai') }}</span>
+                                    @else
+                                        <span class="sn-tg-qscore-box is-{{ (string) ($aq['score_state'] ?? 'full') }}">{{ $aq['earned_points_display'] ?? '0' }}</span>
+                                        <span class="sn-tg-qscore-max">/ {{ $aq['max_points_display'] ?? '0' }} điểm</span>
+                                    @endif
                                 </div>
                             </header>
 
@@ -191,8 +202,12 @@
                                 <strong class="sn-tg-qtype">{{ $mq['question_type_label'] ?? 'Tự luận' }}</strong>
                                 <span class="sn-tg-qhead-spacer"></span>
                                 <div class="sn-tg-qscore-wrap">
-                                    <span class="sn-tg-qscore-box is-{{ (string) ($mq['score_state'] ?? 'partial') }}">{{ $mq['earned_points_display'] ?? '—' }}</span>
-                                    <span class="sn-tg-qscore-max">/ {{ $mq['max_points_display'] ?? '0' }} điểm</span>
+                                    @if ($isPassFailOnly)
+                                        <span class="sn-tg-qscore-box is-{{ (string) ($mq['verdict_state'] ?? ($mq['score_state'] ?? 'pending')) }}">{{ $mq['verdict_label'] ?? 'Chờ chấm' }}</span>
+                                    @else
+                                        <span class="sn-tg-qscore-box is-{{ (string) ($mq['score_state'] ?? 'partial') }}">{{ $mq['earned_points_display'] ?? '—' }}</span>
+                                        <span class="sn-tg-qscore-max">/ {{ $mq['max_points_display'] ?? '0' }} điểm</span>
+                                    @endif
                                 </div>
                             </header>
 

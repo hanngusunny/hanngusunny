@@ -16,6 +16,7 @@ class CourseAssessment extends Model
         'duration_minutes',
         'exam_type',
         'assessment_kind',
+        'course_session_id',
         'pass_score',
         'max_attempts',
         'sections_json',
@@ -55,6 +56,11 @@ class CourseAssessment extends Model
     public function course(): BelongsTo
     {
         return $this->belongsTo(Course::class, 'course_id');
+    }
+
+    public function courseSession(): BelongsTo
+    {
+        return $this->belongsTo(CourseSession::class, 'course_session_id');
     }
 
     public const DEFAULT_DURATION_HOURS = 2;

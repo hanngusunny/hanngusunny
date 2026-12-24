@@ -15,6 +15,9 @@
     $pendingLabels = is_array($detail['pending_manual_labels'] ?? null) ? $detail['pending_manual_labels'] : [];
     $source = (string) ($detail['source'] ?? 'session');
     $isAssessment = $source === 'assessment';
+    $isPassFailOnly = ! empty($detail['is_pass_fail_only']) || $source === 'session';
+    $correctCount = (int) ($detail['correct_count'] ?? 0);
+    $totalQuestionsCount = (int) ($detail['total_count'] ?? ($manualCount + $autoCount));
     $isDraft = ! empty($detail['is_draft']);
     $allowRetake = ! empty($detail['allow_retake']);
 
@@ -37,6 +40,7 @@
     id="snTgGradingWorkspace"
     data-default-mode="manual"
     data-source="{{ $source }}"
+    data-pass-fail="{{ $isPassFailOnly ? '1' : '0' }}"
     data-view-url="{{ (string) ($detail['view_url'] ?? '') }}"
     data-pending-manual="{{ $pendingManual }}"
 >
@@ -125,8 +129,12 @@
                         <strong class="sn-tg-qtype">{{ $aq['question_type_label'] ?? 'Trắc nghiệm' }}</strong>
                         <span class="sn-tg-qhead-spacer"></span>
                         <div class="sn-tg-qscore-wrap">
-                            <span class="sn-tg-qscore-box is-{{ $aq['score_state'] ?? 'full' }}">{{ $aq['earned_points_display'] ?? '0' }}</span>
-                            <span class="sn-tg-qscore-max">/ {{ $aq['max_points_display'] ?? '0' }} điểm</span>
+                            @if ($isPassFailOnly)
+                                <span class="sn-tg-qscore-box is-{{ $aq['verdict_state'] ?? ($aq['score_state'] ?? 'full') }}">{{ $aq['verdict_label'] ?? (($aq['score_state'] ?? '') === 'full' ? 'Đúng' : 'Sai') }}</span>
+                            @else
+                                <span class="sn-tg-qscore-box is-{{ $aq['score_state'] ?? 'full' }}">{{ $aq['earned_points_display'] ?? '0' }}</span>
+                                <span class="sn-tg-qscore-max">/ {{ $aq['max_points_display'] ?? '0' }} điểm</span>
+                            @endif
                         </div>
                     </header>
                     @include('teacher.partials.grading-question-body', [
@@ -175,11 +183,18 @@
                         <strong class="sn-tg-qtype">{{ $mq['question_type_label'] ?? 'Tự luận' }}</strong>
                         <span class="sn-tg-qhead-spacer"></span>
                         <div class="sn-tg-qscore-wrap">
-                            <span
-                                class="sn-tg-qscore-box is-{{ (string) ($mq['score_state'] ?? 'pending') }}"
-                                data-qscore-box="{{ (int) ($mq['question_id'] ?? 0) }}"
-                            >{{ $mq['earned_points_display'] ?? '—' }}</span>
-                            <span class="sn-tg-qscore-max">/ {{ $mq['max_points_display'] ?? '0' }} điểm</span>
+                            @if ($isPassFailOnly)
+                                <span
+                                    class="sn-tg-qscore-box is-{{ (string) ($mq['verdict_state'] ?? ($mq['score_state'] ?? 'pending')) }}"
+                                    data-qscore-box="{{ (int) ($mq['question_id'] ?? 0) }}"
+                                >{{ $mq['verdict_label'] ?? 'Chờ chấm' }}</span>
+                            @else
+                                <span
+                                    class="sn-tg-qscore-box is-{{ (string) ($mq['score_state'] ?? 'pending') }}"
+                                    data-qscore-box="{{ (int) ($mq['question_id'] ?? 0) }}"
+                                >{{ $mq['earned_points_display'] ?? '—' }}</span>
+                                <span class="sn-tg-qscore-max">/ {{ $mq['max_points_display'] ?? '0' }} điểm</span>
+                            @endif
                         </div>
                     </header>
 
@@ -194,21 +209,36 @@
         @endif
     </div>
 
-    {{-- Thẻ Tổng điểm & nhận xét chung (#909:122613 / #909:123480) --}}
-    <section class="sn-tg-summary-card" aria-label="Tổng điểm và thao tác chấm">
+    {{-- Thẻ Tổng kết & nhận xét chung (#909:122613 / #909:123480) --}}
+    <section class="sn-tg-summary-card" aria-label="{{ $isPassFailOnly ? 'Kết quả và thao tác chấm' : 'Tổng điểm và thao tác chấm' }}">
         <div class="sn-tg-total-block">
-            <span class="sn-tg-total-kicker">Tổng điểm</span>
-            <strong class="sn-tg-total-value">
-                <span data-total-earned>{{ $detail['total_earned_display'] ?? '0' }}</span>
-                / <span data-total-possible>{{ $detail['total_possible_display'] ?? '100' }}</span>
-            </strong>
-            <p class="sn-tg-total-hint{{ $pendingManual === 0 ? ' is-ready' : '' }}" data-pending-hint>
-                @if ($pendingManual > 0)
-                    Còn {{ $pendingManual }} câu chấm tay ({{ implode(', ', array_slice($pendingLabels, 0, 6)) }}{{ count($pendingLabels) > 6 ? '…' : '' }}) chưa có điểm
-                @else
-                    Tất cả câu hỏi đã có điểm · Sẵn sàng gửi kết quả
-                @endif
-            </p>
+            @if ($isPassFailOnly)
+                <span class="sn-tg-total-kicker">Kết quả</span>
+                <strong class="sn-tg-total-value">
+                    <span data-total-correct>{{ $correctCount }}</span>
+                    / <span data-total-questions>{{ $totalQuestionsCount }}</span> câu đúng
+                </strong>
+                <p class="sn-tg-total-hint{{ $pendingManual === 0 ? ' is-ready' : '' }}" data-pending-hint>
+                    @if ($pendingManual > 0)
+                        Còn {{ $pendingManual }} câu chấm tay ({{ implode(', ', array_slice($pendingLabels, 0, 6)) }}{{ count($pendingLabels) > 6 ? '…' : '' }}) chưa chấm Đúng/Sai
+                    @else
+                        Tất cả câu hỏi đã chấm xong · Sẵn sàng gửi kết quả
+                    @endif
+                </p>
+            @else
+                <span class="sn-tg-total-kicker">Tổng điểm</span>
+                <strong class="sn-tg-total-value">
+                    <span data-total-earned>{{ $detail['total_earned_display'] ?? '0' }}</span>
+                    / <span data-total-possible>{{ $detail['total_possible_display'] ?? '100' }}</span>
+                </strong>
+                <p class="sn-tg-total-hint{{ $pendingManual === 0 ? ' is-ready' : '' }}" data-pending-hint>
+                    @if ($pendingManual > 0)
+                        Còn {{ $pendingManual }} câu chấm tay ({{ implode(', ', array_slice($pendingLabels, 0, 6)) }}{{ count($pendingLabels) > 6 ? '…' : '' }}) chưa có điểm
+                    @else
+                        Tất cả câu hỏi đã có điểm · Sẵn sàng gửi kết quả
+                    @endif
+                </p>
+            @endif
         </div>
 
         <div class="sn-tg-general-comment">
@@ -225,7 +255,7 @@
 
         <div class="sn-tg-action-foot">
             <span class="sn-tg-save-state" id="snTgGlobalSaveState">
-                {{ $pendingManual > 0 ? 'Chưa lưu đủ câu chấm tay' : 'Đã lưu điểm' }}
+                {{ $pendingManual > 0 ? ($isPassFailOnly ? 'Chưa chấm đủ câu chấm tay' : 'Chưa lưu đủ câu chấm tay') : ($isPassFailOnly ? 'Đã lưu kết quả' : 'Đã lưu điểm') }}
             </span>
 
             <div class="sn-tg-action-btns">
@@ -268,8 +298,8 @@
     <div class="sn-tg-modal-root" id="snTgConfirmModal" hidden>
         <div class="sn-tg-modal-backdrop" id="snTgConfirmBackdrop"></div>
         <div class="sn-tg-modal-card" role="dialog" aria-modal="true" aria-labelledby="snTgConfirmTitle">
-            <h3 class="sn-tg-modal-title" id="snTgConfirmTitle">Gửi kết quả chấm điểm?</h3>
-            <p class="sn-tg-modal-desc" id="snTgConfirmDesc">Điểm số và nhận xét sẽ được gửi đến học sinh. Học sinh có thể xem kết quả sau khi gửi.</p>
+            <h3 class="sn-tg-modal-title" id="snTgConfirmTitle">{{ $isPassFailOnly ? 'Gửi kết quả bài tập?' : 'Gửi kết quả chấm điểm?' }}</h3>
+            <p class="sn-tg-modal-desc" id="snTgConfirmDesc">{{ $isPassFailOnly ? 'Kết quả Đúng/Sai và nhận xét sẽ được gửi đến học sinh. Học sinh có thể xem kết quả sau khi gửi.' : 'Điểm số và nhận xét sẽ được gửi đến học sinh. Học sinh có thể xem kết quả sau khi gửi.' }}</p>
             <div class="sn-tg-modal-actions">
                 <button type="button" class="sn-tg-btn-draft" id="snTgConfirmCancel">Hủy</button>
                 <button type="button" class="sn-tg-btn-submit is-ready" id="snTgConfirmOk">Xác nhận gửi</button>

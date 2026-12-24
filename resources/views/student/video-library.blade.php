@@ -108,8 +108,8 @@
                         <path d="M32 35.5L40 40L32 44.5V35.5Z" fill="#FFFFFF"/>
                     </svg>
                 </div>
-                <h2 class="sn-video-empty-title">Chưa có video ôn tập</h2>
-                <p class="sn-video-empty-desc">Chưa có video trước buổi hoặc video sau buổi học cho các buổi đang mở của cấp độ này. Em có thể xem tài liệu trực tiếp trong khóa học.</p>
+                <h2 class="sn-video-empty-title">Chưa có video bài giảng</h2>
+                <p class="sn-video-empty-desc">Chưa có video bài giảng cho các buổi đang mở của cấp độ này. Em có thể xem tài liệu trực tiếp trong khóa học.</p>
                 <a class="sn-video-btn-primary" href="{{ $courseUrl }}">Vào khóa học</a>
             </div>
         @else

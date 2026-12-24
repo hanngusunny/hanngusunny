@@ -52,7 +52,7 @@ class AdminActivityWorkspaceTest extends TestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
         $loginId = 0;
-        for ($i = 0; $i < 10; $i++) {
+        for ($i = 0; $i < 12; $i++) {
             $loginId = DB::table('user_login_sessions')->insertGetId([
                 'user_id' => $student->id, 'login_at' => now()->subMinutes($i + 1),
                 'last_seen_at' => now(), 'created_at' => now(), 'updated_at' => now(),
@@ -62,31 +62,35 @@ class AdminActivityWorkspaceTest extends TestCase
         $this->actingAs($admin);
         $access = $this->get(route('activity-logs.index', ['q' => $token, 'role' => 'student', 'page' => 2]));
         $access->assertOk()->assertSee($student->full_name);
-        $this->assertSame(10, $access->viewData('paginator')->total());
+        $this->assertSame(12, $access->viewData('paginator')->total());
+        $this->assertSame(10, $access->viewData('paginator')->perPage());
         $this->assertSame(2, $access->viewData('paginator')->currentPage());
         $this->get(route('activity-logs.index', ['q' => $token, 'role' => 'teacher']))
             ->assertOk()->assertSee('Chưa có lượt truy cập nào');
         $allRoles = $this->get(route('activity-logs.index', ['q' => $token]));
-        $this->assertSame(10, $allRoles->viewData('paginator')->total());
+        $this->assertSame(12, $allRoles->viewData('paginator')->total());
         $this->get(route('activity-logs.index', [
             'q' => $token, 'role' => 'student', 'week' => now()->subWeeks(2)->format('o-\\WW'),
         ]))->assertOk()->assertSee('Chưa có lượt truy cập nào');
         $this->getJson(route('activity-logs.access-detail', ['sessionId' => $loginId]))
             ->assertOk()->assertJsonPath('drawer_type', 'access');
 
-        $this->get(route('activity-comments.index', ['q' => $token, 'program_id' => $programId, 'course_id' => $courseId]))
-            ->assertOk()->assertSee('Tiến bộ tốt');
+        $comments = $this->get(route('activity-comments.index', ['q' => $token, 'program_id' => $programId, 'course_id' => $courseId]));
+        $comments->assertOk()->assertSee('Tiến bộ tốt');
+        $this->assertSame(10, $comments->viewData('paginator')->perPage());
         $this->getJson(route('activity-comments.detail', ['kind' => 'weekly', 'id' => $commentId]))
             ->assertOk()->assertJsonPath('drawer_type', 'comment_weekly')->assertJsonCount(3, 'criteria');
 
-        $this->get(route('activity-reflections.index', ['q' => $token, 'course_id' => $courseId]))
-            ->assertOk()->assertSee('Nội dung dễ hiểu');
+        $reflections = $this->get(route('activity-reflections.index', ['q' => $token, 'course_id' => $courseId]));
+        $reflections->assertOk()->assertSee('Nội dung dễ hiểu');
+        $this->assertSame(10, $reflections->viewData('paginator')->perPage());
         $this->getJson(route('activity-reflections.detail', ['reflectionId' => $reflectionId]))
             ->assertOk()->assertJsonPath('drawer_type', 'feedback')->assertJsonPath('rating', 5)
             ->assertJsonPath('rating_label', 'Rất hài lòng');
 
-        $this->get(route('activity-attendance.index', ['q' => $token, 'course_id' => $courseId]))
-            ->assertOk()->assertSee($teacher->full_name);
+        $attendance = $this->get(route('activity-attendance.index', ['q' => $token, 'course_id' => $courseId]));
+        $attendance->assertOk()->assertSee($teacher->full_name);
+        $this->assertSame(10, $attendance->viewData('paginator')->perPage());
         $courseCode = 'DH-'.str_pad((string) $courseId, 4, '0', STR_PAD_LEFT);
         $byCode = $this->get(route('activity-attendance.index', ['q' => $courseCode, 'course_id' => $courseId]));
         $this->assertSame(1, $byCode->viewData('paginator')->total());

@@ -38,19 +38,21 @@
             <span class="sn-outline-label">Sau buổi học</span>
         </a>
 
-        <a
-            class="sn-outline-item{{ $workspaceTab === StudentCourseNavService::TAB_ASSESSMENTS ? ' is-active' : '' }}"
-            href="{{ $assessmentsUrl }}"
-        >
-            <span class="sn-outline-ico sn-outline-ico--test" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                    <path d="M12 3L2 8.2L12 13.4L22 8.2L12 3Z" fill="currentColor"/>
-                    <path d="M6 11.5V16.2C6 17.9 8.7 19.5 12 19.5C15.3 19.5 18 17.9 18 16.2V11.5L12 14.6L6 11.5Z" fill="currentColor" opacity="0.82"/>
-                    <path d="M21 9.5V15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-            </span>
-            <span class="sn-outline-label">Bài kiểm tra</span>
-        </a>
+        @if (! empty($hasSessionAssessments) || $workspaceTab === StudentCourseNavService::TAB_ASSESSMENTS)
+            <a
+                class="sn-outline-item{{ $workspaceTab === StudentCourseNavService::TAB_ASSESSMENTS ? ' is-active' : '' }}"
+                href="{{ $assessmentsUrl }}"
+            >
+                <span class="sn-outline-ico sn-outline-ico--test" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 3L2 8.2L12 13.4L22 8.2L12 3Z" fill="currentColor"/>
+                        <path d="M6 11.5V16.2C6 17.9 8.7 19.5 12 19.5C15.3 19.5 18 17.9 18 16.2V11.5L12 14.6L6 11.5Z" fill="currentColor" opacity="0.82"/>
+                        <path d="M21 9.5V15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </span>
+                <span class="sn-outline-label">Bài kiểm tra</span>
+            </a>
+        @endif
     </nav>
 
     {{-- Mục lục bài học tự động gắn dưới menu khi xem Tài liệu chuẩn bị (#317:12189) --}}
