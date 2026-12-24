@@ -301,7 +301,7 @@
                     <input
                         type="search"
                         id="snPgAttachSearch"
-                        class="sn-pg-attach-search-input"
+                        class="sn-pg-attach-search-input sn-search-input-bare"
                         placeholder="Tìm tên lớp, mã khóa..."
                         autocomplete="off"
                     >
@@ -361,7 +361,7 @@
                     <label for="snPgCeClassSearch" class="sn-pg-label">Gắn với lớp *</label>
                     <div class="sn-pg-ce-picker" id="snPgCeClassPicker">
                         <div class="sn-pg-ce-picker-wrap" id="snPgCeClassWrap">
-                            <input type="text" id="snPgCeClassSearch" class="sn-pg-ce-picker-input" placeholder="Tìm và chọn lớp (chọn được nhiều lớp)" autocomplete="off" aria-expanded="false">
+                            <input type="text" id="snPgCeClassSearch" class="sn-pg-ce-picker-input sn-search-input-bare" placeholder="Tìm và chọn lớp (chọn được nhiều lớp)" autocomplete="off" aria-expanded="false">
                             <button type="button" id="snPgCeClassToggle" class="sn-pg-ce-picker-toggle" aria-label="Mở danh sách lớp" aria-expanded="false">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
                             </button>

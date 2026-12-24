@@ -19,7 +19,7 @@ html:not(#_) body :where(
     select,
     textarea
 ):not(:where(
-    .sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap, .sn-ex-picker-wrap, .sn-edit-picker-wrap, .mb-searchable-input-wrap,
+    .sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap, .sn-ex-picker-wrap, .sn-edit-picker-wrap, .sn-pg-ce-picker-wrap, .sn-pg-attach-search, .mb-searchable-input-wrap,
     .act-search-box, .mb-search-box, .cr-search, .sn-vr-search, .sn-pg-search, .ac-search-box,
     .sn-ex-search-wrap, .sn-tc-search-bar, .sn-tg-search-form, .sn-te-student-search
 ) input):not(.sn-ex-flow-points-inline input):not(.sn-ex-subq-points):not(.sn-ex-prev-inline-input):not(.sn-search-input-bare):not(.sn-exam-part-name-input) {
@@ -57,7 +57,7 @@ html:not(#_) body :where(
     select,
     textarea
 ):is(.is-invalid, .is-error, .sn-input--error, .sn-ex-is-error, [aria-invalid="true"]):not(:where(
-    .sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap, .sn-ex-picker-wrap, .sn-edit-picker-wrap, .mb-searchable-input-wrap
+    .sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap, .sn-ex-picker-wrap, .sn-edit-picker-wrap, .sn-pg-ce-picker-wrap, .sn-pg-attach-search, .mb-searchable-input-wrap
 ) input) {
     border-color: var(--sn-danger, #FA553C) !important;
     background-color: var(--sn-danger-soft, #FDF3F2) !important;
@@ -70,7 +70,7 @@ html:not(#_) body :where(
     select,
     textarea
 ):disabled:not(:where(
-    .sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap, .sn-ex-picker-wrap, .sn-edit-picker-wrap, .mb-searchable-input-wrap
+    .sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap, .sn-ex-picker-wrap, .sn-edit-picker-wrap, .sn-pg-ce-picker-wrap, .sn-pg-attach-search, .mb-searchable-input-wrap
 ) input) {
     background-color: var(--sn-bg-disabled, #F4F5F7) !important;
     border-color: var(--sn-border, #E4E8ED) !important;
@@ -85,7 +85,7 @@ html:not(#_) body :where(
     select:not(:disabled),
     textarea:not(:disabled):not([readonly]),
     [contenteditable="true"]
-):focus:not(:where(.sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap, .sn-ex-picker-wrap, .sn-edit-picker-wrap, .mb-searchable-input-wrap, .act-search-box, .mb-search-box, .cr-search) input) {
+):focus:not(:where(.sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper, .sn-icon-field, .sn-exam-part-input-wrap, .sn-ex-picker-wrap, .sn-edit-picker-wrap, .sn-pg-ce-picker-wrap, .sn-pg-attach-search, .mb-searchable-input-wrap, .act-search-box, .mb-search-box, .cr-search) input) {
     border-width: 2px !important;
     border-style: solid !important;
     border-color: var(--sn-secondary) !important;
@@ -270,7 +270,7 @@ html body input[type="search"]::-webkit-search-decoration {
 
 /* The icon and the editable area share one frame. */
 html:not(#_):not(#__):not(#___) body :is(.sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper:has(> .sn-input-icon-left, > .sn-input-icon-right),
-    .sn-exam-part-input-wrap, .sn-ex-picker-wrap, .sn-edit-picker-wrap, .mb-searchable-input-wrap,
+    .sn-exam-part-input-wrap, .sn-ex-picker-wrap, .sn-edit-picker-wrap, .sn-pg-ce-picker-wrap, .sn-pg-attach-search, .mb-searchable-input-wrap,
     .act-search-box, .mb-search-box, .cr-search, .sn-vr-search,
     .sn-pg-search, .ac-search-box, .sn-ex-search-wrap,
     .sn-tc-search-bar, .sn-tg-search-form, .sn-te-student-search,
@@ -300,7 +300,7 @@ html:not(#_):not(#__):not(#___) body :is(.sn-login-input-wrap, .sn-input-wrap, .
 
 html:not(#_):not(#__):not(#___) body
 :is(.sn-login-input-wrap, .sn-input-wrap, .sn-input-wrapper:has(> .sn-input-icon-left, > .sn-input-icon-right),
-    .sn-exam-part-input-wrap, .sn-ex-picker-wrap, .sn-edit-picker-wrap, .mb-searchable-input-wrap,
+    .sn-exam-part-input-wrap, .sn-ex-picker-wrap, .sn-edit-picker-wrap, .sn-pg-ce-picker-wrap, .sn-pg-attach-search, .mb-searchable-input-wrap,
     .act-search-box, .mb-search-box, .cr-search, .sn-vr-search,
     .sn-pg-search, .ac-search-box, .sn-ex-search-wrap,
     .sn-tc-search-bar, .sn-tg-search-form, .sn-te-student-search,
