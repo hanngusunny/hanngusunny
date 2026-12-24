@@ -143,6 +143,14 @@
 
                         <div class="sn-tc-eval-comment-view" id="snTcViewComment"></div>
 
+                        <div class="sn-tc-zalo-bar" id="snTcEvalZaloBar">
+                            <div class="sn-tc-zalo-info">
+                                <span class="sn-tc-zalo-badge is-idle" id="snTcEvalZaloBadge">Zalo</span>
+                                <span class="sn-tc-zalo-meta" id="snTcEvalZaloMeta">Chưa gửi tin nhắn Zalo</span>
+                            </div>
+                            <button type="button" class="sn-tc-zalo-btn" id="snTcEvalResendZalo">Gửi lại Zalo</button>
+                        </div>
+
                         <div class="sn-tc-eval-foot">
                             <button type="button" class="sn-tc-btn-outline" id="snTcEvalStartEdit">
                                 <span>Chỉnh sửa</span>

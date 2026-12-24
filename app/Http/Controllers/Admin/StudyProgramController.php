@@ -14,6 +14,7 @@ use App\Models\CourseAssessment;
 use App\Models\CourseSession;
 use App\Models\StudyProgram;
 use App\Models\StudyProgramAssessment;
+use App\Models\StudyProgramAssessmentQuestion;
 use App\Models\StudyProgramLevel;
 use App\Models\StudyProgramSession;
 use App\Services\AdminProgramWorkspaceService;
@@ -685,13 +686,17 @@ class StudyProgramController extends Controller
 
         if ($action === 'delete') {
             if (count($sections) <= 1) {
-                return response()->json(['ok' => false, 'message' => 'Bài thi cần có ít nhất một phần.'], 422);
+                StudyProgramAssessmentQuestion::query()
+                    ->where('assessment_id', $assessment->id)
+                    ->delete();
+                $sections = [];
+            } else {
+                $fallbackId = $sections[0]['id'] === $sectionId ? $sections[1]['id'] : $sections[0]['id'];
+                StudyProgramAssessmentQuestion::query()
+                    ->where('assessment_id', $assessment->id)->where('section_key', $sectionId)
+                    ->update(['section_key' => $fallbackId]);
+                array_splice($sections, (int) $index, 1);
             }
-            $fallbackId = $sections[0]['id'] === $sectionId ? $sections[1]['id'] : $sections[0]['id'];
-            StudyProgramAssessmentQuestion::query()
-                ->where('assessment_id', $assessment->id)->where('section_key', $sectionId)
-                ->update(['section_key' => $fallbackId]);
-            array_splice($sections, (int) $index, 1);
         } else {
             $data = $request->validate(['title' => ['nullable', 'string', 'max:140']]);
             $partNo = ((int) $index) + 1;

@@ -57,8 +57,8 @@
         el.className = 'mb-toast' + (isError ? ' mb-toast--error' : '');
         el.setAttribute('role', isError ? 'alert' : 'status');
         const ico = isError
-            ? '<i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>'
-            : '<i class="fa-solid fa-circle-check" aria-hidden="true"></i>';
+            ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.25" stroke="currentColor" stroke-width="2"/><path d="M12 8V13M12 16H12.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+            : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.25" stroke="currentColor" stroke-width="2"/><path d="M8.5 12.2L10.8 14.5L15.6 9.7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
         el.innerHTML = '<span class="mb-toast-ico">' + ico + '</span><span>' + esc(message) + '</span>';
         root.appendChild(el);
 

@@ -165,6 +165,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/{id}/hoc-vien/{userId}/ho-so', [TeacherCourseManageController::class, 'studentDrawer'])->whereNumber(['id', 'userId'])->name('student.drawer');
         Route::post('/{id}/hoc-vien/{userId}/cam-ket', [TeacherCourseManageController::class, 'adjustCommitment'])->whereNumber(['id', 'userId'])->name('student.commitment');
         Route::post('/{id}/hoc-vien/{userId}/danh-gia', [TeacherCourseManageController::class, 'saveWeeklyEvaluation'])->whereNumber(['id', 'userId'])->name('student.evaluation');
+        Route::post('/{id}/hoc-vien/{userId}/danh-gia/gui-zalo', [TeacherCourseManageController::class, 'resendWeeklyEvaluationZalo'])->whereNumber(['id', 'userId'])->name('student.evaluation.zalo');
         Route::get('/{id}/buoi/{sessionId}/hoc-vien/{userId}', [TeacherCourseManageController::class, 'student'])->whereNumber(['id', 'sessionId', 'userId'])->name('student');
         Route::post('/{id}/buoi/{sessionId}/hoc-vien/{userId}/diem-danh', [TeacherCourseManageController::class, 'updateAttendance'])->whereNumber(['id', 'sessionId', 'userId'])->name('attendance');
         Route::post('/{id}/buoi/{sessionId}/hoc-vien/{userId}/cham-tu-luan', [TeacherCourseManageController::class, 'saveEssay'])->whereNumber(['id', 'sessionId', 'userId'])->name('essay');

@@ -40,6 +40,11 @@
 .mb-overlay *,
 .mb-toast-root * {
     box-sizing: border-box;
+}
+
+.mb-page *:not(.fa-solid):not(.fa-regular):not(.fa-brands):not(.fa):not(.fas):not(.far):not(.fab),
+.mb-overlay *:not(.fa-solid):not(.fa-regular):not(.fa-brands):not(.fa):not(.fas):not(.far):not(.fab),
+.mb-toast-root *:not(.fa-solid):not(.fa-regular):not(.fa-brands):not(.fa):not(.fas):not(.far):not(.fab) {
     font-family: var(--mb-font);
 }
 

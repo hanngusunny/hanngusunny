@@ -793,7 +793,7 @@
             state.points = prevSnapshot.points;
             state.data = prevSnapshot.data;
 
-            bodyEl.innerHTML = partsPreviewHtml;
+            bodyEl.innerHTML = partsPreviewHtml || '<div class="sn-ex-flow-empty"><p>Chưa có phần thi nào để xem trước.</p></div>';
             bindPreviewEvents();
         } else {
             const activeSectionId = isComposing
@@ -872,7 +872,7 @@
                                 </div>
                                 ${state.archived ? '' : `
                                     <div class="sn-exam-flow-part-actions">
-                                        <button type="button" class="sn-ex-icon-btn is-danger" data-part-delete="${esc(sec.id)}" data-part-title="${esc(sec.title)}" data-part-qcount="${partQs.length}" title="Xóa phần"${isComposing || state.examSections.length <= 1 ? ' disabled' : ''}>
+                                        <button type="button" class="sn-ex-icon-btn is-danger" data-part-delete="${esc(sec.id)}" data-part-title="${esc(sec.title)}" data-part-qcount="${partQs.length}" title="Xóa phần"${isComposing ? ' disabled' : ''}>
                                             <i class="fa-regular fa-trash-can"></i>
                                         </button>
                                     </div>
@@ -886,7 +886,7 @@
                 })
                 .join('');
 
-            bodyEl.innerHTML = partsHtml;
+            bodyEl.innerHTML = partsHtml || '<div class="sn-ex-flow-empty"><p>Bài thi chưa có phần nào. Bấm “+ Thêm phần” bên dưới để tạo phần mới.</p></div>';
 
             if (state.stage === 'editor') {
                 renderEditorStage();
@@ -3835,8 +3835,11 @@
                         : (isRename ? `Đổi tên Phần ${partNo}` : `Thêm Phần ${partNo}`);
                 }
                 if (partDialogMsg) {
+                    const isLastSection = isDelete && state.examSections.length <= 1;
                     partDialogMsg.textContent = isDelete
-                        ? `Xóa “${action.title}”? Các câu hỏi trong phần này sẽ chuyển sang phần đầu tiên.`
+                        ? (isLastSection
+                            ? `Xóa “${action.title}”? Toàn bộ ${Number(action.qCount || 0)} câu hỏi trong phần này cũng sẽ bị xóa.`
+                            : `Xóa “${action.title}”? Các câu hỏi trong phần này sẽ chuyển sang phần đầu tiên.`)
                         : 'Nhập tên phần nếu muốn (không bắt buộc). Để trống sẽ hiển thị mặc định theo số phần.';
                 }
                 if (partFieldLabel) partFieldLabel.hidden = isDelete;
@@ -3966,10 +3969,6 @@
                 if (state.stage !== 'list' || state.archived) return;
                 const delBtn = ev.target.closest('[data-part-delete]');
                 if (delBtn) {
-                    if (state.examSections.length <= 1) {
-                        showToast('error', 'Bài thi cần có ít nhất một phần.');
-                        return;
-                    }
                     const qCount = Number(delBtn.dataset.partQcount || 0);
                     if (qCount === 0) {
                         deleteExamPartById(delBtn.dataset.partDelete);
@@ -3979,6 +3978,7 @@
                         type: 'delete',
                         id: delBtn.dataset.partDelete,
                         title: delBtn.dataset.partTitle || '',
+                        qCount,
                     });
                 }
             });

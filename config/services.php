@@ -31,4 +31,17 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'zalo_zns' => [
+        'enabled' => filter_var(env('ZALO_ZNS_ENABLED', false), FILTER_VALIDATE_BOOL),
+        'endpoint' => env('ZALO_ZNS_ENDPOINT', 'https://business.openapi.zalo.me/message/template'),
+        'oauth_endpoint' => env('ZALO_ZNS_OAUTH_ENDPOINT', 'https://oauth.zaloapp.com/v4/oa/access_token'),
+        'app_id' => env('ZALO_OA_APP_ID', ''),
+        'secret_key' => env('ZALO_OA_SECRET_KEY', ''),
+        'access_token' => env('ZALO_OA_ACCESS_TOKEN', ''),
+        'refresh_token' => env('ZALO_OA_REFRESH_TOKEN', ''),
+        'template_id' => env('ZALO_ZNS_EVALUATION_TEMPLATE_ID', ''),
+        'mode' => env('ZALO_ZNS_MODE', ''),
+        'timeout' => (int) env('ZALO_ZNS_TIMEOUT', 10),
+    ],
+
 ];

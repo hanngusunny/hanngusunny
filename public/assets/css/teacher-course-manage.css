@@ -2391,3 +2391,86 @@ a.sn-tc-page-btn:hover {
         padding-right: 16px;
     }
 }
+
+/* Zalo ZNS notification status bar inside Weekly Evaluation card */
+.sn-tc-zalo-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #F8FAFC;
+    border: 1px solid #E4E8ED;
+}
+
+.sn-tc-zalo-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 200px;
+    flex-wrap: wrap;
+}
+
+.sn-tc-zalo-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.sn-tc-zalo-badge.is-sent {
+    background: #E8F7EC;
+    color: #10B266;
+}
+
+.sn-tc-zalo-badge.is-failed {
+    background: #FDECEB;
+    color: #DC2626;
+}
+
+.sn-tc-zalo-badge.is-skipped {
+    background: #FFF4D6;
+    color: #B45309;
+}
+
+.sn-tc-zalo-badge.is-idle {
+    background: #ECEFF3;
+    color: #63758D;
+}
+
+.sn-tc-zalo-meta {
+    font-size: 12.5px;
+    line-height: 18px;
+    color: #63758D;
+    word-break: break-word;
+}
+
+.sn-tc-zalo-btn {
+    border: 1px solid #0D99FF;
+    background: #FFFFFF;
+    color: #0D99FF;
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    line-height: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color .14s ease, color .14s ease, opacity .14s ease;
+}
+
+.sn-tc-zalo-btn:hover:not(:disabled) {
+    background: #EFF5FD;
+}
+
+.sn-tc-zalo-btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}

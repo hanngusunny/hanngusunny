@@ -149,6 +149,23 @@ class CourseManageController extends Controller
         return response()->json($result, ! empty($result['ok']) ? 200 : 422);
     }
 
+    public function resendWeeklyEvaluationZalo(
+        Request $request,
+        int $id,
+        int $userId,
+        TeacherCourseManageService $manage
+    ): JsonResponse {
+        $teacher = $request->user();
+        if (! $teacher?->isTeacher()) {
+            return response()->json(['ok' => false, 'message' => 'Bạn không có quyền thực hiện thao tác này.'], 403);
+        }
+
+        $evalWeek = trim((string) $request->input('eval_week', ''));
+        $result = $manage->resendEvaluationZalo($id, (int) $teacher->id, $userId, $evalWeek);
+
+        return response()->json($result, ! empty($result['ok']) ? 200 : 422);
+    }
+
     public function student(
         Request $request,
         int $id,

@@ -98,7 +98,10 @@ class StudyProgramAssessment extends Model
     public function decodedSections(): array
     {
         $raw = trim((string) ($this->sections_json ?? ''));
-        if ($raw !== '' && $raw !== '[]' && str_starts_with($raw, '[')) {
+        if ($raw === '[]') {
+            return [];
+        }
+        if ($raw !== '' && str_starts_with($raw, '[')) {
             $decoded = json_decode($raw, true);
             if (is_array($decoded)) {
                 $out = [];

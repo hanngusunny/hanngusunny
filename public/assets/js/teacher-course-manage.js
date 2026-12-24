@@ -348,6 +348,9 @@
         const evalViewProg = document.getElementById('snTcViewProgress');
         const evalViewPart = document.getElementById('snTcViewParticipation');
         const evalViewComment = document.getElementById('snTcViewComment');
+        const evalZaloBadge = document.getElementById('snTcEvalZaloBadge');
+        const evalZaloMeta = document.getElementById('snTcEvalZaloMeta');
+        const evalResendZaloBtn = document.getElementById('snTcEvalResendZalo');
         const evalStartEditBtn = document.getElementById('snTcEvalStartEdit');
 
         const evalForm = document.getElementById('snTcEvalForm');
@@ -500,6 +503,35 @@
                 evalViewComment.innerHTML = (ev.comment_html && ev.comment_html.trim() !== '')
                     ? ev.comment_html
                     : '<p><em>Chưa có nhận xét chi tiết.</em></p>';
+            }
+            const zalo = ev.zalo || null;
+            if (evalZaloBadge && evalZaloMeta) {
+                evalZaloBadge.className = 'sn-tc-zalo-badge';
+                if (!zalo) {
+                    evalZaloBadge.classList.add('is-idle');
+                    evalZaloBadge.textContent = 'Chưa gửi Zalo';
+                    evalZaloMeta.textContent = 'Chưa có lượt gửi tin nhắn Zalo cho tuần này.';
+                } else if (zalo.status === 'sent') {
+                    evalZaloBadge.classList.add('is-sent');
+                    evalZaloBadge.textContent = 'Đã gửi Zalo';
+                    const parts = [];
+                    if (zalo.sent_at_label) parts.push(zalo.sent_at_label);
+                    if (zalo.phone) parts.push(zalo.phone);
+                    evalZaloMeta.textContent = parts.join(' · ') || 'Đã gửi thành công';
+                } else if (zalo.status === 'failed') {
+                    evalZaloBadge.classList.add('is-failed');
+                    evalZaloBadge.textContent = 'Gửi Zalo lỗi';
+                    evalZaloMeta.textContent = zalo.error_message || 'Không thể gửi tin nhắn Zalo.';
+                } else {
+                    evalZaloBadge.classList.add('is-skipped');
+                    evalZaloBadge.textContent = 'Chưa gửi Zalo';
+                    evalZaloMeta.textContent = zalo.error_message || 'Chưa cấu hình hoặc thiếu số điện thoại.';
+                }
+            }
+            if (evalResendZaloBtn) {
+                evalResendZaloBtn.hidden = !ev.zalo_resend_url;
+                evalResendZaloBtn.disabled = false;
+                evalResendZaloBtn.textContent = (zalo && zalo.status === 'sent') ? 'Gửi lại Zalo' : 'Gửi Zalo';
             }
             if (evalStartEditBtn) {
                 evalStartEditBtn.hidden = wk.can_edit === false;
@@ -963,6 +995,48 @@
             evalStartEditBtn.addEventListener('click', function () {
                 if (!currentDrawer) return;
                 populateEvalForm(currentDrawer, 'edit');
+            });
+        }
+
+        if (evalResendZaloBtn) {
+            evalResendZaloBtn.addEventListener('click', function () {
+                if (!currentDrawer || !currentDrawer.evaluation || !currentDrawer.evaluation.zalo_resend_url || isBusy) return;
+                const url = currentDrawer.evaluation.zalo_resend_url;
+                const evalWeek = currentDrawer.week ? currentDrawer.week.key : '';
+                isBusy = true;
+                evalResendZaloBtn.disabled = true;
+                evalResendZaloBtn.textContent = 'Đang gửi...';
+
+                fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ eval_week: evalWeek })
+                })
+                    .then(function (res) {
+                        return res.json().then(function (data) {
+                            return { ok: res.ok && Boolean(data && data.ok), data: data || {} };
+                        });
+                    })
+                    .then(function (result) {
+                        if (result.data.drawer) renderDrawer(result.data.drawer);
+                        showToast(
+                            result.data.message || (result.ok ? 'Đã gửi tin nhắn Zalo.' : 'Không thể gửi tin nhắn Zalo.'),
+                            !result.ok
+                        );
+                    })
+                    .catch(function (err) {
+                        showToast(err.message || 'Lỗi kết nối khi gửi Zalo.', true);
+                    })
+                    .finally(function () {
+                        isBusy = false;
+                        if (evalResendZaloBtn) evalResendZaloBtn.disabled = false;
+                    });
             });
         }
 

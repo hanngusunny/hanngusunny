@@ -57,7 +57,7 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=3">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=12">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=15">
 @endpush
 
 @section('content')

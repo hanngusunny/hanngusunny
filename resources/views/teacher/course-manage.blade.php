@@ -69,7 +69,7 @@
 @section('title', ($course?->title ?? 'Khóa học').' · Quản lý khóa học')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=5">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=6">
     @if ($canEnterRoom && $liveSessionModal !== null)
         <link rel="stylesheet" href="{{ asset('assets/css/teacher-overview.css') }}?v=2">
     @endif
@@ -625,7 +625,7 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=4"></script>
+    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=5"></script>
     @if ($canEnterRoom && $liveSessionModal !== null)
         <script src="{{ asset('assets/js/teacher-overview.js') }}?v=1" defer></script>
     @endif

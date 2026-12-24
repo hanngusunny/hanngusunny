@@ -14,6 +14,8 @@ use App\Models\CourseSessionAttendance;
 use App\Models\CourseSessionQuestion;
 use App\Models\CourseSessionQuizAnswer;
 use App\Models\CourseSessionRoomEvent;
+use App\Models\User;
+use App\Models\ZaloZnsLog;
 use App\Support\HtmlContent;
 use App\Support\RichContent;
 use App\Support\StudentQuizGrader;
@@ -740,6 +742,11 @@ class TeacherCourseManageService
                     'id' => $courseId,
                     'userId' => $userId,
                 ]),
+                'zalo_resend_url' => route('teacher.course.student.evaluation.zalo', [
+                    'id' => $courseId,
+                    'userId' => $userId,
+                ]),
+                'zalo' => ZaloZnsLog::latestForEvaluation($courseId, $userId, $evalWeek)?->toDrawerArray(),
             ],
             'commitment_url' => route('teacher.course.student.commitment', [
                 'id' => $courseId,
@@ -891,22 +898,129 @@ class TeacherCourseManageService
 
         $existing = CourseMonthlyEvaluation::forStudent($courseId, $userId, $evalWeek);
         $wasEvaluated = $existing !== null && $existing->isFilled();
+        $oldSnapshot = $existing !== null ? [
+            'attitude' => (int) ($existing->score_attitude ?? 0),
+            'progress' => (int) ($existing->score_progress ?? 0),
+            'participation' => (int) ($existing->score_participation ?? 0),
+            'comment' => trim(HtmlContent::plain((string) ($existing->comment ?? ''))),
+        ] : null;
 
         CourseMonthlyEvaluation::upsertEvaluation($courseId, $userId, $teacherId, $evalWeek, $data, $isDraft);
 
-        $drawer = $this->buildStudentDrawer($courseId, $teacherId, $userId, $evalWeek);
-        $studentName = (string) ($drawer['student']['name'] ?? 'học viên');
-        $weekTitle = (string) ($drawer['week']['title'] ?? $evalWeek);
+        $savedEval = CourseMonthlyEvaluation::forStudent($courseId, $userId, $evalWeek);
+        $newSnapshot = $savedEval !== null ? [
+            'attitude' => (int) ($savedEval->score_attitude ?? 0),
+            'progress' => (int) ($savedEval->score_progress ?? 0),
+            'participation' => (int) ($savedEval->score_participation ?? 0),
+            'comment' => trim(HtmlContent::plain((string) ($savedEval->comment ?? ''))),
+        ] : null;
+        $contentChanged = $oldSnapshot !== $newSnapshot;
 
-        $message = $isDraft
+        $drawerBeforeZalo = $this->buildStudentDrawer($courseId, $teacherId, $userId, $evalWeek);
+        $studentName = (string) ($drawerBeforeZalo['student']['name'] ?? 'học viên');
+        $weekTitle = (string) ($drawerBeforeZalo['week']['title'] ?? $evalWeek);
+        $weekRange = (string) ($drawerBeforeZalo['week']['range_text'] ?? '');
+
+        $zaloResult = null;
+        if (! $isDraft && $savedEval !== null && (! $wasEvaluated || $contentChanged)) {
+            $studentUser = User::query()->find($userId);
+            $teacherUser = User::query()->find($teacherId);
+            if ($studentUser !== null) {
+                $zaloResult = app(ZaloZnsEvaluationService::class)->sendWeeklyEvaluation(
+                    $course,
+                    $studentUser,
+                    $teacherUser,
+                    $savedEval,
+                    $weekTitle,
+                    $weekRange
+                );
+            }
+        }
+
+        $drawer = $zaloResult !== null
+            ? $this->buildStudentDrawer($courseId, $teacherId, $userId, $evalWeek)
+            : $drawerBeforeZalo;
+
+        $baseMessage = $isDraft
             ? 'Đã lưu nháp thành công.'
             : ($wasEvaluated
                 ? "Đã cập nhật đánh giá {$weekTitle}."
                 : "Đã gửi đánh giá {$weekTitle} cho {$studentName}.");
 
+        $message = $baseMessage;
+        if ($zaloResult !== null) {
+            if ($zaloResult['status'] === ZaloZnsLog::STATUS_SENT) {
+                $message = rtrim($baseMessage, '.').' · Đã gửi tin nhắn Zalo.';
+            } elseif ($zaloResult['status'] === ZaloZnsLog::STATUS_FAILED) {
+                $message = rtrim($baseMessage, '.').' · Gửi Zalo thất bại (có thể bấm gửi lại).';
+            }
+        }
+
         return [
             'ok' => true,
             'message' => $message,
+            'zalo' => $zaloResult !== null ? [
+                'status' => $zaloResult['status'],
+                'message' => $zaloResult['message'],
+            ] : null,
+            'drawer' => $drawer ?? [],
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, message: string, drawer?: array<string, mixed>, zalo?: array<string, mixed>}
+     */
+    public function resendEvaluationZalo(
+        int $courseId,
+        int $teacherId,
+        int $userId,
+        string $evalWeek
+    ): array {
+        $course = Course::query()
+            ->where('id', $courseId)
+            ->where('teacher_id', $teacherId)
+            ->first();
+
+        if ($course === null || ! CourseMember::isMemberOf($courseId, $userId)) {
+            return ['ok' => false, 'message' => 'Không tìm thấy học viên trong khóa học.'];
+        }
+
+        $evalWeek = CourseMonthlyEvaluation::normalizePeriod($evalWeek);
+        $evaluation = CourseMonthlyEvaluation::forStudent($courseId, $userId, $evalWeek);
+
+        if ($evaluation === null || ! $evaluation->isFilled()) {
+            return ['ok' => false, 'message' => 'Học viên chưa có đánh giá chính thức cho tuần này.'];
+        }
+
+        $studentUser = User::query()->find($userId);
+        $teacherUser = User::query()->find($teacherId);
+        if ($studentUser === null) {
+            return ['ok' => false, 'message' => 'Không tìm thấy tài khoản học viên.'];
+        }
+
+        $drawerPreview = $this->buildStudentDrawer($courseId, $teacherId, $userId, $evalWeek);
+        $weekTitle = (string) ($drawerPreview['week']['title'] ?? $evalWeek);
+        $weekRange = (string) ($drawerPreview['week']['range_text'] ?? '');
+
+        $zaloResult = app(ZaloZnsEvaluationService::class)->sendWeeklyEvaluation(
+            $course,
+            $studentUser,
+            $teacherUser,
+            $evaluation,
+            $weekTitle,
+            $weekRange
+        );
+
+        $drawer = $this->buildStudentDrawer($courseId, $teacherId, $userId, $evalWeek);
+        $ok = $zaloResult['status'] === ZaloZnsLog::STATUS_SENT;
+
+        return [
+            'ok' => $ok,
+            'message' => $zaloResult['message'],
+            'zalo' => [
+                'status' => $zaloResult['status'],
+                'message' => $zaloResult['message'],
+            ],
             'drawer' => $drawer ?? [],
         ];
     }
