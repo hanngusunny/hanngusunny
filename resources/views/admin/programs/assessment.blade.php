@@ -4,7 +4,7 @@
     $isArchived = (bool) ($program->isArchived() ?? false);
     $anyClassTaken = (bool) ($anyClassTaken ?? false);
     $lockQuestions = $isArchived || $anyClassTaken;
-    $returnUrl = route('admin.programs.exams.page', $program->id);
+    $returnUrl = route('admin.programs.show', $program->id);
     $examClassOptions = is_array($examClassOptions ?? null) ? $examClassOptions : [];
     $selectedClassOptions = array_values(array_filter($examClassOptions, static fn (array $o): bool => ! empty($o['is_selected'])));
     $selectedCodes = array_values(array_filter(array_map(static fn (array $o): string => (string) ($o['code'] ?? ''), $selectedClassOptions)));
@@ -51,7 +51,7 @@
     data-target-title="{{ $assessment->title }}"
     data-archived="{{ $lockQuestions ? '1' : '0' }}"
     data-back-url="{{ $returnUrl }}"
-    data-finish-url="{{ route('admin.programs.exams.page', ['id' => $program->id, 'saved' => 1]) }}"
+    data-finish-url="{{ route('admin.programs.show', ['id' => $program->id, 'saved_exam' => 1]) }}"
     data-add-section-url="{{ route('admin.programs.exams.sections.add', [$program->id, $assessment->id]) }}"
     data-update-section-url="{{ route('admin.programs.exams.sections.update', [$program->id, $assessment->id]) }}"
 >

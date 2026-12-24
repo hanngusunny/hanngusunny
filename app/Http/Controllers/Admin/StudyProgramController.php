@@ -104,6 +104,9 @@ class StudyProgramController extends Controller
 
         $payload = $this->workspace->buildWorkspacePayload($program, $selectedSessionId ?: null);
         $payload['openDrawer'] = $openDrawer;
+        if ($request->query('saved_exam') === '1' && ! session()->has('success')) {
+            session()->flash('success', 'Đã lưu bài thi.');
+        }
 
         return view('admin.programs.workspace', $payload);
     }
@@ -310,12 +313,12 @@ class StudyProgramController extends Controller
             return redirect()->route('admin.programs.index')->with('error', 'Không tìm thấy chương trình.');
         }
         if ($program->isArchived()) {
-            return redirect()->route('admin.programs.exams.page', $program->id)
+            return back()
                 ->with('error', 'Chương trình đã lưu trữ, không thể tạo bài thi.');
         }
 
         if ($program->assessments()->count() >= AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM) {
-            return redirect()->route('admin.programs.exams.page', $program->id)
+            return back()
                 ->with('error', 'Mỗi chương trình tối đa '.AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM.' bài thi.');
         }
 
@@ -1066,6 +1069,132 @@ class StudyProgramController extends Controller
 
         CourseSession::query()->whereIn('program_session_id', $sessionIds)->delete();
         StudyProgramSession::query()->whereIn('id', $sessionIds)->delete();
+    }
+
+    public function listAttachableCourses(Request $request, int $id): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        if (! $program) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy chương trình.'], 404);
+        }
+
+        $recentIds = array_values(array_filter(array_map(
+            'intval',
+            (array) $request->session()->get("program_recent_courses_{$program->id}", [])
+        )));
+
+        $data = $this->workspace->buildAttachableCoursesPayload($program, $recentIds);
+
+        return response()->json([
+            'ok' => true,
+            'attached' => $data['attached'],
+            'available' => $data['available'],
+            'attached_count' => $data['attached_count'],
+        ]);
+    }
+
+    public function attachCourses(Request $request, int $id): JsonResponse
+    {
+        $program = $this->findProgram($id);
+        if (! $program) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy chương trình.'], 404);
+        }
+        if ($program->isArchived()) {
+            return response()->json(['ok' => false, 'message' => 'Chương trình đã lưu trữ, không thể thay đổi khóa học.'], 422);
+        }
+
+        $data = $request->validate([
+            'attach_ids' => ['nullable', 'array'],
+            'attach_ids.*' => ['integer', 'min:1'],
+            'detach_ids' => ['nullable', 'array'],
+            'detach_ids.*' => ['integer', 'min:1'],
+        ]);
+
+        $attachIds = array_values(array_unique(array_map('intval', (array) ($data['attach_ids'] ?? []))));
+        $detachIds = array_values(array_unique(array_map('intval', (array) ($data['detach_ids'] ?? []))));
+
+        if ($attachIds === [] && $detachIds === []) {
+            return response()->json(['ok' => false, 'message' => 'Chưa có thay đổi nào để lưu.'], 422);
+        }
+
+        $attachedCodes = [];
+        $attachedIdsDone = [];
+        $detachedCodes = [];
+
+        try {
+            DB::transaction(function () use ($program, $attachIds, $detachIds, &$attachedCodes, &$attachedIdsDone, &$detachedCodes): void {
+                if ($attachIds !== []) {
+                    $toAttach = Course::query()
+                        ->whereIn('id', $attachIds)
+                        ->where('status', '!=', Course::STATUS_CANCELLED)
+                        ->lockForUpdate()
+                        ->get();
+
+                    foreach ($toAttach as $course) {
+                        if ((int) ($course->program_id ?? 0) === (int) $program->id) {
+                            continue;
+                        }
+                        if ((int) ($course->program_id ?? 0) > 0) {
+                            throw new \RuntimeException("Khóa {$course->publicCode()} đang gắn chương trình khác, không đổi được.");
+                        }
+                        $course->update(['program_id' => $program->id]);
+                        $attachedCodes[] = $course->publicCode();
+                        $attachedIdsDone[] = (int) $course->id;
+                    }
+                }
+
+                if ($detachIds !== []) {
+                    $toDetach = Course::query()
+                        ->whereIn('id', $detachIds)
+                        ->where('program_id', $program->id)
+                        ->where('status', '!=', Course::STATUS_CANCELLED)
+                        ->with('sessions')
+                        ->lockForUpdate()
+                        ->get();
+
+                    foreach ($toDetach as $course) {
+                        if ($course->lifecyclePhase() !== 'upcoming') {
+                            throw new \RuntimeException("Khóa {$course->publicCode()} đã bắt đầu học hoặc kết thúc, không thể gỡ.");
+                        }
+                        $course->update(['program_id' => null]);
+                        $detachedCodes[] = $course->publicCode();
+                    }
+                }
+            });
+        } catch (\RuntimeException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        if ($attachedIdsDone !== []) {
+            $this->sync->syncProgramToCourse((int) $program->id);
+            $request->session()->put("program_recent_courses_{$program->id}", $attachedIdsDone);
+        }
+
+        $program->touch();
+
+        $recentIds = array_values(array_filter(array_map(
+            'intval',
+            (array) $request->session()->get("program_recent_courses_{$program->id}", [])
+        )));
+        $coursesPayload = $this->workspace->buildAttachableCoursesPayload($program, $recentIds);
+        $courseChoices = $this->workspace->buildCourseChoicesForProgram($program);
+
+        $msgParts = [];
+        if ($attachedCodes !== []) {
+            $msgParts[] = 'Đã gắn '.count($attachedCodes).' khóa '.implode(', ', $attachedCodes).' vào '.$program->title;
+        }
+        if ($detachedCodes !== []) {
+            $msgParts[] = 'Đã gỡ '.count($detachedCodes).' khóa '.implode(', ', $detachedCodes);
+        }
+        $message = $msgParts !== [] ? implode(' · ', $msgParts) : 'Đã cập nhật danh sách khóa học.';
+
+        return response()->json([
+            'ok' => true,
+            'message' => $message,
+            'courseCount' => $coursesPayload['attached_count'],
+            'courseChoices' => $courseChoices,
+            'coursesPayload' => $coursesPayload,
+        ]);
     }
 
     private function findProgram(int $id): ?StudyProgram

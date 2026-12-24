@@ -136,6 +136,7 @@
         totalSessions: Number(wsCfg.totalSessions || 0),
         detail: wsCfg.selectedDetail || null,
         exams: wsCfg.exams || [],
+        courseChoices: wsCfg.courseChoices || [],
         maxExams: Number(wsCfg.maxExams || 3),
         assessmentKinds: wsCfg.assessmentKinds || { test: 'Bài kiểm tra', exam: 'Bài thi' },
         examTypes: wsCfg.examTypes || {},
@@ -162,6 +163,16 @@
         examOpenSectionId: null,
         examFormDraft: null,
         examSaving: false,
+        // Attach Courses Drawer state
+        attachLoading: false,
+        attachSaving: false,
+        attachAttached: [],
+        attachAvailable: [],
+        attachSelectedAdd: new Set(),
+        attachSelectedRemove: new Set(),
+        attachExpanded: false,
+        // Create Exam Drawer state
+        ceSchedules: new Map(),
     };
 
     const $ = (id) => document.getElementById(id);
@@ -240,6 +251,8 @@
         video: $('snPgVideoOverlay'),
         exam: $('snPgExamOverlay'),
         settings: $('snPgSettingsOverlay'),
+        attachCourses: $('snPgAttachCoursesOverlay'),
+        createExam: $('snPgCreateExamOverlay'),
     };
 
     const syncBodyScrollLock = () => {
@@ -280,10 +293,17 @@
         const coursePart = st.program.courseCount > 0
             ? `Dùng cho ${st.program.courseCount} khóa`
             : 'Chưa áp dụng cho khóa nào';
-        if (sub) sub.textContent = `${st.totalSessions} buổi · ${coursePart}`;
+        const examPart = st.exams.length > 0 ? ` · ${st.exams.length} bài thi` : '';
+        if (sub) sub.textContent = `${st.totalSessions} buổi · ${coursePart}${examPart}`;
+
+        const attachedPill = $('snPgAttachedPill');
+        if (attachedPill) {
+            attachedPill.hidden = st.program.courseCount <= 0;
+            attachedPill.textContent = `Đã gắn ${st.program.courseCount} khóa`;
+        }
 
         const topActions = $('snPgTopActions');
-        if (topActions) topActions.hidden = st.totalSessions === 0 && st.exams.length === 0;
+        if (topActions) topActions.hidden = false;
 
         const emptyStage = $('snPgEmptyStage');
         const detailStage = $('snPgDetailStage');
@@ -772,43 +792,47 @@
         const card = $('snPgExamsCard');
         if (!card) return;
         const exams = st.exams || [];
-
-        if (exams.length === 0) {
-            card.hidden = true;
-            return;
-        }
+        const canCreate = !st.archived && exams.length < st.maxExams;
         card.hidden = false;
 
-        const examOnlyCount = exams.filter((ex) => (ex.assessment_kind || 'test') === 'exam').length;
-        const testOnlyCount = exams.length - examOnlyCount;
+        const rowsHtml = exams.length === 0
+            ? '<div class="sn-pg-exam-empty-inline">Chưa có bài thi nào. Bấm “+ Thêm” để tạo bài thi cho chương trình.</div>'
+            : exams
+                .map((ex) => {
+                    const classesCount = Number(ex.classes_count || 0);
+                    const editUrl = ex.legacy_url || buildUrl(st.endpoints.examEditor, { exam: ex.id });
 
-        const rowsHtml = exams
-            .map((ex) => {
-                const isExam = (ex.assessment_kind || 'test') === 'exam';
-                const kindLabel = ex.assessment_kind_label || (isExam ? 'Bài thi' : 'Bài kiểm tra');
-                const badgeStyle = isExam
-                    ? 'background:#FFF1E5;color:#E95308;'
-                    : 'background:#EFF5FD;color:#0D99FF;';
-
-                return `
-                <div class="sn-pg-exam-row">
-                    <div class="sn-pg-exam-row-info">
-                        <span class="sn-pg-exam-row-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                            <span>${esc(ex.title)}</span>
-                            <span class="sn-pg-pill" style="${badgeStyle}font-size:11.5px;padding:2px 8px;">${esc(kindLabel)}</span>
-                        </span>
-                        <span class="sn-pg-exam-row-meta">${ex.questions_count} câu · ${esc(ex.duration_label)} · Giờ tổ chức đặt riêng ở từng khóa học</span>
+                    return `
+                    <div class="sn-pg-ex-row">
+                        <span class="sn-pg-ex-label">${esc(ex.title)}</span>
+                        <div class="sn-pg-ex-right">
+                            <span class="sn-pg-pill sn-pg-pill--gray">${classesCount} lớp</span>
+                            <a href="${esc(editUrl)}" class="sn-pg-ex-edit-btn" title="Sửa bài thi ${esc(ex.title)}" aria-label="Sửa bài thi ${esc(ex.title)}">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path d="M13.26 3.6L5.05 12.29C4.74 12.62 4.44 13.27 4.38 13.72L4.01 16.96C3.88 18.13 4.72 18.93 5.88 18.73L9.1 18.18C9.55 18.1 10.18 17.77 10.49 17.43L18.7 8.74C20.12 7.24 20.76 5.53 18.55 3.44C16.35 1.37 14.68 2.1 13.26 3.6Z" stroke="#0D99FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M11.89 5.05C12.32 7.81 14.56 9.92 17.34 10.2M3 22H21" stroke="#0D99FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </a>
+                        </div>
                     </div>
-                    <button type="button" class="sn-pg-icon-circle sn-pg-icon-circle--white" data-pg-open-exam-sections="${ex.id}" title="Soạn phần thi & câu hỏi">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M13.26 3.6L5.05 12.29C4.74 12.62 4.44 13.27 4.38 13.72L4.01 16.96C3.88 18.13 4.72 18.93 5.88 18.73L9.1 18.18C9.55 18.1 10.18 17.77 10.49 17.43L18.7 8.74C20.12 7.24 20.76 5.53 18.55 3.44C16.35 1.37 14.68 2.1 13.26 3.6Z" stroke="#313B47" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                            <path d="M11.89 5.05C12.32 7.81 14.56 9.92 17.34 10.2M3 22H21" stroke="#313B47" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </button>
-                </div>
+                `;
+                })
+                .join('');
+
+        const addBtnHtml = st.archived
+            ? ''
+            : `
+                <button
+                    type="button"
+                    class="sn-pg-ghost-blue"
+                    data-pg-open-create-exam
+                    ${canCreate ? '' : 'disabled'}
+                    title="${canCreate ? 'Tạo bài thi mới' : `Mỗi chương trình tối đa ${st.maxExams} bài thi`}"
+                >
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Thêm</span>
+                </button>
             `;
-            })
-            .join('');
 
         card.innerHTML = `
             <div class="sn-pg-block-head">
@@ -820,10 +844,11 @@
                         </svg>
                     </span>
                     <h3 class="sn-pg-block-title">Bài thi</h3>
+                    <span class="sn-pg-block-count">${exams.length} bài thi</span>
                 </div>
-                <span class="sn-pg-block-count">${exams.length} bài</span>
+                ${addBtnHtml}
             </div>
-            <div class="sn-pg-stack-sm">${rowsHtml}</div>
+            <div class="sn-pg-stack">${rowsHtml}</div>
         `;
     };
 
@@ -1933,6 +1958,14 @@
             window.location.href = url.toString();
             return;
         }
+        if (e.target.closest('[data-pg-open-attach-courses]')) {
+            openAttachCoursesDrawer();
+            return;
+        }
+        if (e.target.closest('[data-pg-open-create-exam]')) {
+            openCreateExamDrawer();
+            return;
+        }
         if (e.target.closest('[data-pg-open-exams]')) {
             openExamDrawer('list');
             return;
@@ -2170,13 +2203,465 @@
     });
 
     /* ------------------------------------------------------------------------
+       ATTACH COURSES DRAWER (Figma GK-01..GK-05)
+       ------------------------------------------------------------------------ */
+    const attachSearchEl = $('snPgAttachSearch');
+    const attachStatusEl = $('snPgAttachStatusFilter');
+    const attachListEl = $('snPgAttachCoursesList');
+    const attachSubmitEl = $('snPgAttachCoursesSubmit');
+
+    const statusPillClass = (tone) => {
+        if (tone === 'success') return 'sn-pg-pill--green';
+        if (tone === 'info') return 'sn-pg-pill--blue';
+        return 'sn-pg-pill--gray';
+    };
+
+    const updateAttachSubmitBtn = () => {
+        if (!attachSubmitEl) return;
+        const addCount = st.attachSelectedAdd.size;
+        const remCount = st.attachSelectedRemove.size;
+        const totalChanges = addCount + remCount;
+        attachSubmitEl.disabled = st.attachSaving || totalChanges === 0;
+        if (st.attachSaving) {
+            attachSubmitEl.textContent = 'Đang lưu...';
+        } else if (addCount > 0 && remCount === 0) {
+            attachSubmitEl.textContent = `Gắn ${addCount} khóa`;
+        } else if (remCount > 0) {
+            attachSubmitEl.textContent = 'Lưu';
+        } else {
+            attachSubmitEl.textContent = 'Gắn khóa';
+        }
+    };
+
+    const renderAttachCoursesList = () => {
+        if (!attachListEl) return;
+        if (st.attachLoading) {
+            attachListEl.innerHTML = '<p class="sn-pg-muted-sm">Đang tải danh sách khóa học...</p>';
+            updateAttachSubmitBtn();
+            return;
+        }
+
+        const q = normSearch(attachSearchEl?.value || '');
+        const statusFilter = String(attachStatusEl?.value || '').trim();
+        const hasFilter = q !== '' || statusFilter !== '';
+
+        const matchItem = (c) => {
+            if (statusFilter && c.lifecycle_phase !== statusFilter) return false;
+            if (!q) return true;
+            const hay = normSearch(`${c.code} ${c.title} ${c.display_title} ${c.subtitle}`);
+            return hay.includes(q);
+        };
+
+        const attachedFiltered = (st.attachAttached || []).filter(matchItem);
+        const availableFiltered = (st.attachAvailable || []).filter(matchItem);
+
+        const renderCourseCard = (c, mode) => {
+            const cid = Number(c.id);
+            const isChecked = mode === 'attached'
+                ? !st.attachSelectedRemove.has(cid)
+                : st.attachSelectedAdd.has(cid);
+            const isDisabled = mode === 'attached' ? !c.can_detach : !c.can_attach;
+            const isNewlySelected = mode === 'available' && isChecked;
+            const pillCls = statusPillClass(c.lifecycle_tone);
+
+            return `
+                <label class="sn-pg-attach-item${isNewlySelected ? ' is-selected' : ''}${isDisabled ? ' is-disabled' : ''}" data-attach-row="${cid}">
+                    <input
+                        type="checkbox"
+                        class="sn-pg-attach-cb"
+                        data-attach-cb="${cid}"
+                        data-attach-mode="${mode}"
+                        ${isChecked ? 'checked' : ''}
+                        ${isDisabled ? 'disabled' : ''}
+                    >
+                    <span class="sn-pg-attach-info">
+                        <span class="sn-pg-attach-name">${esc(c.display_title)}</span>
+                        <span class="sn-pg-attach-sub">${esc(c.subtitle)}</span>
+                    </span>
+                    <span class="sn-pg-pill ${pillCls}">${esc(c.lifecycle_label)}</span>
+                </label>
+            `;
+        };
+
+        const parts = [];
+        parts.push(`<h3 class="sn-pg-attach-sec-title">Đã gắn · ${st.attachAttached.length} khóa</h3>`);
+
+        if (attachedFiltered.length === 0) {
+            parts.push('<p class="sn-pg-muted-sm">Chưa có khóa học nào phù hợp.</p>');
+        } else {
+            const visibleAttached = (!st.attachExpanded && !hasFilter && attachedFiltered.length > 3)
+                ? attachedFiltered.slice(0, 3)
+                : attachedFiltered;
+            visibleAttached.forEach((c) => parts.push(renderCourseCard(c, 'attached')));
+            if (!st.attachExpanded && !hasFilter && attachedFiltered.length > 3) {
+                const remain = attachedFiltered.length - 3;
+                parts.push(`<button type="button" class="sn-pg-attach-more-btn" data-attach-expand>và ${remain} khóa khác</button>`);
+            }
+        }
+
+        parts.push('<h3 class="sn-pg-attach-sec-title" style="margin-top:8px;">Có thể gắn</h3>');
+        if (availableFiltered.length === 0) {
+            parts.push('<p class="sn-pg-muted-sm">Không có khóa học nào khả dụng để gắn.</p>');
+        } else {
+            availableFiltered.forEach((c) => parts.push(renderCourseCard(c, 'available')));
+        }
+
+        attachListEl.innerHTML = parts.join('');
+        updateAttachSubmitBtn();
+    };
+
+    const openAttachCoursesDrawer = async () => {
+        if (st.archived || !st.endpoints.coursesIndex) return;
+        st.attachSelectedAdd = new Set();
+        st.attachSelectedRemove = new Set();
+        st.attachExpanded = false;
+        if (attachSearchEl) attachSearchEl.value = '';
+        if (attachStatusEl) attachStatusEl.value = '';
+        st.attachLoading = true;
+        renderAttachCoursesList();
+        openDrawer('attachCourses');
+
+        try {
+            const res = await apiJson(st.endpoints.coursesIndex);
+            st.attachAttached = res.attached || [];
+            st.attachAvailable = res.available || [];
+        } catch (err) {
+            showToast('error', err.message || 'Không tải được danh sách khóa học.');
+        } finally {
+            st.attachLoading = false;
+            renderAttachCoursesList();
+        }
+    };
+
+    attachSearchEl?.addEventListener('input', renderAttachCoursesList);
+    attachStatusEl?.addEventListener('change', renderAttachCoursesList);
+    attachListEl?.addEventListener('click', (e) => {
+        if (e.target.closest('[data-attach-expand]')) {
+            st.attachExpanded = true;
+            renderAttachCoursesList();
+        }
+    });
+    attachListEl?.addEventListener('change', (e) => {
+        const cb = e.target.closest('[data-attach-cb]');
+        if (!cb || cb.disabled) return;
+        const cid = Number(cb.dataset.attachCb);
+        const mode = cb.dataset.attachMode;
+        if (mode === 'available') {
+            if (cb.checked) st.attachSelectedAdd.add(cid);
+            else st.attachSelectedAdd.delete(cid);
+            cb.closest('.sn-pg-attach-item')?.classList.toggle('is-selected', cb.checked);
+        } else if (mode === 'attached') {
+            if (!cb.checked) st.attachSelectedRemove.add(cid);
+            else st.attachSelectedRemove.delete(cid);
+        }
+        updateAttachSubmitBtn();
+    });
+
+    attachSubmitEl?.addEventListener('click', async () => {
+        if (st.attachSaving || !st.endpoints.coursesAttach) return;
+        const attachIds = Array.from(st.attachSelectedAdd);
+        const detachIds = Array.from(st.attachSelectedRemove);
+        if (attachIds.length === 0 && detachIds.length === 0) return;
+
+        st.attachSaving = true;
+        updateAttachSubmitBtn();
+        try {
+            const res = await apiJson(st.endpoints.coursesAttach, {
+                method: 'POST',
+                body: { attach_ids: attachIds, detach_ids: detachIds },
+            });
+            st.program.courseCount = Number(res.courseCount ?? st.program.courseCount);
+            if (Array.isArray(res.courseChoices)) {
+                st.courseChoices = res.courseChoices;
+            }
+            if (res.coursesPayload) {
+                st.attachAttached = res.coursesPayload.attached || [];
+                st.attachAvailable = res.coursesPayload.available || [];
+            }
+            st.attachSelectedAdd = new Set();
+            st.attachSelectedRemove = new Set();
+            updateHeaderMeta();
+            renderCreateExamClassOptions();
+            closeDrawer('attachCourses');
+            showToast('success', res.message || 'Đã cập nhật khóa học.');
+        } catch (err) {
+            showToast('error', err.message || 'Không thể gắn khóa học.');
+        } finally {
+            st.attachSaving = false;
+            updateAttachSubmitBtn();
+        }
+    });
+
+    /* ------------------------------------------------------------------------
+       CREATE EXAM DRAWER INSIDE WORKSPACE (Figma BT-A 02..03a)
+       ------------------------------------------------------------------------ */
+    const ceForm = $('snPgCreateExamForm');
+    const ceTitle = $('snPgCeTitle');
+    const ceDuration = $('snPgCeDuration');
+    const ceWrap = $('snPgCeClassWrap');
+    const ceSearch = $('snPgCeClassSearch');
+    const ceToggle = $('snPgCeClassToggle');
+    const cePanel = $('snPgCeClassPanel');
+    const ceChips = $('snPgCeClassChips');
+    const ceNoCourseHint = $('snPgCeNoCourseHint');
+    const ceSchedSection = $('snPgCeSchedSection');
+    const ceSchedList = $('snPgCeSchedList');
+    const ceSubmit = $('snPgCeSubmit');
+
+    const ceJoinDt = (d, t) => (d && t ? `${d}T${String(t).slice(0, 5)}` : '');
+    const ceSplitDt = (dt) => {
+        const s = String(dt || '').trim();
+        if (!s.includes('T')) return { date: '', time: '' };
+        const [d, t] = s.split('T');
+        return { date: d || '', time: (t || '').slice(0, 5) };
+    };
+    const ceSetErr = (id, msg) => {
+        const el = $(id);
+        if (!el) return;
+        el.textContent = msg || '';
+        el.hidden = !msg;
+    };
+    const ceSetPanelOpen = (open) => {
+        if (!cePanel) return;
+        cePanel.hidden = !open;
+        ceWrap?.classList.toggle('is-open', open);
+        ceSearch?.setAttribute('aria-expanded', open ? 'true' : 'false');
+        ceToggle?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    const ceSyncSubmitBtn = () => {
+        if (!ceSubmit) return;
+        const hasTitle = (ceTitle?.value || '').trim().length > 0;
+        const hasDur = Number(ceDuration?.value || 0) > 0;
+        const checkedCount = (cePanel?.querySelectorAll('input[type="checkbox"]:checked') || []).length;
+        ceSubmit.disabled = !(hasTitle && hasDur && checkedCount > 0);
+    };
+    const ceFilterOpts = () => {
+        const q = normSearch(ceSearch?.value || '');
+        cePanel?.querySelectorAll('[data-ce-class-opt]').forEach((el) => {
+            el.hidden = q !== '' && !normSearch(el.dataset.search || '').includes(q);
+        });
+    };
+    const renderCreateExamSelected = () => {
+        const checked = Array.from(cePanel?.querySelectorAll('input[type="checkbox"]:checked') || []);
+        if (ceChips) {
+            ceChips.hidden = checked.length === 0;
+            ceChips.innerHTML = checked
+                .map((cb) => `<span class="sn-pg-ce-chip"><span>${esc(cb.dataset.code || cb.dataset.label)}</span><button type="button" data-ce-uncheck="${esc(cb.value)}" aria-label="Bỏ lớp">×</button></span>`)
+                .join('');
+        }
+        if (ceSchedSection) ceSchedSection.hidden = checked.length === 0;
+        if (ceSchedList) {
+            ceSchedList.innerHTML = checked.map((cb, idx) => {
+                const cid = String(cb.value);
+                const rowSt = st.ceSchedules.get(cid) || { open_at: '', close_at: '', error: '' };
+                st.ceSchedules.set(cid, rowSt);
+                const o = ceSplitDt(rowSt.open_at);
+                const c = ceSplitDt(rowSt.close_at);
+                return `
+                    <div class="sn-pg-ce-sched-card${rowSt.error ? ' is-error' : ''}" data-ce-sched-cid="${esc(cid)}">
+                        <div class="sn-pg-ce-sched-head">
+                            <strong>${esc(cb.dataset.label)}</strong>
+                        </div>
+                        <input type="hidden" name="schedules[${idx}][course_id]" value="${esc(cid)}">
+                        <input type="hidden" name="schedules[${idx}][open_date]" data-ce-sh="open_date" value="${esc(o.date)}">
+                        <input type="hidden" name="schedules[${idx}][open_time]" data-ce-sh="open_time" value="${esc(o.time)}">
+                        <input type="hidden" name="schedules[${idx}][close_date]" data-ce-sh="close_date" value="${esc(c.date)}">
+                        <input type="hidden" name="schedules[${idx}][close_time]" data-ce-sh="close_time" value="${esc(c.time)}">
+                        <div class="sn-pg-ce-sched-grid">
+                            <div class="sn-pg-field"><label class="sn-pg-label">Mở bài *</label><input class="sn-pg-input" type="datetime-local" data-ce-sf="open_at" value="${esc(rowSt.open_at)}" required></div>
+                            <div class="sn-pg-field"><label class="sn-pg-label">Đóng bài *</label><input class="sn-pg-input" type="datetime-local" data-ce-sf="close_at" value="${esc(rowSt.close_at)}" required></div>
+                        </div>
+                        ${rowSt.error ? `<p class="sn-pg-ce-sched-err">${esc(rowSt.error)}</p>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+        ceSyncSubmitBtn();
+    };
+
+    const renderCreateExamClassOptions = () => {
+        if (!cePanel) return;
+        const prevChecked = new Set(
+            Array.from(cePanel.querySelectorAll('input[type="checkbox"]:checked')).map((cb) => String(cb.value))
+        );
+        const choices = st.courseChoices || [];
+        const empty = choices.length === 0;
+
+        ceWrap?.classList.toggle('is-disabled', empty);
+        if (ceSearch) {
+            ceSearch.disabled = empty;
+            ceSearch.placeholder = empty
+                ? `Chưa có lớp nào dùng ${st.program.title}`
+                : 'Tìm và chọn lớp (chọn được nhiều lớp)';
+            if (empty) ceSearch.value = '';
+        }
+        if (ceToggle) ceToggle.disabled = empty;
+        if (ceNoCourseHint) ceNoCourseHint.hidden = !empty;
+
+        cePanel.innerHTML = choices.map((c) => {
+            const cid = String(c.id);
+            const isChk = prevChecked.has(cid);
+            return `
+                <label class="sn-pg-ce-picker-opt" data-ce-class-opt data-search="${esc(`${c.label} ${c.code}`)}">
+                    <input type="checkbox" value="${esc(cid)}" data-code="${esc(c.code)}" data-label="${esc(c.label)}" ${isChk ? 'checked' : ''}>
+                    <span>${esc(c.label)}</span>
+                </label>
+            `;
+        }).join('');
+
+        if (empty) ceSetPanelOpen(false);
+        renderCreateExamSelected();
+    };
+
+    const openCreateExamDrawer = () => {
+        if (st.archived) return;
+        if (st.exams.length >= st.maxExams) {
+            showToast('error', `Mỗi chương trình tối đa ${st.maxExams} bài thi.`);
+            return;
+        }
+        renderCreateExamClassOptions();
+        openDrawer('createExam');
+        window.setTimeout(() => ceTitle?.focus(), 40);
+    };
+
+    $('snPgCeQuickAttach')?.addEventListener('click', () => {
+        closeDrawer('createExam');
+        openAttachCoursesDrawer();
+    });
+
+    ceSearch?.addEventListener('focus', () => { if (!ceSearch.disabled) { ceSetPanelOpen(true); ceFilterOpts(); } });
+    ceSearch?.addEventListener('click', (e) => { e.stopPropagation(); if (!ceSearch.disabled) { ceSetPanelOpen(true); ceFilterOpts(); } });
+    ceSearch?.addEventListener('input', () => { ceSetPanelOpen(true); ceFilterOpts(); });
+    ceToggle?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (ceToggle.disabled) return;
+        const next = Boolean(cePanel?.hidden);
+        ceSetPanelOpen(next);
+        if (next) { ceFilterOpts(); ceSearch?.focus(); }
+    });
+    document.addEventListener('click', (e) => {
+        if (cePanel && !cePanel.hidden && !e.target.closest('#snPgCeClassPicker')) ceSetPanelOpen(false);
+    });
+    cePanel?.addEventListener('change', () => {
+        ceSetErr('snPgCeErrClasses', '');
+        renderCreateExamSelected();
+    });
+    ceChips?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-ce-uncheck]');
+        if (!btn) return;
+        const cb = cePanel?.querySelector(`input[type="checkbox"][value="${CSS.escape(btn.dataset.ceUncheck)}"]`);
+        if (cb) { cb.checked = false; renderCreateExamSelected(); }
+    });
+    const ceSyncCardFromDom = (card) => {
+        if (!card) return;
+        const cid = card.dataset.ceSchedCid;
+        const rowSt = st.ceSchedules.get(cid) || { open_at: '', close_at: '', error: '' };
+        const openInp = card.querySelector('[data-ce-sf="open_at"]');
+        const closeInp = card.querySelector('[data-ce-sf="close_at"]');
+        if (openInp) rowSt.open_at = openInp.value;
+        if (closeInp) rowSt.close_at = closeInp.value;
+        st.ceSchedules.set(cid, rowSt);
+        const o = ceSplitDt(rowSt.open_at);
+        const c = ceSplitDt(rowSt.close_at);
+        const setH = (k, v) => { const el = card.querySelector(`[data-ce-sh="${k}"]`); if (el) el.value = v; };
+        setH('open_date', o.date);
+        setH('open_time', o.time);
+        setH('close_date', c.date);
+        setH('close_time', c.time);
+    };
+    const ceOnSchedChange = (e) => {
+        const inp = e.target.closest('[data-ce-sf]');
+        const card = inp?.closest('[data-ce-sched-cid]');
+        if (!inp || !card) return;
+        ceSyncCardFromDom(card);
+        const rowSt = st.ceSchedules.get(card.dataset.ceSchedCid);
+        if (rowSt) rowSt.error = '';
+        card.classList.remove('is-error');
+        card.querySelector('.sn-pg-ce-sched-err')?.remove();
+    };
+    ceSchedList?.addEventListener('input', ceOnSchedChange);
+    ceSchedList?.addEventListener('change', ceOnSchedChange);
+    ceTitle?.addEventListener('input', () => { ceSetErr('snPgCeErrTitle', ''); ceSyncSubmitBtn(); });
+    ceDuration?.addEventListener('input', () => { ceSetErr('snPgCeErrDuration', ''); ceSyncSubmitBtn(); });
+
+    ceForm?.addEventListener('submit', (e) => {
+        ceSchedList?.querySelectorAll('[data-ce-sched-cid]').forEach(ceSyncCardFromDom);
+
+        const title = (ceTitle?.value || '').trim();
+        const dur = Number(ceDuration?.value || 0);
+        const checked = Array.from(cePanel?.querySelectorAll('input[type="checkbox"]:checked') || []);
+
+        let hasError = false;
+        ceSetErr('snPgCeErrTitle', '');
+        ceSetErr('snPgCeErrDuration', '');
+        ceSetErr('snPgCeErrClasses', '');
+
+        if (title.length < 3) {
+            ceSetErr('snPgCeErrTitle', 'Vui lòng nhập tên bài thi (tối thiểu 3 ký tự).');
+            hasError = true;
+        }
+        if (dur < 1 || dur > 600) {
+            ceSetErr('snPgCeErrDuration', 'Thời gian làm bài từ 1 đến 600 phút.');
+            hasError = true;
+        }
+        if (checked.length === 0) {
+            ceSetErr('snPgCeErrClasses', 'Vui lòng chọn ít nhất 1 lớp học.');
+            hasError = true;
+        }
+
+        checked.forEach((cb) => {
+            const cid = String(cb.value);
+            const rowSt = st.ceSchedules.get(cid) || {};
+            const o = ceSplitDt(rowSt.open_at);
+            const c = ceSplitDt(rowSt.close_at);
+            if (!o.date || !o.time || !c.date || !c.time) {
+                rowSt.error = 'Vui lòng chọn đủ thời gian mở bài và đóng bài cho lớp này.';
+                hasError = true;
+            } else if (`${c.date} ${c.time}` <= `${o.date} ${o.time}`) {
+                rowSt.error = 'Thời gian đóng bài phải sau thời gian mở bài.';
+                hasError = true;
+            } else {
+                const diffDays = (new Date(`${c.date}T00:00:00`) - new Date(`${o.date}T00:00:00`)) / 86400000;
+                if (diffDays > 30) {
+                    rowSt.error = 'Khung giờ mở bài thi tối đa 30 ngày.';
+                    hasError = true;
+                } else {
+                    rowSt.error = '';
+                }
+            }
+            st.ceSchedules.set(cid, rowSt);
+        });
+
+        if (hasError) {
+            e.preventDefault();
+            renderCreateExamSelected();
+        }
+    });
+
+    /* ------------------------------------------------------------------------
        Initial Render
        ------------------------------------------------------------------------ */
     bindNavDragAndDrop();
     renderAllDetailCards();
+    renderCreateExamClassOptions();
 
-    if (wsCfg.openDrawer === 'exams') {
-        openExamDrawer('list');
+    if (wsCfg.openCreateExamDrawer) {
+        const oldScheds = Array.isArray(wsCfg.oldExamSchedules) ? wsCfg.oldExamSchedules : [];
+        oldScheds.forEach((row) => {
+            const cid = String(row?.course_id || '');
+            if (!cid) return;
+            const cb = cePanel?.querySelector(`input[type="checkbox"][value="${CSS.escape(cid)}"]`);
+            if (cb) cb.checked = true;
+            st.ceSchedules.set(cid, {
+                open_at: ceJoinDt(row.open_date, row.open_time),
+                close_at: ceJoinDt(row.close_date, row.close_time),
+                error: '',
+            });
+        });
+        renderCreateExamSelected();
+        openDrawer('createExam');
+    } else if (wsCfg.openDrawer === 'exams') {
+        openCreateExamDrawer();
     } else if (wsCfg.openDrawer === 'settings' || wsCfg.openDrawer === 'reviews') {
         openDrawer('settings');
     }

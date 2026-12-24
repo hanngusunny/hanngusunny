@@ -21,6 +21,9 @@
         'examEditor' => url("/chuong-trinh-hoc/{$program->id}/bai-kiem-tra/__EXAM__"),
         'examsAddSection' => url("/chuong-trinh-hoc/{$program->id}/bai-thi/__EXAM__/them-phan"),
         'examsDelete' => url("/chuong-trinh-hoc/{$program->id}/bai-thi/__EXAM__/xoa-nhanh"),
+        'coursesIndex' => route('admin.programs.courses.index', $program->id),
+        'coursesAttach' => route('admin.programs.courses.attach', $program->id),
+        'examCreateStore' => route('admin.programs.exams.page.store', $program->id),
     ];
     $workspacePayload = [
         'program' => [
@@ -34,12 +37,15 @@
         'totalSessions' => (int) $totalSessions,
         'selectedDetail' => $selectedDetail,
         'exams' => $exams,
+        'courseChoices' => $courseChoices ?? [],
         'maxExams' => (int) $maxExams,
         'assessmentKinds' => $assessmentKinds ?? \App\Models\StudyProgramAssessment::ASSESSMENT_KINDS,
         'examTypes' => $examTypes,
         'defaultPrepNotes' => $defaultPrepNotes,
         'defaultImportantNotes' => $defaultImportantNotes,
         'openDrawer' => $openDrawer ?? '',
+        'openCreateExamDrawer' => (bool) (session('open_exam_drawer') || $errors->any()),
+        'oldExamSchedules' => old('schedules', []),
         'endpoints' => $workspaceEndpoints,
         'csrf' => csrf_token(),
         'flashMessage' => session('success'),
@@ -51,7 +57,7 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=3">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=9">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=10">
 @endpush
 
 @section('content')
@@ -79,19 +85,24 @@
                         @endif
                     </div>
                     <p class="sn-pg-subtitle" id="snPgHeaderSub">
-                        {{ $totalSessions }} buổi · {{ $courseSubtitle }}
+                        {{ $totalSessions }} buổi · {{ $courseSubtitle }}@if (count($exams) > 0) · {{ count($exams) }} bài thi @endif
                     </p>
                 </div>
             </div>
 
-            <div class="sn-pg-head-actions" id="snPgTopActions" @if ($totalSessions === 0 && count($exams) === 0) hidden @endif>
-                <a href="{{ route('admin.programs.exams.page', $program->id) }}" class="sn-pg-btn sn-pg-btn--white">
-                    <span>Bài thi</span>
-                    <svg class="sn-pg-ico-24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9.25" fill="#0D99FF"/>
-                        <path d="M12 8.25V15.75M8.25 12H15.75" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
-                    </svg>
-                </a>
+            <div class="sn-pg-head-actions" id="snPgTopActions">
+                <span class="sn-pg-pill sn-pg-pill--blue sn-pg-attached-pill" id="snPgAttachedPill" @if ($courseCount === 0) hidden @endif>
+                    Đã gắn {{ $courseCount }} khóa
+                </span>
+                @unless ($isArchived)
+                    <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-open-attach-courses>
+                        <span>Gắn khoá học</span>
+                        <svg class="sn-pg-ico-24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9.25" fill="#0D99FF"/>
+                            <path d="M12 8.25V15.75M8.25 12H15.75" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                @endunless
             </div>
         </header>
 
@@ -217,8 +228,8 @@
                     <section class="sn-pg-block" id="snPgExercisesCard"></section>
                 </div>
 
-                {{-- Card 4: Bài thi của chương trình (luôn hiển thị dù chưa có buổi học) --}}
-                <section class="sn-pg-block" id="snPgExamsCard" @if (count($exams) === 0) hidden @endif></section>
+                {{-- Card 4: Bài thi của chương trình (đẩy xuống dưới khối Bài tập chuẩn Figma #2627:3613) --}}
+                <section class="sn-pg-block" id="snPgExamsCard"></section>
             </div>
         </div>
     </section>
@@ -253,5 +264,5 @@
         window.SN_PROGRAM_WORKSPACE = @json($workspacePayload);
     </script>
     <script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=6"></script>
-    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=11"></script>
+    <script src="{{ asset('assets/js/admin-programs-figma.js') }}?v=12"></script>
 @endpush

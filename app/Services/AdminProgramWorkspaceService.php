@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Course;
+use App\Models\CourseAssessment;
 use App\Models\CourseSession;
 use App\Models\StudyProgram;
 use App\Models\StudyProgramAssessment;
@@ -147,6 +148,7 @@ class AdminProgramWorkspaceService
             : null;
 
         $exams = $this->buildExamListPayload($program);
+        $courseChoices = $this->buildCourseChoicesForProgram($program, $courses);
 
         return [
             'program' => $program,
@@ -155,6 +157,7 @@ class AdminProgramWorkspaceService
             'totalSessions' => $flatSessions->count(),
             'courses' => $courses,
             'courseCount' => $courses->count(),
+            'courseChoices' => $courseChoices,
             'selectedSession' => $selectedSession,
             'selectedDetail' => $selectedDetail,
             'exams' => $exams,
@@ -682,6 +685,21 @@ class AdminProgramWorkspaceService
             ->orderBy('id')
             ->get();
 
+        $examIds = $assessments->pluck('id')->all();
+        $activeCourseIds = $program->courses()
+            ->where('status', '!=', Course::STATUS_CANCELLED)
+            ->pluck('id')
+            ->all();
+
+        $courseAssessmentsByExam = $examIds !== [] && $activeCourseIds !== []
+            ? CourseAssessment::query()
+                ->whereIn('program_assessment_id', $examIds)
+                ->whereIn('course_id', $activeCourseIds)
+                ->with('slots')
+                ->get()
+                ->groupBy('program_assessment_id')
+            : collect();
+
         $out = [];
         foreach ($assessments->values() as $idx => $assessment) {
             $sections = $assessment->decodedSections();
@@ -713,6 +731,10 @@ class AdminProgramWorkspaceService
                 ];
             }
 
+            $assignedCount = ($courseAssessmentsByExam->get($assessment->id) ?? collect())
+                ->filter(static fn (CourseAssessment $ca): bool => (bool) $ca->is_selected || $ca->completeSlots()->isNotEmpty())
+                ->count();
+
             $out[] = [
                 'id' => (int) $assessment->id,
                 'order_number' => $idx + 1,
@@ -729,12 +751,185 @@ class AdminProgramWorkspaceService
                 'preparation_notes' => (string) ($assessment->preparation_notes ?? $assessment->description ?? ''),
                 'important_notes' => (string) ($assessment->important_notes ?? ''),
                 'questions_count' => count($questions),
+                'classes_count' => $assignedCount,
                 'sections' => $sectionsPayload,
                 'legacy_url' => route('admin.programs.assessments.show', [$program->id, $assessment->id]),
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * @param  Collection<int, Course>|null  $courses
+     * @return list<array{id:int, code:string, title:string, label:string}>
+     */
+    public function buildCourseChoicesForProgram(StudyProgram $program, ?Collection $courses = null): array
+    {
+        if ($courses === null) {
+            $courses = $program->courses()
+                ->where('status', '!=', Course::STATUS_CANCELLED)
+                ->orderBy('title')
+                ->get();
+        } else {
+            $courses = $courses->sortBy('title', SORT_NATURAL | SORT_FLAG_CASE)->values();
+        }
+
+        $schedule = app(CourseScheduleService::class);
+
+        return $courses->map(function (Course $course) use ($schedule): array {
+            $days = $schedule->decodeWeekdays($course->weekly_schedule_days);
+            if ($days === []) {
+                $days = $schedule->resolveWeekdaysForCourse($course, $course->sessions()->get()->all());
+            }
+            $title = preg_replace('/^\s*[A-Z]{2,5}-\d{3,6}\s*[·|–—-]?\s*/u', '', (string) $course->title) ?: (string) $course->title;
+            $weekdays = '';
+            if ($days !== [] && preg_match('/\b(Sáng|Chiều|Tối)\b/u', $title) !== 1) {
+                $hour = (int) substr((string) ($course->default_start_time ?? ''), 0, 2);
+                $period = $hour >= 17 ? 'Tối' : ($hour >= 12 ? 'Chiều' : 'Sáng');
+                $dayLabels = array_map(static fn (int $day): string => $day === 0 ? 'CN' : (string) $day, $days);
+                $weekdays = $period.' thứ '.implode(', ', $dayLabels);
+            }
+            $fullLabel = trim($title).($weekdays !== '' ? ' · '.$weekdays : '');
+
+            return [
+                'id' => (int) $course->id,
+                'code' => $course->publicCode(),
+                'title' => trim((string) $course->title),
+                'label' => $course->publicCode().' · '.$fullLabel,
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * @param  list<int>  $recentlyAttachedIds
+     * @return array{attached: list<array<string, mixed>>, available: list<array<string, mixed>>, attached_count: int}
+     */
+    public function buildAttachableCoursesPayload(StudyProgram $program, array $recentlyAttachedIds = []): array
+    {
+        $recentMap = array_fill_keys(array_map('intval', $recentlyAttachedIds), true);
+        $schedule = app(CourseScheduleService::class);
+
+        $allCourses = Course::query()
+            ->where('status', '!=', Course::STATUS_CANCELLED)
+            ->with(['teacher:id,full_name,username', 'program:id,title', 'sessions'])
+            ->withCount(['activeMembers as students_count'])
+            ->orderByDesc('id')
+            ->get();
+
+        $attached = [];
+        $available = [];
+
+        foreach ($allCourses as $course) {
+            $phase = $course->lifecyclePhase();
+            $code = $course->publicCode();
+            $cleanTitle = trim((string) (preg_replace('/^\s*[A-Z]{2,5}-\d{3,6}\s*[·|–—-]?\s*/u', '', (string) $course->title) ?: $course->title));
+
+            $days = $schedule->decodeWeekdays($course->weekly_schedule_days);
+            if ($days === []) {
+                $days = $schedule->resolveWeekdaysForCourse($course, $course->sessions->all());
+            }
+            $weekdays = '';
+            if ($days !== [] && preg_match('/\b(Sáng|Chiều|Tối)\b/u', $cleanTitle) !== 1) {
+                $hour = (int) substr((string) ($course->default_start_time ?? ''), 0, 2);
+                $period = $hour >= 17 ? 'Tối' : ($hour >= 12 ? 'Chiều' : 'Sáng');
+                $dayLabels = array_map(static fn (int $day): string => $day === 0 ? 'CN' : (string) $day, $days);
+                $weekdays = $period.' thứ '.implode(', ', $dayLabels);
+            }
+
+            $displayTitle = $code.' · '.$cleanTitle.($weekdays !== '' ? ' · '.$weekdays : '');
+            $teacherName = trim((string) ($course->teacher?->full_name ?: $course->teacher?->username ?: 'Chưa phân công'));
+            $studentsCount = (int) ($course->students_count ?? 0);
+            $startDateLabel = $course->schedule_start_date instanceof \DateTimeInterface
+                ? $course->schedule_start_date->format('d/m/Y')
+                : '';
+
+            $isAttached = (int) ($course->program_id ?? 0) === (int) $program->id;
+            $hasOtherProgram = ! $isAttached && (int) ($course->program_id ?? 0) > 0;
+            $otherProgramTitle = trim((string) ($course->program?->title ?? 'chương trình khác'));
+            $isRecent = $isAttached && isset($recentMap[(int) $course->id]);
+
+            if ($isAttached) {
+                $subtitle = $isRecent
+                    ? ('Mới gắn'.($startDateLabel !== '' ? ' · khai giảng '.$startDateLabel : ''))
+                    : ($teacherName.' · '.$studentsCount.' học sinh');
+                $attached[] = [
+                    'id' => (int) $course->id,
+                    'code' => $code,
+                    'title' => (string) $course->title,
+                    'display_title' => $displayTitle,
+                    'subtitle' => $subtitle,
+                    'lifecycle_phase' => $phase,
+                    'lifecycle_label' => $course->lifecycleLabel(),
+                    'lifecycle_tone' => $course->lifecycleTone(),
+                    'is_attached' => true,
+                    'can_attach' => false,
+                    'can_detach' => $phase === 'upcoming',
+                    'is_recent' => $isRecent,
+                ];
+                continue;
+            }
+
+            if (! $hasOtherProgram) {
+                $subtitle = 'Chưa có chương trình'.($startDateLabel !== '' ? ' · khai giảng '.$startDateLabel : '');
+                $available[] = [
+                    'id' => (int) $course->id,
+                    'code' => $code,
+                    'title' => (string) $course->title,
+                    'display_title' => $displayTitle,
+                    'subtitle' => $subtitle,
+                    'lifecycle_phase' => $phase,
+                    'lifecycle_label' => $course->lifecycleLabel(),
+                    'lifecycle_tone' => $course->lifecycleTone(),
+                    'is_attached' => false,
+                    'can_attach' => true,
+                    'can_detach' => false,
+                    'is_recent' => false,
+                ];
+            } else {
+                $reason = in_array($phase, ['learning', 'ended'], true)
+                    ? "Đang dùng {$otherProgramTitle} · đã học, không đổi được"
+                    : "Đang dùng {$otherProgramTitle} · không đổi được";
+                $available[] = [
+                    'id' => (int) $course->id,
+                    'code' => $code,
+                    'title' => (string) $course->title,
+                    'display_title' => $displayTitle,
+                    'subtitle' => $reason,
+                    'lifecycle_phase' => $phase,
+                    'lifecycle_label' => $course->lifecycleLabel(),
+                    'lifecycle_tone' => $course->lifecycleTone(),
+                    'is_attached' => false,
+                    'can_attach' => false,
+                    'can_detach' => false,
+                    'is_recent' => false,
+                ];
+            }
+        }
+
+        // Put recently attached courses at top of attached list (matching GK-05)
+        usort($attached, static function (array $a, array $b): int {
+            if ($a['is_recent'] !== $b['is_recent']) {
+                return $a['is_recent'] ? -1 : 1;
+            }
+
+            return $b['id'] <=> $a['id'];
+        });
+
+        // Put selectable courses first, locked courses after (matching GK-02 / GK-03)
+        usort($available, static function (array $a, array $b): int {
+            if ($a['can_attach'] !== $b['can_attach']) {
+                return $a['can_attach'] ? -1 : 1;
+            }
+
+            return $b['id'] <=> $a['id'];
+        });
+
+        return [
+            'attached' => $attached,
+            'available' => $available,
+            'attached_count' => count($attached),
+        ];
     }
 
     /**

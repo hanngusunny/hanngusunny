@@ -274,3 +274,128 @@
         <div id="snPgPreviewBody" class="sn-pg-preview-body"></div>
     </div>
 </div>
+
+{{-- 8. Drawer Gắn khoá học (560px) — Figma GK-02..GK-05 (#2627:3703, #2627:5663) --}}
+<div id="snPgAttachCoursesOverlay" class="sn-pg-drawer-overlay" hidden aria-hidden="true">
+    <div class="sn-pg-backdrop" data-pg-close-drawer="attachCourses"></div>
+    <aside class="sn-pg-drawer sn-pg-drawer--560" role="dialog" aria-modal="true" aria-labelledby="snPgAttachCoursesTitle">
+        <header class="sn-pg-drawer-head">
+            <div class="sn-pg-drawer-head-text">
+                <h2 id="snPgAttachCoursesTitle" class="sn-pg-drawer-title">Gắn khoá học · {{ $program->title }}</h2>
+            </div>
+            <button type="button" class="sn-pg-close-btn" data-pg-close-drawer="attachCourses" aria-label="Đóng">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9.25" stroke="#313B47" stroke-width="1.8"/>
+                    <path d="M9.2 9.2L14.8 14.8M14.8 9.2L9.2 14.8" stroke="#313B47" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+            </button>
+        </header>
+
+        <div class="sn-pg-drawer-body sn-pg-attach-body">
+            <div class="sn-pg-attach-toolbar">
+                <div class="sn-pg-attach-search">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="11.5" cy="11.5" r="8.25" stroke="#313B47" stroke-width="1.8"/>
+                        <path d="M20.5 20.5L17.6 17.6" stroke="#313B47" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                    <input
+                        type="search"
+                        id="snPgAttachSearch"
+                        class="sn-pg-attach-search-input"
+                        placeholder="Tìm tên lớp, mã khóa..."
+                        autocomplete="off"
+                    >
+                </div>
+                <label class="sn-pg-attach-filter" for="snPgAttachStatusFilter">
+                    <span class="sn-pg-attach-filter-lbl">Trạng thái</span>
+                    <select id="snPgAttachStatusFilter" class="sn-pg-attach-filter-sel" aria-label="Lọc theo trạng thái">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="learning">Đang học</option>
+                        <option value="upcoming">Sắp khai giảng</option>
+                        <option value="ended">Đã kết thúc</option>
+                    </select>
+                </label>
+            </div>
+
+            <div id="snPgAttachCoursesList" class="sn-pg-attach-list">
+                <p class="sn-pg-muted-sm">Đang tải danh sách khóa học...</p>
+            </div>
+        </div>
+
+        <footer class="sn-pg-drawer-foot">
+            <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-drawer="attachCourses">Hủy</button>
+            <button type="button" id="snPgAttachCoursesSubmit" class="sn-pg-btn sn-pg-btn--orange" disabled>Gắn khóa</button>
+        </footer>
+    </aside>
+</div>
+
+{{-- 9. Drawer Tạo bài thi · Chương trình (560px) — Figma BT-A 02..03a (#2625:2, #2625:387, #2625:636, #2625:885) --}}
+<div id="snPgCreateExamOverlay" class="sn-pg-drawer-overlay" hidden aria-hidden="true">
+    <div class="sn-pg-backdrop" data-pg-close-drawer="createExam"></div>
+    <aside class="sn-pg-drawer sn-pg-drawer--560" role="dialog" aria-modal="true" aria-labelledby="snPgCreateExamTitle">
+        <header class="sn-pg-drawer-head">
+            <div class="sn-pg-drawer-head-text sn-pg-drawer-head-with-ico">
+                <span class="sn-pg-block-ico" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <rect x="4" y="3" width="16" height="18" rx="3" stroke="#FF7614" stroke-width="1.8"/>
+                        <path d="M8 8.5H16M8 12.5H16M8 16.5H12.5" stroke="#FF7614" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                </span>
+                <h2 id="snPgCreateExamTitle" class="sn-pg-drawer-title">Tạo bài thi · {{ $program->title }}</h2>
+            </div>
+            <button type="button" class="sn-pg-close-btn" data-pg-close-drawer="createExam" aria-label="Đóng">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9.25" stroke="#313B47" stroke-width="1.8"/>
+                    <path d="M9.2 9.2L14.8 14.8M14.8 9.2L9.2 14.8" stroke="#313B47" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+            </button>
+        </header>
+
+        <form id="snPgCreateExamForm" method="post" action="{{ route('admin.programs.exams.page.store', $program->id) }}" class="sn-pg-drawer-form" novalidate>
+            @csrf
+            <div class="sn-pg-drawer-body">
+                <div class="sn-pg-field">
+                    <label for="snPgCeTitle" class="sn-pg-label">Tên bài thi *</label>
+                    <input id="snPgCeTitle" name="title" type="text" required maxlength="255" placeholder="VD: Thi cuối kỳ {{ $program->title }}" value="{{ old('title') }}" class="sn-pg-input @error('title') is-error @enderror">
+                    <p id="snPgCeErrTitle" class="sn-pg-error-msg" @unless($errors->has('title')) hidden @endunless>{{ $errors->first('title') }}</p>
+                </div>
+
+                <div class="sn-pg-field">
+                    <label for="snPgCeDuration" class="sn-pg-label">Thời gian làm bài (phút) *</label>
+                    <input id="snPgCeDuration" name="duration_minutes" type="number" min="1" max="600" required placeholder="VD: 90" value="{{ old('duration_minutes') }}" class="sn-pg-input @error('duration_minutes') is-error @enderror">
+                    <p id="snPgCeErrDuration" class="sn-pg-error-msg" @unless($errors->has('duration_minutes')) hidden @endunless>{{ $errors->first('duration_minutes') }}</p>
+                </div>
+
+                <div class="sn-pg-field">
+                    <label for="snPgCeClassSearch" class="sn-pg-label">Gắn với lớp *</label>
+                    <div class="sn-pg-ce-picker" id="snPgCeClassPicker">
+                        <div class="sn-pg-ce-picker-wrap" id="snPgCeClassWrap">
+                            <input type="text" id="snPgCeClassSearch" class="sn-pg-ce-picker-input" placeholder="Tìm và chọn lớp (chọn được nhiều lớp)" autocomplete="off" aria-expanded="false">
+                            <button type="button" id="snPgCeClassToggle" class="sn-pg-ce-picker-toggle" aria-label="Mở danh sách lớp" aria-expanded="false">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                            </button>
+                        </div>
+                        <div id="snPgCeClassPanel" class="sn-pg-ce-picker-panel" hidden></div>
+                        <div id="snPgCeClassChips" class="sn-pg-ce-chips" hidden></div>
+                    </div>
+                    <div id="snPgCeNoCourseHint" class="sn-pg-info-banner" hidden style="margin-top:8px;justify-content:space-between;align-items:center;gap:10px;">
+                        <span>Chương trình chưa có lớp nào. Gắn khoá học trước khi tạo bài thi.</span>
+                        <button type="button" class="sn-pg-ghost-blue" id="snPgCeQuickAttach" style="white-space:nowrap;">Gắn khoá học</button>
+                    </div>
+                    <p id="snPgCeErrClasses" class="sn-pg-error-msg" @unless($errors->has('schedules')) hidden @endunless>{{ $errors->first('schedules') }}</p>
+                </div>
+
+                <div id="snPgCeSchedSection" hidden>
+                    <p class="sn-pg-exam-section-label">Lịch thi từng lớp</p>
+                    <div id="snPgCeSchedList" class="sn-pg-ce-sched-list"></div>
+                </div>
+
+                <p class="sn-pg-exam-drawer-note">Mỗi lớp có khung giờ mở – đóng riêng (tối đa 30 ngày) · sửa lại được ở Khóa học › Thi.</p>
+            </div>
+            <footer class="sn-pg-drawer-foot">
+                <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-drawer="createExam">Hủy</button>
+                <button type="submit" id="snPgCeSubmit" class="sn-pg-btn sn-pg-btn--orange" disabled>Tiếp tục soạn câu hỏi</button>
+            </footer>
+        </form>
+    </aside>
+</div>
