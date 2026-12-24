@@ -132,6 +132,7 @@
             $nav[] = ['id' => 'programs', 'href' => route('admin.programs.index'), 'icon' => 'fa-graduation-cap', 'svg' => 'programs', 'label' => 'Chương trình'];
             $nav[] = ['id' => 'courses', 'href' => route('admin.courses.index'), 'icon' => 'fa-chalkboard', 'svg' => 'admin_courses', 'label' => 'Khóa học'];
             $nav[] = ['id' => 'members', 'href' => route('admin.users.index'), 'icon' => 'fa-users', 'svg' => 'members', 'label' => 'Thành viên'];
+            $nav[] = ['id' => 'vouchers', 'href' => route('admin.vouchers.index'), 'icon' => 'fa-ticket', 'svg' => 'vouchers', 'label' => 'Voucher'];
             $nav[] = ['id' => 'activity', 'href' => route('activity-logs.index'), 'icon' => 'fa-clock-rotate-left', 'svg' => 'activity', 'label' => 'Quản lý thành viên'];
             $nav[] = ['id' => 'classroom', 'href' => route('admin.classrooms.index'), 'icon' => 'fa-video', 'svg' => 'classroom', 'label' => 'Phòng học online'];
             $nav[] = ['id' => 'rules', 'href' => route('school-rules.show'), 'icon' => 'fa-book', 'svg' => 'rules', 'label' => 'Nội quy'];

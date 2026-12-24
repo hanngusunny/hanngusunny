@@ -22,6 +22,7 @@ use App\Http\Controllers\DashboardGatewayController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OverviewController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicVoucherController;
 use App\Http\Controllers\Student\AssessmentHubController;
 use App\Http\Controllers\Student\AssessmentTakeController;
 use App\Http\Controllers\Student\CourseVideoLibraryController;
@@ -41,6 +42,11 @@ Route::middleware('guest')->group(function () {
     Route::get('/dang-nhap', [LoginController::class, 'show'])->name('login.alias');
     Route::post('/auth/login', [LoginController::class, 'login'])->name('login.attempt');
 });
+
+Route::get('/tao-voucher', [PublicVoucherController::class, 'create'])->name('public.vouchers.create');
+Route::post('/tao-voucher', [PublicVoucherController::class, 'store'])
+    ->middleware('throttle:20,1')
+    ->name('public.vouchers.store');
 
 Route::get('/app/manifest.json', [PwaController::class, 'manifest'])->name('pwa.manifest');
 Route::get('/app/sw.js', [PwaController::class, 'serviceWorker'])->name('pwa.sw');
@@ -204,6 +210,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('admin')->prefix('quan-ly-voucher')->name('admin.vouchers.')->group(function () {
         Route::get('/', [VoucherController::class, 'index'])->name('index');
+        Route::get('/xuat-excel', [VoucherController::class, 'exportExcel'])->name('export');
         Route::post('/tao', [VoucherController::class, 'store'])->name('store');
         Route::get('/kiem-tra', [VoucherController::class, 'checkPage'])->name('check');
         Route::post('/check-ajax', [VoucherController::class, 'checkAjax'])->name('check.ajax');
