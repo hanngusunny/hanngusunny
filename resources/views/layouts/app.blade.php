@@ -2,11 +2,11 @@
 <html lang="vi">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="light">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Tổng quan') · {{ config('app.name') }}</title>
-    <link rel="icon" type="image/png" href="{{ asset('assets/images/favicon.png') }}">
+    @include('partials.pwa-head', ['pwaThemeColor' => '#EFF5FD', 'pwaStatusBarStyle' => 'default'])
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Ephesis&family=Inter+Tight:ital,wght@0,100..900;1,100..900&family=Noto+Sans+KR:wght@400;500;700&family=Nunito:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet">
@@ -26,10 +26,10 @@
         tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Inter Tight"', 'ui-sans-serif', 'system-ui', 'sans-serif'] } } } };
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link rel="stylesheet" href="{{ asset('assets/css/office-shell.css') }}?v=10">
-    <link rel="stylesheet" href="{{ asset('assets/css/office-page.css') }}?v=7">
-    <link rel="stylesheet" href="{{ asset('assets/css/notifications.css') }}?v=3">
-    <link rel="stylesheet" href="{{ asset('assets/css/dashboard.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/office-shell.css') }}?v={{ @filemtime(public_path('assets/css/office-shell.css')) ?: 11 }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/office-page.css') }}?v={{ @filemtime(public_path('assets/css/office-page.css')) ?: 8 }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/notifications.css') }}?v={{ @filemtime(public_path('assets/css/notifications.css')) ?: 4 }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/dashboard.css') }}?v={{ @filemtime(public_path('assets/css/dashboard.css')) ?: 1 }}">
     <link rel="stylesheet" href="{{ asset('assets/css/sunny-ds.css') }}?v={{ @filemtime(public_path('assets/css/sunny-ds.css')) }}">
     @stack('styles')
     <script src="https://cdn.tailwindcss.com"></script>
@@ -162,9 +162,45 @@
         </nav>
     </aside>
 
+    @php
+        $navIds = array_column($nav, 'id');
+        $isPrimaryNavScreen = in_array($active, $navIds, true)
+            && ! request()->routeIs(
+                'notifications.index',
+                'profile.show',
+                'profile.password',
+                'student.assessment.show',
+                'classroom.lobby',
+                'teacher.course.show',
+                'teacher.course.student',
+                'school-rules.edit',
+                'school-rules.preview',
+                'admin.courses.show',
+                'admin.courses.create',
+                'admin.programs.show',
+                'admin.programs.exams.page',
+                'admin.programs.records.page',
+                'admin.programs.sessions.show',
+                'admin.programs.assessments.show',
+                'admin.programs.reviews.show'
+            );
+        $standaloneBackFallback = $authUser?->homePath() ?? route('dashboard');
+    @endphp
     <div class="os-wrap">
         <header class="os-top sn-topbar">
             <div class="sn-topbar-user">
+                @if (! $isPrimaryNavScreen)
+                    <button
+                        type="button"
+                        class="sn-standalone-back"
+                        data-pwa-back
+                        data-pwa-back-fallback="{{ $standaloneBackFallback }}"
+                        aria-label="Quay lại"
+                        title="Quay lại"
+                    >
+                        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                    </button>
+                @endif
                 <div class="sn-topbar-avatar-ring">
                     <x-user-avatar class="sn-topbar-avatar" :url="$authUser?->avatarUrl()" :name="$authUser?->name" />
                 </div>
@@ -200,6 +236,12 @@
                                 </span>
                                 <span class="sn-setting-label">Đổi mật khẩu</span>
                             </a>
+                            <button type="button" class="sn-setting-menu-item sn-setting-menu-item--install" data-pwa-install-trigger="mobile-only" hidden>
+                                <span class="sn-setting-icon-box">
+                                    <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
+                                </span>
+                                <span class="sn-setting-label">Cài ứng dụng</span>
+                            </button>
                         </div>
                         <div class="sn-setting-divider"></div>
                         <form method="post" action="{{ route('logout') }}" class="w-full m-0">
@@ -245,9 +287,10 @@
     </div>
 
     @yield('drawer')
+    @include('partials.pwa-install-modal')
 
     <script src="{{ asset('assets/js/form-validation-vi.js') }}"></script>
-    <script src="{{ asset('assets/js/template-ui.js') }}?v=4"></script>
+    <script src="{{ asset('assets/js/template-ui.js') }}?v={{ @filemtime(public_path('assets/js/template-ui.js')) ?: 5 }}"></script>
     @auth
         <script>
             window.ACTIVITY_PULSE_URL = @json(route('activity.pulse'));
@@ -294,6 +337,7 @@
             });
         });
     </script>
+    @include('partials.pwa-scripts')
     @stack('scripts')
 </body>
 </html>

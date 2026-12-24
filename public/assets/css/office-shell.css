@@ -1,4 +1,7 @@
-html { color-scheme: light; }
+html {
+    color-scheme: light;
+    overscroll-behavior-x: none;
+}
 
 :root {
     --os-accent: #FF7614;
@@ -10,15 +13,22 @@ html { color-scheme: light; }
     --os-bg: #EFF5FD;
     --os-side-w: 124px;
     --os-top-h: 70px;
+    --sn-safe-top: env(safe-area-inset-top, 0px);
+    --sn-safe-right: env(safe-area-inset-right, 0px);
+    --sn-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --sn-safe-left: env(safe-area-inset-left, 0px);
 }
 
 .os-body {
     margin: 0;
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     background: var(--os-bg);
     color: var(--os-ink);
     font-family: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
 }
 
 /* Floating Sunny Sidebar — Figma #710:76990 (#375:16464) & #46:924 */
@@ -210,6 +220,7 @@ html { color-scheme: light; }
     min-width: 0;
     flex: 1;
     min-height: 100vh;
+    min-height: 100dvh;
     padding: 20px 16px;
     box-sizing: border-box;
 }
@@ -757,6 +768,18 @@ body:has(.sn-exam-focus-mode) .os-wrap {
         flex-direction: column;
     }
 
+    .os-body::before {
+        content: "";
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--sn-safe-top);
+        background: var(--os-bg);
+        z-index: 55;
+        pointer-events: none;
+    }
+
     .os-sidebar {
         position: fixed;
         top: auto;
@@ -772,7 +795,7 @@ body:has(.sn-exam-focus-mode) .os-wrap {
         min-height: 0;
         max-height: none;
         margin: 0;
-        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+        padding: 6px calc(8px + var(--sn-safe-right)) calc(6px + var(--sn-safe-bottom)) calc(8px + var(--sn-safe-left));
         gap: 0;
         flex-direction: row;
         border: 0;
@@ -807,13 +830,13 @@ body:has(.sn-exam-focus-mode) .os-wrap {
     }
 
     .os-side-item {
-        flex: 1 0 64px;
+        flex: 1 1 0;
         width: auto;
-        min-width: 64px;
-        min-height: 56px;
-        padding: 6px 6px;
+        min-width: 54px;
+        min-height: 54px;
+        padding: 6px 3px;
         border-radius: 14px;
-        gap: 3px;
+        gap: 2px;
     }
 
     .os-side-ico {
@@ -831,18 +854,24 @@ body:has(.sn-exam-focus-mode) .os-wrap {
     }
 
     .os-side-label {
-        font-size: 11px !important;
-        line-height: 14px !important;
+        font-size: 10.5px !important;
+        line-height: 13px !important;
     }
 
     .os-wrap {
         min-height: 100dvh;
-        padding: 12px 12px calc(86px + env(safe-area-inset-bottom, 0px));
+        padding: calc(12px + var(--sn-safe-top)) calc(12px + var(--sn-safe-right)) calc(86px + var(--sn-safe-bottom)) calc(12px + var(--sn-safe-left));
         gap: 14px;
     }
 
     .os-top {
+        top: var(--sn-safe-top);
         padding: 0 10px;
+    }
+
+    #drawer-panel {
+        padding-top: var(--sn-safe-top);
+        padding-bottom: var(--sn-safe-bottom);
     }
 
     .os-who-copy small,
@@ -861,6 +890,18 @@ body:has(.sn-exam-focus-mode) .os-wrap {
     }
 
     .os-body #chat-dock {
-        bottom: 68px;
+        bottom: calc(68px + var(--sn-safe-bottom));
     }
+}
+
+@media (display-mode: standalone) {
+    html,
+    body.os-body {
+        overscroll-behavior-y: contain;
+    }
+}
+
+html.is-pwa-standalone,
+html.is-pwa-standalone body.os-body {
+    overscroll-behavior-y: contain;
 }

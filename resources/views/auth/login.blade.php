@@ -145,10 +145,13 @@
                 </form>
             </div>
 
-            <!-- Footer: Mở app điện thoại & Bản quyền (#188:5862) -->
+            <!-- Footer: Cài ứng dụng điện thoại & Bản quyền (#188:5862) -->
             <footer class="sn-login-card-foot">
-                <a class="sn-login-app-link" href="{{ route('pwa.entry') }}">Mở app điện thoại</a>
-                <span class="sn-login-copyright">· © {{ date('Y') }} Hàn ngữ SUNNY</span>
+                <span class="sn-login-install-group" data-pwa-install-group>
+                    <button type="button" id="pwa-install-btn" class="sn-login-app-link" data-pwa-install-trigger>Cài app điện thoại</button>
+                    <span class="sn-login-foot-dot" aria-hidden="true">·</span>
+                </span>
+                <span class="sn-login-copyright">© {{ date('Y') }} Hàn ngữ SUNNY</span>
             </footer>
         </section>
     </div>

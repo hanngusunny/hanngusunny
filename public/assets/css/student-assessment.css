@@ -1152,7 +1152,7 @@ body.os-body .os-main .sn-exam-modal-backdrop {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
 }
 
 body.os-body .os-main .sn-exam-modal-backdrop[hidden] {
@@ -1645,7 +1645,7 @@ body.os-body .os-main .sn-exam-state-center {
   body.os-body .os-main .sn-exam-modal-dialog,
   body.os-body .os-main .sn-exam-modal-dialog--start-confirm {
     height: auto;
-    max-height: calc(100dvh - 32px);
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
   }
 }
@@ -1655,7 +1655,7 @@ body.os-body .os-main .sn-exam-state-center {
   body.is-exam-focus .os-main.is-pad,
   body:has(.sn-exam-focus-mode) .os-main,
   body:has(.sn-exam-focus-mode) .os-main.is-pad {
-    padding: 12px 10px 24px !important;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)) !important;
   }
 
   body.os-body .os-main .sn-exam-surface,

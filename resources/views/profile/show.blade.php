@@ -3,7 +3,7 @@
 @section('title', 'Hồ sơ cá nhân')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/profile.css') }}?v=6">
+    <link rel="stylesheet" href="{{ asset('assets/css/profile.css') }}?v={{ @filemtime(public_path('assets/css/profile.css')) ?: 7 }}">
 @endpush
 
 @section('content')

@@ -11,7 +11,7 @@
 @section('title', $isDetailView ? ($resultDetail['title'].' · Kết quả') : ($activeTab === 'ket-qua' ? 'Kết quả · Nhận xét & Kết quả' : 'Nhận xét & Kết quả'))
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/student-evaluation-hub.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-evaluation-hub.css') }}?v={{ @filemtime(public_path('assets/css/student-evaluation-hub.css')) ?: 8 }}">
 @endpush
 
 @section('content')

@@ -17,12 +17,12 @@ class Authenticate extends Middleware
             return null;
         }
 
-        if ($request->is('app') || $request->is('app/*') || PwaClient::active($request)) {
+        PwaClient::clear($request);
+
+        if ($request->is('app') || $request->is('app/*')) {
             if ($request->hasSession()) {
                 $request->session()->put('url.intended', PwaClient::intendedUrl($request));
             }
-
-            return route('pwa.login');
         }
 
         return route('login');

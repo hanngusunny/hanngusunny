@@ -11,7 +11,7 @@ class MarkPwaClient
 {
     public function handle(Request $request, Closure $next): Response
     {
-        PwaClient::mark($request);
+        PwaClient::clear($request);
 
         return $next($request);
     }

@@ -48,8 +48,11 @@ Route::post('/tao-voucher', [PublicVoucherController::class, 'store'])
     ->middleware('throttle:20,1')
     ->name('public.vouchers.store');
 
+Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->name('pwa.manifest.root');
+Route::get('/manifest.json', [PwaController::class, 'manifest'])->name('pwa.manifest.json');
+Route::get('/sw.js', [PwaController::class, 'serviceWorker'])->name('pwa.sw.root');
 Route::get('/app/manifest.json', [PwaController::class, 'manifest'])->name('pwa.manifest');
-Route::get('/app/sw.js', [PwaController::class, 'serviceWorker'])->name('pwa.sw');
+Route::get('/app/sw.js', [PwaController::class, 'legacyServiceWorker'])->name('pwa.sw');
 
 Route::prefix('app')->name('pwa.')->group(function () {
     Route::middleware('guest')->group(function () {
@@ -57,10 +60,12 @@ Route::prefix('app')->name('pwa.')->group(function () {
         Route::post('/dang-nhap', [PwaController::class, 'login'])->name('login.attempt');
     });
 
-Route::get('/', function () {
+    Route::get('/', function (\Illuminate\Http\Request $request) {
+        \App\Support\PwaClient::clear($request);
+
         return auth()->check()
-            ? redirect()->route('pwa.home')
-            : redirect()->route('pwa.login');
+            ? redirect()->to(auth()->user()->homePath())
+            : redirect()->route('login');
     })->name('entry');
 
     Route::middleware(['auth', 'pwa'])->group(function () {

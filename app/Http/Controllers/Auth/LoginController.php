@@ -36,14 +36,12 @@ class LoginController extends Controller
 
         $user->forceFill(['last_login_at' => now()])->save();
         app(UserActivityService::class)->startLoginSession($user, $request);
+        PwaClient::clear($request);
 
         $intended = (string) $request->session()->get('url.intended', '');
-
-        if (PwaClient::active($request) || str_contains($intended, '/app/')) {
-            PwaClient::mark($request);
-
-            return redirect()->intended(route('pwa.home'))
-                ->with('success', 'Đăng nhập thành công. Chào mừng '.$user->name.'!');
+        $intendedPath = (string) (parse_url($intended, PHP_URL_PATH) ?: '');
+        if ($intendedPath === '/app' || str_starts_with($intendedPath, '/app/')) {
+            $request->session()->forget('url.intended');
         }
 
         return redirect()->intended($user->homePath())

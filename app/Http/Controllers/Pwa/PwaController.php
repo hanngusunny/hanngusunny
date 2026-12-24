@@ -12,10 +12,8 @@ use App\Models\OnlineRoomParticipant;
 use App\Models\User;
 use App\Services\ClassroomService;
 use App\Services\OnlineRoomService;
-use App\Services\AssessmentTakePageService;
 use App\Services\PwaCourseService;
-use App\Services\PwaHomeService;
-use App\Services\StudentEvaluationService;
+use App\Services\StudentCourseNavService;
 use App\Services\StudentSessionCatalogService;
 use App\Services\UserActivityService;
 use App\Support\ClassroomConfig;
@@ -23,29 +21,28 @@ use App\Support\PwaClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
 class PwaController extends Controller
 {
     public function __construct(
-        private PwaHomeService $homes,
-        private PwaCourseService $courses,
-        private AssessmentTakePageService $assessmentPages,
         private ClassroomService $classroom,
         private OnlineRoomService $rooms,
         private StudentSessionCatalogService $catalog,
+        private StudentCourseNavService $studentNav,
         private ClassroomConfig $config,
     ) {
     }
 
-    public function loginForm(): View|RedirectResponse
+    public function loginForm(Request $request): RedirectResponse
     {
+        PwaClient::clear($request);
+
         if (Auth::check()) {
-            return redirect()->route('pwa.home');
+            return redirect()->to(Auth::user()->homePath());
         }
 
-        return view('pwa.login');
+        return redirect()->route('login');
     }
 
     public function login(LoginRequest $request): RedirectResponse
@@ -55,7 +52,7 @@ class PwaController extends Controller
         if (! $user || ! Auth::getProvider()->validateCredentials($user, [
             'password' => $request->string('password')->toString(),
         ])) {
-            return back()
+            return redirect()->route('login')
                 ->withInput($request->only('login', 'remember'))
                 ->with('error', 'Số điện thoại hoặc mật khẩu không đúng.');
         }
@@ -64,108 +61,187 @@ class PwaController extends Controller
         $request->session()->regenerate();
         $user->forceFill(['last_login_at' => now()])->save();
         app(UserActivityService::class)->startLoginSession($user, $request);
-        PwaClient::mark($request);
+        PwaClient::clear($request);
 
-        return redirect()->intended(route('pwa.home'));
+        return redirect()->intended($user->homePath());
     }
 
-    public function home(Request $request): View
+    public function home(Request $request): RedirectResponse
     {
-        return view('pwa.home', $this->homes->build($request->user()));
+        PwaClient::clear($request);
+
+        return redirect()->to($request->user()->homePath());
     }
 
-    public function courses(Request $request): View|RedirectResponse
+    public function courses(Request $request): RedirectResponse
     {
-        $data = $this->courses->index($request->user());
+        PwaClient::clear($request);
+        $user = $request->user();
 
-        return $data instanceof RedirectResponse ? $data : view('pwa.courses', $data);
+        if ($user->isLearner()) {
+            return redirect()->to($this->studentNav->dashboardUrlForStudent((int) $user->id));
+        }
+
+        if ($user->isTeacher()) {
+            return redirect()->route('teacher.course.index');
+        }
+
+        if ($user->isAdmin()) {
+            return redirect()->route('admin.courses.index');
+        }
+
+        return redirect()->to($user->homePath());
     }
 
-    public function courseLevel(Request $request, int $level): View|RedirectResponse
+    public function courseLevel(Request $request, int $level): RedirectResponse
     {
-        $data = $this->courses->levelSessions($request->user(), $level);
+        PwaClient::clear($request);
+        $user = $request->user();
 
-        return $data instanceof RedirectResponse ? $data : view('pwa.sessions', $data);
+        if ($user->isLearner()) {
+            return redirect()->route('dashboard', ['trinh-do' => $level]);
+        }
+
+        return $this->courses($request);
     }
 
-    public function courseTeacher(Request $request, int $course): View|RedirectResponse
+    public function courseTeacher(Request $request, int $course): RedirectResponse
     {
-        $data = $this->courses->teacherSessions($request->user(), $course);
+        PwaClient::clear($request);
+        $user = $request->user();
 
-        return $data instanceof RedirectResponse ? $data : view('pwa.sessions', $data);
+        if ($user->isTeacher()) {
+            return redirect()->route('teacher.course.show', $course);
+        }
+
+        if ($user->isAdmin()) {
+            return redirect()->route('admin.courses.show', $course);
+        }
+
+        return $this->courses($request);
     }
 
-    public function courseSession(Request $request, string $code): View|RedirectResponse
+    public function courseSession(Request $request, string $code): RedirectResponse
     {
-        $data = $this->courses->session($request->user(), $code, $request->query('muc'));
+        PwaClient::clear($request);
+        $user = $request->user();
+        $code = trim($code);
 
-        return $data instanceof RedirectResponse ? $data : view('pwa.session', $data);
+        if ($code === '') {
+            return $this->courses($request);
+        }
+
+        $session = CourseSession::query()
+            ->with(['course', 'programSession'])
+            ->where('public_code', $code)
+            ->first();
+
+        if ($user->isTeacher()) {
+            if ($session !== null && $session->course !== null && (int) $session->course->teacher_id === (int) $user->id) {
+                return redirect()->route('teacher.course.show', [
+                    'id' => (int) $session->course_id,
+                    'buoi' => (int) $session->id,
+                ]);
+            }
+
+            return redirect()->route('teacher.course.index');
+        }
+
+        if ($user->isLearner()) {
+            $muc = trim((string) $request->query('muc', ''));
+            $tab = match ($muc) {
+                PwaCourseService::MUC_INFO => StudentCourseNavService::TAB_OVERVIEW,
+                StudentCourseNavService::TAB_PRE,
+                StudentCourseNavService::TAB_POST,
+                StudentCourseNavService::TAB_KNOWLEDGE_REVIEW => $muc,
+                default => null,
+            };
+
+            $levelId = 0;
+            if ($session !== null && $session->course !== null) {
+                $level = $this->studentNav->resolveLevelContext($session->course, $session);
+                $levelId = (int) ($level['level_id'] ?? 0);
+            }
+            if ($levelId <= 0) {
+                $levelId = $this->studentNav->resolveActiveLevelId((int) $user->id);
+            }
+
+            return redirect()->to($this->studentNav->dashboardSessionUrl($levelId, $code, $tab));
+        }
+
+        return $this->courses($request);
     }
 
-    public function zoom(Request $request): View
+    public function zoom(Request $request): RedirectResponse
     {
-        return view('pwa.zoom', $this->homes->zoom($request->user()));
+        PwaClient::clear($request);
+        $user = $request->user();
+
+        if ($user->isAdmin()) {
+            return redirect()->route('admin.classrooms.index');
+        }
+
+        if ($user->isLearner()) {
+            return redirect()->route('overview');
+        }
+
+        return redirect()->route('classroom.index');
     }
 
-    public function assessments(Request $request): View
+    public function assessments(Request $request): RedirectResponse
     {
-        return view('pwa.assessments', $this->homes->assessments($request->user()));
+        PwaClient::clear($request);
+        $user = $request->user();
+
+        if ($user->isLearner()) {
+            return redirect()->to($this->studentNav->assessmentsUrlForStudent((int) $user->id));
+        }
+
+        if ($user->isTeacher()) {
+            return redirect()->route('teacher.grading');
+        }
+
+        return redirect()->to($user->homePath());
     }
 
-    public function assessmentShow(Request $request, int $id): View|RedirectResponse
+    public function assessmentShow(Request $request, int $id): RedirectResponse
     {
+        PwaClient::clear($request);
         $user = $request->user();
 
         if (! $user->isLearner()) {
-            return redirect()->route('pwa.assessments')->with('error', 'Chỉ học viên làm bài kiểm tra trên app.');
+            return $this->assessments($request);
         }
 
-        $page = $this->assessmentPages->resolve($id, (int) $user->id);
-
-        if ($page['status'] === 'missing' || $page['status'] === 'closed') {
-            return redirect()->route('pwa.assessments')->with('error', $page['message'] ?? 'Không mở được bài kiểm tra.');
-        }
-
-        if ($page['status'] === 'autosubmit') {
-            return redirect()->route('pwa.assessments.show', $id)->with('success', $page['message'] ?? '');
-        }
-
-        return view('pwa.assessment', array_merge($this->homes->headerFields($user), $page['data'] ?? [], [
-            'pwaTab' => 'assessments',
-            'pwaReturn' => true,
-            'startAction' => route('student.assessment.start', $id),
-            'submitAction' => route('student.assessment.submit', $id),
-            'autosaveUrl' => route('student.assessment.autosave', $id),
-            'hubUrl' => route('pwa.assessments'),
-        ]));
+        return redirect()->route('student.assessment.show', $id);
     }
 
-    public function profile(Request $request): View
+    public function profile(Request $request): RedirectResponse
     {
-        return view('pwa.profile', $this->homes->profile($request->user()));
+        PwaClient::clear($request);
+
+        return redirect()->route('profile.show');
     }
 
-    public function evaluations(Request $request, StudentEvaluationService $evaluations): View|RedirectResponse
+    public function evaluations(Request $request): RedirectResponse
     {
+        PwaClient::clear($request);
         $user = $request->user();
 
         if (! $user?->isLearner()) {
-            return redirect()->route('pwa.profile');
+            return redirect()->route('profile.show');
         }
 
-        $payload = $evaluations->build((int) $user->id, trim((string) $request->query('tuan', '')) ?: null);
+        $query = array_filter([
+            'tuan' => trim((string) $request->query('tuan', '')),
+        ], static fn (string $v): bool => $v !== '');
 
-        if ($payload === null) {
-            return redirect()->route('pwa.home')->with('error', 'Không thể tải nhận xét của giáo viên.');
-        }
-
-        return view('pwa.evaluations', array_merge($this->homes->headerFields($user), $payload, [
-            'pwaTab' => 'evaluations',
-        ]));
+        return redirect()->route('student.evaluations', $query);
     }
 
     public function join(Request $request): RedirectResponse
     {
+        PwaClient::clear($request);
         $user = $request->user();
         $publicCode = trim((string) $request->input('public_code', ''));
         $roomId = (int) $request->input('room_id', 0);
@@ -178,67 +254,26 @@ class PwaController extends Controller
             return $this->enterRoom($roomId, $user, $request);
         }
 
-        return redirect()->route('pwa.home')->with('error', 'Chưa đến giờ vào lớp.');
+        return redirect()->to($user->homePath())->with('error', 'Chưa đến giờ vào lớp.');
     }
 
-    public function room(Request $request, int $id): View|RedirectResponse
+    public function room(Request $request, int $id): RedirectResponse
     {
-        $user = $request->user();
-        $room = $this->classroom->findRoom($id);
+        PwaClient::clear($request);
 
-        if ($room === null || $user === null || ! $this->classroom->canAccess($room, $user)) {
-            return redirect()->route('pwa.home')->with('error', 'Không vào được phòng học.');
-        }
-
-        if ($this->config->isJaasConfigured() && ! $this->config->isJaasReady()) {
-            return redirect()->route('pwa.home')->with('error', 'Phòng video chưa sẵn sàng. Vui lòng thử lại sau.');
-        }
-
-        $participants = app(OnlineRoomParticipant::class);
-        $participant = $participants->onlineParticipant($id, (int) $user->id, $this->config->presenceTimeout());
-
-        if ($participant === null) {
-            return $this->enterRoom($id, $user, $request);
-        }
-
-        $isModerator = $this->classroom->isModerator($room, $user);
-        $breakoutIndex = (int) ($participant?->breakout_room_index ?? 0);
-        $jitsi = $this->classroom->jitsiMeta($room, $breakoutIndex);
-        $roleLabel = $this->classroom->roleLabel($user);
-
-        return view('pwa.room', [
-            'room' => $room,
-            'roomId' => $id,
-            'userName' => $user->name,
-            'userEmail' => (string) ($user->email ?? ''),
-            'userId' => (int) $user->id,
-            'userRole' => (string) $user->role,
-            'userRoleLabel' => $roleLabel,
-            'jitsiDisplayName' => $user->name.' ('.$roleLabel.')',
-            'isModerator' => $isModerator,
-            'jitsiDomain' => $jitsi['jitsi_domain'],
-            'useJaas' => $jitsi['use_jaas'],
-            'presenceInterval' => $this->config->presenceIntervalMs(),
-            'tokenUrl' => route('classroom.jitsi-token', $id),
-            'leaveUrl' => route('pwa.leave', $id),
-            'homeUrl' => route('pwa.home'),
-            'participantsUrl' => route('classroom.participants', $id),
-            'pingUrl' => route('classroom.ping', $id),
-            'pollFeedUrl' => route('classroom.polls', $id),
-            'pollBaseUrl' => url('lop-hoc-online/'.$id.'/cau-hoi'),
-            'initialBreakout' => $breakoutIndex,
-        ]);
+        return redirect()->route('classroom.room', $id);
     }
 
     public function leave(Request $request, int $id): RedirectResponse
     {
+        PwaClient::clear($request);
         $user = $request->user();
 
         if ($user !== null) {
             app(OnlineRoomParticipant::class)->leaveRoom($id, (int) $user->id);
         }
 
-        return redirect()->route('pwa.home')->with('success', 'Bạn đã rời lớp học.');
+        return redirect()->to($user?->homePath() ?? route('login'))->with('success', 'Bạn đã rời lớp học.');
     }
 
     public function logout(Request $request): RedirectResponse
@@ -253,26 +288,32 @@ class PwaController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('pwa.login')->with('success', 'Bạn đã đăng xuất.');
+        return redirect()->route('login')->with('success', 'Bạn đã đăng xuất.');
     }
 
     public function manifest(): Response
     {
-        $icon180 = asset('assets/images/pwa-icon-180.png').'?v=4';
-        $icon192 = asset('assets/images/pwa-icon-192.png').'?v=4';
-        $icon512 = asset('assets/images/pwa-icon-512.png').'?v=4';
+        $rootUrl = rtrim(url('/'), '/').'/';
+        $icon180 = $this->versionedAsset('assets/images/pwa-icon-180.png');
+        $icon192 = $this->versionedAsset('assets/images/pwa-icon-192.png');
+        $icon512 = $this->versionedAsset('assets/images/pwa-icon-512.png');
+        $maskable192 = $this->versionedAsset('assets/images/pwa-icon-maskable-192.png');
+        $maskable512 = $this->versionedAsset('assets/images/pwa-icon-maskable-512.png');
 
         return response()->json([
+            'id' => $rootUrl,
             'name' => 'Hàn Ngữ SUNNY',
             'short_name' => 'Hàn Ngữ SUNNY',
-            'description' => 'Vào lớp học online trên điện thoại',
-            'start_url' => url('/app'),
-            'scope' => url('/app'),
+            'description' => 'Nền tảng học tập tiếng Hàn trực tuyến của Hàn ngữ SUNNY',
+            'start_url' => $rootUrl,
+            'scope' => $rootUrl,
             'display' => 'standalone',
+            'display_override' => ['standalone', 'minimal-ui'],
             'orientation' => 'any',
-            'background_color' => '#fffaf6',
-            'theme_color' => '#f26b21',
+            'background_color' => '#EFF5FD',
+            'theme_color' => '#EFF5FD',
             'lang' => 'vi',
+            'dir' => 'ltr',
             'icons' => [
                 [
                     'src' => $icon180,
@@ -292,73 +333,189 @@ class PwaController extends Controller
                     'type' => 'image/png',
                     'purpose' => 'any',
                 ],
+                [
+                    'src' => $maskable192,
+                    'sizes' => '192x192',
+                    'type' => 'image/png',
+                    'purpose' => 'maskable',
+                ],
+                [
+                    'src' => $maskable512,
+                    'sizes' => '512x512',
+                    'type' => 'image/png',
+                    'purpose' => 'maskable',
+                ],
             ],
         ], 200, [
             'Content-Type' => 'application/manifest+json; charset=UTF-8',
+            'Cache-Control' => 'no-cache, must-revalidate',
         ]);
     }
 
     public function serviceWorker(): Response
     {
-        $cacheName = 'sunny-pwa-v7';
-        $shell = json_encode([
-            route('pwa.manifest'),
-            asset('assets/css/pwa.css').'?v=24',
-            asset('assets/js/pwa-ui.js').'?v=4',
-            asset('assets/js/pwa-install.js').'?v=1',
-            asset('assets/js/pwa-room.js').'?v=9',
-            asset('assets/images/pwa-icon-180.png').'?v=4',
-            asset('assets/images/pwa-icon-192.png').'?v=4',
-            asset('assets/images/pwa-icon-512.png').'?v=4',
-        ], JSON_UNESCAPED_SLASHES);
+        $coreAssets = [
+            'assets/css/office-shell.css',
+            'assets/css/office-page.css',
+            'assets/css/sunny-ds.css',
+            'assets/css/sunny-inputs.css',
+            'assets/css/guest-login.css',
+            'assets/js/pwa-register.js',
+            'assets/js/pwa-install.js',
+            'assets/images/pwa-icon-180.png',
+            'assets/images/pwa-icon-192.png',
+            'assets/images/pwa-icon-512.png',
+            'assets/images/pwa-icon-maskable-192.png',
+            'assets/images/pwa-icon-maskable-512.png',
+            'assets/images/sunny-logo-icon.svg',
+        ];
+
+        $fingerprintParts = [];
+        $precacheUrls = [route('pwa.manifest.root')];
+
+        foreach ($coreAssets as $relative) {
+            $full = public_path($relative);
+            $mtime = is_file($full) ? (int) @filemtime($full) : 0;
+            $fingerprintParts[] = $relative.':'.$mtime;
+            if ($mtime > 0) {
+                $precacheUrls[] = $this->versionedAsset($relative);
+            }
+        }
+
+        $cacheName = 'sunny-web-'.substr(md5(implode('|', $fingerprintParts)), 0, 12);
+        $shell = json_encode($precacheUrls, JSON_UNESCAPED_SLASHES);
+        $rootPath = rtrim((string) (parse_url(url('/'), PHP_URL_PATH) ?: ''), '/').'/';
 
         $js = <<<JS
 const CACHE = '{$cacheName}';
 const SHELL = {$shell};
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(new Request(url, { cache: 'reload' })))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith('sunny-pwa-') && key !== CACHE).map((key) => caches.delete(key))))
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys
+          .filter((key) => (key.startsWith('sunny-pwa-') || key.startsWith('sunny-web-')) && key !== CACHE)
+          .map((key) => caches.delete(key))
+      ))
       .then(() => self.clients.claim())
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+const offlinePage = () => new Response(
+  `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#EFF5FD"><title>Đang ngoại tuyến · Hàn Ngữ SUNNY</title><style>*{box-sizing:border-box}html,body{margin:0;min-height:100vh;min-height:100dvh;background:#EFF5FD;color:#313B47;font:500 16px/1.5 "Nunito","Inter Tight",system-ui,sans-serif}body{display:grid;place-items:center;padding:calc(20px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px))}.card{width:min(420px,100%);background:#fff;border:1px solid #E4E8ED;border-radius:20px;box-shadow:0 4px 0 #E4E8ED;padding:28px 22px;text-align:center}h1{margin:0 0 10px;font-size:22px;line-height:1.3;color:#171C22}p{margin:0 0 20px;color:#62758D;font-size:15px}button{width:100%;min-height:48px;padding:12px 24px;border:0;border-radius:12px;background:#FF7614;color:#fff;font:700 16px/1.4 inherit;box-shadow:0 4px 0 #E95308;cursor:pointer}button:active{transform:translateY(2px);box-shadow:0 2px 0 #E95308}</style></head><body><main class="card"><h1>Bạn đang ngoại tuyến</h1><p>Vui lòng kiểm tra kết nối mạng để tải lịch học, khóa học và bài tập mới nhất.</p><button type="button" onclick="location.reload()">Thử lại</button></main></body></html>`,
+  {
+    status: 503,
+    headers: {
+      'Content-Type': 'text/html; charset=UTF-8',
+      'Cache-Control': 'no-store'
+    }
+  }
+);
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
+  if (req.headers.has('range')) return;
+
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.searchParams.has('ping')) return;
+  if (url.pathname.endsWith('/sw.js')) return;
   if (url.pathname.includes('/lop-hoc-online/')) return;
+  if (url.pathname.includes('/activity/pulse')) return;
+  if (url.pathname.startsWith('/api/')) return;
+
+  const accept = req.headers.get('accept') || '';
+  const isNavigation = req.mode === 'navigate' || (req.destination === 'document' && accept.includes('text/html'));
+
+  if (isNavigation) {
+    event.respondWith(
+      fetch(req).catch(() => offlinePage())
+    );
+    return;
+  }
+
+  const isStaticAsset =
+    url.pathname.includes('/assets/') ||
+    url.pathname.includes('/build/') ||
+    url.pathname.endsWith('/manifest.webmanifest') ||
+    url.pathname.endsWith('/manifest.json');
+
+  if (!isStaticAsset) return;
 
   event.respondWith(
-    fetch(req).then((res) => {
-      if (res.ok && (url.pathname.includes('/assets/') || url.pathname === '/app/manifest.json')) {
-        const copy = res.clone();
-        caches.open(CACHE).then((cache) => cache.put(req, copy));
-      }
-      return res;
-    }).catch(() => {
-      if (req.mode === 'navigate' && url.pathname.startsWith('/app')) {
-        return new Response(`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f26b21"><title>Đang ngoại tuyến · SUNNY</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;color:#313b47;background:#fffaf6;text-align:center"><main><h1 style="font-size:22px;color:#171c22">Bạn đang ngoại tuyến</h1><p>Kết nối mạng để tải lịch học, khóa học và thông tin tài khoản.</p><button onclick="location.reload()" style="min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#f26b21;color:white;font:700 16px system-ui,sans-serif">Thử lại</button></main></body></html>`, {
-          status: 503,
-          headers: { 'Content-Type': 'text/html; charset=UTF-8', 'Cache-Control': 'no-store' }
-        });
-      }
-      return caches.match(req).then((cached) => cached || Response.error());
-    })
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((cached) => cached || Response.error()))
   );
 });
 JS;
 
         return response($js, 200, [
             'Content-Type' => 'application/javascript; charset=UTF-8',
-            'Service-Worker-Allowed' => parse_url(url('/app'), PHP_URL_PATH) ?: '/app',
-            'Cache-Control' => 'no-cache',
+            'Service-Worker-Allowed' => $rootPath,
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
         ]);
+    }
+
+    public function legacyServiceWorker(): Response
+    {
+        $appPath = parse_url(url('/app'), PHP_URL_PATH) ?: '/app';
+
+        $js = <<<JS
+self.addEventListener('install', (event) => {
+  event.waitUntil(self.skipWaiting());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys
+          .filter((key) => key.startsWith('sunny-pwa-'))
+          .map((key) => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
+JS;
+
+        return response($js, 200, [
+            'Content-Type' => 'application/javascript; charset=UTF-8',
+            'Service-Worker-Allowed' => $appPath,
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+        ]);
+    }
+
+    private function versionedAsset(string $relative): string
+    {
+        $full = public_path($relative);
+        $v = is_file($full) ? (int) @filemtime($full) : 1;
+
+        return asset($relative).'?v='.$v;
     }
 
     private function joinStudentSession(string $publicCode, User $user, Request $request): RedirectResponse
@@ -369,20 +526,20 @@ JS;
             ->first();
 
         if ($session === null) {
-            return redirect()->route('pwa.home')->with('error', 'Buổi học không tồn tại.');
+            return redirect()->to($user->homePath())->with('error', 'Buổi học không tồn tại.');
         }
 
         $userId = (int) $user->id;
         $courseId = (int) $session->course_id;
 
         if (! CourseMember::isMemberOf($courseId, $userId)) {
-            return redirect()->route('pwa.home')->with('error', 'Bạn không thuộc khóa học này.');
+            return redirect()->to($user->homePath())->with('error', 'Bạn không thuộc khóa học này.');
         }
 
         $active = CourseMember::activeCourseFor($userId);
 
         if ($active === null || (int) $active->id !== $courseId) {
-            return redirect()->route('pwa.home')->with('error', 'Không tìm thấy khóa học.');
+            return redirect()->to($user->homePath())->with('error', 'Không tìm thấy khóa học.');
         }
 
         $row = $this->catalog->toStudentRow($session, $userId);
@@ -391,11 +548,11 @@ JS;
         $row['is_viewable'] = $row['phase'] === 'ended' || ((int) $row['id'] === $nearestId && $nearestId > 0);
 
         if (empty($row['is_viewable'])) {
-            return redirect()->route('pwa.home')->with('error', 'Buổi học này chưa mở.');
+            return redirect()->to($user->homePath())->with('error', 'Buổi học này chưa mở.');
         }
 
         if (empty($row['is_joinable'])) {
-            return redirect()->route('pwa.home')->with('error', 'Buổi học chưa đến giờ hoặc đã kết thúc.');
+            return redirect()->to($user->homePath())->with('error', 'Buổi học chưa đến giờ hoặc đã kết thúc.');
         }
 
         CourseSessionAttendance::markPresent((int) $session->id, $userId);
@@ -403,7 +560,7 @@ JS;
         $course = $session->course;
 
         if ($course === null) {
-            return redirect()->route('pwa.home')->with('error', 'Không thể mở phòng học.');
+            return redirect()->to($user->homePath())->with('error', 'Không thể mở phòng học.');
         }
 
         try {
@@ -411,11 +568,11 @@ JS;
         } catch (\Throwable $e) {
             report($e);
 
-            return redirect()->route('pwa.home')->with('error', 'Không thể mở phòng học.');
+            return redirect()->to($user->homePath())->with('error', 'Không thể mở phòng học.');
         }
 
         if (! $room instanceof OnlineRoom) {
-            return redirect()->route('pwa.home')->with('error', 'Không thể mở phòng học.');
+            return redirect()->to($user->homePath())->with('error', 'Không thể mở phòng học.');
         }
 
         return $this->enterRoom((int) $room->id, $user, $request);
@@ -426,11 +583,11 @@ JS;
         $room = $this->classroom->findRoom($roomId);
 
         if ($room === null || ! $this->classroom->canAccessLobby($room, $user)) {
-            return redirect()->route('pwa.home')->with('error', 'Không có quyền vào phòng học.');
+            return redirect()->to($user->homePath())->with('error', 'Không có quyền vào phòng học.');
         }
 
         if (filled($room->room_password) && (string) $request->input('room_password') !== (string) $room->room_password) {
-            return redirect()->route('pwa.zoom')->with('error', 'Mật khẩu phòng không đúng.');
+            return redirect()->route('classroom.lobby', $roomId)->with('error', 'Mật khẩu phòng không đúng.');
         }
 
         $participants = app(OnlineRoomParticipant::class);
@@ -439,12 +596,12 @@ JS;
         $max = max(1, (int) ($room->max_participants ?: 50));
 
         if (! $alreadyIn && $onlineCount >= $max) {
-            return redirect()->route('pwa.zoom')->with('error', 'Phòng đã đầy ('.$max.' người). Vui lòng thử lại sau.');
+            return redirect()->route('classroom.lobby', $roomId)->with('error', 'Phòng đã đầy ('.$max.' người). Vui lòng thử lại sau.');
         }
 
         if ($this->classroom->requiresApproval($room, $user)) {
             $result = $this->classroom->handleWaitingRoomEnter($room, $user);
-            $redirect = redirect()->to($result['redirect'] ?? route('pwa.zoom'));
+            $redirect = redirect()->to($result['redirect'] ?? route('classroom.lobby', $roomId));
 
             if (! empty($result['message'])) {
                 $redirect->with($result['tone'] ?? 'success', $result['message']);
@@ -455,6 +612,6 @@ JS;
 
         $this->classroom->enter($room, $user);
 
-        return redirect()->route('pwa.room', $room->id);
+        return redirect()->route('classroom.room', $room->id);
     }
 }

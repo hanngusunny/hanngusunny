@@ -83,9 +83,9 @@
 @endpush
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/session-quiz.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=6">
-    <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('assets/css/session-quiz.css') }}?v={{ @filemtime(public_path('assets/css/session-quiz.css')) ?: 4 }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v={{ @filemtime(public_path('assets/css/student-quiz-office.css')) ?: 6 }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v={{ @filemtime(public_path('assets/css/student-assessment.css')) ?: 9 }}">
 @endpush
 
 @section('content')

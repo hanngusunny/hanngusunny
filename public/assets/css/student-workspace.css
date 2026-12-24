@@ -2264,7 +2264,7 @@ body.os-body .os-main .sn-result-summary-heading,
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
     background: rgba(23, 28, 34, 0.45);
     backdrop-filter: blur(2px);
 }
@@ -2702,7 +2702,7 @@ body.os-body .os-main .sn-quiz-modal-title,
 
     .sn-quiz-focus-overlay {
         min-height: 100dvh;
-        padding: 10px 10px calc(24px + env(safe-area-inset-bottom, 0px));
+        padding: calc(10px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
     }
 
     .sn-quiz-focus-container {

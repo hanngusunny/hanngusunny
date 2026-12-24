@@ -8,7 +8,7 @@
 @section('title', 'Bài thi'.($levelTitle !== '' ? ' · '.$levelTitle : ''))
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('assets/css/student-assessment.css') }}?v={{ @filemtime(public_path('assets/css/student-assessment.css')) ?: 9 }}">
 @endpush
 
 @section('content')
