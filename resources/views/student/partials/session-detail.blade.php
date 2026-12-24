@@ -562,11 +562,11 @@
                                 <h3 class="sn-material-group-title">Video record</h3>
                             </div>
                             @if ($recordParts !== [])
-                                <div style="display:flex;flex-direction:column;gap:14px;">
-                                    @foreach ($recordParts as $rPart)
-                                        <div>
+                                <div class="sn-record-parts-list" data-sn-record-parts style="display:flex;flex-direction:column;gap:14px;">
+                                    @foreach ($recordParts as $rPartIdx => $rPart)
+                                        <div class="sn-record-part-pane{{ $rPartIdx === 0 ? ' is-active' : '' }}" data-sn-record-pane="{{ $rPartIdx }}">
                                             @if (count($recordParts) > 1)
-                                                <p style="margin:0 0 8px;font-weight:700;font-size:15px;color:#171C22;">{{ $rPart['title'] }}</p>
+                                                <p class="sn-record-part-heading" style="margin:0 0 8px;font-weight:700;font-size:15px;color:#171C22;">{{ $rPart['title'] }}</p>
                                             @endif
                                             @if ($rPart['embed'] && in_array($rPart['embed']['type'], ['youtube', 'vimeo', 'drive', 'file'], true))
                                                 @include('student.partials.record-player', ['src' => $rPart['embed']['src'], 'type' => $rPart['embed']['type']])
@@ -581,6 +581,22 @@
                                             @endif
                                         </div>
                                     @endforeach
+                                    @if (count($recordParts) > 1)
+                                        <div class="sn-m-record-parts-card" aria-label="Danh sách phần video record">
+                                            <p class="sn-m-record-parts-title">Video record · {{ count($recordParts) }} phần</p>
+                                            <div class="sn-m-record-parts-items">
+                                                @foreach ($recordParts as $rPartIdx => $rPart)
+                                                    <button
+                                                        type="button"
+                                                        class="sn-m-record-part-btn{{ $rPartIdx === 0 ? ' is-active' : '' }}"
+                                                        data-sn-record-switch="{{ $rPartIdx }}"
+                                                    >
+                                                        <span>1.{{ $rPartIdx + 1 }}. {{ $rPart['title'] }}</span>
+                                                    </button>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
                                 </div>
                             @elseif ($hasRecord)
                                 @include('student.partials.record-player', ['src' => $record['src'], 'type' => $record['type']])

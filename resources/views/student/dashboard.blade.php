@@ -107,6 +107,7 @@
         data-img-submit="{{ asset('assets/images/figma-mascot-submit.png') }}"
     >
         <div class="sn-quiz-modal-dialog">
+            <div class="sn-m-sheet-handle" aria-hidden="true"><span></span></div>
             <h2 class="sn-quiz-modal-title" id="snQuizModalTitle">Xác nhận nộp bài?</h2>
             <p class="sn-quiz-modal-desc" id="snQuizModalDesc"></p>
             <div class="sn-quiz-modal-mascot">

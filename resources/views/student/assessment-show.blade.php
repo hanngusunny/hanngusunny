@@ -199,6 +199,7 @@
             hidden
         >
             <div class="sn-exam-modal-dialog sn-exam-modal-dialog--start sn-exam-modal-dialog--start-confirm">
+                <div class="sn-m-sheet-handle" aria-hidden="true"><span></span></div>
                 <div class="sn-exam-modal-head-start">
                     <h2 class="sn-exam-modal-title" id="snExamStartModalTitle">Xác nhận bắt đầu {{ $kindLabelLower }}</h2>
                     <ul class="sn-exam-modal-bullets">
@@ -268,6 +269,12 @@
                 <input type="hidden" name="fullscreen_violated" value="0" class="js-fullscreen-violated">
 
                 <div class="sn-exam-take-layout">
+                    @if ($enableQuizTimer)
+                        <div class="sn-m-low-time-banner" data-m-low-time-banner hidden role="status" aria-live="polite">
+                            <i class="fa-regular fa-circle-check" aria-hidden="true"></i>
+                            <span>Còn dưới 1 phút. Hết giờ bài sẽ được nộp tự động.</span>
+                        </div>
+                    @endif
                     <div class="sn-exam-take-main sunny-app page-session-show page-assessment-show sw-quiz-sunny sn-quiz-sunny-clean">
                         @include('student.partials.quiz-form', [
                             'quizQuestions' => $questions,
@@ -276,11 +283,18 @@
                         ])
                     </div>
 
-                    <aside class="sn-exam-take-aside" aria-label="Điều hướng câu hỏi và thời gian">
+                    <aside class="sn-exam-take-aside" aria-label="Điều hướng câu hỏi và thời gian" data-sn-palette-sheet>
+                        <div class="sn-m-palette-backdrop" data-sn-palette-close></div>
                         <div class="sn-exam-palette-card">
+                            <div class="sn-m-sheet-handle" aria-hidden="true"><span></span></div>
                             <div class="sn-exam-palette-head">
-                                <h2 class="sn-exam-palette-title">Câu trả lời</h2>
-                                <p class="sn-exam-palette-sub">Chọn số câu để chuyển nhanh</p>
+                                <div>
+                                    <h2 class="sn-exam-palette-title">Câu trả lời</h2>
+                                    <p class="sn-exam-palette-sub">Chọn số câu để chuyển nhanh</p>
+                                </div>
+                                <button type="button" class="sn-m-sheet-x" data-sn-palette-close aria-label="Đóng">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                                </button>
                             </div>
 
                             <div class="sn-exam-palette-grid" id="snExamPaletteGrid">
@@ -329,7 +343,22 @@
 
                 <div class="sn-exam-take-footer" id="snExamTakeFooter">
                     <nav class="sn-exam-pagination" id="snExamPagination" aria-label="Chuyển trang câu hỏi" hidden></nav>
+                    <div class="sn-m-quiz-bar-meta sn-m-exam-bar-meta">
+                        <span class="sn-m-quiz-progress-label">Tiến độ · <strong data-m-exam-progress-text>0/{{ $totalQuestions }}</strong> câu</span>
+                        @if ($enableQuizTimer)
+                            <span class="sn-m-quiz-timer-pill" data-m-exam-timer-mirror>
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12L15 13.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                <span>Còn <strong data-m-exam-timer-val>—</strong></span>
+                            </span>
+                        @endif
+                    </div>
+                    <div class="sn-m-quiz-progress-track sn-m-exam-progress-track" aria-hidden="true">
+                        <span class="sn-m-quiz-progress-fill" data-m-exam-progress-fill style="width: 0%"></span>
+                    </div>
                     <div class="sn-exam-footer-actions" id="snExamFooterActions">
+                        <button type="button" class="sn-m-btn-3d sn-m-btn-3d--white-blue sn-m-palette-open-btn" data-sn-palette-open>
+                            Câu trả lời
+                        </button>
                         <button type="submit" class="sn-exam-btn sn-exam-btn--primary sn-exam-submit-cta">
                             <span>{{ $isRetake ? 'Nộp bài làm lại' : 'Nộp bài' }}</span>
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -414,9 +443,11 @@
             data-img-timeout="{{ asset('assets/images/figma-mascot-timeout.png') }}"
         >
             <div class="sn-exam-modal-dialog sn-exam-modal-dialog--action" id="snExamActionDialog">
+                <div class="sn-m-sheet-handle" aria-hidden="true"><span></span></div>
                 <div class="sn-exam-modal-copy">
                     <h2 class="sn-exam-modal-title" id="snExamActionModalTitle">Xác nhận nộp bài?</h2>
                     <p class="sn-exam-modal-desc" id="snExamActionModalDesc"></p>
+                    <p class="sn-m-timeout-note" aria-live="polite">Đang tự động nộp bài...</p>
                 </div>
                 <div class="sn-exam-modal-mascot" id="snExamActionMascotWrap">
                     <img id="snExamActionModalImg" src="{{ asset('assets/images/figma-mascot-submit.png') }}" alt="" width="160" height="160">
@@ -437,20 +468,22 @@
         {{-- Overlay Đang Nộp Bài Chuẩn Figma (#709:63580) --}}
         <div class="sn-exam-submitting-overlay" id="snExamSubmittingOverlay" role="status" aria-live="assertive" hidden>
             <div class="sn-exam-submitting-card">
-                <div class="sn-exam-submitting-head">
-                    <h2 class="sn-exam-heading">{{ $title }}</h2>
-                    @if ($focusSubtitle !== '')
-                        <p class="sn-exam-submitting-sub">{{ $focusSubtitle }}</p>
-                    @endif
-                </div>
+                <div class="sn-exam-submitting-top">
+                    <div class="sn-exam-submitting-head">
+                        <h2 class="sn-exam-heading">{{ $title }}</h2>
+                        @if ($focusSubtitle !== '')
+                            <p class="sn-exam-submitting-sub">{{ $focusSubtitle }}</p>
+                        @endif
+                    </div>
 
-                <div class="sn-exam-submitting-meta">
-                    <span class="sn-exam-submitting-pill">
-                        {{ $quizHasTimeLimit ? $quizDurationMinutes.' phút · ' : '' }}{{ $totalQuestions }} câu hỏi
-                    </span>
-                    @if ($enableQuizTimer)
-                        <strong class="sn-exam-submitting-clock" id="snExamSubmittingClock">—</strong>
-                    @endif
+                    <div class="sn-exam-submitting-meta">
+                        <span class="sn-exam-submitting-pill">
+                            {{ $quizHasTimeLimit ? $quizDurationMinutes.' phút · ' : '' }}{{ $totalQuestions }} câu hỏi
+                        </span>
+                        @if ($enableQuizTimer)
+                            <strong class="sn-exam-submitting-clock" id="snExamSubmittingClock">—</strong>
+                        @endif
+                    </div>
                 </div>
 
                 <div class="sn-exam-submitting-center">

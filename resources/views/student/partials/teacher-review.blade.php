@@ -62,6 +62,7 @@
             </button>
 
             <div class="sn-review-popover" id="snReviewPopover" role="region" aria-label="Nhận xét của bạn">
+                <div class="sn-m-sheet-handle" aria-hidden="true"><span></span></div>
                 <p class="sn-review-popover-title" id="snReviewPopoverTitle">Nhận xét của bạn · {{ $sessionShortLabel }}</p>
 
                 <div class="sn-review-popover-rating">
@@ -92,6 +93,7 @@
                 >@if ($reviewComment !== '')“{{ $reviewComment }}”@endif</p>
 
                 <p class="sn-review-popover-time" id="snReviewPopoverTime">{{ $reviewSubmittedAtLabel }}</p>
+                <button type="button" class="sn-m-btn-3d sn-m-btn-3d--white-blue sn-m-review-popover-close" data-sn-close-review-popover>Đóng</button>
             </div>
         </div>
     </div>
@@ -116,6 +118,7 @@
         >
             @csrf
             <input type="hidden" name="rating" id="snReviewRatingInput" value="0">
+            <div class="sn-m-sheet-handle" aria-hidden="true"><span></span></div>
 
             <div class="sn-review-modal-head">
                 <h2 class="sn-review-modal-title" id="snReviewModalTitle">Nhận xét</h2>

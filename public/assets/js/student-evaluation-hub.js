@@ -18,6 +18,8 @@
       popover.hidden = !open;
       trigger.classList.toggle("is-open", open);
       trigger.setAttribute("aria-expanded", open ? "true" : "false");
+      root.classList.toggle("is-week-open", open);
+      document.body.classList.toggle("has-week-sheet-open", open);
 
       if (open && list) {
         const selected = list.querySelector("[data-sn-week-selected]");
@@ -32,7 +34,7 @@
     });
 
     document.addEventListener("click", (event) => {
-      if (!popover.hidden && !root.contains(event.target)) {
+      if (!popover.hidden && !popover.contains(event.target) && !trigger.contains(event.target)) {
         setOpen(false);
       }
     });

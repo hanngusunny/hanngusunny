@@ -121,4 +121,43 @@ class PwaShellTest extends TestCase
         $this->get(route('pwa.zoom'))->assertRedirect(route('admin.classrooms.index'));
         $this->get(route('pwa.evaluations'))->assertRedirect(route('profile.show'));
     }
+
+    public function test_student_mobile_figma_shell_is_scoped_only_to_students(): void
+    {
+        $student = User::factory()->create(['role' => 'student']);
+        $this->actingAs($student);
+
+        $this->get(route('overview'))
+            ->assertOk()
+            ->assertSee('is-student-mobile', false)
+            ->assertSee('student-mobile-figma.css')
+            ->assertSee('student-mobile-figma.js')
+            ->assertSee('id="snMobileMoreTabBtn"', false)
+            ->assertSee('id="snMobileMoreView"', false)
+            ->assertSee('id="snMobileSettingsSheet"', false)
+            ->assertSee('id="snMobileLogoutSheet"', false);
+
+        foreach (['notifications.index', 'profile.show', 'profile.password', 'student.video-library', 'school-rules.show'] as $subRoute) {
+            $this->get(route($subRoute))
+                ->assertOk()
+                ->assertSee('is-student-subpage', false)
+                ->assertSee('sn-m-subbar-left', false);
+        }
+
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $this->actingAs($teacher);
+        $this->get(route('profile.show'))
+            ->assertOk()
+            ->assertDontSee('is-student-mobile', false)
+            ->assertDontSee('student-mobile-figma.css')
+            ->assertDontSee('id="snMobileMoreTabBtn"', false);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin);
+        $this->get(route('profile.show'))
+            ->assertOk()
+            ->assertDontSee('is-student-mobile', false)
+            ->assertDontSee('student-mobile-figma.css')
+            ->assertDontSee('id="snMobileSettingsSheet"', false);
+    }
 }

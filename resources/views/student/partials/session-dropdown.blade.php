@@ -11,9 +11,13 @@
         </svg>
     </summary>
     <div class="sn-session-dd-popover sw-dd-card" role="region" aria-label="Danh sách buổi học">
+        <div class="sn-m-sheet-handle" aria-hidden="true"><span></span></div>
         <div class="sn-session-dd-head">
             <h2 class="sn-session-dd-title">Danh sách buổi học</h2>
             <span class="sn-session-dd-count">{{ count($sessions) }} buổi</span>
+            <button type="button" class="sn-m-sheet-x" data-sn-close-session-dd aria-label="Đóng">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
         </div>
         @if ($sessions === [])
             <p class="sn-session-dd-empty">Chưa có buổi học trong trình độ này.</p>

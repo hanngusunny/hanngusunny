@@ -64,8 +64,23 @@
             }
         };
 
-        loginInput?.addEventListener('input', () => setFieldState(loginWrap, loginError, ''));
-        passwordInput?.addEventListener('input', () => setFieldState(passwordWrap, passwordError, ''));
+        const submitBtn = loginForm.querySelector('.sn-login-submit-btn');
+        const syncSubmitState = () => {
+            if (!submitBtn) return;
+            const hasLogin = (loginInput?.value || '').trim() !== '';
+            const hasPw = (passwordInput?.value || '') !== '';
+            submitBtn.classList.toggle('is-empty-form', !(hasLogin && hasPw));
+        };
+
+        loginInput?.addEventListener('input', () => {
+            setFieldState(loginWrap, loginError, '');
+            syncSubmitState();
+        });
+        passwordInput?.addEventListener('input', () => {
+            setFieldState(passwordWrap, passwordError, '');
+            syncSubmitState();
+        });
+        syncSubmitState();
 
         loginForm.addEventListener('submit', (e) => {
             const loginVal = (loginInput?.value || '').trim();

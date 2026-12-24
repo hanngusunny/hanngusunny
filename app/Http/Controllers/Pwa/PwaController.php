@@ -360,6 +360,8 @@ class PwaController extends Controller
             'assets/css/sunny-ds.css',
             'assets/css/sunny-inputs.css',
             'assets/css/guest-login.css',
+            'assets/css/student-mobile-figma.css',
+            'assets/js/student-mobile-figma.js',
             'assets/js/pwa-register.js',
             'assets/js/pwa-install.js',
             'assets/images/pwa-icon-180.png',

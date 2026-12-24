@@ -675,33 +675,161 @@ input[type="password"]::-ms-clear {
     }
 }
 
-@media (max-width: 600px) {
-    .sn-login-page {
-        padding: calc(24px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+.sn-login-mobile-logo {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    html,
+    body.ga-body {
+        background-color: #FFF7F0 !important;
+        align-items: stretch;
+        justify-content: flex-start;
     }
 
-    .sn-login-title {
-        font-size: 28px;
-        line-height: 32px;
+    .sn-login-page {
+        padding: var(--sn-safe-top, env(safe-area-inset-top, 0px)) 0 0;
+        align-items: stretch;
+        justify-content: flex-start;
+        background: #FFF7F0;
+    }
+
+    .sn-login-container {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        min-height: calc(100dvh - var(--sn-safe-top, env(safe-area-inset-top, 0px)));
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .sn-login-hero {
+        gap: 8px;
+        padding: 28px 24px 16px;
+        align-items: center;
+        text-align: center;
+        min-height: auto;
+        flex-shrink: 0;
+    }
+
+    .sn-login-mobile-logo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 56px;
+        border-radius: 14px;
+        background: #FF7614;
+        flex-shrink: 0;
+    }
+
+    .sn-login-mobile-logo img {
+        width: 40px;
+        height: 37px;
+        object-fit: contain;
+        display: block;
+    }
+
+    .sn-login-brandmark {
+        gap: 4px;
     }
 
     .sn-login-lead {
-        font-size: 16px;
-        line-height: 24px;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 18px;
+        color: #63758D;
     }
 
-    .sn-speech-bubble-text {
-        font-size: 15px;
+    .sn-login-title {
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 24px;
+        letter-spacing: 0;
+    }
+
+    .sn-speech-bubble,
+    .sn-mascot-podium,
+    .sn-login-card-top {
+        display: none;
+    }
+
+    .sn-mascot-stage {
+        width: 300px;
+        max-width: 100%;
+        height: 158px;
+        margin-top: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .sn-mascot-img {
+        position: relative;
+        top: 0;
+        left: 0;
+        width: 300px;
+        max-width: 100%;
+        height: 158px;
+        object-fit: contain;
     }
 
     .sn-login-card {
-        padding: 28px 20px;
+        flex: 1 1 auto;
+        width: 100%;
+        max-width: 100%;
+        min-height: 0;
+        border-radius: 24px 24px 0 0;
+        box-shadow: none;
+        padding: 24px calc(20px + var(--sn-safe-right, env(safe-area-inset-right, 0px))) calc(20px + var(--sn-safe-bottom, env(safe-area-inset-bottom, 0px))) calc(20px + var(--sn-safe-left, env(safe-area-inset-left, 0px)));
+        gap: 24px;
+        justify-content: space-between;
     }
 
-    .sn-login-check,
-    .sn-login-forgot,
+    .sn-form-heading {
+        font-size: 20px;
+        line-height: 28px;
+    }
+
+    .sn-login-form {
+        gap: 16px;
+    }
+
+    .sn-login-fields {
+        gap: 16px;
+    }
+
+    .sn-login-check {
+        font-size: 13px;
+        line-height: 18px;
+        color: #313B47;
+    }
+
+    .sn-login-forgot {
+        font-size: 13px;
+        line-height: 18px;
+    }
+
+    .sn-login-submit-btn.is-empty-form,
+    .sn-login-form .sn-btn.is-empty-form {
+        background: #FFD2B1 !important;
+        box-shadow: 0px 4px 0px 0px #FFC3A5 !important;
+    }
+
     .sn-login-card-foot {
-        font-size: 14px;
-        line-height: 20px;
+        font-size: 13px;
+        line-height: 18px;
+        gap: 6px;
+        padding-top: 8px;
+    }
+
+    .sn-login-install-group {
+        gap: 6px;
+    }
+
+    .sn-login-copyright {
+        font-size: 12px;
+        font-weight: 400;
+        color: #8092A8;
     }
 }

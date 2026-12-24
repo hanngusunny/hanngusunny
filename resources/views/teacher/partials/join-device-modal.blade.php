@@ -16,6 +16,7 @@
     <div class="sn-td-modal-backdrop" data-modal-backdrop></div>
 
     <div class="sn-td-modal-card" role="document">
+        <div class="sn-m-sheet-handle" aria-hidden="true"><span></span></div>
         <header class="sn-td-modal-head">
             <h2 class="sn-td-modal-title" id="snTdJoinModalTitle">Kiểm tra thiết bị trước khi vào lớp</h2>
             <p class="sn-td-modal-subtitle" data-modal-subtitle></p>

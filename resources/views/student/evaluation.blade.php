@@ -78,5 +78,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/student-evaluation-hub.js') }}?v=1"></script>
+    <script src="{{ asset('assets/js/student-evaluation-hub.js') }}?v={{ @filemtime(public_path('assets/js/student-evaluation-hub.js')) ?: 2 }}"></script>
 @endpush

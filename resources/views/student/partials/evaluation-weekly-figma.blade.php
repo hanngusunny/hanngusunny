@@ -111,7 +111,11 @@
             </button>
 
             <div class="sn-eval-week-popover" id="snEvalWeekPopover" role="listbox" aria-label="Danh sách tuần" hidden>
-                <div class="sn-eval-week-popover-head">Danh sách tuần</div>
+                <div class="sn-m-sheet-handle" aria-hidden="true"></div>
+                <div class="sn-eval-week-popover-head">
+                    <span class="sn-desk-week-head">Danh sách tuần</span>
+                    <span class="sn-mob-week-head">Chọn tuần được nhận xét</span>
+                </div>
                 <div class="sn-eval-week-list" id="snEvalWeekList">
                     @foreach ($weekOptions as $option)
                         @php

@@ -19,7 +19,7 @@
 @endphp
 
 @section('content')
-<div class="meeting-shell meeting-shell--figma">
+<div class="meeting-shell meeting-shell--figma{{ ! $isMod ? ' is-student-room' : '' }}">
     {{-- Classroom / Top Bar (Figma #1591:39003) --}}
     <header class="meeting-topbar">
         <div class="meeting-topbar-left">

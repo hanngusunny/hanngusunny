@@ -5,8 +5,11 @@
 @section('content')
 <main class="sn-login-page">
     <div class="sn-login-container">
-        <!-- Cột trái: Giới thiệu & Mascot Anh Cam (Figma #188:5662) -->
+        <!-- Cột trái: Giới thiệu & Mascot Anh Cam (Figma #188:5662 / Mobile #1121:20638) -->
         <section class="sn-login-hero" aria-label="Giới thiệu Hàn ngữ Sunny">
+            <div class="sn-login-mobile-logo" aria-hidden="true">
+                <img src="{{ asset('assets/images/sunny-logo-icon.svg') }}" alt="" width="40" height="37">
+            </div>
             <div class="sn-login-brandmark">
                 <p class="sn-login-lead">Nền tảng học tập online của</p>
                 <h1 class="sn-login-title">Hàn ngữ <span>Sunny</span></h1>

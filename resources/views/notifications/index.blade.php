@@ -147,6 +147,15 @@
                                     @if (! empty($item['time']))
                                         <time class="sn-notif-card-time">{{ $item['time'] }}</time>
                                     @endif
+                                    @php
+                                        $lowerTitle = mb_strtolower((string) ($item['title'] ?? ''), 'UTF-8');
+                                        $mobileCtaLabel = str_contains($lowerTitle, 'buổi học') || str_contains($lowerTitle, 'lớp')
+                                            ? 'Vào lớp'
+                                            : (str_contains($lowerTitle, 'bài tập') || str_contains($lowerTitle, 'bài thi')
+                                                ? 'Làm ngay'
+                                                : 'Xem chi tiết');
+                                    @endphp
+                                    <span class="sn-notif-card-cta">{{ $mobileCtaLabel }}</span>
                                 </div>
                                 <div class="sn-notif-card-status">
                                     @if ($isUnread)

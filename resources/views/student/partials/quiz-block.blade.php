@@ -270,6 +270,12 @@
             <div class="sn-quiz-view sn-quiz-focus-overlay" data-quiz-view="taking" @if ($initialView !== 'taking') hidden @endif>
                 <div class="sn-quiz-focus-container">
                     <header class="sn-quiz-focus-header">
+                        <button type="button" class="sn-m-back-btn sn-m-quiz-back-btn" data-quiz-close aria-label="Quay lại" title="Quay lại">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9.5" stroke="#171C22" stroke-width="1.6"/>
+                                <path d="M15.5 12H9M9 12L11.7 9.3M9 12L11.7 14.7" stroke="#171C22" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
                         <div class="sn-quiz-focus-head-copy">
                             <div class="sn-quiz-focus-badges">
                                 <span class="sn-course-level-pill" data-quiz-mirror-level>Khóa học</span>
@@ -278,6 +284,7 @@
                                 @endif
                             </div>
                             <h2 class="sn-quiz-focus-title" data-quiz-mirror-session>{{ $lobbyHeading }}</h2>
+                            <span class="sn-m-quiz-header-title">{{ $title }}</span>
                             <p class="sn-quiz-focus-sub" data-quiz-mirror-sub></p>
                         </div>
                         <button type="button" class="sn-quiz-close-btn" data-quiz-close aria-label="Dừng làm bài" title="Dừng làm bài">
@@ -305,6 +312,12 @@
                         <input type="hidden" name="timed_out" value="0" class="js-timed-out" @if ($sectionId === 'session-knowledge-review') id="sessionKnowledgeReviewTimedOut" @endif>
 
                         <div class="sn-quiz-focus-grid">
+                            @if ($quizHasTimeLimit)
+                                <div class="sn-m-low-time-banner" data-m-low-time-banner hidden role="status" aria-live="polite">
+                                    <i class="fa-regular fa-circle-check" aria-hidden="true"></i>
+                                    <span>Còn dưới 1 phút. Hết giờ bài sẽ được nộp tự động.</span>
+                                </div>
+                            @endif
                             <div class="sn-quiz-focus-questions">
                                 <div class="sunny-app page-session-show page-student-home sw-quiz-sunny sn-quiz-sunny-clean">
                                     @include('student.partials.quiz-form', [
@@ -315,10 +328,19 @@
                                 </div>
                             </div>
 
-                            <aside class="sn-quiz-focus-aside" aria-label="Bảng câu trả lời">
+                            <aside class="sn-quiz-focus-aside" aria-label="Bảng câu trả lời" data-sn-palette-sheet>
+                                <div class="sn-m-palette-backdrop" data-sn-palette-close></div>
                                 <div class="sn-quiz-nav-card">
-                                    <h3 class="sn-quiz-nav-title">Câu trả lời</h3>
-                                    <p class="sn-quiz-nav-sub">Chọn số câu để chuyển nhanh</p>
+                                    <div class="sn-m-sheet-handle" aria-hidden="true"><span></span></div>
+                                    <div class="sn-m-palette-head">
+                                        <div>
+                                            <h3 class="sn-quiz-nav-title">Câu trả lời</h3>
+                                            <p class="sn-quiz-nav-sub">Chọn số câu để chuyển nhanh</p>
+                                        </div>
+                                        <button type="button" class="sn-m-sheet-x" data-sn-palette-close aria-label="Đóng">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                                        </button>
+                                    </div>
 
                                     <div class="sn-quiz-nav-grid" data-quiz-nav-grid>
                                         @for ($qIdx = 1; $qIdx <= $questionTotal; $qIdx++)
@@ -363,13 +385,30 @@
                         </div>
 
                         <div class="sn-quiz-focus-footer">
-                            <button type="submit" class="sn-course-btn sn-course-btn--primary session-post-submit">
-                                <span>Nộp bài</span>
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                    <circle cx="12" cy="12" r="10" fill="#FFFFFF"/>
-                                    <path d="M10 8.5L13.8 12L10 15.5" stroke="#FF7614" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
-                            </button>
+                            <div class="sn-m-quiz-bar-meta">
+                                <span class="sn-m-quiz-progress-label">Tiến độ · <strong data-m-quiz-progress-text>0/{{ $questionTotal }} câu</strong></span>
+                                @if ($quizHasTimeLimit)
+                                    <span class="sn-m-quiz-timer-pill" data-m-quiz-timer-mirror>
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12L15 13.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                        <span>Còn <strong data-m-quiz-timer-val>{{ sprintf('%02d:00', (int) ($quizDurationMinutes ?? 0)) }}</strong></span>
+                                    </span>
+                                @endif
+                            </div>
+                            <div class="sn-m-quiz-progress-track" aria-hidden="true">
+                                <span class="sn-m-quiz-progress-fill" data-m-quiz-progress-fill style="width: 0%"></span>
+                            </div>
+                            <div class="sn-m-quiz-footer-btns">
+                                <button type="button" class="sn-m-btn-3d sn-m-btn-3d--white-blue sn-m-palette-open-btn" data-sn-palette-open>
+                                    Câu trả lời
+                                </button>
+                                <button type="submit" class="sn-course-btn sn-course-btn--primary session-post-submit">
+                                    <span>Nộp bài</span>
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                        <circle cx="12" cy="12" r="10" fill="#FFFFFF"/>
+                                        <path d="M10 8.5L13.8 12L10 15.5" stroke="#FF7614" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
                     </form>
                 </div>

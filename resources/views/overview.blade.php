@@ -54,6 +54,30 @@
                     </x-sunny.button>
                 </div>
             </section>
+        @else
+            <section class="sn-homework-reminder sn-homework-reminder--done sn-mob-only-block" aria-label="Đã hoàn thành bài tập">
+                <div class="sn-reminder-content">
+                    <div class="sn-reminder-mascot-box">
+                        <img
+                            src="{{ asset('assets/images/mascot-reminder.png') }}"
+                            alt="Anh Cam chúc mừng"
+                            class="sn-reminder-mascot-img"
+                            width="248"
+                            height="140"
+                            loading="eager"
+                        >
+                    </div>
+                    <div class="sn-reminder-text">
+                        <h2 class="sn-reminder-title">Bạn đã hoàn thành bài tập!</h2>
+                        <p class="sn-reminder-desc">Tuyệt vời! Bạn đã sẵn sàng cho buổi học sắp tới.</p>
+                    </div>
+                </div>
+                <div class="sn-reminder-action">
+                    <a href="{{ $homeworkUrl ?? route('dashboard') }}" class="sn-m-btn-3d sn-m-btn-3d--white-blue">
+                        Ôn lại
+                    </a>
+                </div>
+            </section>
         @endif
 
         <!-- 2. Header Tổng quan & Tabs chuyển đổi (Figma Node #317:12112) -->
