@@ -388,9 +388,13 @@ class OnlineClassroomController extends Controller
         $avatarUrl = $user->avatarUrl()
             ?: 'https://ui-avatars.com/api/?name='.urlencode($user->name).'&background=ea580c&color=fff&size=128';
         $sessionContext = $this->classroom->roomSessionContext($room);
+        $studentReview = (! $isModerator && $user->isStudent())
+            ? $this->classroom->resolveStudentReviewPrompt($id, $user)
+            : null;
 
         return view('classrooms.room', [
             'room' => $room,
+            'studentReview' => $studentReview,
             'roomHeadline' => $sessionContext['headline'],
             'courseTitle' => $sessionContext['course_title'],
             'enrolledCount' => $sessionContext['enrolled_count'],
@@ -543,6 +547,15 @@ class OnlineClassroomController extends Controller
             $request->session()->regenerateToken();
 
             return redirect()->route('login')->with('success', 'Bạn đã rời phòng học.');
+        }
+
+        if ($user !== null && $user->isStudent()) {
+            $reviewPrompt = $this->classroom->resolveStudentReviewPrompt($id, $user);
+            if ($reviewPrompt !== null && ! empty($reviewPrompt['ended'])) {
+                return redirect()->route('dashboard', ['buoi' => $reviewPrompt['public_code']])
+                    ->with('prompt_session_review_code', $reviewPrompt['public_code'])
+                    ->with('success', 'Bạn đã rời phòng học.');
+            }
         }
 
         return redirect()->to(PwaClient::leaveUrl($user, $request))->with('success', 'Bạn đã rời phòng học.');

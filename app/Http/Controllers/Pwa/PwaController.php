@@ -271,6 +271,15 @@ class PwaController extends Controller
 
         if ($user !== null) {
             app(OnlineRoomParticipant::class)->leaveRoom($id, (int) $user->id);
+
+            if ($user->isStudent()) {
+                $reviewPrompt = app(\App\Services\ClassroomService::class)->resolveStudentReviewPrompt($id, $user);
+                if ($reviewPrompt !== null && ! empty($reviewPrompt['ended'])) {
+                    return redirect()->route('dashboard', ['buoi' => $reviewPrompt['public_code']])
+                        ->with('prompt_session_review_code', $reviewPrompt['public_code'])
+                        ->with('success', 'Bạn đã rời lớp học.');
+                }
+            }
         }
 
         return redirect()->to($user?->homePath() ?? route('login'))->with('success', 'Bạn đã rời lớp học.');

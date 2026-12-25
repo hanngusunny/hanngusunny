@@ -13,6 +13,9 @@
             )
     ));
     $hasTeacherReview = $teacherReview !== null;
+    $autoOpenReview = ! $hasTeacherReview
+        && $reviewSessionCode !== ''
+        && (string) session('prompt_session_review_code', '') === $reviewSessionCode;
     $canGiveFeedback = array_key_exists('canGiveFeedback', is_array($sessionDetail ?? null) ? $sessionDetail : [])
         ? ! empty($sessionDetail['canGiveFeedback'])
         : ($hasTeacherReview || (($sessionDetail['session']['phase'] ?? '') === 'ended') || (($sessionDetail['session']['status'] ?? '') === 'completed'));
@@ -25,20 +28,8 @@
 @endphp
 
 @if ($reviewSessionCode !== '' && $canGiveFeedback && $reviewPart === 'header')
-    {{-- CTA Feedback giáo viên & Chip Đã feedback + Popover xem lại (#1799:8838, #1799:8839) --}}
-    <div class="sn-review-widget" id="snReviewWidget" data-has-review="{{ $hasTeacherReview ? '1' : '0' }}">
-        <button
-            type="button"
-            class="sn-review-trigger-btn"
-            id="snReviewOpenBtn"
-            @if ($hasTeacherReview) hidden @endif
-        >
-            <svg class="sn-review-trigger-star" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M13.7309 3.50965L15.4909 7.02965C15.7309 7.51965 16.3709 7.98965 16.9109 8.07965L20.1009 8.60965C22.1409 8.94965 22.6209 10.4296 21.1509 11.8896L18.6709 14.3696C18.2509 14.7896 18.0209 15.5996 18.1509 16.1796L18.8609 19.2496C19.4209 21.6796 18.1309 22.6196 15.9809 21.3496L12.9909 19.5796C12.4509 19.2596 11.5609 19.2596 11.0109 19.5796L8.02089 21.3496C5.88089 22.6196 4.58089 21.6696 5.14089 19.2496L5.85089 16.1796C5.98089 15.5996 5.75089 14.7896 5.33089 14.3696L2.85089 11.8896C1.39089 10.4296 1.86089 8.94965 3.90089 8.60965L7.09089 8.07965C7.62089 7.98965 8.26089 7.51965 8.50089 7.02965L10.2609 3.50965C11.2209 1.59965 12.7809 1.59965 13.7309 3.50965Z" fill="#0D99FF" stroke="#0D99FF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span>Feedback</span>
-        </button>
-
+    {{-- Chip Đã feedback + Popover xem lại (#1799:8839); bỏ nút Feedback thủ công --}}
+    <div class="sn-review-widget" id="snReviewWidget" data-has-review="{{ $hasTeacherReview ? '1' : '0' }}" @if (! $hasTeacherReview) hidden @endif>
         <div
             class="sn-review-done-wrap"
             id="snReviewDoneWrap"
@@ -100,7 +91,7 @@
             </div>
         </div>
     </div>
-@elseif ($reviewSessionCode !== '' && $canGiveFeedback && $reviewPart === 'modal')
+@elseif ($reviewSessionCode !== '' && ($canGiveFeedback || $autoOpenReview) && $reviewPart === 'modal')
     {{-- Modal Feedback giáo viên chuẩn Figma (#1799:8780 — Trống & Đã điền) --}}
     <div
         class="sn-review-modal-backdrop"
@@ -108,6 +99,7 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="snReviewModalTitle"
+        data-auto-open="{{ $autoOpenReview ? '1' : '0' }}"
         hidden
     >
         <form

@@ -720,7 +720,7 @@
         const commentInput = document.getElementById('snReviewCommentInput');
         const errorBox = document.getElementById('snReviewError');
 
-        if (!widget || !backdrop || !form) {
+        if (!backdrop || !form) {
             return;
         }
 
@@ -785,7 +785,7 @@
         }
 
         function openModal() {
-            if (widget.getAttribute('data-has-review') === '1') {
+            if (widget && widget.getAttribute('data-has-review') === '1') {
                 return;
             }
             if (sessionDd && sessionDd.open) {
@@ -860,7 +860,10 @@
                 popoverTime.textContent = submittedAtLabel;
             }
 
-            widget.setAttribute('data-has-review', '1');
+            if (widget) {
+                widget.hidden = false;
+                widget.setAttribute('data-has-review', '1');
+            }
             if (openBtn) {
                 openBtn.hidden = true;
             }
@@ -871,6 +874,9 @@
 
         if (openBtn) {
             openBtn.addEventListener('click', openModal);
+        }
+        if (backdrop.getAttribute('data-auto-open') === '1') {
+            window.requestAnimationFrame(openModal);
         }
         if (closeBtn) {
             closeBtn.addEventListener('click', closeModal);

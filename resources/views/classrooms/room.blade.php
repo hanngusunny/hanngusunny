@@ -30,7 +30,7 @@
                     </svg>
                 </button>
             @else
-                <a class="meeting-back" href="{{ $leaveUrl }}" title="Rời phòng" aria-label="Rời phòng">
+                <a class="meeting-back" id="topbarLeaveRoomLink" href="{{ $leaveUrl }}" title="Rời phòng" aria-label="Rời phòng">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <path d="M9.57 5.93L3.5 12L9.57 18.07M20.5 12H3.67" stroke="currentColor" stroke-width="2" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
@@ -428,6 +428,95 @@
     </div>
 @endif
 
+@if (! $isMod && ! empty($studentReview))
+    @php
+        $roomReviewHighlights = \App\Models\CourseSessionReflection::HIGHLIGHT_OPTIONS;
+        $roomReviewLabels = \App\Models\CourseSessionReflection::RATING_LABELS;
+    @endphp
+    <div
+        class="sn-review-modal-backdrop"
+        id="snRoomReviewBackdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="snRoomReviewModalTitle"
+        hidden
+    >
+        <form
+            class="sn-review-modal-dialog"
+            id="snRoomReviewForm"
+            method="POST"
+            action="{{ $studentReview['store_url'] }}"
+            data-rating-labels='@json($roomReviewLabels)'
+            novalidate
+        >
+            @csrf
+            <input type="hidden" name="rating" id="snRoomReviewRatingInput" value="0">
+
+            <div class="sn-review-modal-head">
+                <h2 class="sn-review-modal-title" id="snRoomReviewModalTitle">Đánh giá buổi học</h2>
+                <button type="button" class="sn-review-modal-close" id="snRoomReviewCloseBtn" aria-label="Đóng">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M12 22C17.5 22 22 17.5 22 12C22 6.5 17.5 2 12 2C6.5 2 2 6.5 2 12C2 17.5 6.5 22 12 22Z" stroke="#292D32" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M9.16992 14.8299L14.8299 9.16992" stroke="#292D32" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M14.8299 14.8299L9.16992 9.16992" stroke="#292D32" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="sn-review-field">
+                <span class="sn-review-label">Bạn thấy buổi học này thế nào? *</span>
+                <div class="sn-review-stars-row">
+                    <div class="sn-review-stars-group" id="snRoomReviewStarsGroup" role="radiogroup" aria-label="Mức độ hài lòng">
+                        @for ($i = 1; $i <= 5; $i++)
+                            <button
+                                type="button"
+                                class="sn-review-star-btn"
+                                data-star-value="{{ $i }}"
+                                role="radio"
+                                aria-checked="false"
+                                aria-label="{{ $i }} sao"
+                            >
+                                <svg class="sn-review-star-svg" width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                                    <path class="sn-review-star-path" d="M23.0849 7.815L25.1999 12.045C25.4849 12.63 26.2499 13.185 26.8949 13.305L30.7199 13.935C33.1649 14.34 33.7349 16.11 31.9799 17.88L28.9949 20.865C28.4999 21.36 28.2149 22.335 28.3799 23.04L29.2349 26.73C29.9099 29.64 28.3499 30.78 25.7849 29.25L22.1999 27.12C21.5549 26.73 20.4749 26.73 19.8299 27.12L16.2449 29.25C13.6799 30.765 12.1199 29.64 12.7949 26.73L13.6499 23.04C13.8149 22.35 13.5299 21.375 13.0349 20.865L10.0499 17.88C8.29494 16.125 8.86494 14.355 11.3099 13.935L15.1349 13.305C15.7799 13.2 16.5449 12.63 16.8299 12.045L18.9449 7.815C20.0699 5.52 21.9299 5.52 23.0849 7.815Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </button>
+                        @endfor
+                    </div>
+                    <span class="sn-review-rating-caption" id="snRoomReviewRatingCaption">Chọn số sao</span>
+                </div>
+            </div>
+
+            <div class="sn-review-field">
+                <span class="sn-review-label">Điểm nổi bật · chọn nhiều</span>
+                <div class="sn-review-chips" id="snRoomReviewChipsGroup">
+                    @foreach ($roomReviewHighlights as $option)
+                        <button type="button" class="sn-review-chip" data-highlight="{{ $option }}" aria-pressed="false">{{ $option }}</button>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="sn-review-field">
+                <textarea
+                    class="sn-review-textarea"
+                    id="snRoomReviewCommentInput"
+                    name="comment"
+                    maxlength="1000"
+                    placeholder="Chia sẻ điều bạn mong muốn cải thiện"
+                    aria-label="Góp ý thêm (không bắt buộc)"
+                ></textarea>
+            </div>
+
+            <p class="sn-review-error" id="snRoomReviewError" role="alert" hidden></p>
+            <p class="sn-review-helper">Feedback chỉ gửi tới giáo viên và trung tâm · mỗi buổi feedback 1 lần.</p>
+
+            <div class="sn-review-modal-actions">
+                <button type="button" class="sn-review-btn sn-review-btn--secondary" id="snRoomReviewCancelBtn">Để sau</button>
+                <button type="submit" class="sn-review-btn sn-review-btn--primary" id="snRoomReviewSubmitBtn" disabled>Gửi đánh giá</button>
+            </div>
+        </form>
+    </div>
+@endif
+
 <div class="meeting-poll-overlay meeting-review-quiz-overlay" id="studentReviewQuizOverlay" hidden>
     <div class="meeting-poll-modal meeting-review-quiz-modal" role="dialog" aria-modal="true" aria-labelledby="studentReviewQuizTitle">
         <div class="meeting-poll-modal-hero meeting-review-quiz-hero">
@@ -672,6 +761,7 @@
         fullPageVideoUrl: @json($fullPageVideoUrl ?? ''),
         videoLinkUrl: @json($videoLinkUrl ?? ''),
         presenceInterval: {{ (int) $presenceInterval }},
+        studentReview: @json($studentReview ?? null),
         csrfName: "_token",
         csrfHash: @json(csrf_token())
     };
@@ -686,6 +776,6 @@
     <script src="{{ asset('assets/js/annotation/sync.js') }}?v=1"></script>
     <script src="{{ asset('assets/js/annotation/toolbar.js') }}?v=1"></script>
     <script src="{{ asset('assets/js/annotation/index.js') }}?v=1"></script>
-    <script src="{{ asset('assets/js/classroom-room.js') }}?v=33"></script>
+    <script src="{{ asset('assets/js/classroom-room.js') }}?v=34"></script>
     <script src="{{ asset('assets/js/classroom-polls.js') }}?v=6"></script>
 @endpush

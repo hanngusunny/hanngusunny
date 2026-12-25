@@ -6,6 +6,7 @@ use App\Models\Course;
 use App\Models\CourseMember;
 use App\Models\CourseSession;
 use App\Models\CourseSessionAttendance;
+use App\Models\CourseSessionReflection;
 use App\Models\OnlineRoom;
 use App\Models\OnlineRoomJoinRequest;
 use App\Models\OnlineRoomParticipant;
@@ -1446,6 +1447,63 @@ class ClassroomService
     public function isSessionRecentlyEnded(int $roomId): bool
     {
         return Cache::has($this->endedCacheKey($roomId));
+    }
+
+    /**
+     * Thông tin buổi học dùng để bật modal đánh giá cho học sinh sau khi kết thúc buổi học online.
+     *
+     * @return array{session_id: int, public_code: string, short_label: string, store_url: string, ended: bool, end_ts: int}|null
+     */
+    public function resolveStudentReviewPrompt(int $roomId, User $user): ?array
+    {
+        if (! $user->isStudent() || $roomId <= 0) {
+            return null;
+        }
+
+        $session = $this->activeOrRecentSession($roomId);
+        if ($session === null) {
+            $course = Course::findByOnlineRoomId($roomId);
+            if ($course !== null) {
+                $session = CourseSession::query()
+                    ->where('course_id', (int) $course->id)
+                    ->where('status', 'completed')
+                    ->whereDate('session_date', date('Y-m-d'))
+                    ->orderByDesc('updated_at')
+                    ->orderByDesc('id')
+                    ->first();
+            }
+        }
+
+        if ($session === null) {
+            return null;
+        }
+
+        $publicCode = trim((string) ($session->public_code ?? ''));
+        if ($publicCode === '') {
+            return null;
+        }
+
+        $existing = CourseSessionReflection::getForUser((int) $session->id, (int) $user->id);
+        if ($existing !== null && $existing->hasReview()) {
+            return null;
+        }
+
+        $endTs = $session->isTimed() ? (int) ($session->window()['end'] ?? 0) : 0;
+        $ended = $this->isSessionRecentlyEnded($roomId)
+            || (string) ($session->status ?? '') === 'completed'
+            || ($endTs > 0 && time() >= $endTs);
+
+        return [
+            'session_id' => (int) $session->id,
+            'public_code' => $publicCode,
+            'short_label' => CourseSessionReflection::sessionShortLabel(
+                (string) ($session->title ?? ''),
+                (int) ($session->sort_order ?? 0)
+            ),
+            'store_url' => route('student.session.review.store', ['code' => $publicCode]),
+            'ended' => $ended,
+            'end_ts' => $endTs,
+        ];
     }
 
     /**

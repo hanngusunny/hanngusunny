@@ -918,19 +918,206 @@
     return moderatorOnline;
   };
 
+  const roomReviewBackdrop = document.getElementById("snRoomReviewBackdrop");
+  const roomReviewForm = document.getElementById("snRoomReviewForm");
+  const roomReviewCloseBtn = document.getElementById("snRoomReviewCloseBtn");
+  const roomReviewCancelBtn = document.getElementById("snRoomReviewCancelBtn");
+  const roomReviewSubmitBtn = document.getElementById("snRoomReviewSubmitBtn");
+  const roomReviewRatingInput = document.getElementById("snRoomReviewRatingInput");
+  const roomReviewStarsGroup = document.getElementById("snRoomReviewStarsGroup");
+  const roomReviewRatingCaption = document.getElementById("snRoomReviewRatingCaption");
+  const roomReviewCommentInput = document.getElementById("snRoomReviewCommentInput");
+  const roomReviewError = document.getElementById("snRoomReviewError");
+  const topbarLeaveRoomLink = document.getElementById("topbarLeaveRoomLink");
+
+  let roomReviewSessionEnded = Boolean(cfg.studentReview && cfg.studentReview.ended);
+  let roomReviewCompleted = false;
+  let roomReviewBypassSubmit = false;
+  let roomReviewSelectedRating = 0;
+  let roomReviewHoverRating = 0;
+  let roomReviewSubmitting = false;
+
+  const isSessionEndedForReview = () => {
+    if (cfg.isModerator || !cfg.studentReview || !roomReviewBackdrop || !roomReviewForm) {
+      return false;
+    }
+    if (roomReviewSessionEnded) return true;
+    const endTs = Number(cfg.studentReview.end_ts || 0);
+    return endTs > 0 && Math.floor(Date.now() / 1000) >= endTs;
+  };
+
+  const shouldPromptStudentReviewOnExit = () =>
+    !roomReviewCompleted && isSessionEndedForReview();
+
+  const proceedStudentExit = () => {
+    roomReviewCompleted = true;
+    roomReviewBypassSubmit = true;
+    ignoreJitsiClose = true;
+    if (roomReviewBackdrop) {
+      roomReviewBackdrop.hidden = true;
+    }
+    cleanup();
+    if (leaveForm) {
+      leaveForm.submit();
+    } else if (cfg.leaveUrl) {
+      window.location.href = cfg.leaveUrl;
+    } else if (cfg.dashboardUrl) {
+      window.location.href = cfg.dashboardUrl;
+    }
+  };
+
+  const openRoomReviewModal = () => {
+    if (!roomReviewBackdrop || !roomReviewForm) {
+      proceedStudentExit();
+      return;
+    }
+    ignoreJitsiClose = true;
+    if (roomReviewError) {
+      roomReviewError.textContent = "";
+      roomReviewError.hidden = true;
+    }
+    roomReviewBackdrop.hidden = false;
+  };
+
+  const requestStudentExit = (toastMessage = "") => {
+    if (shouldPromptStudentReviewOnExit()) {
+      if (toastMessage) {
+        showBreakToast(toastMessage, "info");
+      }
+      openRoomReviewModal();
+      return true;
+    }
+    proceedStudentExit();
+    return false;
+  };
+
+  if (roomReviewBackdrop && roomReviewForm) {
+    let ratingLabels = { 1: "Chưa hài lòng", 2: "Cần cải thiện", 3: "Bình thường", 4: "Hài lòng", 5: "Rất hài lòng" };
+    try {
+      const parsed = JSON.parse(roomReviewForm.getAttribute("data-rating-labels") || "{}");
+      if (parsed && typeof parsed === "object") {
+        ratingLabels = Object.assign(ratingLabels, parsed);
+      }
+    } catch (e) {}
+
+    const starBtns = Array.from(roomReviewForm.querySelectorAll(".sn-review-star-btn"));
+    const chipBtns = Array.from(roomReviewForm.querySelectorAll(".sn-review-chip"));
+
+    const renderRoomReviewStars = () => {
+      const display = roomReviewHoverRating > 0 ? roomReviewHoverRating : roomReviewSelectedRating;
+      starBtns.forEach((btn) => {
+        const val = parseInt(btn.getAttribute("data-star-value") || "0", 10);
+        btn.classList.toggle("is-active", roomReviewSelectedRating > 0 && val <= roomReviewSelectedRating);
+        btn.classList.toggle("is-preview", roomReviewHoverRating > 0 && val <= roomReviewHoverRating);
+        btn.setAttribute("aria-checked", roomReviewSelectedRating === val ? "true" : "false");
+      });
+      if (roomReviewRatingCaption) {
+        if (display > 0) {
+          roomReviewRatingCaption.textContent = ratingLabels[display] || (display + "/5 sao");
+          roomReviewRatingCaption.classList.add("is-selected");
+        } else {
+          roomReviewRatingCaption.textContent = "Chọn số sao";
+          roomReviewRatingCaption.classList.remove("is-selected");
+        }
+      }
+      if (roomReviewRatingInput) roomReviewRatingInput.value = String(roomReviewSelectedRating);
+      if (roomReviewSubmitBtn && !roomReviewSubmitting) roomReviewSubmitBtn.disabled = roomReviewSelectedRating < 1;
+    };
+
+    starBtns.forEach((btn) => {
+      const val = parseInt(btn.getAttribute("data-star-value") || "0", 10);
+      btn.addEventListener("mouseenter", () => { roomReviewHoverRating = val; renderRoomReviewStars(); });
+      btn.addEventListener("click", () => { roomReviewSelectedRating = val; renderRoomReviewStars(); });
+    });
+    roomReviewStarsGroup?.addEventListener("mouseleave", () => { roomReviewHoverRating = 0; renderRoomReviewStars(); });
+    chipBtns.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const next = !chip.classList.contains("is-selected");
+        chip.classList.toggle("is-selected", next);
+        chip.setAttribute("aria-pressed", next ? "true" : "false");
+      });
+    });
+
+    roomReviewCloseBtn?.addEventListener("click", proceedStudentExit);
+    roomReviewCancelBtn?.addEventListener("click", proceedStudentExit);
+    roomReviewBackdrop.addEventListener("click", (e) => {
+      if (e.target === roomReviewBackdrop) proceedStudentExit();
+    });
+
+    roomReviewForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (roomReviewSubmitting) return;
+      if (roomReviewSelectedRating < 1) {
+        if (roomReviewError) {
+          roomReviewError.textContent = "Vui lòng chọn số sao đánh giá.";
+          roomReviewError.hidden = false;
+        }
+        return;
+      }
+      roomReviewSubmitting = true;
+      if (roomReviewSubmitBtn) {
+        roomReviewSubmitBtn.disabled = true;
+        roomReviewSubmitBtn.textContent = "Đang gửi...";
+      }
+      const fd = new FormData();
+      fd.append("_token", cfg.csrfHash || "");
+      fd.append("rating", String(roomReviewSelectedRating));
+      chipBtns.forEach((chip) => {
+        if (chip.classList.contains("is-selected")) {
+          fd.append("highlights[]", chip.getAttribute("data-highlight") || "");
+        }
+      });
+      fd.append("comment", (roomReviewCommentInput?.value || "").trim());
+
+      try {
+        const res = await fetch(roomReviewForm.action, {
+          method: "POST",
+          headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+          credentials: "same-origin",
+          body: fd,
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || data.ok === false) {
+          if (roomReviewError) {
+            roomReviewError.textContent = (data && data.message) || "Không thể gửi đánh giá lúc này.";
+            roomReviewError.hidden = false;
+          }
+          roomReviewSubmitting = false;
+          if (roomReviewSubmitBtn) {
+            roomReviewSubmitBtn.disabled = false;
+            roomReviewSubmitBtn.textContent = "Gửi đánh giá";
+          }
+          return;
+        }
+        showBreakToast("Cảm ơn bạn đã đánh giá buổi học!", "success");
+        window.setTimeout(proceedStudentExit, 450);
+      } catch (err) {
+        if (roomReviewError) {
+          roomReviewError.textContent = "Lỗi kết nối. Vui lòng thử lại hoặc bấm Để sau.";
+          roomReviewError.hidden = false;
+        }
+        roomReviewSubmitting = false;
+        if (roomReviewSubmitBtn) {
+          roomReviewSubmitBtn.disabled = false;
+          roomReviewSubmitBtn.textContent = "Gửi đánh giá";
+        }
+      }
+    });
+  }
+
   const redirectStudentToDashboard = (message) => {
     if (redirectingAfterTeacherLeft || cfg.isModerator) return;
     redirectingAfterTeacherLeft = true;
+    roomReviewSessionEnded = true;
+    if (shouldPromptStudentReviewOnExit()) {
+      showBreakToast(message || "Buổi học đã kết thúc. Hãy đánh giá buổi học trước khi rời phòng nhé!", "info");
+      openRoomReviewModal();
+      return;
+    }
     cleanup();
     showBreakToast(message || "Giáo viên đã rời phòng. Đang chuyển về trang chủ...", "info");
     window.setTimeout(() => {
-      if (leaveForm) {
-        leaveForm.submit();
-      } else if (cfg.leaveUrl) {
-        window.location.href = cfg.leaveUrl;
-      } else if (cfg.dashboardUrl) {
-        window.location.href = cfg.dashboardUrl;
-      }
+      proceedStudentExit();
     }, 1500);
   };
 
@@ -2293,6 +2480,10 @@
       if (switchingJitsi || ignoreJitsiClose) {
         return;
       }
+      if (!cfg.isModerator && shouldPromptStudentReviewOnExit()) {
+        requestStudentExit("Buổi học đã kết thúc. Hãy đánh giá buổi học nhé!");
+        return;
+      }
       recoverJitsiCall();
     });
   };
@@ -2421,9 +2612,21 @@
     mountJitsi(domain, roomName, jwt, currentJitsiBreakoutIndex);
   };
 
-  leaveForm?.addEventListener("submit", () => {
+  leaveForm?.addEventListener("submit", (event) => {
+    if (!cfg.isModerator && !roomReviewBypassSubmit && shouldPromptStudentReviewOnExit()) {
+      event.preventDefault();
+      openRoomReviewModal();
+      return;
+    }
     ignoreJitsiClose = true;
     cleanup();
+  });
+
+  topbarLeaveRoomLink?.addEventListener("click", (event) => {
+    if (!cfg.isModerator && shouldPromptStudentReviewOnExit()) {
+      event.preventDefault();
+      openRoomReviewModal();
+    }
   });
 
   ctrlMicBtn?.addEventListener("click", () => {
@@ -2524,18 +2727,14 @@
   });
 
   ctrlLeaveRoomBtn?.addEventListener("click", () => {
-    ignoreJitsiClose = true;
-    cleanup();
-    if (leaveForm) {
-      leaveForm.submit();
-    } else if (cfg.leaveUrl) {
-      window.location.href = cfg.leaveUrl;
-    }
+    requestStudentExit();
   });
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    if (endClassModalOverlay && !endClassModalOverlay.hidden) {
+    if (roomReviewBackdrop && !roomReviewBackdrop.hidden) {
+      proceedStudentExit();
+    } else if (endClassModalOverlay && !endClassModalOverlay.hidden) {
       closeEndClassModal();
     } else if (settingsPopoverEl && !settingsPopoverEl.hidden) {
       closeSettingsPopover();

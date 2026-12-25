@@ -133,5 +133,5 @@
 
 @push('scripts')
     @include('student.partials.quiz-scripts')
-    <script src="{{ asset('assets/js/student-workspace.js') }}?v=6"></script>
+    <script src="{{ asset('assets/js/student-workspace.js') }}?v=7"></script>
 @endpush
