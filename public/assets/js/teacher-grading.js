@@ -63,6 +63,10 @@
           const chip = sib.closest(".sn-tg-fchip");
           if (chip) chip.classList.toggle("is-selected", sib.checked);
         });
+        const datesBox = document.getElementById("snTgFilterDates");
+        if (datesBox && name === "thoi_gian") {
+          datesBox.hidden = radio.value !== "custom" || !radio.checked;
+        }
         updateFilterHeadCount();
       });
     });

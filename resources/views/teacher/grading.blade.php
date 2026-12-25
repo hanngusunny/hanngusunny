@@ -45,6 +45,7 @@
         'today' => 'Hôm nay',
         '7d' => '7 ngày qua',
         '30d' => '30 ngày qua',
+        'custom' => 'Tùy chọn',
     ];
 
     $scoreOptions = [
@@ -62,21 +63,30 @@
         'score_desc' => 'Điểm cao → thấp',
     ];
 
+    $detailError = (bool) ($detailError ?? false);
+    $scoreMatrix = is_array($scoreMatrix ?? null) ? $scoreMatrix : null;
+    $chipBase = static fn (array $drop): string => $gradingService->pageUrl($courseId, $activeTab, '', array_diff_key($filterQuery, array_flip($drop)));
+
     $activeChips = [];
     if ($statusFilter !== 'all') {
-        $activeChips[] = $statusOptions[$statusFilter] ?? $statusFilter;
+        $activeChips[] = ['label' => $statusOptions[$statusFilter] ?? $statusFilter, 'url' => $chipBase(['trang_thai'])];
     }
     if ($timeFilter !== 'all' && isset($timeOptions[$timeFilter])) {
-        $activeChips[] = $timeOptions[$timeFilter];
+        $timeLabel = $timeOptions[$timeFilter];
+        if ($timeFilter === 'custom') {
+            $fmt = static fn (string $d): string => $d !== '' ? date('d/m/Y', strtotime($d)) : '…';
+            $timeLabel = $fmt($dateFrom).' → '.$fmt($dateTo);
+        }
+        $activeChips[] = ['label' => $timeLabel, 'url' => $chipBase(['thoi_gian', 'tu_ngay', 'den_ngay'])];
     }
     if ($lessonFilter !== 'all' && isset($lessonOptions[$lessonFilter])) {
-        $activeChips[] = $lessonOptions[$lessonFilter];
+        $activeChips[] = ['label' => $lessonOptions[$lessonFilter], 'url' => $chipBase(['buoi_hoc'])];
     }
     if ($scoreFilter !== 'all') {
-        $activeChips[] = $scoreOptions[$scoreFilter] ?? $scoreFilter;
+        $activeChips[] = ['label' => $scoreOptions[$scoreFilter] ?? $scoreFilter, 'url' => $chipBase(['diem'])];
     }
     if ($sort !== 'priority') {
-        $activeChips[] = $sortOptions[$sort] ?? $sort;
+        $activeChips[] = ['label' => $sortOptions[$sort] ?? $sort, 'url' => $chipBase(['sap_xep'])];
     }
     $activeFilterCount = count($activeChips);
     $hasActiveFilter = $activeFilterCount > 0;
@@ -89,13 +99,27 @@
 @endpush
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-grading.css') }}?v=16">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-grading.css') }}?v=17">
 @endpush
 
 @section('content')
 <div class="tg-page sn-tg-page">
     <section class="sn-tg-surface{{ $submissionDetail !== null ? ' sn-tg-surface--detail' : '' }}" aria-label="Chấm điểm bài nộp">
-        @if ($submissionDetail === null)
+        @if ($detailError)
+            {{-- Lỗi tải kết quả chấm điểm (#652:33294) --}}
+            <div class="sn-tg-detail-back">
+                <a class="sn-tg-back-pill" href="{{ $gradingService->pageUrl($courseId, $activeTab, '', $filterQuery) }}" aria-label="Quay lại danh sách bài nộp">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </a>
+                <span>Danh sách bài nộp</span>
+            </div>
+            <div class="sn-tg-state">
+                <span class="sn-tg-state-art" aria-hidden="true"><svg width="80" height="80" viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="40" fill="#E1ECFB"/><rect x="22" y="20" width="36" height="46" rx="8" fill="#fff"/><circle cx="40" cy="38" r="11" fill="#2A7BF6"/><path d="M35.5 33.5L44.5 42.5M44.5 33.5L35.5 42.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><rect x="31" y="56" width="18" height="3" rx="1.5" fill="#DCE4F0"/></svg></span>
+                <strong class="sn-tg-state-title">Không tải được kết quả chấm điểm</strong>
+                <p class="sn-tg-state-desc">Đã xảy ra lỗi khi tải bài chấm của học sinh. Kiểm tra kết nối và thử lại.</p>
+                <button type="button" class="sn-tg-state-btn" onclick="window.location.reload()">Thử lại</button>
+            </div>
+        @elseif ($submissionDetail === null)
             {{-- Màn 1: Danh sách bài nộp (#636:53389) --}}
             <div class="sn-tg-top-row">
                 <div class="sn-tg-top-spacer" aria-hidden="true"></div>
@@ -254,6 +278,10 @@
                                         </label>
                                     @endforeach
                                 </div>
+                                <div class="sn-tg-filter-dates" id="snTgFilterDates" @if ($timeFilter !== 'custom') hidden @endif>
+                                    <label>Từ ngày<input type="date" name="tu_ngay" value="{{ $dateFrom }}"></label>
+                                    <label>Đến ngày<input type="date" name="den_ngay" value="{{ $dateTo }}"></label>
+                                </div>
                             </div>
 
                             <div class="sn-tg-filter-group">
@@ -309,8 +337,13 @@
                 <div class="sn-tg-active-bar" aria-label="Bộ lọc đang áp dụng">
                     <span class="sn-tg-active-label">Đang lọc:</span>
                     <div class="sn-tg-active-chips">
-                        @foreach ($activeChips as $chipText)
-                            <span class="sn-tg-active-chip">{{ $chipText }}</span>
+                        @foreach ($activeChips as $chip)
+                            <span class="sn-tg-active-chip">
+                                {{ $chip['label'] }}
+                                <a class="sn-tg-active-chip-x" href="{{ $chip['url'] }}" aria-label="Bỏ lọc {{ $chip['label'] }}">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                                </a>
+                            </span>
                         @endforeach
                     </div>
                     <a class="sn-tg-active-clear" href="{{ $gradingService->pageUrl($courseId, $activeTab, '', $search !== '' ? ['q' => $search] : []) }}">Xóa bộ lọc</a>
@@ -319,24 +352,119 @@
             @endif
 
             <div class="sn-tg-list-shell">
+                @if ($scoreMatrix !== null)
+                    {{-- Bảng điểm theo bài (#2724:33729 · #2729:33550) --}}
+                    @php
+                        $mx = $scoreMatrix;
+                        $mxPg = $mx['pagination'];
+                        $mxCols = $mx['columns'];
+                    @endphp
+                    @if ($mxCols === [] || $mx['rows'] === [])
+                        <div class="sn-tg-state sn-tg-state--inline">
+                            <strong class="sn-tg-state-title">
+                                @if ($mxCols === [])
+                                    Khóa học chưa có {{ $mx['unit_label'] }} nào
+                                @else
+                                    Không tìm thấy học sinh phù hợp
+                                @endif
+                            </strong>
+                            <p class="sn-tg-state-desc">
+                                @if ($mxCols === [])
+                                    Khi chương trình gắn {{ $mx['unit_label'] }} cho khóa này, bảng điểm sẽ hiển thị tại đây.
+                                @else
+                                    Thử đổi từ khóa tìm kiếm.
+                                @endif
+                            </p>
+                        </div>
+                    @else
+                        <div class="sn-tg-matrix-wrap">
+                            <table class="sn-tg-matrix">
+                                <thead>
+                                    <tr>
+                                        <th class="sn-tg-matrix-student">Học sinh</th>
+                                        @foreach ($mxCols as $col)
+                                            <th title="{{ $col['title'] }}">{{ $col['label'] }}</th>
+                                        @endforeach
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($mx['rows'] as $stu)
+                                        <tr>
+                                            <th scope="row" class="sn-tg-matrix-student">
+                                                <span class="sn-tg-avatar sn-tg-avatar--{{ $stu['tone'] }}">
+                                                    @if (is_string($stu['avatar']) && $stu['avatar'] !== '')
+                                                        <img src="{{ $stu['avatar'] }}" alt="{{ $stu['name'] }}" loading="lazy">
+                                                    @else
+                                                        <span>{{ $stu['initials'] }}</span>
+                                                    @endif
+                                                </span>
+                                                <span class="sn-tg-matrix-ident">
+                                                    <strong>{{ $stu['name'] }}</strong>
+                                                    <small>{{ $stu['subtitle'] }}</small>
+                                                </span>
+                                            </th>
+                                            @foreach ($mxCols as $col)
+                                                @php $cell = $stu['cells'][$col['id']] ?? null; @endphp
+                                                <td>
+                                                    @if ($cell === null)
+                                                        <span class="sn-tg-cell-empty">—</span>
+                                                    @elseif ($cell['status'] === 'graded')
+                                                        <a class="sn-tg-cell-score" href="{{ $cell['url'] }}">{{ $cell['text'] }}</a>
+                                                    @elseif ($cell['status'] === 'draft')
+                                                        <span class="sn-tg-cell-draft">Bản nháp</span>
+                                                    @else
+                                                        <a class="sn-tg-cell-grade" href="{{ $cell['url'] }}">Chấm điểm</a>
+                                                    @endif
+                                                </td>
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+
+                    <div class="sn-tg-pagination">
+                        <span class="sn-tg-page-summary">Hiển thị {{ $mxPg['from'] }}–{{ $mxPg['to'] }} / {{ $mxPg['total'] }} học sinh · {{ count($mxCols) }} {{ $mx['unit_label'] }}</span>
+                        @if ($mxPg['last_page'] > 1)
+                            <nav class="sn-tg-page-controls" aria-label="Phân trang bảng điểm">
+                                @php $mxCur = (int) $mxPg['current_page']; @endphp
+                                @if ($mxCur > 1)
+                                    <a class="sn-tg-page-btn" href="{{ $gradingService->pageUrl($courseId, $activeTab, '', array_merge($filterQuery, ['page' => $mxCur - 1])) }}" aria-label="Trang trước">‹</a>
+                                @else
+                                    <span class="sn-tg-page-btn is-disabled" aria-disabled="true">‹</span>
+                                @endif
+                                @foreach ($mxPg['pages'] as $pItem)
+                                    @if ($pItem === '...')
+                                        <span class="sn-tg-page-btn is-ellipsis" aria-hidden="true">…</span>
+                                    @elseif ((int) $pItem === $mxCur)
+                                        <span class="sn-tg-page-btn is-active" aria-current="page">{{ (int) $pItem }}</span>
+                                    @else
+                                        <a class="sn-tg-page-btn" href="{{ $gradingService->pageUrl($courseId, $activeTab, '', array_merge($filterQuery, ['page' => (int) $pItem])) }}">{{ (int) $pItem }}</a>
+                                    @endif
+                                @endforeach
+                                @if ($mxCur < $mxPg['last_page'])
+                                    <a class="sn-tg-page-btn" href="{{ $gradingService->pageUrl($courseId, $activeTab, '', array_merge($filterQuery, ['page' => $mxCur + 1])) }}" aria-label="Trang sau">›</a>
+                                @else
+                                    <span class="sn-tg-page-btn is-disabled" aria-disabled="true">›</span>
+                                @endif
+                            </nav>
+                        @endif
+                    </div>
+                @else
                 @if ($pageItems === [])
-                    <div class="sn-tg-empty">
-                        <span class="sn-tg-empty-icon" aria-hidden="true">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-                                <path d="M9 11L11 13L15.5 8.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                <rect x="3" y="4" width="18" height="16" rx="4" stroke="currentColor" stroke-width="1.8"/>
-                            </svg>
-                        </span>
-                        <strong class="sn-tg-empty-title">
+                    <div class="sn-tg-state sn-tg-state--inline">
+                        <span class="sn-tg-state-art" aria-hidden="true"><svg width="80" height="80" viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="40" fill="#E1ECFB"/><rect x="22" y="20" width="36" height="46" rx="8" fill="#fff"/><circle cx="40" cy="38" r="11" fill="#2A7BF6"/><path d="M35.5 33.5L44.5 42.5M44.5 33.5L35.5 42.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><rect x="31" y="56" width="18" height="3" rx="1.5" fill="#DCE4F0"/></svg></span>
+                        <strong class="sn-tg-state-title">
                             @if ($search !== '' || $hasActiveFilter)
-                                Không tìm thấy bài nộp phù hợp
+                                Không có bài nộp phù hợp
                             @else
                                 Chưa có bài nộp nào trong mục này
                             @endif
                         </strong>
-                        <p class="sn-tg-empty-desc">
+                        <p class="sn-tg-state-desc">
                             @if ($search !== '' || $hasActiveFilter)
-                                Thử thay đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc trạng thái.
+                                Không có bài nộp nào khớp bộ lọc hiện tại. Thử mở rộng thời gian nộp hoặc xóa bớt bộ lọc.
                             @else
                                 Khi học viên hoàn thành bài tập hoặc bài thi của khóa này, bài nộp sẽ hiển thị tại đây.
                             @endif
@@ -464,6 +592,7 @@
                         </nav>
                     @endif
                 </div>
+                @endif
             </div>
         @elseif (! empty($submissionDetail['is_read_only']))
             {{-- Màn 3: Xem chi tiết kết quả đã chấm — Chỉ xem (#652:29958) --}}

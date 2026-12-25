@@ -133,6 +133,8 @@ class TeacherGradingService
             'thoi_gian' => $timeFilter !== 'all' ? $timeFilter : null,
             'buoi_hoc' => $lessonFilter !== 'all' ? $lessonFilter : null,
             'diem' => $scoreFilter !== 'all' ? $scoreFilter : null,
+            'tu_ngay' => $timeFilter === 'custom' && $dateFrom !== '' ? $dateFrom : null,
+            'den_ngay' => $timeFilter === 'custom' && $dateTo !== '' ? $dateTo : null,
             'sap_xep' => $sort !== 'priority' ? $sort : null,
         ], static fn ($v) => $v !== null && $v !== '');
 
@@ -230,6 +232,15 @@ class TeacherGradingService
             'pages' => $this->buildPaginationWindow($currentPage, $lastPage),
         ];
 
+        // Bảng điểm theo bài (Figma #2724:33729 · #2729:33550) cho tab Bài kiểm tra / Bài thi
+        $scoreMatrix = null;
+        if (
+            $submissionDetail === null
+            && in_array($activeTab, [self::TAB_KNOWLEDGE_REVIEW, self::TAB_ASSESSMENT], true)
+        ) {
+            $scoreMatrix = $this->buildScoreMatrix($course, $activeTab, $tabItems, $search, $page, $filterQuery);
+        }
+
         $pendingPreCount = $this->countStatus($coursePre, 'pending');
         $pendingPostCount = $this->countStatus($coursePost, 'pending');
         $pendingKrCount = $this->countStatus($courseKr, 'pending');
@@ -253,6 +264,7 @@ class TeacherGradingService
             'selectedKey' => $submissionDetail !== null ? $selectedKey : '',
             'selectedItem' => null,
             'submissionDetail' => $submissionDetail,
+            'detailError' => $selectedKey !== '' && $submissionDetail === null,
             'preItems' => $coursePre,
             'postItems' => $coursePost,
             'krItems' => $courseKr,
@@ -261,6 +273,7 @@ class TeacherGradingService
             'filteredItems' => $filteredItems,
             'pageItems' => $pageItems,
             'pagination' => $pagination,
+            'scoreMatrix' => $scoreMatrix,
             'tabCounts' => $tabCounts,
             'pendingTotal' => $tabCounts[self::TAB_ALL],
             'search' => $search,
@@ -274,6 +287,112 @@ class TeacherGradingService
             'statusCounts' => $statusCounts,
             'sort' => $sort,
             'filterQuery' => $filterQuery,
+        ];
+    }
+
+    /**
+     * Bảng điểm: hàng = học sinh đang học, cột = từng bài kiểm tra / bài thi của khóa.
+     *
+     * @param  list<array<string, mixed>>  $tabItems
+     * @param  array<string, mixed>  $filterQuery
+     * @return array<string, mixed>
+     */
+    private function buildScoreMatrix(
+        Course $course,
+        string $tab,
+        array $tabItems,
+        string $search,
+        int $page,
+        array $filterQuery
+    ): array {
+        $courseId = (int) $course->id;
+        $isExamTab = $tab === self::TAB_ASSESSMENT;
+        $idField = $isExamTab ? 'assessment_id' : 'review_id';
+
+        $columns = [];
+        if ($isExamTab) {
+            if (Schema::hasTable('course_assessments')) {
+                $rows = CourseAssessment::query()
+                    ->where('course_id', $courseId)
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->get(['id', 'title']);
+                foreach ($rows as $row) {
+                    $title = trim((string) $row->title);
+                    $columns[] = ['id' => (int) $row->id, 'label' => $title !== '' ? $title : 'Bài thi', 'title' => $title];
+                }
+            }
+        } elseif (Schema::hasTable('course_knowledge_reviews')) {
+            $rows = DB::table('course_knowledge_reviews')
+                ->where('course_id', $courseId)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get(['id', 'title']);
+            foreach ($rows as $idx => $row) {
+                $columns[] = ['id' => (int) $row->id, 'label' => 'Bài '.($idx + 1), 'title' => trim((string) $row->title)];
+            }
+        }
+
+        $cells = [];
+        foreach ($tabItems as $item) {
+            $colId = (int) ($item[$idField] ?? 0);
+            $uid = (int) ($item['user_id'] ?? 0);
+            if ($colId <= 0 || $uid <= 0) {
+                continue;
+            }
+            $status = (string) ($item['status'] ?? 'pending');
+            $cells[$uid][$colId] = [
+                'status' => $status,
+                'text' => $status === 'graded' ? (string) ($item['score_display'] ?? '—') : '',
+                'url' => $this->pageUrl($courseId, $tab, (string) ($item['key'] ?? ''), $filterQuery),
+            ];
+        }
+
+        $needle = mb_strtolower(trim($search), 'UTF-8');
+        $students = [];
+        foreach (CourseMember::activeMembersForCourse($courseId) as $member) {
+            $user = $member->user;
+            if ($user === null) {
+                continue;
+            }
+            $uid = (int) $user->id;
+            $name = trim((string) ($user->full_name ?: $user->username ?: $user->name ?: ''));
+            $name = $name !== '' ? $name : 'Học viên';
+            $code = trim((string) ($user->student_code ?: $user->username));
+            if ($needle !== '' && ! str_contains(mb_strtolower($name.' '.$code, 'UTF-8'), $needle)) {
+                continue;
+            }
+            $students[$uid] = [
+                'user_id' => $uid,
+                'name' => $name,
+                'subtitle' => implode(' · ', array_filter([$code, (string) $course->title])),
+                'avatar' => $user->avatarUrl(),
+                'initials' => $this->buildInitials($name),
+                'tone' => self::AVATAR_TONES[$uid % count(self::AVATAR_TONES)],
+                'cells' => $cells[$uid] ?? [],
+            ];
+        }
+        $students = array_values($students);
+        usort($students, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
+
+        $total = count($students);
+        $lastPage = max(1, (int) ceil($total / self::PER_PAGE));
+        $currentPage = min(max(1, $page), $lastPage);
+        $offset = ($currentPage - 1) * self::PER_PAGE;
+        $pageRows = array_slice($students, $offset, self::PER_PAGE);
+
+        return [
+            'columns' => $columns,
+            'rows' => $pageRows,
+            'unit_label' => $isExamTab ? 'bài thi' : 'bài kiểm tra',
+            'pagination' => [
+                'total' => $total,
+                'current_page' => $currentPage,
+                'last_page' => $lastPage,
+                'from' => $total > 0 ? $offset + 1 : 0,
+                'to' => $total > 0 ? min($total, $offset + count($pageRows)) : 0,
+                'pages' => $this->buildPaginationWindow($currentPage, $lastPage),
+            ],
         ];
     }
 

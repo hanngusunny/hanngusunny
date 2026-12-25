@@ -4594,3 +4594,39 @@ body.os-body .os-main .sn-tg-view-shell {
         padding-left: 52px;
     }
 }
+
+/* ---------- Chấm điểm: chip bộ lọc có nút ✕, khoảng ngày, trạng thái, bảng điểm ---------- */
+body.os-body .os-main .sn-tg-active-chip { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1.5px solid #0D99FF; color: #171C22; padding: 4px 10px; }
+body.os-body .os-main .sn-tg-active-chip-x { display: inline-flex; align-items: center; justify-content: center; color: #0D99FF; text-decoration: none; line-height: 0; }
+body.os-body .os-main .sn-tg-filter-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+body.os-body .os-main .sn-tg-filter-dates[hidden] { display: none; }
+body.os-body .os-main .sn-tg-filter-dates label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #62758D; }
+body.os-body .os-main .sn-tg-filter-dates input[type="date"] { height: 44px; min-width: 0; width: 100%; padding: 0 10px; border: 1.5px solid #E4E8ED; border-radius: 12px; background: #fff; font: inherit; font-size: 14px; color: #313B47; }
+
+body.os-body .os-main .sn-tg-detail-back { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; font-size: 14px; font-weight: 700; color: #171C22; }
+body.os-body .os-main .sn-tg-back-pill { width: 32px; height: 32px; border-radius: 10px; background: #fff; border: 1px solid #E4E8ED; box-shadow: 0 3px 0 0 #E4E8ED; display: inline-flex; align-items: center; justify-content: center; color: #171C22; text-decoration: none; }
+body.os-body .os-main .sn-tg-state { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 56px 20px; }
+body.os-body .os-main .sn-tg-state--inline { padding: 48px 20px 40px; }
+body.os-body .os-main .sn-tg-state-art { margin-bottom: 8px; line-height: 0; }
+body.os-body .os-main .sn-tg-state-title { font-size: 18px; line-height: 26px; font-weight: 700; color: #171C22; }
+body.os-body .os-main .sn-tg-state-desc { margin: 0; max-width: 520px; font-size: 13px; line-height: 20px; color: #62758D; }
+body.os-body .os-main .sn-tg-state-btn { margin-top: 10px; height: 44px; padding: 0 22px; border: 0; border-radius: 12px; background: #FF7614; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 0 0 #E95308; }
+
+body.os-body .os-main .sn-tg-matrix-wrap { overflow-x: auto; background: #fff; border: 1px solid #EEF0F3; border-radius: 14px; }
+body.os-body .os-main .sn-tg-matrix { width: 100%; border-collapse: collapse; font-size: 14px; }
+body.os-body .os-main .sn-tg-matrix thead th { padding: 14px 12px; background: #F8FAFC; color: #62758D; font-size: 12px; font-weight: 600; text-align: center; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #EEF0F3; }
+body.os-body .os-main .sn-tg-matrix thead th.sn-tg-matrix-student { text-align: left; }
+body.os-body .os-main .sn-tg-matrix .sn-tg-matrix-student { position: sticky; left: 0; z-index: 1; min-width: 240px; background: inherit; border-right: 1px solid #EEF0F3; }
+body.os-body .os-main .sn-tg-matrix tbody th.sn-tg-matrix-student { display: table-cell; padding: 10px 14px; background: #fff; text-align: left; font-weight: 400; }
+body.os-body .os-main .sn-tg-matrix tbody th.sn-tg-matrix-student > * { vertical-align: middle; }
+body.os-body .os-main .sn-tg-matrix .sn-tg-avatar { display: inline-flex; margin-right: 10px; }
+body.os-body .os-main .sn-tg-matrix-ident { display: inline-flex; flex-direction: column; gap: 2px; vertical-align: middle; }
+body.os-body .os-main .sn-tg-matrix-ident strong { font-size: 14px; line-height: 20px; color: #313B47; }
+body.os-body .os-main .sn-tg-matrix-ident small { font-size: 12px; color: #6B7785; }
+body.os-body .os-main .sn-tg-matrix tbody tr + tr > * { border-top: 1px solid #EEF0F3; }
+body.os-body .os-main .sn-tg-matrix td { min-width: 108px; padding: 10px 12px; text-align: center; white-space: nowrap; }
+body.os-body .os-main .sn-tg-cell-score { font-weight: 700; color: #171C22; text-decoration: none; }
+body.os-body .os-main .sn-tg-cell-grade { font-weight: 700; color: #0D99FF; text-decoration: none; }
+body.os-body .os-main .sn-tg-cell-grade:hover, body.os-body .os-main .sn-tg-cell-score:hover { text-decoration: underline; }
+body.os-body .os-main .sn-tg-cell-draft { font-size: 12px; font-weight: 700; color: #B25E09; background: #FFF3E0; padding: 3px 10px; border-radius: 999px; }
+body.os-body .os-main .sn-tg-cell-empty { color: #98A2B3; }
