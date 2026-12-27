@@ -15,22 +15,10 @@
                   $questionType = $questionType === 'text' ? 'fill' : $questionType;
                   $questionType = $questionType === 'essay' ? 'fill' : $questionType;
                   $figmaQuestionFields = $questionPairModel->decodeFigmaQuestionFields($question);
-                  $options = [];
+                  $options = $questionPairModel->decodeChoiceOptions($question);
                   $memoryPairs = $questionType === 'word_link'
                       ? $questionPairModel->decodePlayableWordLinkPairs($question)
                       : $questionPairModel->decodePlayableMemoryPairs($question);
-
-                  if (! empty($question['options_json'])) {
-                      $decoded = json_decode((string) $question['options_json'], true);
-
-                      if (is_array($decoded) && ! isset($decoded['pairs'])) {
-                          if (isset($decoded['options']) && is_array($decoded['options'])) {
-                              $options = $decoded['options'];
-                          } elseif (! isset($decoded['memory_pairs']) && ! isset($decoded['word_link_pairs']) && ! isset($decoded['word_order']) && ! isset($decoded['listening']) && ! isset($decoded['category_sort']) && ! isset($decoded['fill_blanks']) && ! isset($decoded['word_translate']) && ! isset($decoded['phat_am'])) {
-                              $options = $decoded;
-                          }
-                      }
-                  }
 
                   $listeningConfig = $questionType === 'listening'
                       ? $questionPairModel->decodeListeningConfig($question)
@@ -78,16 +66,69 @@
                       'hasSavedDraft'   => $hasSavedDraft,
                   ]) ?>
                   <?php if ($questionType === 'fill'): ?>
-                    <div class="session-quiz-essay">
-                      <label class="visually-hidden" for="quiz-answer-<?= esc((string) $questionId) ?>">Câu trả lời của bạn</label>
-                      <textarea
-                        class="form-control session-quiz-essay-input"
-                        id="quiz-answer-<?= esc((string) $questionId) ?>"
-                        name="answers[<?= esc((string) $questionId) ?>]"
-                        rows="5"
-                        placeholder="Viết câu trả lời của bạn..."
-                      ><?= esc($savedRaw) ?></textarea>
-                    </div>
+                    <?php
+                      $essayTranslate = $questionPairModel->decodeEssayTranslateData($question);
+                      $etSentences = is_array($essayTranslate['sentences'] ?? null) ? $essayTranslate['sentences'] : [];
+                      $etGrammarNote = trim((string) ($essayTranslate['grammar_note'] ?? ''));
+                      $etDecoded = json_decode($savedRaw, true);
+                      $etSavedRows = is_array($etDecoded)
+                          ? ($etDecoded['translations'] ?? $etDecoded['sentences'] ?? $etDecoded['answers'] ?? null)
+                          : null;
+                    ?>
+                    <?php if ($etSentences !== []): ?>
+                      <div class="session-essay-translate-board" data-session-essay-translate-board>
+                        <?php if ($etGrammarNote !== ''): ?>
+                          <div class="session-essay-translate-note">
+                            <i class="bi bi-lightbulb" aria-hidden="true"></i>
+                            <span><?= esc($etGrammarNote) ?></span>
+                          </div>
+                        <?php endif ?>
+                        <div class="session-essay-translate-list">
+                          <?php foreach ($etSentences as $etIdx => $etRow): ?>
+                            <?php
+                              $etNo = (int) $etIdx + 1;
+                              $etPrompt = trim((string) ($etRow['prompt'] ?? ''));
+                              $etVal = is_array($etSavedRows)
+                                  ? trim((string) ($etSavedRows[$etIdx] ?? ($etSavedRows[(string) $etIdx] ?? '')))
+                                  : ($etIdx === 0 && $savedRaw !== '' && ! str_starts_with(ltrim($savedRaw), '{') ? trim(strip_tags($savedRaw)) : '');
+                            ?>
+                            <div class="session-essay-translate-item">
+                              <div class="session-essay-translate-prompt">
+                                <span class="session-essay-translate-no"><?= esc((string) $etNo) ?></span>
+                                <span class="session-essay-translate-text"><?= esc($etPrompt !== '' ? $etPrompt : 'Câu ' . $etNo) ?></span>
+                              </div>
+                              <label class="visually-hidden" for="essay-translate-<?= esc((string) $questionId) ?>-<?= esc((string) $etIdx) ?>">Dịch câu <?= esc((string) $etNo) ?></label>
+                              <textarea
+                                class="form-control session-essay-translate-input"
+                                id="essay-translate-<?= esc((string) $questionId) ?>-<?= esc((string) $etIdx) ?>"
+                                rows="2"
+                                data-essay-translate-input
+                                data-sentence-index="<?= esc((string) $etIdx) ?>"
+                                placeholder="Nhập câu dịch tiếng Hàn của bạn…"
+                              ><?= esc($etVal) ?></textarea>
+                            </div>
+                          <?php endforeach ?>
+                        </div>
+                        <input
+                          type="hidden"
+                          name="answers[<?= esc((string) $questionId) ?>]"
+                          value="<?= esc($savedRaw, 'attr') ?>"
+                          data-essay-translate-complete-input
+                        >
+                        <p class="session-essay-translate-status" data-essay-translate-status></p>
+                      </div>
+                    <?php else: ?>
+                      <div class="session-quiz-essay">
+                        <label class="visually-hidden" for="quiz-answer-<?= esc((string) $questionId) ?>">Câu trả lời của bạn</label>
+                        <textarea
+                          class="form-control session-quiz-essay-input"
+                          id="quiz-answer-<?= esc((string) $questionId) ?>"
+                          name="answers[<?= esc((string) $questionId) ?>]"
+                          rows="5"
+                          placeholder="Viết câu trả lời của bạn..."
+                        ><?= esc($savedRaw) ?></textarea>
+                      </div>
+                    <?php endif ?>
                   <?php elseif ($questionType === 'memory_match'): ?>
                     <div
                       class="session-memory-board"

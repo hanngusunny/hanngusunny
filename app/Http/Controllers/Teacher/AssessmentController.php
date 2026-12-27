@@ -62,7 +62,8 @@ class AssessmentController extends Controller
         $assessmentId = (int) $request->input('assessment_id', 0);
         $userId = (int) $request->input('user_id', 0);
         $questionId = (int) $request->input('question_id', 0);
-        $redirectUrl = $this->unifiedRedirectUrl($teacherGrading, $courseId, $assessmentId, $userId, $questionId);
+        $requestedTab = (string) $request->input('muc', '');
+        $redirectUrl = $this->unifiedRedirectUrl($teacherGrading, $courseId, $assessmentId, $userId, $questionId, $requestedTab);
 
         if (! $grader->canManageCourse((int) $teacher->id, $courseId)) {
             return redirect()->route('teacher.grading')->with('error', 'Không có quyền truy cập.');
@@ -102,7 +103,8 @@ class AssessmentController extends Controller
         $courseId = (int) $request->input('course_id', 0);
         $assessmentId = (int) $request->input('assessment_id', 0);
         $userId = (int) $request->input('user_id', 0);
-        $redirectUrl = $this->unifiedRedirectUrl($teacherGrading, $courseId, $assessmentId, $userId);
+        $requestedTab = (string) $request->input('muc', '');
+        $redirectUrl = $this->unifiedRedirectUrl($teacherGrading, $courseId, $assessmentId, $userId, 0, $requestedTab);
 
         if (! $grader->canManageCourse((int) $teacher->id, $courseId)) {
             return redirect()->route('teacher.grading')->with('error', 'Không có quyền truy cập.');
@@ -209,7 +211,8 @@ class AssessmentController extends Controller
         $courseId = (int) $request->input('course_id', 0);
         $assessmentId = (int) $request->input('assessment_id', 0);
         $userId = (int) $request->input('user_id', 0);
-        $redirectUrl = $this->unifiedRedirectUrl($teacherGrading, $courseId, $assessmentId, $userId);
+        $requestedTab = (string) $request->input('muc', '');
+        $redirectUrl = $this->unifiedRedirectUrl($teacherGrading, $courseId, $assessmentId, $userId, 0, $requestedTab);
 
         if (! $grader->canManageCourse((int) $teacher->id, $courseId)) {
             return redirect()->route('teacher.grading')->with('error', 'Không có quyền truy cập.');
@@ -262,11 +265,26 @@ class AssessmentController extends Controller
         int $courseId,
         int $assessmentId,
         int $userId,
-        int $questionId = 0
+        int $questionId = 0,
+        string $requestedTab = ''
     ): string {
         $key = ($assessmentId > 0 && $userId > 0) ? 'ass-'.$assessmentId.'-'.$userId : '';
         $extra = $questionId > 0 ? ['cau' => $questionId] : [];
 
-        return $teacherGrading->pageUrl($courseId, TeacherGradingService::TAB_ASSESSMENT, $key, $extra);
+        $tab = TeacherGradingService::TAB_ASSESSMENT;
+        if ($requestedTab !== '' && in_array($requestedTab, [
+            TeacherGradingService::TAB_ALL,
+            TeacherGradingService::TAB_KNOWLEDGE_REVIEW,
+            TeacherGradingService::TAB_ASSESSMENT,
+        ], true)) {
+            $tab = $requestedTab;
+        } elseif ($assessmentId > 0 && Schema::hasColumn('course_assessments', 'assessment_kind')) {
+            $assessment = CourseAssessment::query()->find($assessmentId, ['id', 'assessment_kind']);
+            if ($assessment !== null && ! $assessment->isExam()) {
+                $tab = TeacherGradingService::TAB_KNOWLEDGE_REVIEW;
+            }
+        }
+
+        return $teacherGrading->pageUrl($courseId, $tab, $key, $extra);
     }
 }

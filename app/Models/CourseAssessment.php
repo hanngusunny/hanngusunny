@@ -75,6 +75,11 @@ class CourseAssessment extends Model
         return $this->hasMany(CourseAssessmentSubmission::class, 'course_assessment_id');
     }
 
+    public function answers(): HasMany
+    {
+        return $this->hasMany(CourseAssessmentAnswer::class, 'course_assessment_id');
+    }
+
     public function slots(): HasMany
     {
         return $this->hasMany(CourseAssessmentSlot::class, 'course_assessment_id')

@@ -11,7 +11,9 @@
     $isClosed = $phase === 'closed';
     $pendingReview = ! empty($pendingReview);
     $assessmentId = (int) ($assessment['id'] ?? 0);
-    $canTakeQuiz = ! empty($assessment['is_takeable']) && (empty($hasSubmitted) || ! empty($allowRetake));
+    $canRetakeByLimit = ! empty($canRetakeByLimit ?? ($assessment['can_retake_by_limit'] ?? false));
+    $attemptsUsed = (int) ($attemptsUsed ?? ($assessment['attempts_used'] ?? 0));
+    $canTakeQuiz = ! empty($assessment['is_takeable']) && (empty($hasSubmitted) || ! empty($allowRetake) || $canRetakeByLimit);
     $quizHasTimeLimit = ! empty($assessment['has_time_limit']);
     $quizDurationMinutes = (int) ($assessment['duration_minutes'] ?? 0);
     $quizAttemptStarted = ! empty($assessment['quiz_started']);
@@ -59,7 +61,7 @@
     $title = trim((string) ($assessment['title'] ?? $kindLabel));
     $description = trim((string) ($assessment['description'] ?? ''));
     $courseTitle = trim((string) ($course->title ?? ''));
-    $isRetake = ! empty($allowRetake) && ! empty($hasSubmitted);
+    $isRetake = (! empty($allowRetake) || $canRetakeByLimit) && ! empty($hasSubmitted);
     $attemptBadgeLabel = $isRetake
         ? 'Được phép làm lại'
         : ($maxAttempts <= 0
@@ -69,7 +71,10 @@
         ? $navService->dashboardUrlForStudent((int) auth()->id())
         : route('dashboard');
 
-    $attemptLabel = $isRetake ? 'Làm lại' : ($maxAttempts > 0 ? 'Lần làm 1/'.$maxAttempts : 'Lần làm 1');
+    $nextAttemptNo = max(1, $attemptsUsed + 1);
+    $attemptLabel = ! empty($allowRetake) && ! empty($hasSubmitted)
+        ? 'Làm lại'
+        : ($maxAttempts > 0 ? 'Lần làm '.min($nextAttemptNo, $maxAttempts).'/'.$maxAttempts : 'Lần làm '.$nextAttemptNo);
     $scheduleShort = $hasSchedule
         ? trim(implode(' · ', array_filter([$display['dateLabel'] ?? '', $display['timeLabel'] ?? ''])))
         : '';
@@ -137,7 +142,7 @@
                                     <li>{{ $kindLabel }} này {{ $maxAttempts <= 0 ? 'không giới hạn số lần làm' : ($maxAttempts === 1 ? 'chỉ được làm 1 lần. Không thể chỉnh sửa hoặc làm lại sau khi nộp' : 'tối đa '.$maxAttempts.' lần làm') }}.</li>
                                 @endif
                                 @if ($isExamKind)
-                                    <li>Nộp bài thủ công chỉ khi đã trả lời đủ {{ $totalQuestions }} câu. Hết giờ hoặc vi phạm toàn màn hình sẽ tự động nộp, kể cả khi còn câu trống.</li>
+                                    <li>Kiểm tra đủ {{ $totalQuestions }} câu hỏi trước khi nộp bài; hệ thống sẽ cảnh báo nếu còn câu chưa trả lời. Hết giờ hoặc vi phạm toàn màn hình sẽ tự động nộp, kể cả khi còn câu trống.</li>
                                 @else
                                     <li>
                                         Kiểm tra đủ {{ $totalQuestions }} câu hỏi trước khi nộp bài.
@@ -146,7 +151,11 @@
                                         @endif
                                     </li>
                                 @endif
-                                <li>Đáp án và điểm chỉ hiển thị sau khi giáo viên chấm xong và công bố kết quả.</li>
+                                @if ($essayQCount === 0)
+                                    <li>{{ $kindLabel }} được hệ thống tự động chấm và hiển thị kết quả ngay sau khi nộp bài.</li>
+                                @else
+                                    <li>Đáp án và điểm chỉ hiển thị sau khi giáo viên chấm xong và công bố kết quả.</li>
+                                @endif
                             @endif
                         </ul>
 
@@ -545,7 +554,17 @@
             </div>
 
             <div class="sn-exam-done-actions">
-                <a class="sn-exam-btn sn-exam-btn--primary" href="{{ $courseUrl }}">Quay về khoá học</a>
+                @if ($canRetakeByLimit)
+                    <form method="post" action="{{ $startAction }}" class="sn-exam-retake-form">
+                        @csrf
+                        <button type="submit" class="sn-exam-btn sn-exam-btn--primary">
+                            {{ $maxAttempts > 0 ? 'Làm lại (Lượt '.min($attemptsUsed + 1, $maxAttempts).'/'.$maxAttempts.')' : 'Làm lại bài' }}
+                        </button>
+                    </form>
+                    <a class="sn-exam-done-secondary-link" href="{{ $courseUrl }}">Quay về khoá học</a>
+                @else
+                    <a class="sn-exam-btn sn-exam-btn--primary" href="{{ $courseUrl }}">Quay về khoá học</a>
+                @endif
                 <a class="sn-exam-done-secondary-link" href="{{ $hubUrl }}">{{ $isExamKind ? 'Về danh sách bài thi' : 'Về danh sách bài kiểm tra' }}</a>
             </div>
         </section>
@@ -577,12 +596,22 @@
                     </div>
                 </div>
 
-                @if ($pointsPossible > 0)
-                    <div class="sn-exam-score-chip">
-                        <strong>{{ $submissionService->formatPoints($pointsEarned) }}/{{ $submissionService->formatPoints($pointsPossible) }}</strong>
-                        <span>{{ $scorePct }}%</span>
-                    </div>
-                @endif
+                <div class="sn-exam-result-head-right">
+                    @if ($canRetakeByLimit)
+                        <form method="post" action="{{ $startAction }}" class="sn-exam-retake-form">
+                            @csrf
+                            <button type="submit" class="sn-exam-btn sn-exam-btn--primary">
+                                {{ $maxAttempts > 0 ? 'Làm lại (Lượt '.min($attemptsUsed + 1, $maxAttempts).'/'.$maxAttempts.')' : 'Làm lại bài' }}
+                            </button>
+                        </form>
+                    @endif
+                    @if ($pointsPossible > 0)
+                        <div class="sn-exam-score-chip">
+                            <strong>{{ $submissionService->formatPoints($pointsEarned) }}/{{ $submissionService->formatPoints($pointsPossible) }}</strong>
+                            <span>{{ $scorePct }}%</span>
+                        </div>
+                    @endif
+                </div>
             </div>
 
             <div class="sn-exam-result-body">
@@ -652,14 +681,14 @@
 
 @push('scripts')
     @if ($canShowQuizForm)
-        <script src="{{ asset('assets/js/assessment-offline-queue.js') }}?v=2"></script>
+        <script src="{{ asset('assets/js/assessment-offline-queue.js') }}?v=3"></script>
     @endif
     @include('student.partials.quiz-scripts')
     @if ($canShowQuizForm)
-        <script src="{{ asset('assets/js/assessment-leave-guard.js') }}?v=1"></script>
+        <script src="{{ asset('assets/js/assessment-leave-guard.js') }}?v=2"></script>
         <script src="{{ asset('assets/js/network-offline-banner.js') }}?v=1"></script>
     @endif
     @if ($showQuizStart || $canShowQuizForm)
-        <script src="{{ asset('assets/js/student-assessment.js') }}?v=3"></script>
+        <script src="{{ asset('assets/js/student-assessment.js') }}?v=4"></script>
     @endif
 @endpush

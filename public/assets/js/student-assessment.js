@@ -501,12 +501,19 @@
       document.body.style.overflow = "hidden";
     };
 
-    const performFinalSubmit = ({ timedOut, onConfirmSubmit }) => {
+    const performFinalSubmit = async ({ timedOut, fullscreenViolated, onConfirmSubmit }) => {
+      if (isSubmitting) {
+        return;
+      }
+
       isSubmitting = true;
-      flushAutosaveSafe();
 
       if (window.AssessmentOffline?.isOffline?.()) {
-        window.AssessmentOffline.queueSubmit({ timedOut: Boolean(timedOut) });
+        flushAutosaveSafe();
+        window.AssessmentOffline.queueSubmit({
+          timedOut: Boolean(timedOut),
+          fullscreenViolated: Boolean(fullscreenViolated),
+        });
         return;
       }
 
@@ -515,6 +522,30 @@
       }
 
       showSubmittingOverlay();
+
+      // Đợi mọi bản ghi âm đang tải lên hoàn tất để không bị mất audio khi học viên vừa bấm Dừng rồi bấm Nộp ngay.
+      if (typeof window.snWaitPendingUploads === "function") {
+        try {
+          await window.snWaitPendingUploads();
+        } catch (_error) {
+          // ignore
+        }
+      }
+
+      if (typeof tinymce !== "undefined") {
+        try {
+          tinymce.triggerSave();
+        } catch (_error) {
+          // ignore
+        }
+      }
+
+      form.querySelectorAll("[data-session-listening-student]").forEach((wrap) => {
+        window.syncListeningStudentPayload?.(wrap);
+      });
+      form.querySelectorAll("[data-session-phat-am-student]").forEach((wrap) => {
+        window.syncPhatAmStudentPayload?.(wrap);
+      });
 
       if (typeof onConfirmSubmit === "function") {
         onConfirmSubmit();
@@ -682,7 +713,7 @@
         }
         form.dataset.snTimeoutHandled = "1";
         closeActionModal();
-        performFinalSubmit({ timedOut: true });
+        performFinalSubmit({ timedOut: true, fullscreenViolated: true });
       };
 
       const startCountdown = () => {

@@ -326,30 +326,127 @@ class ProgramCourseSyncService
     private function updateSessionQuestionsInPlace(array $sourceRows, array $destRows, int $courseSessionId): void
     {
         $parser = app(QuestionParser::class);
-
-        foreach ($sourceRows as $index => $source) {
-            $payload = $this->sessionQuestionPayload($source, $parser);
-
-            $dest = $destRows[$index] ?? null;
-            if ($dest instanceof CourseSessionQuestion) {
-                $dest->update($payload);
-                continue;
-            }
-
-            CourseSessionQuestion::query()->create(array_merge($payload, [
-                'course_session_id' => $courseSessionId,
-            ]));
+        $answeredIds = [];
+        if (Schema::hasTable('course_session_quiz_answers')) {
+            $answeredIds = array_fill_keys(
+                DB::table('course_session_quiz_answers')
+                    ->where('course_session_id', $courseSessionId)
+                    ->pluck('question_id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->all(),
+                true
+            );
         }
 
-        for ($i = count($sourceRows); $i < count($destRows); $i++) {
-            $extra = $destRows[$i];
-            $hasAnswer = Schema::hasTable('course_session_quiz_answers')
-                && DB::table('course_session_quiz_answers')->where('question_id', $extra->id)->exists();
+        $sourcesByGroup = [];
+        foreach ($sourceRows as $source) {
+            $sourcesByGroup[(string) $source->question_group][] = $source;
+        }
 
-            if (! $hasAnswer) {
+        $destsByGroup = [];
+        foreach ($destRows as $dest) {
+            $destsByGroup[(string) $dest->question_group][] = $dest;
+        }
+
+        $allGroups = array_values(array_unique(array_merge(array_keys($sourcesByGroup), array_keys($destsByGroup))));
+
+        foreach ($allGroups as $group) {
+            $groupSources = $sourcesByGroup[$group] ?? [];
+            $groupDests = $destsByGroup[$group] ?? [];
+            $usedDestIds = [];
+            $matchedPairs = [];
+
+            // Pass 1: Match by identical (question_type, normalized question_text), prioritizing answered rows so
+            // adding/reordering questions never overwrites or moves a student's already-answered question.
+            foreach ($groupSources as $sIndex => $source) {
+                $sourceType = $this->syncedQuestionType($parser, $source->toArray());
+                $sourceNormText = $this->normalizeSyncQuestionText((string) $source->question_text);
+                if ($sourceNormText === '') {
+                    continue;
+                }
+
+                $bestDest = null;
+                foreach ($groupDests as $dest) {
+                    if (isset($usedDestIds[(int) $dest->id])) {
+                        continue;
+                    }
+                    if ((string) $dest->question_type !== $sourceType) {
+                        continue;
+                    }
+                    if ($this->normalizeSyncQuestionText((string) $dest->question_text) !== $sourceNormText) {
+                        continue;
+                    }
+                    $bestDest = $dest;
+                    if (isset($answeredIds[(int) $dest->id])) {
+                        break;
+                    }
+                }
+
+                if ($bestDest instanceof CourseSessionQuestion) {
+                    $matchedPairs[$sIndex] = $bestDest;
+                    $usedDestIds[(int) $bestDest->id] = true;
+                }
+            }
+
+            // Pass 2: Match remaining sources to unused UNANSWERED rows with same (sort_order, question_type)
+            foreach ($groupSources as $sIndex => $source) {
+                if (isset($matchedPairs[$sIndex])) {
+                    continue;
+                }
+                $sourceType = $this->syncedQuestionType($parser, $source->toArray());
+                foreach ($groupDests as $dest) {
+                    if (isset($usedDestIds[(int) $dest->id]) || isset($answeredIds[(int) $dest->id])) {
+                        continue;
+                    }
+                    if ((int) $dest->sort_order === (int) $source->sort_order && (string) $dest->question_type === $sourceType) {
+                        $matchedPairs[$sIndex] = $dest;
+                        $usedDestIds[(int) $dest->id] = true;
+                        break;
+                    }
+                }
+            }
+
+            // Pass 3: Match remaining sources to any unused UNANSWERED row in the same group (never overwrite answered rows)
+            foreach ($groupSources as $sIndex => $source) {
+                if (isset($matchedPairs[$sIndex])) {
+                    continue;
+                }
+                foreach ($groupDests as $dest) {
+                    if (isset($usedDestIds[(int) $dest->id]) || isset($answeredIds[(int) $dest->id])) {
+                        continue;
+                    }
+                    $matchedPairs[$sIndex] = $dest;
+                    $usedDestIds[(int) $dest->id] = true;
+                    break;
+                }
+            }
+
+            foreach ($groupSources as $sIndex => $source) {
+                $payload = $this->sessionQuestionPayload($source, $parser);
+                $dest = $matchedPairs[$sIndex] ?? null;
+
+                if ($dest instanceof CourseSessionQuestion) {
+                    $dest->update($payload);
+                    continue;
+                }
+
+                CourseSessionQuestion::query()->create(array_merge($payload, [
+                    'course_session_id' => $courseSessionId,
+                ]));
+            }
+
+            foreach ($groupDests as $extra) {
+                if (isset($usedDestIds[(int) $extra->id]) || isset($answeredIds[(int) $extra->id])) {
+                    continue;
+                }
                 $extra->delete();
             }
         }
+    }
+
+    private function normalizeSyncQuestionText(string $text): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', QuestionParser::plainTextFromHtml($text))));
     }
 
     private function sessionHasAnswers(int $courseSessionId): bool
@@ -740,47 +837,85 @@ class ProgramCourseSyncService
     private function updateAssessmentQuestionsInPlace(array $sourceRows, array $destRows, int $courseAssessmentId): void
     {
         $parser = app(QuestionParser::class);
-        $usedDestIds = [];
-        $matchedPairs = [];
+        $answeredIds = [];
 
-        // Pass 1: Match by exact sort_order and question_type
-        foreach ($sourceRows as $sIndex => $source) {
-            $sourceType = $this->syncedQuestionType($parser, $source->toArray());
-
-            foreach ($destRows as $dest) {
-                if (! in_array($dest->id, $usedDestIds, true)
-                    && (int) $dest->sort_order === (int) $source->sort_order
-                    && (string) $dest->question_type === $sourceType
-                ) {
-                    $matchedPairs[$sIndex] = $dest;
-                    $usedDestIds[] = $dest->id;
-                    break;
-                }
+        if (Schema::hasTable('course_assessment_answers')) {
+            foreach (DB::table('course_assessment_answers')->where('course_assessment_id', $courseAssessmentId)->pluck('question_id') as $qid) {
+                $answeredIds[(int) $qid] = true;
+            }
+        }
+        if (Schema::hasTable('course_assessment_answer_drafts')) {
+            foreach (DB::table('course_assessment_answer_drafts')->where('course_assessment_id', $courseAssessmentId)->pluck('question_id') as $qid) {
+                $answeredIds[(int) $qid] = true;
             }
         }
 
-        // Pass 2: Match by question_type and index / any unmatched dest
+        $usedDestIds = [];
+        $matchedPairs = [];
+
+        // Pass 1: Match by identical (question_type, normalized question_text), prioritizing answered rows
+        // so reordering or inserting questions preserves student answer <-> question identity.
+        foreach ($sourceRows as $sIndex => $source) {
+            $sourceType = $this->syncedQuestionType($parser, $source->toArray());
+            $sourceNormText = $this->normalizeSyncQuestionText((string) $source->question_text);
+            if ($sourceNormText === '') {
+                continue;
+            }
+
+            $bestDest = null;
+            foreach ($destRows as $dest) {
+                if (isset($usedDestIds[(int) $dest->id])) {
+                    continue;
+                }
+                if ((string) $dest->question_type !== $sourceType) {
+                    continue;
+                }
+                if ($this->normalizeSyncQuestionText((string) $dest->question_text) !== $sourceNormText) {
+                    continue;
+                }
+                $bestDest = $dest;
+                if (isset($answeredIds[(int) $dest->id])) {
+                    break;
+                }
+            }
+
+            if ($bestDest instanceof CourseAssessmentQuestion) {
+                $matchedPairs[$sIndex] = $bestDest;
+                $usedDestIds[(int) $bestDest->id] = true;
+            }
+        }
+
+        // Pass 2: Match remaining sources to unused UNANSWERED rows with same (sort_order, question_type)
         foreach ($sourceRows as $sIndex => $source) {
             if (isset($matchedPairs[$sIndex])) {
                 continue;
             }
 
             $sourceType = $this->syncedQuestionType($parser, $source->toArray());
-            $dest = $destRows[$sIndex] ?? null;
 
-            if ($dest instanceof CourseAssessmentQuestion
-                && ! in_array($dest->id, $usedDestIds, true)
-                && (string) $dest->question_type === $sourceType
-            ) {
-                $matchedPairs[$sIndex] = $dest;
-                $usedDestIds[] = $dest->id;
+            foreach ($destRows as $dest) {
+                if (! isset($usedDestIds[(int) $dest->id])
+                    && ! isset($answeredIds[(int) $dest->id])
+                    && (int) $dest->sort_order === (int) $source->sort_order
+                    && (string) $dest->question_type === $sourceType
+                ) {
+                    $matchedPairs[$sIndex] = $dest;
+                    $usedDestIds[(int) $dest->id] = true;
+                    break;
+                }
+            }
+        }
+
+        // Pass 3: Match remaining sources to any unused UNANSWERED dest row (never overwrite an answered question!)
+        foreach ($sourceRows as $sIndex => $source) {
+            if (isset($matchedPairs[$sIndex])) {
                 continue;
             }
 
             foreach ($destRows as $candidate) {
-                if (! in_array($candidate->id, $usedDestIds, true)) {
+                if (! isset($usedDestIds[(int) $candidate->id]) && ! isset($answeredIds[(int) $candidate->id])) {
                     $matchedPairs[$sIndex] = $candidate;
-                    $usedDestIds[] = $candidate->id;
+                    $usedDestIds[(int) $candidate->id] = true;
                     break;
                 }
             }
@@ -801,18 +936,11 @@ class ProgramCourseSyncService
         }
 
         foreach ($destRows as $extra) {
-            if (in_array($extra->id, $usedDestIds, true)) {
+            if (isset($usedDestIds[(int) $extra->id]) || isset($answeredIds[(int) $extra->id])) {
                 continue;
             }
 
-            $hasAnswer = (Schema::hasTable('course_assessment_answers')
-                && DB::table('course_assessment_answers')->where('question_id', $extra->id)->exists())
-                || (Schema::hasTable('course_assessment_answer_drafts')
-                && DB::table('course_assessment_answer_drafts')->where('question_id', $extra->id)->exists());
-
-            if (! $hasAnswer) {
-                $extra->delete();
-            }
+            $extra->delete();
         }
     }
 

@@ -419,15 +419,24 @@ class AdminExerciseStudioService
         if ($figmaCode === '05') {
             $figmaFields = $this->parser->decodeFigmaQuestionFields($row);
             $tokens = $this->parser->decodeWordOrderTokens($row);
-            $hasSpaceInToken = false;
-            foreach ($tokens as $tk) {
-                if (str_contains((string) $tk, ' ')) {
-                    $hasSpaceInToken = true;
-                    break;
+            $savedSeparator = (string) ($figmaFields['separator'] ?? '');
+            if (in_array($savedSeparator, ['space', 'slash', 'comma'], true)) {
+                $separator = $savedSeparator;
+            } else {
+                $hasSpaceInToken = false;
+                foreach ($tokens as $tk) {
+                    if (str_contains((string) $tk, ' ')) {
+                        $hasSpaceInToken = true;
+                        break;
+                    }
                 }
+                $separator = $hasSpaceInToken ? 'slash' : 'space';
             }
-            $separator = $hasSpaceInToken ? 'slash' : 'space';
-            $glue = $separator === 'slash' ? ' / ' : ' ';
+            $glue = match ($separator) {
+                'slash' => ' / ',
+                'comma' => ', ',
+                default => ' ',
+            };
 
             return [
                 'prompt' => $figmaFields['prompt'] !== '' ? $figmaFields['prompt'] : 'Sắp xếp thành câu hoàn chỉnh.',
@@ -586,6 +595,7 @@ class AdminExerciseStudioService
             if ($audioName === '' && $audio !== '') {
                 $audioName = basename(str_replace('\\', '/', $audio));
             }
+            $ttsText = trim((string) ($ls['text'] ?? ''));
             $subQuestions = $this->extractSubQuestions($ls['questions'] ?? []);
 
             return [
@@ -593,6 +603,7 @@ class AdminExerciseStudioService
                 'audio' => $audio,
                 'audio_url' => $audio !== '' ? $this->parser->resolveListeningAudioUrl($audio) : '',
                 'audio_name' => $audioName,
+                'tts_text' => $ttsText,
                 'max_plays' => $this->parser->normalizeListeningMaxPlays($ls['max_plays'] ?? 0),
                 'sub_questions' => $subQuestions,
             ];
@@ -927,12 +938,13 @@ class AdminExerciseStudioService
                     $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $audio = trim((string) ($data['audio'] ?? ''));
+                $ttsText = trim((string) ($data['tts_text'] ?? ''));
                 $hasSubQuestions = count(array_filter((array) ($data['sub_questions'] ?? []), 'is_array')) > 0;
-                if ($audio === '') {
+                if ($audio === '' && $ttsText === '') {
                     $fail('audio', 'Chưa có tệp nghe. Tải tệp lên trước khi lưu.', 'Chưa lưu được: '.($hasSubQuestions ? 'chưa có file audio.' : 'thiếu file audio và câu hỏi nhỏ.'));
                 }
                 if (! $hasSubQuestions) {
-                    $fail('sub_questions', 'Thêm ít nhất 1 câu hỏi nhỏ trước khi lưu.', 'Chưa lưu được: '.($audio !== '' ? 'thiếu câu hỏi nhỏ.' : 'thiếu file audio và câu hỏi nhỏ.'));
+                    $fail('sub_questions', 'Thêm ít nhất 1 câu hỏi nhỏ trước khi lưu.', 'Chưa lưu được: '.(($audio !== '' || $ttsText !== '') ? 'thiếu câu hỏi nhỏ.' : 'thiếu file audio và câu hỏi nhỏ.'));
                 }
                 $this->validateSubQuestions((array) ($data['sub_questions'] ?? []), $fail, '');
                 break;
@@ -1081,9 +1093,13 @@ class AdminExerciseStudioService
             case '05':
                 $prompt05 = trim((string) ($data['prompt'] ?? ''));
                 $content05 = trim((string) ($data['content'] ?? ''));
+                $separator05 = (string) ($data['separator'] ?? 'space');
+                if (! in_array($separator05, ['space', 'slash', 'comma'], true)) {
+                    $separator05 = 'space';
+                }
                 $tokens = $this->splitWordOrderSentence(
                     trim((string) ($data['sentence'] ?? '')),
-                    (string) ($data['separator'] ?? 'space')
+                    $separator05
                 );
                 $item += [
                     'question_type' => 'word_order',
@@ -1092,6 +1108,7 @@ class AdminExerciseStudioService
                     'figma_question_json' => json_encode([
                         'prompt' => $prompt05,
                         'content' => $content05,
+                        'separator' => $separator05,
                     ], JSON_UNESCAPED_UNICODE),
                 ];
                 break;
@@ -1209,10 +1226,6 @@ class AdminExerciseStudioService
                 $grammar = trim((string) ($data['grammar_note'] ?? ''));
                 $sentences = [];
                 $refLines = [];
-                $questionLines = [$prompt];
-                if ($grammar !== '') {
-                    $questionLines[] = 'Yêu cầu ngữ pháp: '.$grammar;
-                }
                 foreach ((array) ($data['sentences'] ?? []) as $row) {
                     $text = trim((string) ($row['prompt'] ?? ''));
                     $ref = trim((string) ($row['reference'] ?? ''));
@@ -1222,14 +1235,13 @@ class AdminExerciseStudioService
                     $n = count($sentences) + 1;
                     $sentencePoints = $this->parser->normalizeOptionalItemPoints($row['points'] ?? null);
                     $sentences[] = ['prompt' => $text, 'reference' => $ref, 'points' => $sentencePoints];
-                    $questionLines[] = "({$n}) {$text}";
                     if ($ref !== '') {
                         $refLines[] = "({$n}) {$ref}";
                     }
                 }
                 $item += [
                     'question_type' => 'fill',
-                    'question_text' => implode("\n", $questionLines),
+                    'question_text' => $prompt,
                     'correct_answer' => implode("\n", $refLines),
                     'essay_translate_json' => json_encode([
                         'grammar_note' => $grammar,
@@ -1276,13 +1288,14 @@ class AdminExerciseStudioService
                 $prompt = trim((string) ($data['prompt'] ?? ''));
                 $audio = trim((string) ($data['audio'] ?? ''));
                 $audioName = trim((string) ($data['audio_name'] ?? ''));
+                $ttsText = trim((string) ($data['tts_text'] ?? ''));
                 $maxPlays = $this->parser->normalizeListeningMaxPlays($data['max_plays'] ?? 0);
                 $subQuestions = $this->buildCompositeSubQuestions((array) ($data['sub_questions'] ?? []));
                 $item += [
                     'question_type' => 'listening',
                     'question_text' => $prompt,
                     'listening_json' => json_encode([
-                        'text' => '',
+                        'text' => $ttsText,
                         'audio' => $audio,
                         'audio_name' => $audioName,
                         'max_plays' => $maxPlays,
@@ -1333,27 +1346,123 @@ class AdminExerciseStudioService
                 continue;
             }
             $prompt = trim((string) ($q['choice_question'] ?? ''));
-            $mode = (string) ($q['answer_mode'] ?? 'choice') === 'fill' ? 'fill' : 'choice';
+            $rawAnswerMode = trim((string) ($q['answer_mode'] ?? 'choice'));
+            $mode = $rawAnswerMode === 'fill' ? 'fill' : 'choice';
             $rawCode = trim((string) ($q['figma_code'] ?? ''));
-            $figmaCode = in_array($rawCode, $validCodes, true)
-                ? $rawCode
-                : ($mode === 'fill' ? '10' : '01');
             $options = array_values(array_map(static fn ($v) => trim((string) $v), (array) ($q['options'] ?? [])));
             $ref = trim((string) ($q['correct_text'] ?? ''));
             $subData = is_array($q['sub_data'] ?? null) ? $q['sub_data'] : null;
 
-            if ($prompt === '' && $options === [] && $ref === '' && $subData === null) {
+            $hasLegacyData = $rawAnswerMode === 'true_false' && ! empty($q['true_false_items'])
+                || $rawAnswerMode === 'multi_choice' && ! empty($q['multi_choice_items'])
+                || $rawAnswerMode === 'word_link' && ! empty($q['word_link_pairs'])
+                || $rawAnswerMode === 'fill_blanks' && ! empty($q['fill_blanks']['template']);
+
+            if ($prompt === '' && $options === [] && $ref === '' && $subData === null && ! $hasLegacyData) {
                 continue;
             }
 
-            while ($mode === 'choice' && count($options) < 4) {
+            if (in_array($rawCode, $validCodes, true)) {
+                $figmaCode = $rawCode;
+            } elseif ($rawAnswerMode === 'multi_select') {
+                $figmaCode = '02';
+            } elseif ($rawAnswerMode === 'fill_blanks') {
+                $figmaCode = '03';
+            } elseif ($rawAnswerMode === 'word_link') {
+                $wlPairs = is_array($q['word_link_pairs'] ?? null) ? $q['word_link_pairs'] : [];
+                $hasImgPair = false;
+                foreach ($wlPairs as $p) {
+                    if (is_array($p) && (($p['a_type'] ?? '') === 'image' || ($p['b_type'] ?? '') === 'image')) {
+                        $hasImgPair = true;
+                        break;
+                    }
+                }
+                $figmaCode = $hasImgPair ? '07' : '06';
+            } elseif ($rawAnswerMode === 'fill') {
+                $figmaCode = '10';
+            } else {
+                $figmaCode = '01';
+            }
+
+            while ($mode === 'choice' && in_array($figmaCode, ['01', '02'], true) && count($options) < 4) {
                 $options[] = '';
             }
             $correctLetter = strtolower(trim((string) ($q['correct'] ?? 'a')));
             $correctIdx = array_search($correctLetter, $letters, true);
 
+            $legacyPayload = null;
             if ($subData === null) {
-                if ($figmaCode === '01') {
+                if ($rawAnswerMode === 'true_false' || $rawAnswerMode === 'multi_choice') {
+                    $legacyPayload = [
+                        'answer_mode' => $rawAnswerMode,
+                        'true_false_items' => is_array($q['true_false_items'] ?? null) ? $q['true_false_items'] : [],
+                        'multi_choice_items' => is_array($q['multi_choice_items'] ?? null) ? $q['multi_choice_items'] : [],
+                    ];
+                    $subData = [
+                        'prompt' => $prompt !== '' ? $prompt : ($rawAnswerMode === 'true_false' ? 'Đúng / Sai' : 'Trắc nghiệm nhiều câu'),
+                        'content' => $prompt,
+                        'reference' => $ref,
+                    ];
+                    $figmaCode = '10';
+                    $mode = 'fill';
+                } elseif ($figmaCode === '02') {
+                    $selectedLetters = $this->parser->parseMultiSelectLetters((string) ($q['correct'] ?? ''));
+                    $indices = [];
+                    foreach ($selectedLetters as $l) {
+                        $pos = array_search($l, $letters, true);
+                        if ($pos !== false) {
+                            $indices[] = (int) $pos;
+                        }
+                    }
+                    $subData = [
+                        'prompt' => 'Chọn tất cả đáp án đúng.',
+                        'content' => $prompt,
+                        'options' => $options,
+                        'correct_indices' => $indices,
+                        'explanation' => '',
+                    ];
+                } elseif ($figmaCode === '03') {
+                    $fb = $this->parser->normalizeFillBlanksData(is_array($q['fill_blanks'] ?? null) ? $q['fill_blanks'] : []);
+                    $template = (string) ($fb['template'] ?? '');
+                    $answers = $fb['answers'] ?? [];
+                    $alternatives = $fb['alternatives'] ?? [];
+                    $blanks = [];
+                    foreach ($answers as $idx => $ans) {
+                        $blanks[] = [
+                            'answer' => trim((string) $ans),
+                            'alternative' => trim((string) ($alternatives[$idx] ?? '')),
+                        ];
+                    }
+                    $subData = [
+                        'prompt' => $prompt !== '' ? $prompt : 'Điền từ vào chỗ trống.',
+                        'content' => $template !== '' ? $this->parser->formatFillBlanksBracketTemplate($template, $answers) : $prompt,
+                        'blanks' => $blanks,
+                        'explanation' => '',
+                    ];
+                } elseif ($figmaCode === '06' || $figmaCode === '07') {
+                    $wlPairs = $this->parser->normalizeWordLinkPairRows(is_array($q['word_link_pairs'] ?? null) ? $q['word_link_pairs'] : []);
+                    $pairs = [];
+                    foreach ($wlPairs as $p) {
+                        if ($figmaCode === '07') {
+                            $img = trim((string) ($p['a_value'] ?? ''));
+                            $pairs[] = [
+                                'image' => $img,
+                                'image_url' => $img !== '' ? MediaUrl::to($img) : '',
+                                'image_name' => $img !== '' ? basename(str_replace('\\', '/', $img)) : '',
+                                'right' => trim((string) ($p['b_value'] ?? '')),
+                            ];
+                        } else {
+                            $pairs[] = [
+                                'left' => trim((string) ($p['a_value'] ?? '')),
+                                'right' => trim((string) ($p['b_value'] ?? '')),
+                            ];
+                        }
+                    }
+                    $subData = [
+                        'prompt' => $prompt !== '' ? $prompt : ($figmaCode === '07' ? 'Nối ảnh với từ tương ứng.' : 'Nối từ với nghĩa đúng.'),
+                        'pairs' => $pairs,
+                    ];
+                } elseif ($figmaCode === '01') {
                     $subData = [
                         'prompt' => 'Chọn một đáp án đúng.',
                         'content' => $prompt,
@@ -1372,7 +1481,7 @@ class AdminExerciseStudioService
                 }
             }
 
-            $out[] = [
+            $entry = [
                 'prompt' => $prompt,
                 'mode' => $mode,
                 'figma_code' => $figmaCode,
@@ -1382,6 +1491,10 @@ class AdminExerciseStudioService
                 'reference' => $ref,
                 'points' => $this->parser->normalizeOptionalItemPoints($q['points'] ?? null),
             ];
+            if ($legacyPayload !== null) {
+                $entry['legacy_payload'] = $legacyPayload;
+            }
+            $out[] = $entry;
         }
 
         return $out;
@@ -1407,6 +1520,22 @@ class AdminExerciseStudioService
                 ? $rawCode
                 : ($mode === 'fill' ? '10' : '01');
             $subData = is_array($sq['sub_data'] ?? null) ? $sq['sub_data'] : null;
+
+            $legacyPayload = is_array($sq['legacy_payload'] ?? null) ? $sq['legacy_payload'] : null;
+            if ($legacyPayload !== null && in_array((string) ($legacyPayload['answer_mode'] ?? ''), ['true_false', 'multi_choice'], true)) {
+                $legacyMode = (string) $legacyPayload['answer_mode'];
+                $out[] = [
+                    'answer_mode' => $legacyMode,
+                    'choice_question' => trim((string) ($subData['prompt'] ?? $sq['prompt'] ?? '')),
+                    'options' => [],
+                    'correct' => 'a',
+                    'correct_text' => '',
+                    'true_false_items' => $legacyMode === 'true_false' ? (array) ($legacyPayload['true_false_items'] ?? []) : [],
+                    'multi_choice_items' => $legacyMode === 'multi_choice' ? (array) ($legacyPayload['multi_choice_items'] ?? []) : [],
+                    'points' => $this->parser->normalizeOptionalItemPoints($sq['points'] ?? null),
+                ];
+                continue;
+            }
 
             if ($figmaCode === '01' && $subData !== null) {
                 $prompt = trim((string) ($subData['content'] ?? $subData['prompt'] ?? $sq['prompt'] ?? ''));
@@ -1551,28 +1680,123 @@ class AdminExerciseStudioService
                     continue;
                 }
 
-                // Types 04, 05, 08, 09, 11: keep full sub_data for studio/preview & provide fill answer_mode for student/teacher
-                $refText = '';
-                if ($figmaCode === '05') {
-                    $refText = trim((string) ($subData['sentence'] ?? ''));
-                } elseif ($figmaCode === '11') {
-                    $refLines = [];
-                    foreach ((array) ($subData['sentences'] ?? []) as $sIdx => $sRow) {
-                        $sRef = trim((string) ($sRow['reference'] ?? ''));
-                        if ($sRef !== '') {
-                            $refLines[] = '('.($sIdx + 1).') '.$sRef;
+                // Types 04, 05, 08, 09, 11: keep full sub_data for studio/preview AND render complete structured
+                // prompt + reference answers in fill answer_mode so student & teacher NEVER lose content!
+                $richLines = [];
+                $refLines = [];
+                $leadPrompt = trim((string) ($subData['prompt'] ?? ''));
+                if ($leadPrompt !== '') {
+                    $richLines[] = '<p><strong>'.e($leadPrompt).'</strong></p>';
+                }
+
+                if ($figmaCode === '04') {
+                    $itemsHtml = [];
+                    foreach ((array) ($subData['words'] ?? []) as $wRow) {
+                        $src = trim((string) ($wRow['source'] ?? ''));
+                        $ans = trim((string) ($wRow['answer'] ?? ''));
+                        if ($src === '' && $ans === '') {
+                            continue;
+                        }
+                        $n = count($itemsHtml) + 1;
+                        $itemsHtml[] = '<li>'.e($src).'</li>';
+                        if ($ans !== '') {
+                            $refLines[] = "({$n}) {$src} → {$ans}";
                         }
                     }
-                    $refText = implode("\n", $refLines);
+                    if ($itemsHtml !== []) {
+                        $richLines[] = '<ol>'.implode('', $itemsHtml).'</ol>';
+                    }
+                } elseif ($figmaCode === '05') {
+                    $content05 = trim((string) ($subData['content'] ?? ''));
+                    if ($content05 !== '') {
+                        $richLines[] = '<p>'.e($content05).'</p>';
+                    }
+                    $tokens = $this->splitWordOrderSentence(
+                        trim((string) ($subData['sentence'] ?? '')),
+                        (string) ($subData['separator'] ?? 'space')
+                    );
+                    if ($tokens !== []) {
+                        $displayTokens = array_reverse($tokens);
+                        $richLines[] = '<p><em>Các mảnh từ:</em> '.implode(' / ', array_map('e', $displayTokens)).'</p>';
+                    }
+                    $refSentence = trim((string) ($subData['sentence'] ?? ''));
+                    if ($refSentence !== '') {
+                        $refLines[] = $refSentence;
+                    }
+                } elseif ($figmaCode === '08') {
+                    $groupLabels = [];
+                    $allWords = [];
+                    foreach ((array) ($subData['groups'] ?? []) as $gRow) {
+                        $gLabel = trim((string) ($gRow['label'] ?? ''));
+                        $gWords = array_values(array_filter(
+                            array_map(static fn ($w) => trim((string) $w), (array) ($gRow['words'] ?? [])),
+                            static fn ($w) => $w !== ''
+                        ));
+                        if ($gLabel === '' || $gWords === []) {
+                            continue;
+                        }
+                        $groupLabels[] = $gLabel;
+                        foreach ($gWords as $gw) {
+                            $allWords[] = $gw;
+                        }
+                        $refLines[] = "{$gLabel}: ".implode(', ', $gWords);
+                    }
+                    if ($groupLabels !== []) {
+                        $richLines[] = '<p><em>Các nhóm:</em> '.implode(' | ', array_map('e', $groupLabels)).'</p>';
+                    }
+                    if ($allWords !== []) {
+                        $richLines[] = '<p><em>Từ cần phân loại:</em> '.implode(', ', array_map('e', $allWords)).'</p>';
+                    }
+                } elseif ($figmaCode === '09') {
+                    $pairItems = [];
+                    foreach ((array) ($subData['pairs'] ?? []) as $pRow) {
+                        $w = trim((string) ($pRow['word'] ?? ''));
+                        $img = trim((string) ($pRow['image'] ?? ''));
+                        if ($w === '' && $img === '') {
+                            continue;
+                        }
+                        $n = count($pairItems) + 1;
+                        $imgHtml = $img !== '' ? ' <img src="'.e(MediaUrl::to($img)).'" alt="'.e($w).'" style="max-height:48px;vertical-align:middle;border-radius:6px;">' : '';
+                        $pairItems[] = '<li>'.e($w).$imgHtml.'</li>';
+                        if ($w !== '') {
+                            $refLines[] = "({$n}) {$w}";
+                        }
+                    }
+                    if ($pairItems !== []) {
+                        $richLines[] = '<ol>'.implode('', $pairItems).'</ol>';
+                    }
+                } elseif ($figmaCode === '11') {
+                    $grammar = trim((string) ($subData['grammar_note'] ?? ''));
+                    if ($grammar !== '') {
+                        $richLines[] = '<p><em>Yêu cầu ngữ pháp:</em> '.e($grammar).'</p>';
+                    }
+                    $sentItems = [];
+                    foreach ((array) ($subData['sentences'] ?? []) as $sRow) {
+                        $sPrompt = trim((string) ($sRow['prompt'] ?? ''));
+                        $sRef = trim((string) ($sRow['reference'] ?? ''));
+                        if ($sPrompt === '') {
+                            continue;
+                        }
+                        $n = count($sentItems) + 1;
+                        $sentItems[] = '<li>'.e($sPrompt).'</li>';
+                        if ($sRef !== '') {
+                            $refLines[] = "({$n}) {$sRef}";
+                        }
+                    }
+                    if ($sentItems !== []) {
+                        $richLines[] = '<ol>'.implode('', $sentItems).'</ol>';
+                    }
                 }
+
+                $renderedChoiceQuestion = $richLines !== [] ? implode('', $richLines) : $preview;
                 $out[] = [
                     'answer_mode' => 'fill',
                     'figma_code' => $figmaCode,
                     'sub_data' => $subData,
-                    'choice_question' => $preview,
+                    'choice_question' => $renderedChoiceQuestion,
                     'options' => [],
                     'correct' => 'a',
-                    'correct_text' => $refText,
+                    'correct_text' => implode("\n", $refLines),
                     'points' => $subPoints,
                 ];
                 continue;

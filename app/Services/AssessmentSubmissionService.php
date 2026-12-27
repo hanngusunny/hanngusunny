@@ -24,7 +24,11 @@ class AssessmentSubmissionService
             return true;
         }
 
-        return CourseAssessmentRetake::isAllowed($assessmentId, $userId);
+        if (CourseAssessmentRetake::isAllowed($assessmentId, $userId)) {
+            return true;
+        }
+
+        return CourseAssessmentSubmission::canRetakeByMaxAttempts($assessmentId, $userId);
     }
 
     /**
@@ -297,6 +301,10 @@ class AssessmentSubmissionService
             return (float) ($this->parser->scoreWordTranslateSubmission($question, $raw, $maxPoints)['earned'] ?? 0);
         }
 
+        if ($questionType === 'listening' && ! $this->questionNeedsTeacherReview($question, $raw)) {
+            return (float) ($this->parser->scoreListeningSubmission($question, $raw, $maxPoints)['earned'] ?? 0);
+        }
+
         return ! empty($answerRow['is_correct']) ? $maxPoints : 0.0;
     }
 
@@ -422,6 +430,18 @@ class AssessmentSubmissionService
             ];
         }
 
+        if ($questionType === 'listening') {
+            $score = $this->parser->scoreListeningSubmission($question, $rawSelected, $maxPoints);
+
+            return [
+                'question_id' => $questionId,
+                'selected_answer' => $rawSelected !== '' ? $rawSelected : null,
+                'answer_text' => null,
+                'is_correct' => ! empty($score['all_correct']) ? 1 : 0,
+                'points_earned' => $score['earned'],
+            ];
+        }
+
         $isCorrect = ! empty($graded['is_correct']);
         $selected = $graded['selected_answer'];
 
@@ -528,9 +548,9 @@ class AssessmentSubmissionService
             // Nếu toàn bộ bài thi thuộc nhóm hệ thống tự động chấm (0 câu giáo viên chấm),
             // đánh dấu đã chấm ngay khi học viên nộp bài để học viên thấy điểm và không treo chờ giáo viên.
             if ((int) ($result['pending_manual'] ?? 0) === 0 && (int) ($result['manual_total'] ?? 0) === 0) {
-                CourseAssessmentSubmission::markGraded($assessmentId, $userId, 0);
+                CourseAssessmentSubmission::markGraded($assessmentId, $userId, 0, true);
             } else {
-                CourseAssessmentSubmission::markSubmitted($assessmentId, $userId);
+                CourseAssessmentSubmission::markSubmitted($assessmentId, $userId, true);
             }
 
             return $result;
@@ -564,7 +584,8 @@ class AssessmentSubmissionService
                 $decoded = json_decode($raw, true);
 
                 if (is_array($decoded)) {
-                    $encoded = json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    $sanitizedJson = $this->sanitizeJsonAnswerNode($decoded);
+                    $encoded = json_encode($sanitizedJson, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
                     if (is_string($encoded) && $encoded !== '') {
                         $answers[$questionId] = $encoded;
@@ -578,6 +599,33 @@ class AssessmentSubmissionService
         }
 
         return $answers;
+    }
+
+    /**
+     * Lọc XSS cho các trường nội dung HTML/văn bản lồng bên trong payload JSON (listening / phat_am / essay_translate).
+     */
+    private function sanitizeJsonAnswerNode(mixed $node, ?string $parentKey = null): mixed
+    {
+        if (is_string($node)) {
+            if (in_array($parentKey, ['text', 'answer', 'translations', 'sentences'], true)) {
+                return HtmlContent::sanitize($node);
+            }
+
+            return $node;
+        }
+
+        if (! is_array($node)) {
+            return $node;
+        }
+
+        $result = [];
+
+        foreach ($node as $key => $value) {
+            $nextKey = is_string($key) ? $key : $parentKey;
+            $result[$key] = $this->sanitizeJsonAnswerNode($value, $nextKey);
+        }
+
+        return $result;
     }
 
     /**

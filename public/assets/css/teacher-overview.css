@@ -860,6 +860,87 @@ body.os-body .os-main .sn-td-modal-state-desc {
     color: #63758D;
 }
 
+body.os-body .os-main .sn-td-audio-check {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #F4F5F7;
+    border: 1px solid #E4E8ED;
+}
+
+body.os-body .os-main .sn-td-mic-meter-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+body.os-body .os-main .sn-td-mic-meter-label {
+    display: block;
+    font-size: 12px;
+    line-height: 17px;
+    font-weight: 600;
+    color: #526277;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+body.os-body .os-main .sn-td-mic-meter-label.is-active {
+    color: #0E9F5A;
+}
+
+body.os-body .os-main .sn-td-mic-meter-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 9999px;
+    background: #DDE3EB;
+    overflow: hidden;
+}
+
+body.os-body .os-main .sn-td-mic-meter-fill {
+    width: 0%;
+    height: 100%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #10B266 0%, #0D99FF 100%);
+    transition: width 0.08s linear;
+}
+
+body.os-body .os-main .sn-td-speaker-test-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid #D4DEE8;
+    background: #FFFFFF;
+    color: #0364C6;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+body.os-body .os-main .sn-td-speaker-test-btn:hover {
+    background: #EFF5FD;
+    border-color: #0D99FF;
+}
+
+body.os-body .os-main .sn-td-speaker-test-btn.is-playing {
+    background: #E8F7EC;
+    border-color: #10B266;
+    color: #0E9F5A;
+}
+
 body.os-body .os-main .sn-td-modal-device-alert {
     margin: -4px 0 0;
     padding: 8px 12px;

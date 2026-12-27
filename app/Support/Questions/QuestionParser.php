@@ -263,7 +263,7 @@ private function buildPartialQuestionData(array $item, string $group, ?array $ex
 
         if (($type === 'choice'
                 || ($this->isListeningType($type) && $listeningMode === 'choice'))
-            && in_array($group, ['review', 'post_practice', 'pre'], true)
+            && in_array($group, ['review', 'post_practice', 'pre', 'quiz'], true)
             && $correctAnswer !== '') {
             $correctAnswer = strtolower($correctAnswer);
 
@@ -282,13 +282,8 @@ private function buildPartialQuestionData(array $item, string $group, ?array $ex
             $correctAnswer = '';
         }
 
-        if ($group === 'quiz') {
-            $correctAnswer     = null;
-            $answerExplanation = null;
-        } else {
-            $correctAnswer     = $correctAnswer !== '' ? $correctAnswer : null;
-            $answerExplanation = $answerExplanation !== '' ? $answerExplanation : null;
-        }
+        $correctAnswer     = $correctAnswer !== '' ? $correctAnswer : null;
+        $answerExplanation = $answerExplanation !== '' ? $answerExplanation : null;
 
         return [
             'question_text'      => (string) ($item['question_text'] ?? ''),
@@ -462,8 +457,7 @@ public function parseQuestionRow(array $item, string $group, ?array $existingRow
         if ($group === 'review') {
             $answerExplanation = $answerExplanation !== '' ? $answerExplanation : null;
         } elseif ($group === 'quiz') {
-            $correctAnswer     = null;
-            $answerExplanation = null;
+            $answerExplanation = $answerExplanation !== '' ? $answerExplanation : null;
         } elseif ($group === 'post_practice' || $group === 'pre') {
             $answerExplanation = $answerExplanation !== '' ? $answerExplanation : null;
         }
@@ -477,7 +471,7 @@ public function parseQuestionRow(array $item, string $group, ?array $existingRow
 
         if (($type === 'choice'
                 || ($this->isListeningType($type) && $listeningMode === 'choice'))
-            && in_array($group, ['review', 'post_practice', 'pre'], true)
+            && in_array($group, ['review', 'post_practice', 'pre', 'quiz'], true)
             && $correctAnswer !== '') {
             $correctAnswer = strtolower($correctAnswer);
 
@@ -1252,7 +1246,8 @@ public function isReadyForUse(array $row): bool
         $group = (string) ($row['question_group'] ?? 'quiz');
 
         if ($type === 'fill') {
-            return trim(strip_tags((string) ($row['correct_answer'] ?? ''))) !== '';
+            return trim(strip_tags((string) ($row['correct_answer'] ?? ''))) !== ''
+                || $this->hasEssayTranslateDraftContent($this->decodeEssayTranslateData($row));
         }
 
         if ($type === 'memory_match') {
@@ -1419,10 +1414,17 @@ public function normalizeQuestionRowForEdit(array $row): array
 
 public function normalizeFigmaQuestionFields(array $data): array
     {
-        return [
+        $out = [
             'prompt' => trim((string) ($data['prompt'] ?? '')),
             'content' => trim((string) ($data['content'] ?? '')),
         ];
+
+        $sep = trim((string) ($data['separator'] ?? ''));
+        if (in_array($sep, ['space', 'slash', 'comma'], true)) {
+            $out['separator'] = $sep;
+        }
+
+        return $out;
     }
 
 public function decodeFigmaQuestionFields(array $row): array
@@ -3805,6 +3807,8 @@ public function gradeCategorySortSubmission(array $row, string $rawSelected): bo
             $expectedMap[(string) ($item['id'] ?? '')] = (string) ($item['group_id'] ?? '');
         }
 
+        $seenItems = [];
+
         foreach ($assignments as $assignment) {
             if (! is_array($assignment)) {
                 return false;
@@ -3813,16 +3817,18 @@ public function gradeCategorySortSubmission(array $row, string $rawSelected): bo
             $itemId  = (string) ($assignment['item_id'] ?? '');
             $groupId = (string) ($assignment['group_id'] ?? '');
 
-            if ($itemId === '' || $groupId === '' || ! isset($expectedMap[$itemId])) {
+            if ($itemId === '' || $groupId === '' || ! isset($expectedMap[$itemId]) || isset($seenItems[$itemId])) {
                 return false;
             }
 
             if ($expectedMap[$itemId] !== $groupId) {
                 return false;
             }
+
+            $seenItems[$itemId] = true;
         }
 
-        return true;
+        return count($seenItems) === count($expectedMap);
     }
 
 public function defaultListeningQuestion(): array
@@ -4413,17 +4419,30 @@ public function gradeWordLinkPairsSubmission(array $expectedPairs, array $subPay
             return false;
         }
 
+        $seenA = [];
+        $seenB = [];
+
         foreach ($links as $link) {
             if (! is_array($link)) {
                 return false;
             }
 
-            if ((string) ($link['a'] ?? '') !== (string) ($link['b'] ?? '')) {
+            $a = (string) ($link['a'] ?? '');
+            $b = (string) ($link['b'] ?? '');
+
+            if (! ctype_digit($a) || $a !== $b || (int) $a < 0 || (int) $a >= $expectedCount) {
                 return false;
             }
+
+            if (isset($seenA[$a]) || isset($seenB[$b])) {
+                return false;
+            }
+
+            $seenA[$a] = true;
+            $seenB[$b] = true;
         }
 
-        return true;
+        return count($seenA) === $expectedCount;
     }
 
 public function gradeFillBlanksDataSubmission(array $expectedData, array $subPayload): bool
@@ -4529,14 +4548,20 @@ public function decodeChoiceOptions(array $row): array
         }
 
         if (isset($decoded['options']) && is_array($decoded['options'])) {
-            return array_values(array_filter(array_map('strval', $decoded['options']), static fn ($v) => $v !== ''));
+            return array_values(array_filter(
+                array_map(static fn ($v): string => is_scalar($v) ? trim((string) $v) : '', $decoded['options']),
+                static fn (string $v): bool => $v !== ''
+            ));
         }
 
-        if (isset($decoded['pairs']) || isset($decoded['memory_pairs']) || isset($decoded['word_link_pairs']) || isset($decoded['word_order']) || isset($decoded['listening']) || isset($decoded['category_sort']) || isset($decoded['fill_blanks']) || isset($decoded['word_translate']) || isset($decoded['phat_am']) || isset($decoded['essay_translate'])) {
+        if (isset($decoded['pairs']) || isset($decoded['memory_pairs']) || isset($decoded['word_link_pairs']) || isset($decoded['word_order']) || isset($decoded['listening']) || isset($decoded['category_sort']) || isset($decoded['fill_blanks']) || isset($decoded['word_translate']) || isset($decoded['phat_am']) || isset($decoded['essay_translate']) || isset($decoded['figma_question'])) {
             return [];
         }
 
-        return array_values(array_filter(array_map('strval', $decoded), static fn ($v) => $v !== ''));
+        return array_values(array_filter(
+            array_map(static fn ($v): string => is_scalar($v) ? trim((string) $v) : '', $decoded),
+            static fn (string $v): bool => $v !== ''
+        ));
     }
 
 public function evaluateListeningItems(array $row, string $rawSelected): array
@@ -4609,6 +4634,47 @@ public function gradeListeningSubmission(array $row, string $rawSelected): bool
         $flags = $this->evaluateListeningItems($row, $rawSelected);
 
         return $flags !== [] && ! in_array(false, $flags, true);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array{item_count: int, correct_count: int, earned: float, all_correct: bool, flags: list<bool>}
+     */
+    public function scoreListeningSubmission(array $row, string $rawSelected, float $maxPoints): array
+    {
+        $flags = $this->evaluateListeningItems($row, $rawSelected);
+        $itemCount = count($flags);
+        $correctCount = 0;
+
+        foreach ($flags as $flag) {
+            if ($flag) {
+                ++$correctCount;
+            }
+        }
+
+        $maxPoints = max(0.0, $maxPoints);
+        $items = $this->compositeItemsForRow($row);
+        $weights = $items !== [] ? $this->distributeItemPoints($items, $maxPoints) : [];
+        $earned = 0.0;
+
+        if ($weights !== [] && count($weights) === $itemCount) {
+            foreach ($flags as $idx => $flag) {
+                if ($flag) {
+                    $earned += (float) ($weights[$idx] ?? 0.0);
+                }
+            }
+            $earned = round(max(0.0, min($maxPoints, $earned)), 2);
+        } elseif ($itemCount > 0) {
+            $earned = round(max(0.0, min($maxPoints, $maxPoints * ($correctCount / $itemCount))), 2);
+        }
+
+        return [
+            'item_count' => $itemCount,
+            'correct_count' => $correctCount,
+            'earned' => $earned,
+            'all_correct' => $itemCount > 0 && $correctCount === $itemCount,
+            'flags' => $flags,
+        ];
     }
 
 public function gradePhatAmItemSubmission(array $item, array $subPayload): bool
@@ -4987,17 +5053,30 @@ public function gradeWordLinkSubmission(array $row, string $rawSelected): bool
             return false;
         }
 
+        $seenA = [];
+        $seenB = [];
+
         foreach ($links as $link) {
             if (! is_array($link)) {
                 return false;
             }
 
-            if ((string) ($link['a'] ?? '') !== (string) ($link['b'] ?? '')) {
+            $a = (string) ($link['a'] ?? '');
+            $b = (string) ($link['b'] ?? '');
+
+            if (! ctype_digit($a) || $a !== $b || (int) $a < 0 || (int) $a >= $expectedCount) {
                 return false;
             }
+
+            if (isset($seenA[$a]) || isset($seenB[$b])) {
+                return false;
+            }
+
+            $seenA[$a] = true;
+            $seenB[$b] = true;
         }
 
-        return true;
+        return count($seenA) === $expectedCount;
     }
 
 public function gradeWordOrderSubmission(array $row, string $rawSelected): bool
@@ -5021,13 +5100,29 @@ public function gradeWordOrderSubmission(array $row, string $rawSelected): bool
             return false;
         }
 
+        $tokenTextMap = [];
+
+        foreach ($expected as $token) {
+            $tokenTextMap[(string) ($token['id'] ?? '')] = trim((string) ($token['text'] ?? ''));
+        }
+
+        $seenIds = [];
+
         foreach ($expected as $index => $token) {
-            if ((string) ($order[$index] ?? '') !== (string) ($token['id'] ?? '')) {
+            $submittedId = (string) ($order[$index] ?? '');
+
+            if ($submittedId === '' || ! array_key_exists($submittedId, $tokenTextMap) || isset($seenIds[$submittedId])) {
+                return false;
+            }
+
+            $seenIds[$submittedId] = true;
+
+            if ($tokenTextMap[$submittedId] !== trim((string) ($token['text'] ?? ''))) {
                 return false;
             }
         }
 
-        return true;
+        return count($seenIds) === $expectedCount;
     }
 
     public function storePairImageUpload(?\Illuminate\Http\UploadedFile $file): ?string

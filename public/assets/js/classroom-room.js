@@ -77,6 +77,7 @@
 
   let jitsiApi = null;
   let jitsiDomain = cfg.jitsiDomain || "8x8.vc";
+  let iframeObserver = null;
   let localScreenSharing = false;
   let remoteScreenSharing = false;
   let remoteScreenSharerIds = [];
@@ -120,6 +121,8 @@
   let jitsiRemountAttempts = 0;
   let lastAudioMuted = null;
   let lastVideoMuted = null;
+  let selfInitiatedMuteToggle = false;
+  let activeSpeakerName = "";
   let chatOpen = false;
   let tileViewEnabled = false;
   let localHandRaised = false;
@@ -127,7 +130,6 @@
   let welcomeToastShown = false;
   let settingsPopoverEl = null;
   const raisedHandsMap = new Map();
-  let prejoinDevicesApplied = false;
   const prejoinPrefs = (() => {
     const key = "sunny_classroom_prejoin_prefs";
     try {
@@ -137,24 +139,27 @@
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== "object") return null;
       const roomMatches = !parsed.roomId || Number(parsed.roomId) === Number(cfg.roomId || 0);
-      const fresh = !parsed.ts || (Date.now() - Number(parsed.ts) <= 120000);
+      const fresh = !parsed.ts || (Date.now() - Number(parsed.ts) <= 300000);
       if (!roomMatches || !fresh) return null;
       return {
         micOn: Boolean(parsed.micOn),
         camOn: Boolean(parsed.camOn),
-        cameraId: String(parsed.cameraId || ""),
-        cameraLabel: String(parsed.cameraLabel || ""),
-        micId: String(parsed.micId || ""),
-        micLabel: String(parsed.micLabel || ""),
+        cameraLabel: String(parsed.cameraLabel || "").trim(),
+        micLabel: String(parsed.micLabel || "").trim(),
       };
     } catch (e) {
       return null;
     }
   })();
+  const selectedDevicePrefs = {
+    micLabel: prejoinPrefs ? prejoinPrefs.micLabel : "",
+    cameraLabel: prejoinPrefs ? prejoinPrefs.cameraLabel : "",
+    speakerLabel: "",
+  };
   let teacherWasPresent = false;
   let teacherAbsentStreak = 0;
+  let currentPollIntervalMs = cfg.waitingRoomEnabled && cfg.isModerator ? 4000 : 8000;
   let redirectingAfterTeacherLeft = false;
-  const TEACHER_LEFT_CONFIRM_POLLS = 4;
 
   const displayName = String(cfg.jitsiDisplayName || cfg.userName || "Học viên").trim();
   const userEmail = String(cfg.userEmail || "").trim();
@@ -265,19 +270,64 @@
 
     if (!iframe) return;
 
-    iframe.setAttribute(
-      "allow",
-      [
-        "camera *",
-        "microphone *",
-        "display-capture *",
-        "autoplay *",
-        "clipboard-write *",
-        "fullscreen *",
-        "screen-wake-lock *",
-        "speaker-selection *",
-      ].join("; ")
-    );
+    const desiredAllow = [
+      "camera *",
+      "microphone *",
+      "display-capture *",
+      "autoplay *",
+      "clipboard-write *",
+      "fullscreen *",
+      "screen-wake-lock *",
+      "speaker-selection *",
+    ].join("; ");
+
+    if (iframe.getAttribute("allow") !== desiredAllow) {
+      iframe.setAttribute("allow", desiredAllow);
+    }
+  };
+
+  const disconnectIframeObserver = () => {
+    if (iframeObserver) {
+      try {
+        iframeObserver.disconnect();
+      } catch (e) {
+        /* ignore */
+      }
+      iframeObserver = null;
+    }
+  };
+
+  const playRoomSpeakerTest = () => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) {
+      showBreakToast("Trình duyệt không hỗ trợ phát âm thanh thử loa.", "info");
+      return;
+    }
+    try {
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const playTone = (freq, offset, dur) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + offset);
+        gain.gain.setValueAtTime(0.001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + offset + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + dur + 0.02);
+      };
+      playTone(523.25, 0, 0.16);
+      playTone(659.25, 0.16, 0.22);
+      showBreakToast("Đang phát âm thanh thử loa… Nếu không nghe thấy, kiểm tra âm lượng hoặc tai nghe.", "info");
+      window.setTimeout(() => {
+        try { ctx.close(); } catch (e) { /* ignore */ }
+      }, 650);
+    } catch (e) {
+      showBreakToast("Không phát được âm thanh thử loa.", "error");
+    }
   };
 
   const showBreakToast = (message, type = "info") => {
@@ -391,10 +441,14 @@
         '<div class="meeting-settings-field"><label for="roomSettingsMicSelect">Micro</label><select id="roomSettingsMicSelect"><option value="">Đang tải...</option></select></div>' +
         '<div class="meeting-settings-field"><label for="roomSettingsCamSelect">Camera</label><select id="roomSettingsCamSelect"><option value="">Đang tải...</option></select></div>' +
         '<div class="meeting-settings-field"><label for="roomSettingsOutSelect">Loa phát</label><select id="roomSettingsOutSelect"><option value="">Mặc định hệ thống</option></select></div>' +
+        '<button type="button" class="meeting-settings-bg-btn" id="roomSettingsTestSpeakerBtn"><i class="fa-solid fa-volume-high" aria-hidden="true"></i><span>Thử âm thanh loa</span></button>' +
         '<button type="button" class="meeting-settings-bg-btn" id="roomSettingsVirtualBgBtn"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Nền ảo / Làm mờ nền</span></button>';
       videoWrap.appendChild(settingsPopoverEl);
 
       settingsPopoverEl.querySelector(".meeting-settings-close")?.addEventListener("click", closeSettingsPopover);
+      settingsPopoverEl.querySelector("#roomSettingsTestSpeakerBtn")?.addEventListener("click", () => {
+        playRoomSpeakerTest();
+      });
       settingsPopoverEl.querySelector("#roomSettingsVirtualBgBtn")?.addEventListener("click", () => {
         closeSettingsPopover();
         try {
@@ -408,36 +462,42 @@
       const camSel = settingsPopoverEl.querySelector("#roomSettingsCamSelect");
       const outSel = settingsPopoverEl.querySelector("#roomSettingsOutSelect");
 
-      micSel?.addEventListener("change", () => {
+      micSel?.addEventListener("change", async () => {
         const opt = micSel.options[micSel.selectedIndex];
         if (!opt || !jitsiApi) return;
+        const label = (opt.textContent || "").trim();
         try {
-          jitsiApi.setAudioInputDevice(opt.textContent || "", opt.value || "");
-          showBreakToast("Đã chuyển micro sang " + (opt.textContent || "thiết bị mới") + ".", "success");
+          await Promise.resolve(jitsiApi.setAudioInputDevice(label, opt.value || ""));
+          selectedDevicePrefs.micLabel = label;
+          showBreakToast("Đã chuyển micro sang " + (label || "thiết bị mới") + ".", "success");
         } catch (e) {
-          showBreakToast("Không đổi được micro.", "error");
+          showBreakToast("Không đổi được micro. Hãy kiểm tra kết nối thiết bị.", "error");
         }
       });
 
-      camSel?.addEventListener("change", () => {
+      camSel?.addEventListener("change", async () => {
         const opt = camSel.options[camSel.selectedIndex];
         if (!opt || !jitsiApi) return;
+        const label = (opt.textContent || "").trim();
         try {
-          jitsiApi.setVideoInputDevice(opt.textContent || "", opt.value || "");
-          showBreakToast("Đã chuyển camera sang " + (opt.textContent || "thiết bị mới") + ".", "success");
+          await Promise.resolve(jitsiApi.setVideoInputDevice(label, opt.value || ""));
+          selectedDevicePrefs.cameraLabel = label;
+          showBreakToast("Đã chuyển camera sang " + (label || "thiết bị mới") + ".", "success");
         } catch (e) {
-          showBreakToast("Không đổi được camera.", "error");
+          showBreakToast("Không đổi được camera. Hãy kiểm tra kết nối thiết bị.", "error");
         }
       });
 
-      outSel?.addEventListener("change", () => {
+      outSel?.addEventListener("change", async () => {
         const opt = outSel.options[outSel.selectedIndex];
         if (!opt || !jitsiApi) return;
+        const label = (opt.textContent || "").trim();
         try {
-          jitsiApi.setAudioOutputDevice(opt.textContent || "", opt.value || "");
-          showBreakToast("Đã chuyển loa sang " + (opt.textContent || "thiết bị mới") + ".", "success");
+          await Promise.resolve(jitsiApi.setAudioOutputDevice(label, opt.value || ""));
+          selectedDevicePrefs.speakerLabel = label;
+          showBreakToast("Đã chuyển loa sang " + (label || "thiết bị mới") + ".", "success");
         } catch (e) {
-          showBreakToast("Trình duyệt không hỗ trợ chọn loa đầu ra.", "info");
+          showBreakToast("Trình duyệt không hỗ trợ đổi loa đầu ra — hãy đổi loa trong cài đặt hệ thống.", "info");
         }
       });
     }
@@ -445,9 +505,18 @@
     settingsPopoverEl.hidden = false;
     ctrlSettingsBtn?.classList.add("is-active");
 
-    const populateSelect = (selectEl, list, currentId, fallbackLabel) => {
+    const populateSelect = (selectEl, list, currentId, fallbackLabel, disabledMessage = "") => {
       if (!selectEl) return;
       selectEl.innerHTML = "";
+      if (disabledMessage) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = disabledMessage;
+        selectEl.appendChild(opt);
+        selectEl.disabled = true;
+        return;
+      }
+      selectEl.disabled = false;
       if (!Array.isArray(list) || list.length === 0) {
         const opt = document.createElement("option");
         opt.value = "";
@@ -465,6 +534,9 @@
         selectEl.appendChild(opt);
       });
     };
+
+    const supportsSinkId =
+      typeof HTMLMediaElement !== "undefined" && typeof HTMLMediaElement.prototype.setSinkId === "function";
 
     try {
       const [avail, curr] = await Promise.all([
@@ -487,7 +559,8 @@
         settingsPopoverEl.querySelector("#roomSettingsOutSelect"),
         avail.audioOutput || [],
         curr?.audioOutput?.deviceId || "",
-        "Loa mặc định"
+        "Loa mặc định",
+        supportsSinkId ? "" : "Loa mặc định của thiết bị"
       );
     } catch (e) {
       /* keep fallback options */
@@ -577,6 +650,11 @@
       });
 
       card.querySelector(".meeting-raised-lower-btn")?.addEventListener("click", () => {
+        try {
+          jitsiApi?.executeCommand("lowerHand", entry.id);
+        } catch (e) {
+          /* ignore */
+        }
         raisedHandsMap.delete(entry.id);
         renderRaisedHands();
         showBreakToast("Đã hạ tay của " + entry.name + ".", "info");
@@ -835,6 +913,7 @@
       participantList.appendChild(empty);
     } else {
       const selfAudioLive = !getEffectiveAudioMuted();
+      const normalizedActiveSpeaker = activeSpeakerName.toLowerCase();
       sorted.forEach((p) => {
         const li = document.createElement("li");
         const isSelf = Number(p.userId) === Number(cfg.userId);
@@ -842,7 +921,29 @@
         const breakoutRoom = Number(p.breakoutRoom || 0);
         const isHostOrMod = p.role === "host" || p.role === "moderator";
         const initials = getInitials(p.name || "HV");
-        const showLiveMic = isSelf ? selfAudioLive : isHostOrMod;
+        const nameLower = String(p.name || "").trim().toLowerCase();
+        const isSpeaking =
+          !isSelf &&
+          normalizedActiveSpeaker !== "" &&
+          nameLower !== "" &&
+          normalizedActiveSpeaker.includes(nameLower);
+
+        let micIndicatorHtml = "";
+        if (isSelf) {
+          micIndicatorHtml =
+            '<span class="meeting-participant-mic' +
+            (selfAudioLive ? " is-live" : "") +
+            '" title="' +
+            (selfAudioLive ? "Micro của bạn đang bật" : "Micro của bạn đang tắt") +
+            '" aria-hidden="true">' +
+            (selfAudioLive ? micOnSvg : micOffSvg) +
+            "</span>";
+        } else if (isSpeaking) {
+          micIndicatorHtml =
+            '<span class="meeting-participant-mic is-live" title="Đang nói" aria-hidden="true">' +
+            micOnSvg +
+            "</span>";
+        }
 
         li.className =
           "meeting-participant-item" +
@@ -861,11 +962,8 @@
           "</strong><small>" +
           escapeHtml(roleLabel(p)) +
           (onBreak ? " · " + escapeHtml(formatBreakDuration(p.breakOutAt)) : "") +
-          '</small></div><span class="meeting-participant-mic' +
-          (showLiveMic ? " is-live" : "") +
-          '" aria-hidden="true">' +
-          (showLiveMic ? micOnSvg : micOffSvg) +
-          "</span>";
+          "</small></div>" +
+          micIndicatorHtml;
         participantList.appendChild(li);
       });
     }
@@ -1141,9 +1239,16 @@
       return;
     }
 
-    teacherAbsentStreak += 1;
+    // Không tự thoát học sinh khi đang trong phiên chia phòng thảo luận (giáo viên có thể đang chuyển phòng)
+    if (isBreakoutActive(data.breakoutSession || lastBreakoutSession)) {
+      teacherAbsentStreak = 0;
+      return;
+    }
 
-    if (teacherAbsentStreak < TEACHER_LEFT_CONFIRM_POLLS) {
+    teacherAbsentStreak += 1;
+    const requiredPolls = currentPollIntervalMs <= 4000 ? 8 : 4;
+
+    if (teacherAbsentStreak < requiredPolls) {
       return;
     }
 
@@ -1329,6 +1434,7 @@
 
     const pollMs =
       isBreakoutActive(session) ? 4000 : cfg.waitingRoomEnabled && cfg.isModerator ? 4000 : 8000;
+    currentPollIntervalMs = pollMs;
 
     if (participantsTimer) {
       clearInterval(participantsTimer);
@@ -2172,6 +2278,7 @@
     clearInterval(breakDurationTimer);
     clearTimeout(breakToastTimer);
     stopPipSlidePreview();
+    disconnectIframeObserver();
     if ("mediaSession" in navigator && typeof navigator.mediaSession.setActionHandler === "function") {
       try { navigator.mediaSession.setActionHandler("enterpictureinpicture", null); } catch (e) { /* ignore */ }
     }
@@ -2233,16 +2340,18 @@
         },
         disableFilmstrip: false,
         disableResponsiveTiles: false,
-        enableNoAudioDetection: false,
-        enableTalkWhileMuted: false,
-        disableAudioLevels: true,
+        enableNoAudioDetection: true,
+        enableTalkWhileMuted: true,
+        disableAudioLevels: false,
         enableNoisyMicDetection: false,
+        disableAP: false,
+        disableAEC: false,
+        disableNS: false,
+        disableAGC: false,
         enableOpusRed: true,
         websocketKeepAlive: 10000,
         disabledNotifications: [
-          "notify.havingTroubleWithMic",
           "notify.noisyMic",
-          "notify.talkWhileMuted",
         ],
         audioQuality: {
           stereo: false,
@@ -2278,10 +2387,11 @@
       },
     };
 
-    if (prejoinPrefs && (prejoinPrefs.micLabel || prejoinPrefs.cameraLabel)) {
+    if (selectedDevicePrefs.micLabel || selectedDevicePrefs.cameraLabel || selectedDevicePrefs.speakerLabel) {
       options.devices = {};
-      if (prejoinPrefs.micLabel) options.devices.audioInput = prejoinPrefs.micLabel;
-      if (prejoinPrefs.cameraLabel) options.devices.videoInput = prejoinPrefs.cameraLabel;
+      if (selectedDevicePrefs.micLabel) options.devices.audioInput = selectedDevicePrefs.micLabel;
+      if (selectedDevicePrefs.cameraLabel) options.devices.videoInput = selectedDevicePrefs.cameraLabel;
+      if (selectedDevicePrefs.speakerLabel) options.devices.audioOutput = selectedDevicePrefs.speakerLabel;
     }
 
     if (jwt) {
@@ -2307,13 +2417,73 @@
     }
 
     const res = await fetch(jitsiTokenUrl(breakoutIndex), { credentials: "same-origin" });
-    const data = await res.json();
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (e) {
+      data = null;
+    }
 
-    if (!data.ok) {
-      throw new Error(data.message || "Không lấy được token phòng video.");
+    if (!res.ok || !data || !data.ok) {
+      if (res.status === 401 || res.status === 419) {
+        throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng tải lại trang và đăng nhập lại.");
+      }
+      throw new Error((data && data.message) || "Không lấy được token phòng video (HTTP " + res.status + ").");
     }
 
     return data;
+  };
+
+  const applySavedDeviceLabelsToJitsi = async (api) => {
+    if (
+      !api ||
+      typeof api.getAvailableDevices !== "function" ||
+      (!selectedDevicePrefs.micLabel && !selectedDevicePrefs.cameraLabel && !selectedDevicePrefs.speakerLabel)
+    ) {
+      return;
+    }
+
+    try {
+      const [avail, curr] = await Promise.all([
+        api.getAvailableDevices(),
+        typeof api.getCurrentDevices === "function" ? api.getCurrentDevices() : {},
+      ]);
+
+      if (selectedDevicePrefs.micLabel && Array.isArray(avail?.audioInput)) {
+        const hit = avail.audioInput.find((d) => String(d.label || "").trim() === selectedDevicePrefs.micLabel);
+        if (hit && hit.deviceId && curr?.audioInput?.deviceId !== hit.deviceId) {
+          await Promise.resolve(api.setAudioInputDevice(hit.label, hit.deviceId)).catch(() => {});
+        }
+      }
+
+      if (selectedDevicePrefs.cameraLabel && Array.isArray(avail?.videoInput)) {
+        const hit = avail.videoInput.find((d) => String(d.label || "").trim() === selectedDevicePrefs.cameraLabel);
+        if (hit && hit.deviceId && curr?.videoInput?.deviceId !== hit.deviceId) {
+          await Promise.resolve(api.setVideoInputDevice(hit.label, hit.deviceId)).catch(() => {});
+        }
+      }
+
+      if (selectedDevicePrefs.speakerLabel && Array.isArray(avail?.audioOutput)) {
+        const hit = avail.audioOutput.find((d) => String(d.label || "").trim() === selectedDevicePrefs.speakerLabel);
+        if (hit && hit.deviceId && curr?.audioOutput?.deviceId !== hit.deviceId) {
+          await Promise.resolve(api.setAudioOutputDevice(hit.label, hit.deviceId)).catch(() => {});
+        }
+      }
+    } catch (e) {
+      /* ignore device sync errors */
+    }
+  };
+
+  const formatMediaErrorDetail = (err) => {
+    if (!err) return "";
+    if (typeof err === "string") return err;
+    const parts = [err.type, err.name, err.message].filter(Boolean);
+    if (parts.length > 0) return parts.join(" ");
+    try {
+      return JSON.stringify(err);
+    } catch (e) {
+      return String(err);
+    }
   };
 
   const mountJitsi = (domain, roomName, jwt, breakoutIndex = 0) => {
@@ -2321,6 +2491,7 @@
       return;
     }
 
+    disconnectIframeObserver();
     jitsiDomain = domain || jitsiDomain;
     jitsiApi = new JitsiMeetExternalAPI(jitsiDomain, buildJitsiOptions(roomName, jwt, breakoutIndex));
     attachScreenShareListeners(jitsiApi);
@@ -2328,7 +2499,7 @@
     ensureJitsiIframePermissions();
 
     if (container && typeof MutationObserver !== "undefined") {
-      const iframeObserver = new MutationObserver(() => ensureJitsiIframePermissions());
+      iframeObserver = new MutationObserver(() => ensureJitsiIframePermissions());
       iframeObserver.observe(container, { childList: true, subtree: true });
     }
 
@@ -2343,28 +2514,12 @@
       } catch (e) {
         /* ignore */
       }
-      if (prejoinPrefs && !prejoinDevicesApplied) {
-        prejoinDevicesApplied = true;
-        try {
-          if (prejoinPrefs.micLabel || prejoinPrefs.micId) {
-            jitsiApi.setAudioInputDevice(prejoinPrefs.micLabel, prejoinPrefs.micId);
-          }
-        } catch (e) {
-          /* ignore */
-        }
-        try {
-          if (prejoinPrefs.cameraLabel || prejoinPrefs.cameraId) {
-            jitsiApi.setVideoInputDevice(prejoinPrefs.cameraLabel, prejoinPrefs.cameraId);
-          }
-        } catch (e) {
-          /* ignore */
-        }
-      }
+      applySavedDeviceLabelsToJitsi(jitsiApi);
       syncFloatingControlStates();
       if (cfg.isModerator && !welcomeToastShown) {
         welcomeToastShown = true;
         showBreakToast(
-          "Phòng đã mở và bắt đầu ghi hình. Bấm Chia sẻ màn hình khi sẵn sàng.",
+          "Phòng học đã mở. Bấm Chia sẻ màn hình khi sẵn sàng.",
           "success"
         );
       }
@@ -2373,9 +2528,24 @@
     });
 
     jitsiApi.addListener("audioMuteStatusChanged", (payload) => {
+      const prevMuted = lastAudioMuted;
       lastAudioMuted = Boolean(payload && payload.muted);
+      if (!cfg.isModerator && prevMuted === false && lastAudioMuted === true && !selfInitiatedMuteToggle) {
+        showBreakToast("Micro của bạn đã được tắt.", "info");
+      }
+      selfInitiatedMuteToggle = false;
       syncFloatingControlStates();
       renderParticipants(lastParticipants);
+    });
+
+    jitsiApi.addListener("dominantSpeakerChanged", (payload) => {
+      const pid = String(payload?.id || "");
+      activeSpeakerName = pid && pid !== localJitsiParticipantId ? resolveJitsiParticipantName(pid) : "";
+      renderParticipants(lastParticipants);
+    });
+
+    jitsiApi.addListener("suspendDetected", () => {
+      showBreakToast("Thiết bị vừa tạm nghỉ — nếu mất âm thanh, hãy kiểm tra loa/micro hoặc tải lại trang.", "info");
     });
 
     jitsiApi.addListener("videoMuteStatusChanged", (payload) => {
@@ -2434,21 +2604,32 @@
     let lastMicErrorTime = 0;
 
     jitsiApi.addListener("micError", (err) => {
-      console.warn("[Jitsi Mic Warning]", err);
+      console.warn("[Jitsi Mic Error]", err);
       const now = Date.now();
-      if (now - lastMicErrorTime < 10000) return;
+      if (now - lastMicErrorTime < 6000) return;
       lastMicErrorTime = now;
-      const errStr = String((err && (err.message || err.name || err)) || "");
-      if (errStr.includes("NotFoundError") || errStr.includes("DevicesNotFoundError")) {
-        showBreakToast("Không tìm thấy micro. Hãy kiểm tra lại thiết bị thu âm.", "error");
-      } else if (errStr.includes("NotAllowedError") || errStr.includes("PermissionDeniedError")) {
-        showBreakToast("Chưa cấp quyền truy cập micro cho trình duyệt. Vui lòng cho phép trên thanh địa chỉ.", "error");
+      const errStr = formatMediaErrorDetail(err).toLowerCase();
+      if (errStr.includes("notfound") || errStr.includes("not_found") || errStr.includes("devicesnotfound")) {
+        showBreakToast("Không tìm thấy micro. Hãy kiểm tra lại tai nghe hoặc thiết bị thu âm.", "error");
+      } else if (errStr.includes("notallowed") || errStr.includes("permission_denied") || errStr.includes("permissiondenied") || errStr.includes("denied")) {
+        showBreakToast("Chưa cấp quyền micro cho trình duyệt. Bấm ổ khóa trên thanh địa chỉ → Cho phép Micro.", "error");
+      } else if (errStr.includes("notreadable") || errStr.includes("not_readable") || errStr.includes("trackstart")) {
+        showBreakToast("Micro đang bị ứng dụng khác chiếm quyền (Zoom/Teams/Zalo). Hãy đóng ứng dụng đó rồi thử lại.", "error");
+      } else {
+        showBreakToast("Không kết nối được micro. Hãy mở Cài đặt (⚙) để chọn lại micro khác.", "error");
       }
     });
 
     jitsiApi.addListener("cameraError", (err) => {
-      console.error("[Jitsi Camera Error]", err);
-      showBreakToast("Không truy cập được camera. Hãy kiểm tra quyền thiết bị trên trình duyệt.", "error");
+      console.warn("[Jitsi Camera Error]", err);
+      const errStr = formatMediaErrorDetail(err).toLowerCase();
+      if (errStr.includes("notfound") || errStr.includes("not_found") || errStr.includes("devicesnotfound")) {
+        showBreakToast("Không tìm thấy camera trên thiết bị.", "error");
+      } else if (errStr.includes("notreadable") || errStr.includes("not_readable") || errStr.includes("trackstart")) {
+        showBreakToast("Camera đang bị ứng dụng khác sử dụng. Hãy đóng ứng dụng đó rồi bật lại.", "error");
+      } else {
+        showBreakToast("Không truy cập được camera. Hãy kiểm tra quyền thiết bị trên trình duyệt.", "error");
+      }
     });
 
     jitsiApi.addListener("audioAvailabilityChanged", (payload) => {
@@ -2509,11 +2690,17 @@
     const silent = Boolean(options.silent);
 
     try {
+      disconnectIframeObserver();
       annotationBridge?.detachJitsiApi();
       annotationBridge?.resetForRoomSwitch();
       localScreenSharing = false;
       remoteScreenSharing = false;
       remoteScreenSharerIds = [];
+      activeSpeakerName = "";
+      if (raisedHandsMap.size > 0) {
+        raisedHandsMap.clear();
+        renderRaisedHands();
+      }
       if (jitsiApi) {
         try {
           jitsiApi.dispose();
@@ -2577,9 +2764,9 @@
             : "";
           container.innerHTML =
             '<div class="p-4 text-white"><p><strong>Không vào được phòng JaaS</strong></p><p>' +
-            (data.message || "Thiếu private.pk trong writable/jaas/") +
+            escapeHtml(data.message || "Thiếu private.pk trong storage/app/jaas/") +
             "</p>" + warn +
-            '<p class="small">Kiểm tra <code>writable/jaas/private.pk</code>, <code>classroom.jaasKid</code> và public key trên JaaS Console phải cùng một cặp API key.</p></div>';
+            '<p class="small">Kiểm tra <code>storage/app/jaas/private.pk</code>, <code>CLASSROOM_JAAS_KID</code> và public key trên JaaS Console phải cùng một cặp API key.</p></div>';
           return;
         }
         if (Array.isArray(data.jaasWarnings) && data.jaasWarnings.length) {
@@ -2590,7 +2777,7 @@
         jwt = data.jwt;
       } catch (e) {
         container.innerHTML =
-          '<div class="p-4 text-white"><p>Lỗi kết nối JaaS. Kiểm tra file private.pk và .env</p></div>';
+          '<div class="p-4 text-white"><p>' + escapeHtml(e.message || "Lỗi kết nối JaaS. Kiểm tra file storage/app/jaas/private.pk và .env") + "</p></div>";
         return;
       }
     } else if (domain === "meet.jit.si") {
@@ -2599,7 +2786,7 @@
         ? "<ul class=\"meeting-jitsi-setup-list\">" +
           issues.map((item) => "<li>" + String(item).replace(/</g, "&lt;") + "</li>").join("") +
           "</ul>"
-        : "<p class=\"small\">Đặt file <code>writable/jaas/private.pk</code> trên server và bật <code>classroom.jaasEnabled = true</code> trong .env.</p>";
+        : "<p class=\"small\">Đặt file <code>storage/app/jaas/private.pk</code> trên server và bật <code>CLASSROOM_JAAS_ENABLED=true</code> trong .env.</p>";
       container.innerHTML =
         '<div class="p-4 text-white meeting-jitsi-setup-error">' +
         "<p><strong>Chưa vào được phòng video JaaS (8x8)</strong></p>" +
@@ -2631,9 +2818,11 @@
 
   ctrlMicBtn?.addEventListener("click", () => {
     if (!jitsiApi) return;
+    selfInitiatedMuteToggle = true;
     try {
       jitsiApi.executeCommand("toggleAudio");
     } catch (e) {
+      selfInitiatedMuteToggle = false;
       showBreakToast("Không điều khiển được micro lúc này.", "error");
     }
   });
@@ -2793,30 +2982,6 @@
     window.addEventListener("focus", refreshPresence);
     window.addEventListener("online", refreshPresence);
   };
-
-  const unlockClassroomAudio = () => {
-    try {
-      if (container) {
-        const audios = container.querySelectorAll("audio");
-        audios.forEach((a) => {
-          if (a.paused && !a.muted) {
-            a.play().catch(() => {});
-          }
-        });
-      }
-    } catch (e) {
-      /* ignore */
-    }
-  };
-
-  ["click", "touchstart", "keydown"].forEach((evt) => {
-    document.addEventListener(evt, unlockClassroomAudio, { passive: true });
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      unlockClassroomAudio();
-    }
-  });
 
   syncFloatingControlStates();
   initJitsi();

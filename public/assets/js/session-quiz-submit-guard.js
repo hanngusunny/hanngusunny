@@ -16,6 +16,7 @@
     "[data-fill-blanks-complete-input]",
     "[data-multi-select-complete-input]",
     "[data-word-translate-complete-input]",
+    "[data-essay-translate-complete-input]",
   ].join(", ");
 
   const htmlLooksAnswered = (html) => {
@@ -117,6 +118,17 @@
       const expected = input
         .closest("[data-session-word-translate-board]")
         ?.querySelectorAll("[data-word-translate-input]").length || 0;
+
+      return !Array.isArray(translations)
+        || (expected > 0 && translations.length < expected)
+        || translations.some((item) => String(item || "").trim() === "");
+    }
+
+    if (input.matches("[data-essay-translate-complete-input]")) {
+      const translations = parsed?.translations;
+      const expected = input
+        .closest("[data-session-essay-translate-board]")
+        ?.querySelectorAll("[data-essay-translate-input]").length || 0;
 
       return !Array.isArray(translations)
         || (expected > 0 && translations.length < expected)
@@ -259,7 +271,7 @@
     form.querySelectorAll("[data-session-phat-am-student]").forEach((wrap) => {
       window.syncPhatAmStudentPayload?.(wrap);
     });
-    form.querySelectorAll("[data-word-translate-input]").forEach((input) => {
+    form.querySelectorAll("[data-word-translate-input], [data-essay-translate-input]").forEach((input) => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
   };

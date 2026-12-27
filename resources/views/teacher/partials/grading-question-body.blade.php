@@ -6,6 +6,7 @@
     $entry = is_array($entry ?? null) ? $entry : [];
     $detail = is_array($detail ?? null) ? $detail : [];
     $interactive = ! empty($interactive);
+    $useHeaderScoreInput = ! empty($useHeaderScoreInput);
     $activeTab = (string) ($activeTab ?? \App\Services\TeacherGradingService::TAB_ALL);
 
     $question = is_array($entry['question'] ?? null) ? $entry['question'] : [];
@@ -132,45 +133,29 @@
             <div class="sn-tg-prompt course-rich-content">{!! \App\Support\HtmlContent::render($questionHtml) !!}</div>
         @endif
 
-        <div class="sn-tg-blanks-layout{{ $expectedBlanks !== [] ? ' has-key' : '' }}">
-            <div class="sn-tg-blanks-lines">
-                @foreach ($lineGroups as $lineIdx => $segments)
-                    <div class="sn-tg-blank-line">
-                        @foreach ($segments as $seg)
-                            @if (($seg['type'] ?? '') === 'blank')
-                                @php
-                                    $bIdx = (int) ($seg['index'] ?? 0);
-                                    $expVal = trim((string) ($expectedBlanks[$bIdx] ?? ''));
-                                    $stuVal = trim((string) ($studentBlanks[$bIdx] ?? ''));
-                                    $bOk = ! empty($autoBlankMap[$bIdx]);
-                                @endphp
-                                <span class="sn-tg-blank-pair">
-                                    @if ($expVal !== '')
-                                        <span class="sn-tg-blank-model" title="Đáp án đúng #{{ $bIdx + 1 }}">{{ $expVal }}</span>
-                                    @endif
-                                    <span class="sn-tg-blank-student {{ $bOk ? 'is-correct' : 'is-wrong' }}">{{ $stuVal !== '' ? $stuVal : '—' }}</span>
-                                </span>
-                            @else
-                                <span class="sn-tg-blank-text">{{ (string) ($seg['text'] ?? '') }}</span>
-                            @endif
-                        @endforeach
-                    </div>
-                @endforeach
-            </div>
-
-            @if ($expectedBlanks !== [])
-                <aside class="sn-tg-blanks-key" aria-label="Bảng đáp án đúng">
-                    <span class="sn-tg-blanks-key-title">Đáp án đúng</span>
-                    <ol class="sn-tg-blanks-key-list">
-                        @foreach ($expectedBlanks as $kIdx => $kVal)
-                            <li>
-                                <span class="sn-tg-blanks-key-idx">{{ $kIdx + 1 }}</span>
-                                <strong>{{ trim((string) $kVal) !== '' ? trim((string) $kVal) : '—' }}</strong>
-                            </li>
-                        @endforeach
-                    </ol>
-                </aside>
-            @endif
+        <div class="sn-tg-blanks-lines">
+            @foreach ($lineGroups as $lineIdx => $segments)
+                <div class="sn-tg-blank-line">
+                    @foreach ($segments as $seg)
+                        @if (($seg['type'] ?? '') === 'blank')
+                            @php
+                                $bIdx = (int) ($seg['index'] ?? 0);
+                                $expVal = trim((string) ($expectedBlanks[$bIdx] ?? ''));
+                                $stuVal = trim((string) ($studentBlanks[$bIdx] ?? ''));
+                                $bOk = ! empty($autoBlankMap[$bIdx]);
+                            @endphp
+                            <span class="sn-tg-blank-pair">
+                                @if ($expVal !== '')
+                                    <span class="sn-tg-blank-model" title="Đáp án đúng #{{ $bIdx + 1 }}">{{ $expVal }}</span>
+                                @endif
+                                <span class="sn-tg-blank-student {{ $bOk ? 'is-correct' : 'is-wrong' }}">{{ $stuVal !== '' ? $stuVal : '—' }}</span>
+                            </span>
+                        @else
+                            <span class="sn-tg-blank-text">{{ (string) ($seg['text'] ?? '') }}</span>
+                        @endif
+                    @endforeach
+                </div>
+            @endforeach
         </div>
     </div>
 
@@ -264,58 +249,234 @@
             : $parser->decodePlayableMemoryPairs($question);
         $gameDone = is_array($decodedJson) && ($decodedJson['status'] ?? '') === 'completed';
         $isRight = ! empty($answerRow['is_correct']);
+        $studentLinks = ($qType === 'word_link' && is_array($decodedJson) && is_array($decodedJson['links'] ?? null))
+            ? $decodedJson['links']
+            : [];
     @endphp
     <div class="sn-tg-answer-box">
         @if ($hasPrompt && mb_strtolower($plainPrompt) !== mb_strtolower($entry['question_type_label'] ?? ''))
             <div class="sn-tg-prompt course-rich-content">{!! \App\Support\HtmlContent::render($questionHtml) !!}</div>
         @endif
         @if ($qType === 'memory_match')
-            <div class="sn-tg-flip-chips">
+            {{-- 09: Lật thẻ ghép từ – ảnh (#909:123345) --}}
+            <div class="sn-tg-mem-grid">
                 @foreach ($pairs as $pair)
                     @php
-                        $leftVal = (string) ($pair['image'] ?? $pair['a_value'] ?? '');
-                        $rightVal = (string) ($pair['label'] ?? $pair['b_value'] ?? '');
+                        $imgVal = trim((string) ($pair['image'] ?? $pair['a_value'] ?? ''));
+                        $labelVal = trim((string) ($pair['label'] ?? $pair['b_value'] ?? ''));
+                        $isImgUrl = $imgVal !== '' && (str_starts_with($imgVal, 'http') || str_starts_with($imgVal, '/'));
+                        $pairOk = $gameDone && $isRight;
                     @endphp
-                    @if ($leftVal !== '' && ! str_starts_with($leftVal, 'http') && ! str_starts_with($leftVal, '/'))
-                        <span class="sn-tg-flip-chip is-correct">{{ $leftVal }}</span>
-                    @endif
-                    @if ($rightVal !== '')
-                        <span class="sn-tg-flip-chip is-correct">{{ $rightVal }}</span>
-                    @endif
+                    <div class="sn-tg-mem-card {{ $pairOk ? 'is-correct' : ($gameDone ? 'is-wrong' : '') }}">
+                        @if ($labelVal !== '')
+                            <strong class="sn-tg-mem-label">{{ $labelVal }}</strong>
+                        @endif
+                        @if ($isImgUrl)
+                            <img src="{{ $imgVal }}" alt="{{ $labelVal }}" class="sn-tg-mem-img" loading="lazy">
+                        @elseif ($imgVal !== '')
+                            <span class="sn-tg-mem-text">{{ $imgVal }}</span>
+                        @endif
+                    </div>
                 @endforeach
             </div>
-            <p class="sn-tg-hint-text">{{ $gameDone ? 'Đã ghép '.count($pairs).'/'.count($pairs).' cặp' : 'Chưa hoàn thành lật thẻ' }}</p>
+            <p class="sn-tg-hint-text {{ $gameDone && $isRight ? 'is-ok' : '' }}">
+                {{ $gameDone ? 'Đã ghép '.count($pairs).'/'.count($pairs).' cặp' : 'Chưa hoàn thành lật thẻ' }}
+            </p>
         @else
-            {{-- Hiển thị gọn dạng pill ngang theo đề xuất Figma (#1238:78599) --}}
-            <div class="sn-tg-compact-pairs">
-                @foreach ($pairs as $pair)
+            {{-- 06/07: Nối từ / Nối ảnh – từ (#1251:35527 · #652:30845) --}}
+            @if ($studentLinks !== [])
+                @php $rightLinksCount = 0; @endphp
+                <div class="sn-tg-link-rows">
+                    @foreach ($studentLinks as $lnk)
+                        @php
+                            $aIdx = (string) ($lnk['a'] ?? '');
+                            $bIdx = (string) ($lnk['b'] ?? '');
+                            $leftPair = (ctype_digit($aIdx) && isset($pairs[(int) $aIdx])) ? $pairs[(int) $aIdx] : null;
+                            $chosenRightPair = (ctype_digit($bIdx) && isset($pairs[(int) $bIdx])) ? $pairs[(int) $bIdx] : null;
+                            $linkOk = $aIdx !== '' && $aIdx === $bIdx;
+                            if ($linkOk) {
+                                $rightLinksCount++;
+                            }
+                            $lType = (string) ($leftPair['a_type'] ?? 'text');
+                            $lVal = (string) ($leftPair['a_value'] ?? '');
+                            $rType = (string) ($chosenRightPair['b_type'] ?? 'text');
+                            $rVal = (string) ($chosenRightPair['b_value'] ?? '—');
+                            $expType = (string) ($leftPair['b_type'] ?? 'text');
+                            $expVal = (string) ($leftPair['b_value'] ?? '');
+                        @endphp
+                        <div class="sn-tg-link-row">
+                            <span class="sn-tg-link-left">
+                                @if ($lType === 'image' && $lVal !== '')
+                                    <img src="{{ $lVal }}" alt="" class="sn-tg-compact-pair-img" loading="lazy">
+                                @else
+                                    <strong>{{ $lVal !== '' ? $lVal : '—' }}</strong>
+                                @endif
+                            </span>
+                            <span class="sn-tg-link-arrow" aria-hidden="true">→</span>
+                            <span class="sn-tg-link-right {{ $linkOk ? 'is-correct' : 'is-wrong' }}">
+                                @if ($rType === 'image' && $rVal !== '')
+                                    <img src="{{ $rVal }}" alt="" class="sn-tg-compact-pair-img" loading="lazy">
+                                @else
+                                    <span>{{ $rVal !== '' ? $rVal : '—' }}</span>
+                                @endif
+                            </span>
+                            @if (! $linkOk && $expVal !== '')
+                                <span class="sn-tg-link-correct-hint">
+                                    Đúng:
+                                    @if ($expType === 'image')
+                                        <img src="{{ $expVal }}" alt="" class="sn-tg-compact-pair-img" loading="lazy">
+                                    @else
+                                        <strong>{{ $expVal }}</strong>
+                                    @endif
+                                </span>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+                <p class="sn-tg-hint-text {{ $rightLinksCount === count($pairs) ? 'is-ok' : 'is-no' }}">
+                    Đã nối đúng {{ $rightLinksCount }}/{{ count($pairs) }} cặp
+                </p>
+            @else
+                <div class="sn-tg-compact-pairs">
+                    @foreach ($pairs as $pair)
+                        @php
+                            $lType = (string) ($pair['a_type'] ?? 'text');
+                            $rType = (string) ($pair['b_type'] ?? 'text');
+                            $lVal = (string) ($pair['a_value'] ?? $pair['image'] ?? '');
+                            $rVal = (string) ($pair['b_value'] ?? $pair['label'] ?? '');
+                        @endphp
+                        <span class="sn-tg-compact-pair-pill {{ $isRight ? 'is-correct' : 'is-wrong' }}">
+                            <span class="sn-tg-compact-pair-part">
+                                @if ($lType === 'image' && $lVal !== '')
+                                    <img src="{{ $lVal }}" alt="" class="sn-tg-compact-pair-img" loading="lazy">
+                                @else
+                                    <strong>{{ $lVal !== '' ? $lVal : '—' }}</strong>
+                                @endif
+                            </span>
+                            <span class="sn-tg-compact-pair-dash" aria-hidden="true">→</span>
+                            <span class="sn-tg-compact-pair-part">
+                                @if ($rType === 'image' && $rVal !== '')
+                                    <img src="{{ $rVal }}" alt="" class="sn-tg-compact-pair-img" loading="lazy">
+                                @else
+                                    <span>{{ $rVal !== '' ? $rVal : '—' }}</span>
+                                @endif
+                            </span>
+                        </span>
+                    @endforeach
+                </div>
+                <p class="sn-tg-hint-text {{ $isRight ? 'is-ok' : 'is-no' }}">
+                    {{ $isRight ? 'Đã nối đúng '.count($pairs).'/'.count($pairs).' cặp' : 'Chưa đúng đủ '.count($pairs).' cặp' }}
+                </p>
+            @endif
+        @endif
+    </div>
+
+@elseif ($qType === 'word_order')
+    {{-- 05: Sắp xếp câu (#909:123044) --}}
+    @php
+        $woTokens = $parser->decodePlayableWordOrderTokens($question);
+        $woTokenMap = [];
+        foreach ($woTokens as $tok) {
+            $woTokenMap[(string) ($tok['id'] ?? '')] = (string) ($tok['text'] ?? '');
+        }
+        $studentOrder = is_array($decodedJson) && is_array($decodedJson['order'] ?? null) ? $decodedJson['order'] : [];
+        $expectedSentence = $parser->formatWordOrderSentence($question);
+        $isRight = ! empty($answerRow['is_correct']);
+    @endphp
+    <div class="sn-tg-answer-box">
+        @if ($hasPrompt && mb_strtolower($plainPrompt) !== mb_strtolower($entry['question_type_label'] ?? ''))
+            <div class="sn-tg-prompt course-rich-content">{!! \App\Support\HtmlContent::render($questionHtml) !!}</div>
+        @endif
+        @if ($studentOrder !== [])
+            <div class="sn-tg-wo-chips">
+                @foreach ($studentOrder as $pos => $tokId)
                     @php
-                        $lType = (string) ($pair['a_type'] ?? 'text');
-                        $rType = (string) ($pair['b_type'] ?? 'text');
-                        $lVal = (string) ($pair['a_value'] ?? $pair['image'] ?? '');
-                        $rVal = (string) ($pair['b_value'] ?? $pair['label'] ?? '');
+                        $tokKey = (string) $tokId;
+                        $tokText = $woTokenMap[$tokKey] ?? $tokKey;
+                        $expectedId = (string) ($woTokens[(int) $pos]['id'] ?? '');
+                        $posOk = $isRight || ($expectedId !== '' && $tokKey === $expectedId);
                     @endphp
-                    <span class="sn-tg-compact-pair-pill {{ $isRight ? 'is-correct' : 'is-wrong' }}">
-                        <span class="sn-tg-compact-pair-part">
-                            @if ($lType === 'image' && $lVal !== '')
-                                <img src="{{ $lVal }}" alt="" class="sn-tg-compact-pair-img">
-                            @else
-                                <strong>{{ $lVal !== '' ? $lVal : '—' }}</strong>
-                            @endif
-                        </span>
-                        <span class="sn-tg-compact-pair-dash" aria-hidden="true">—</span>
-                        <span class="sn-tg-compact-pair-part">
-                            @if ($rType === 'image' && $rVal !== '')
-                                <img src="{{ $rVal }}" alt="" class="sn-tg-compact-pair-img">
-                            @else
-                                <span>{{ $rVal !== '' ? $rVal : '—' }}</span>
-                            @endif
-                        </span>
-                    </span>
+                    <span class="sn-tg-wo-chip {{ $posOk ? 'is-correct' : 'is-wrong' }}">{{ $tokText }}</span>
                 @endforeach
             </div>
+            @if (! $isRight && $expectedSentence !== '')
+                <p class="sn-tg-correct-hint"><strong>Thứ tự đúng:</strong> {{ $expectedSentence }}</p>
+            @endif
+        @else
+            <span class="sn-tg-muted">Học sinh chưa hoàn thành sắp xếp câu</span>
+        @endif
+    </div>
+
+@elseif ($qType === 'category_sort')
+    {{-- 08: Phân loại từ (#909:123198) --}}
+    @php
+        $csData = $parser->decodeCategorySortData($question);
+        $csGroups = is_array($csData['groups'] ?? null) ? $csData['groups'] : [];
+        $csItems = is_array($csData['items'] ?? null) ? $csData['items'] : [];
+        $csGroupNameById = [];
+        foreach ($csGroups as $grp) {
+            $gid = (string) ($grp['id'] ?? '');
+            $csGroupNameById[$gid] = trim((string) ($grp['label'] ?? $grp['title'] ?? $grp['name'] ?? $gid));
+        }
+        $csItemById = [];
+        foreach ($csItems as $it) {
+            $csItemById[(string) ($it['id'] ?? '')] = $it;
+        }
+        $csAssignments = is_array($decodedJson) && is_array($decodedJson['assignments'] ?? null)
+            ? $decodedJson['assignments']
+            : [];
+        $assignedByGroup = [];
+        foreach ($csGroups as $grp) {
+            $assignedByGroup[(string) ($grp['id'] ?? '')] = [];
+        }
+        foreach ($csAssignments as $asg) {
+            if (! is_array($asg)) {
+                continue;
+            }
+            $iid = (string) ($asg['item_id'] ?? '');
+            $gid = (string) ($asg['group_id'] ?? '');
+            if ($iid === '' || ! isset($csItemById[$iid])) {
+                continue;
+            }
+            $expectedGid = (string) ($csItemById[$iid]['group_id'] ?? '');
+            $assignedByGroup[$gid][] = [
+                'text' => (string) ($csItemById[$iid]['text'] ?? ''),
+                'ok' => $gid !== '' && $gid === $expectedGid,
+                'expected_group' => $csGroupNameById[$expectedGid] ?? '',
+            ];
+        }
+        $isRight = ! empty($answerRow['is_correct']);
+    @endphp
+    <div class="sn-tg-answer-box">
+        @if ($hasPrompt && mb_strtolower($plainPrompt) !== mb_strtolower($entry['question_type_label'] ?? ''))
+            <div class="sn-tg-prompt course-rich-content">{!! \App\Support\HtmlContent::render($questionHtml) !!}</div>
+        @endif
+        @if ($csGroups !== [] && $csAssignments !== [])
+            <div class="sn-tg-cs-grid">
+                @foreach ($csGroups as $grp)
+                    @php
+                        $gid = (string) ($grp['id'] ?? '');
+                        $gTitle = $csGroupNameById[$gid] ?? 'Nhóm';
+                        $gItems = $assignedByGroup[$gid] ?? [];
+                    @endphp
+                    <div class="sn-tg-cs-box">
+                        <strong class="sn-tg-cs-head">{{ $gTitle }}</strong>
+                        <div class="sn-tg-cs-chips">
+                            @forelse ($gItems as $gi)
+                                <span
+                                    class="sn-tg-cs-chip {{ $gi['ok'] ? 'is-correct' : 'is-wrong' }}"
+                                    @if (! $gi['ok'] && $gi['expected_group'] !== '') title="Đúng thuộc: {{ $gi['expected_group'] }}" @endif
+                                >{{ $gi['text'] }}</span>
+                            @empty
+                                <span class="sn-tg-muted">Chưa có từ</span>
+                            @endforelse
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @else
             <p class="sn-tg-hint-text {{ $isRight ? 'is-ok' : 'is-no' }}">
-                {{ $isRight ? 'Đã nối đúng '.count($pairs).'/'.count($pairs).' cặp' : 'Chưa đúng đủ '.count($pairs).' cặp' }}
+                {{ $csAssignments !== [] ? ($isRight ? 'Học sinh đã phân loại đúng' : 'Phân loại chưa chính xác') : 'Học sinh chưa hoàn thành câu này' }}
             </p>
         @endif
     </div>
@@ -355,6 +516,7 @@
 
     @if ($canGradeComp)
         <form
+            id="sn-tg-qform-{{ $qId }}"
             method="post"
             action="{{ $saveUrl }}"
             class="sn-tg-grade-form"
@@ -370,6 +532,7 @@
                 <input type="hidden" name="assessment_id" value="{{ $assessmentId }}">
                 <input type="hidden" name="user_id" value="{{ $studentId }}">
                 <input type="hidden" name="question_id" value="{{ $qId }}">
+                <input type="hidden" name="muc" value="{{ $activeTab }}">
             @else
                 <input type="hidden" name="grade_mode" value="{{ $useCompositeReview ? 'composite_fill' : ($isPhatAm ? 'phat_am' : 'essay') }}">
                 <input type="hidden" name="muc" value="{{ $activeTab }}">
@@ -386,8 +549,16 @@
                     <span class="sn-tg-sub-badge is-blue">File nghe</span>
                     <strong>Audio bài nghe</strong>
                 </div>
-                <div class="sn-tg-audio-bar">
-                    <audio controls preload="metadata" src="{{ $listenAudioUrl }}"></audio>
+                <div class="sn-tg-audio-player" data-sn-audio-player>
+                    <button type="button" class="sn-tg-audio-play" data-audio-toggle aria-label="Phát audio">
+                        <svg class="sn-tg-audio-ico-play" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.2 2.8L13 8L4.2 13.2V2.8Z" fill="currentColor"/></svg>
+                        <svg class="sn-tg-audio-ico-pause" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" hidden><rect x="3.5" y="2.8" width="3" height="10.4" rx="1" fill="currentColor"/><rect x="9.5" y="2.8" width="3" height="10.4" rx="1" fill="currentColor"/></svg>
+                    </button>
+                    <div class="sn-tg-audio-track" data-audio-track role="slider" aria-label="Tiến độ audio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+                        <div class="sn-tg-audio-fill" data-audio-fill style="width:0%"></div>
+                    </div>
+                    <span class="sn-tg-audio-time" data-audio-time>00:00 / 00:00</span>
+                    <audio preload="metadata" src="{{ $listenAudioUrl }}" data-audio-el></audio>
                 </div>
             </div>
         @endif
@@ -399,8 +570,16 @@
                     <strong>Bản ghi âm của học sinh</strong>
                 </div>
                 @if ($paRecUrl !== '')
-                    <div class="sn-tg-audio-bar">
-                        <audio controls preload="metadata" src="{{ $paRecUrl }}"></audio>
+                    <div class="sn-tg-audio-player" data-sn-audio-player>
+                        <button type="button" class="sn-tg-audio-play" data-audio-toggle aria-label="Phát ghi âm">
+                            <svg class="sn-tg-audio-ico-play" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.2 2.8L13 8L4.2 13.2V2.8Z" fill="currentColor"/></svg>
+                            <svg class="sn-tg-audio-ico-pause" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" hidden><rect x="3.5" y="2.8" width="3" height="10.4" rx="1" fill="currentColor"/><rect x="9.5" y="2.8" width="3" height="10.4" rx="1" fill="currentColor"/></svg>
+                        </button>
+                        <div class="sn-tg-audio-track" data-audio-track role="slider" aria-label="Tiến độ ghi âm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+                            <div class="sn-tg-audio-fill" data-audio-fill style="width:0%"></div>
+                        </div>
+                        <span class="sn-tg-audio-time" data-audio-time>00:00 / 00:00</span>
+                        <audio preload="metadata" src="{{ $paRecUrl }}" data-audio-el></audio>
                     </div>
                 @else
                     <p class="sn-tg-muted">Học sinh chưa nộp bản ghi âm.</p>
@@ -413,6 +592,8 @@
                 $subMode = (string) ($subQ['answer_mode'] ?? 'choice');
                 $subPrompt = trim((string) ($subQ['choice_question'] ?? ''));
                 $subAns = is_array($submittedSub[$subIdx] ?? null) ? $submittedSub[$subIdx] : [];
+                $subTfItems = ($subMode === 'true_false' && is_array($subQ['true_false_items'] ?? null)) ? $subQ['true_false_items'] : [];
+                $subTfAnswers = ($subMode === 'true_false' && is_array($subAns['answers'] ?? null)) ? $subAns['answers'] : [];
                 $subVal = trim((string) ($subAns['text'] ?? $subAns['answer'] ?? $subAns['selected'] ?? $subAns['choice'] ?? ''));
                 if ($subVal === '' && is_array($subAns['blanks'] ?? null) && $subAns['blanks'] !== []) {
                     $subVal = implode(' · ', array_map(static fn ($v) => trim((string) $v) !== '' ? trim((string) $v) : '—', $subAns['blanks']));
@@ -439,15 +620,25 @@
                 $subWeight = (float) ($compState['weights'][$subIdx] ?? 0);
                 $subEarned = $compState['earned'][$subIdx] ?? null;
                 $isSubFill = $subMode === 'fill';
+                $subTypeLabel = match ($subMode) {
+                    'fill' => 'Tự luận',
+                    'true_false' => 'Đúng / Sai (O / X)',
+                    'fill_blanks' => 'Điền chỗ trống',
+                    'word_link' => 'Nối từ',
+                    default => 'Trắc nghiệm',
+                };
                 $savedSubRev = $compReviews[(int) $subIdx] ?? null;
                 $hasSubVerdict = is_array($savedSubRev) && array_key_exists('is_correct', $savedSubRev);
                 $subVerdictOk = $hasSubVerdict && ! empty($savedSubRev['is_correct']);
                 $subCode = ($entry['label'] ?? '1').chr(97 + ((int) $subIdx % 26));
+                $subStateTone = ($subEarned === null)
+                    ? 'pending'
+                    : (($subWeight > 0 && $subEarned >= $subWeight - 0.01) ? 'full' : ($subEarned > 0.001 ? 'partial' : 'zero'));
             @endphp
             <div class="sn-tg-sub-card">
                 <div class="sn-tg-sub-head">
                     <span class="sn-tg-sub-badge {{ $isSubFill ? 'is-orange' : 'is-blue' }}">{{ $subCode }}</span>
-                    <strong>{{ $isSubFill ? 'Tự luận' : 'Trắc nghiệm' }}</strong>
+                    <strong>{{ $subTypeLabel }}</strong>
                     @if ($isPassFailOnly)
                         @if ($subEarned !== null)
                             <div class="sn-tg-sub-score">
@@ -461,7 +652,7 @@
                             @if ($canGradeComp && $isAssessment)
                                 <input
                                     type="text"
-                                    class="sn-tg-score-input sn-tg-score-input--sm"
+                                    class="sn-tg-score-input sn-tg-score-input--sm is-{{ $subStateTone }}"
                                     name="item_grades[{{ $subIdx }}][points]"
                                     value="{{ $subEarned !== null ? $scoring->formatPoints((float) $subEarned) : '' }}"
                                     max="{{ $scoring->formatPoints($subWeight) }}"
@@ -469,12 +660,12 @@
                                     inputmode="decimal"
                                     data-sub-points
                                 >
-                                <span>/ {{ $gradingService->formatScoreVi($subWeight) }}</span>
+                                <span>/ {{ $gradingService->formatScoreVi($subWeight) }} điểm</span>
                             @else
-                                <span class="sn-tg-score-chip {{ ($subEarned !== null && $subEarned >= $subWeight - 0.01) ? 'is-full' : ($subEarned !== null && $subEarned > 0 ? 'is-partial' : 'is-zero') }}">
+                                <span class="sn-tg-score-chip is-{{ $subStateTone }}">
                                     {{ $subEarned !== null ? $gradingService->formatScoreVi((float) $subEarned) : '—' }}
                                 </span>
-                                <span>/ {{ $gradingService->formatScoreVi($subWeight) }}</span>
+                                <span>/ {{ $gradingService->formatScoreVi($subWeight) }} điểm</span>
                             @endif
                         </div>
                     @endif
@@ -484,13 +675,53 @@
                     <div class="sn-tg-sub-prompt course-rich-content">{!! \App\Support\HtmlContent::render($subPrompt) !!}</div>
                 @endif
 
-                <div class="sn-tg-sub-answer">
-                    @if ($subVal !== '')
-                        {!! \App\Support\HtmlContent::render($subVal) !!}
-                    @else
-                        <span class="sn-tg-muted">Học sinh chưa trả lời câu này</span>
-                    @endif
-                </div>
+                @if ($subMode === 'true_false' && $subTfItems !== [])
+                    {{-- O / X boxes (#909:123591) --}}
+                    <div class="sn-tg-tf-list">
+                        @foreach ($subTfItems as $tfIdx => $tfRow)
+                            @php
+                                $tfStatement = trim((string) ($tfRow['statement'] ?? $tfRow['text'] ?? $tfRow['question'] ?? ''));
+                                $tfExpected = ! empty($tfRow['answer']);
+                                $tfRawStu = strtolower(trim((string) ($subTfAnswers[$tfIdx] ?? '')));
+                                $tfStuBool = $tfRawStu === 'true' ? true : ($tfRawStu === 'false' ? false : null);
+                                $oClass = '';
+                                $xClass = '';
+                                if ($tfStuBool === true) {
+                                    $oClass = $tfExpected ? 'is-correct' : 'is-wrong';
+                                    if (! $tfExpected) {
+                                        $xClass = 'is-answer-hint';
+                                    }
+                                } elseif ($tfStuBool === false) {
+                                    $xClass = ! $tfExpected ? 'is-correct' : 'is-wrong';
+                                    if ($tfExpected) {
+                                        $oClass = 'is-answer-hint';
+                                    }
+                                } else {
+                                    if ($tfExpected) {
+                                        $oClass = 'is-answer-hint';
+                                    } else {
+                                        $xClass = 'is-answer-hint';
+                                    }
+                                }
+                            @endphp
+                            <div class="sn-tg-tf-row">
+                                <span class="sn-tg-tf-stmt">{{ $tfStatement !== '' ? $tfStatement : 'Ý '.((int) $tfIdx + 1) }}</span>
+                                <div class="sn-tg-tf-boxes" aria-label="Lựa chọn Đúng/Sai">
+                                    <span class="sn-tg-ox-box {{ $oClass }}">O</span>
+                                    <span class="sn-tg-ox-box {{ $xClass }}">X</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="sn-tg-sub-answer">
+                        @if ($subVal !== '')
+                            {!! \App\Support\HtmlContent::render($subVal) !!}
+                        @else
+                            <span class="sn-tg-muted">Học sinh chưa trả lời câu này</span>
+                        @endif
+                    </div>
+                @endif
 
                 @if ($canGradeComp && ! $isAssessment && $useCompositeReview)
                     <div class="sn-tg-sub-grade-row">
@@ -518,7 +749,7 @@
     </div>
 
     @if ($canGradeComp)
-        @if ($isAssessment && $subQuestions === [])
+        @if ($isAssessment && $subQuestions === [] && ! $useHeaderScoreInput)
             <div class="sn-tg-manual-controls">
                 <label class="sn-tg-pts-field">
                     <span>Điểm câu này</span>
@@ -537,7 +768,7 @@
             </div>
         @elseif ($isAssessment && $subQuestions !== [])
             <input type="hidden" name="points_earned" value="{{ $earnedPoints !== null ? $scoring->formatPoints((float) $earnedPoints) : '0' }}" data-question-points-input>
-        @elseif (! $useCompositeReview)
+        @elseif (! $isAssessment && ! $useCompositeReview)
             <div class="sn-tg-manual-controls">
                 <span class="sn-tg-control-label">Kết quả chấm:</span>
                 <div class="sn-tg-verdict-group" role="radiogroup">
@@ -575,24 +806,68 @@
 @elseif ($qType === 'fill')
     @php
         $canGradeFill = $interactive && ($isAssessment || ! empty($entry['has_answer']));
+        $essayTranslate = $parser->decodeEssayTranslateData($question);
+        $etSentences = is_array($essayTranslate['sentences'] ?? null) ? $essayTranslate['sentences'] : [];
+        $etGrammarNote = trim((string) ($essayTranslate['grammar_note'] ?? ''));
+        $etStudentRows = is_array($decodedJson)
+            ? ($decodedJson['translations'] ?? $decodedJson['sentences'] ?? $decodedJson['answers'] ?? null)
+            : null;
+        $hasMultiTranslate = $etSentences !== [];
     @endphp
     @if ($hasPrompt)
         <div class="sn-tg-section-label">Đề bài</div>
         <div class="sn-tg-prompt course-rich-content">{!! \App\Support\HtmlContent::render($questionHtml) !!}</div>
     @endif
 
-    <div class="sn-tg-answer-box">
-        <div class="course-rich-content js-essay-answer-images">
-            @if (trim($selected) !== '')
-                {!! \App\Support\HtmlContent::render($selected) !!}
-            @else
-                <span class="sn-tg-muted">Học sinh chưa trả lời câu này</span>
-            @endif
+    @if ($hasMultiTranslate)
+        {{-- 11: Tự luận · Dịch nhiều câu (#909:123491) --}}
+        @if ($etGrammarNote !== '')
+            <div class="sn-tg-et-note">{{ $etGrammarNote }}</div>
+        @endif
+        <div class="sn-tg-et-list">
+            @foreach ($etSentences as $etIdx => $etRow)
+                @php
+                    $etPrompt = trim((string) ($etRow['prompt'] ?? ''));
+                    $etRef = trim((string) ($etRow['reference'] ?? ''));
+                    $etStu = is_array($etStudentRows)
+                        ? trim((string) ($etStudentRows[$etIdx] ?? ($etStudentRows[(string) $etIdx] ?? '')))
+                        : '';
+                @endphp
+                <div class="sn-tg-et-item">
+                    <div class="sn-tg-et-prompt">
+                        <span class="sn-tg-et-num">{{ $etIdx + 1 }}.</span>
+                        <span>{{ $etPrompt !== '' ? $etPrompt : 'Câu '.($etIdx + 1) }}</span>
+                    </div>
+                    <div class="sn-tg-et-answer">
+                        @if ($etStu !== '')
+                            {{ $etStu }}
+                        @elseif (! is_array($etStudentRows) && $etIdx === 0 && trim($selected) !== '')
+                            {!! \App\Support\HtmlContent::render($selected) !!}
+                        @else
+                            <span class="sn-tg-muted">Học sinh chưa dịch câu này</span>
+                        @endif
+                    </div>
+                    @if ($etRef !== '')
+                        <div class="sn-tg-et-ref">Gợi ý đáp án: <span>{{ $etRef }}</span></div>
+                    @endif
+                </div>
+            @endforeach
         </div>
-    </div>
+    @else
+        <div class="sn-tg-answer-box">
+            <div class="course-rich-content js-essay-answer-images">
+                @if (trim($selected) !== '')
+                    {!! \App\Support\HtmlContent::render($selected) !!}
+                @else
+                    <span class="sn-tg-muted">Học sinh chưa trả lời câu này</span>
+                @endif
+            </div>
+        </div>
+    @endif
 
     @if ($canGradeFill)
         <form
+            id="sn-tg-qform-{{ $qId }}"
             method="post"
             action="{{ $saveUrl }}"
             class="sn-tg-grade-form"
@@ -607,23 +882,26 @@
                 <input type="hidden" name="assessment_id" value="{{ $assessmentId }}">
                 <input type="hidden" name="user_id" value="{{ $studentId }}">
                 <input type="hidden" name="question_id" value="{{ $qId }}">
+                <input type="hidden" name="muc" value="{{ $activeTab }}">
 
-                <div class="sn-tg-manual-controls">
-                    <label class="sn-tg-pts-field">
-                        <span>Điểm câu này</span>
-                        <input
-                            type="text"
-                            class="sn-tg-score-input"
-                            name="points_earned"
-                            value="{{ $earnedPoints !== null ? $scoring->formatPoints((float) $earnedPoints) : '' }}"
-                            max="{{ $scoring->formatPoints($maxPoints) }}"
-                            placeholder="Nhập điểm"
-                            inputmode="decimal"
-                            data-question-points-input
-                        >
-                        <em>/ {{ $gradingService->formatScoreVi($maxPoints) }} điểm</em>
-                    </label>
-                </div>
+                @if (! $useHeaderScoreInput)
+                    <div class="sn-tg-manual-controls">
+                        <label class="sn-tg-pts-field">
+                            <span>Điểm câu này</span>
+                            <input
+                                type="text"
+                                class="sn-tg-score-input"
+                                name="points_earned"
+                                value="{{ $earnedPoints !== null ? $scoring->formatPoints((float) $earnedPoints) : '' }}"
+                                max="{{ $scoring->formatPoints($maxPoints) }}"
+                                placeholder="Nhập điểm"
+                                inputmode="decimal"
+                                data-question-points-input
+                            >
+                            <em>/ {{ $gradingService->formatScoreVi($maxPoints) }} điểm</em>
+                        </label>
+                    </div>
+                @endif
             @else
                 <input type="hidden" name="muc" value="{{ $activeTab }}">
                 <input type="hidden" name="submission_key" value="{{ $submissionKey }}">
@@ -665,7 +943,7 @@
     @endif
 
 @else
-    {{-- Các dạng tương tác tự động khác: word_order, category_sort --}}
+    {{-- Các dạng tương tác tự động dự phòng --}}
     @php
         $gameDone = is_array($decodedJson) && (($decodedJson['status'] ?? '') === 'completed' || ! empty($decodedJson));
         $isRight = ! empty($answerRow['is_correct']);

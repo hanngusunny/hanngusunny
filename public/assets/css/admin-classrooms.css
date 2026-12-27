@@ -677,3 +677,97 @@ body:has(.cr-page) .sn-role-badge--admin { background: #ff7614; color: #fff; }
 body:has(.cr-page.cr-hub) .cr-open-panel:has([data-room-empty]:not([hidden])) {
     background: #fff;
 }
+
+/* 24-hour Date + Time composite input (replaces browser SA/CH datetime-local) */
+.cr-quick-field > label,
+.cr-field > label {
+    display: block;
+    margin: 0;
+    color: inherit;
+    font: inherit;
+}
+
+.cr-dt-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: stretch;
+    min-width: 0;
+}
+
+.cr-dt-time-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.cr-dt-date,
+.cr-dt-time {
+    min-width: 0;
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+}
+
+.cr-quick-page .cr-quick-field .cr-dt-time,
+.cr-edit-page .cr-quick-field .cr-dt-time {
+    padding-right: 46px;
+}
+
+.cr-field .cr-dt-date,
+.cr-field .cr-dt-time {
+    min-height: 40px;
+    padding: 8px 10px;
+    border: 1px solid #dce2e8;
+    border-radius: 9px;
+    outline: 0;
+    background: #fff;
+    color: #344054;
+    font: inherit;
+    font-size: 14px;
+}
+
+.cr-field .cr-dt-time {
+    padding-right: 46px;
+}
+
+.cr-field .cr-dt-date:focus,
+.cr-field .cr-dt-time:focus {
+    border-color: #0d99ff;
+    box-shadow: 0 0 0 3px rgb(13 153 255 / 12%);
+}
+
+.cr-dt-badge {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #e6ebf1;
+    color: #63758d;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    pointer-events: none;
+}
+
+.cr-dt-group.is-invalid .cr-dt-date,
+.cr-dt-group.is-invalid .cr-dt-time {
+    border-color: #e14d43;
+    background: #fffafa;
+    box-shadow: 0 0 0 2px rgb(225 77 67 / 10%);
+}
+
+@media (max-width: 1080px) {
+    .cr-time-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+}
+
+@media (max-width: 480px) {
+    .cr-dt-group {
+        grid-template-columns: 1fr;
+    }
+}

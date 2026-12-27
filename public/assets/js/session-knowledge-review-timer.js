@@ -43,21 +43,26 @@
 
     const label = bar.querySelector("[data-timer-label]");
     const timedOutInput = form.querySelector(".js-timed-out, [name='timed_out']");
-    let expiresTs = parseInt(bar.dataset.expiresTs || "0", 10);
-    let remaining = parseInt(bar.dataset.remaining || "0", 10);
+    const hasRemainingAttr = bar.hasAttribute("data-remaining");
+    const expiresTs = parseInt(bar.dataset.expiresTs || "0", 10);
+    const remaining = parseInt(bar.dataset.remaining || "0", 10);
     let submitted = false;
 
-    if (expiresTs <= 0 && remaining > 0) {
-      expiresTs = Math.floor(Date.now() / 1000) + remaining;
+    // Ưu tiên neo mốc kết thúc theo `remaining_seconds` của server để tránh lệch đồng hồ máy học viên (Clock Skew)
+    let deadlineMs = 0;
+    if (hasRemainingAttr && Number.isFinite(remaining) && remaining >= 0) {
+      deadlineMs = Date.now() + remaining * 1000;
+    } else if (expiresTs > 0) {
+      deadlineMs = expiresTs * 1000;
     }
 
-    if (expiresTs <= 0) {
+    if (deadlineMs <= 0) {
       return;
     }
 
     form.dataset.quizTimerBound = "1";
 
-    const leftSeconds = () => expiresTs - Math.floor(Date.now() / 1000);
+    const leftSeconds = () => Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
 
     const autoSubmit = () => {
       if (submitted) {

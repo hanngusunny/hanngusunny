@@ -49,6 +49,7 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
         $savedItemJson        = $savedItemAnswer !== []
             ? (string) json_encode($savedItemAnswer, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
             : '';
+        $savedMultiChoiceKeys = $questionPairModel->parseMultiSelectLetters((string) ($savedItemAnswer['choice'] ?? ''));
       ?>
       <li
         class="session-phat-am-student-item session-listening-student-item"
@@ -105,6 +106,7 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
                 <?php
                   $mcQuestion = trim((string) ($mcItem['question'] ?? ''));
                   $mcOptions  = is_array($mcItem['options'] ?? null) ? array_values($mcItem['options']) : [];
+                  $savedMc    = strtolower(trim((string) ($savedItemAnswer['answers'][$mcIndex] ?? '')));
                 ?>
                 <li class="session-listening-multi-choice-student-item">
                   <div class="session-listening-multi-choice-student-head">
@@ -115,7 +117,7 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
                     <?php foreach ($mcOptions as $optIndex => $optText): ?>
                       <?php $optionKey = chr(97 + (int) $optIndex); ?>
                       <label class="session-listening-multi-choice-student-option">
-                        <input type="radio" name="listening-mc-<?= esc($itemUid) ?>-<?= esc((string) $mcIndex) ?>" value="<?= esc($optionKey) ?>" data-listening-multi-choice-choice>
+                        <input type="radio" name="listening-mc-<?= esc($itemUid) ?>-<?= esc((string) $mcIndex) ?>" value="<?= esc($optionKey) ?>" data-listening-multi-choice-choice<?= $savedMc === $optionKey ? ' checked' : '' ?>>
                         <span class="session-listening-multi-choice-student-option-key"><?= esc(strtoupper($optionKey)) ?></span>
                         <span class="session-listening-multi-choice-student-option-text"><?= esc((string) $optText) ?></span>
                       </label>
@@ -126,6 +128,25 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
             </ol>
             <input type="hidden" value="" data-listening-multi-choice-complete-input data-listening-multi-choice-output>
             <p class="session-listening-multi-choice-status" data-listening-multi-choice-status></p>
+          </div>
+        <?php elseif ($itemAnswerMode === 'multi_select'): ?>
+          <div class="session-quiz-options session-quiz-options--multi session-listening-answer" data-session-listening-multi-select-group>
+            <?php foreach ($itemOptions as $optIndex => $optText): ?>
+              <?php
+                $key = chr(97 + (int) $optIndex);
+                $label = $answerLabels[$key] ?? strtoupper($key);
+                $optText = trim((string) $optText);
+                if ($optText === '') {
+                    continue;
+                }
+              ?>
+              <label class="session-quiz-option session-quiz-option--multi">
+                <input type="checkbox" value="<?= esc($key) ?>" data-listening-multi-select-choice<?= in_array($key, $savedMultiChoiceKeys, true) ? ' checked' : '' ?>>
+                <span class="session-quiz-option-key"><?= esc($label) ?></span>
+                <span class="session-quiz-option-text course-rich-content"><?= app(\App\Support\Questions\QuestionBankItemModel::class)->renderOptionContent($optText, $label) ?></span>
+              </label>
+            <?php endforeach ?>
+            <input type="hidden" value="<?= esc(implode(',', $savedMultiChoiceKeys), 'attr') ?>" data-listening-multi-select-output>
           </div>
         <?php elseif ($itemAnswerMode === 'word_link'): ?>
           <div

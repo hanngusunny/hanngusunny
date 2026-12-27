@@ -41,7 +41,7 @@
                 $isHidden = $activeFilter !== 'all' && ($item['type'] ?? '') !== $activeFilter;
                 $detailHref = route('student.evaluations', [
                     'tab' => 'ket-qua',
-                    'loai' => $item['type'],
+                    'loai' => $item['detail_type'] ?? $item['type'],
                     'id' => $item['id'],
                     'loc' => $activeFilter,
                 ]);

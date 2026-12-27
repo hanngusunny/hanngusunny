@@ -459,7 +459,7 @@
                 <div class="sn-m-sheet-handle" aria-hidden="true"><span></span></div>
                 <div class="sn-m-sheet-copy">
                     <h2 class="sn-m-sheet-title" id="snMobileLogoutTitle">Đăng xuất khỏi tài khoản?</h2>
-                    <p class="sn-m-sheet-desc">Bạn sẽ cần đăng nhập lại để tiếp tục học trên Hàn ngữ Sunny.</p>
+                    <p class="sn-m-sheet-desc">Bạn sẽ cần đăng nhập lại để tiếp tục học trên Hàn Ngữ SUNNY.</p>
                 </div>
                 <form method="post" action="{{ route('logout') }}" class="sn-m-sheet-actions">
                     @csrf

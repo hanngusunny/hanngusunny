@@ -147,6 +147,7 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
                 <?php
                   $mcQuestion = trim((string) ($mcItem['question'] ?? ''));
                   $mcOptions  = is_array($mcItem['options'] ?? null) ? array_values($mcItem['options']) : [];
+                  $savedMc    = strtolower(trim((string) ($savedItemAnswer['answers'][$mcIndex] ?? '')));
                 ?>
                 <li class="session-listening-multi-choice-student-item">
                   <div class="session-listening-multi-choice-student-head">
@@ -157,7 +158,7 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
                     <?php foreach ($mcOptions as $optIndex => $optText): ?>
                       <?php $optionKey = chr(97 + (int) $optIndex); ?>
                       <label class="session-listening-multi-choice-student-option">
-                        <input type="radio" name="phat-am-mc-<?= esc($itemUid) ?>-<?= esc((string) $mcIndex) ?>" value="<?= esc($optionKey) ?>" data-listening-multi-choice-choice>
+                        <input type="radio" name="phat-am-mc-<?= esc($itemUid) ?>-<?= esc((string) $mcIndex) ?>" value="<?= esc($optionKey) ?>" data-listening-multi-choice-choice<?= $savedMc === $optionKey ? ' checked' : '' ?>>
                         <span class="session-listening-multi-choice-student-option-key"><?= esc(strtoupper($optionKey)) ?></span>
                         <span class="session-listening-multi-choice-student-option-text"><?= esc((string) $optText) ?></span>
                       </label>

@@ -579,5 +579,5 @@
         csrf: @json(csrf_token()),
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=4"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=19"></script>
 @endpush

@@ -1,4 +1,24 @@
 (() => {
+  const pendingUploads = (window.snPendingRecordingUploads =
+    window.snPendingRecordingUploads instanceof Set ? window.snPendingRecordingUploads : new Set());
+
+  window.snWaitPendingUploads = () =>
+    pendingUploads.size > 0 ? Promise.allSettled([...pendingUploads]) : Promise.resolve();
+
+  const resolveRecordingExtension = (mimeType) => {
+    const mime = String(mimeType || "").toLowerCase();
+    if (mime.includes("mp4") || mime.includes("m4a") || mime.includes("aac")) return "mp4";
+    if (mime.includes("ogg")) return "ogg";
+    if (mime.includes("mpeg") || mime.includes("mp3")) return "mp3";
+    if (mime.includes("wav")) return "wav";
+    return "webm";
+  };
+
+  const resolveCsrfToken = (fallbackHash) => {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta?.getAttribute("content") || fallbackHash || "";
+  };
+
   const formatTime = (seconds) => {
     if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
     const total = Math.floor(seconds);
@@ -373,72 +393,84 @@
         return;
       }
 
+      board.dataset.phatAmUploading = "1";
       setStatus({
         state: "uploading",
         title: "Đang tải bản ghi",
         hint: "Vui lòng đợi trong giây lát...",
       });
 
+      const ext = resolveRecordingExtension(blob.type);
+      const tokenValue = resolveCsrfToken(csrfHash);
       const formData = new FormData();
-      formData.append("recording", blob, `recording.${blob.type.includes("ogg") ? "ogg" : "webm"}`);
+      formData.append("recording", blob, `recording.${ext}`);
 
-      if (csrfName && csrfHash) {
-        formData.append(csrfName, csrfHash);
+      if (csrfName && tokenValue) {
+        formData.append(csrfName, tokenValue);
       }
 
-      try {
-        const response = await fetch(uploadUrl, {
-          method: "POST",
-          body: formData,
-          credentials: "same-origin",
-        });
-        const data = await response.json();
-
-        if (!response.ok || !data.ok) {
-          throw new Error(data.message || "Upload thất bại");
-        }
-
-        uploadedPath = data.path || "";
-        if (data.csrfName && data.csrfHash) {
-          board.dataset.csrfName = data.csrfName;
-          board.dataset.csrfHash = data.csrfHash;
-        }
-        syncInput();
-        const studentWrap = board.closest("[data-session-phat-am-student]");
-        if (studentWrap && typeof window.syncPhatAmStudentPayload === "function") {
-          window.syncPhatAmStudentPayload(studentWrap);
-        }
-      } catch (error) {
-        const offline =
-          window.AssessmentOffline?.isOffline?.() ||
-          (typeof navigator.onLine === "boolean" && !navigator.onLine) ||
-          error instanceof TypeError;
-
-        if (offline && window.AssessmentOffline?.putBlob) {
-          const stored = await window.AssessmentOffline.putBlob(
-            "audio",
-            blob,
-            `recording.${blob.type.includes("ogg") ? "ogg" : "webm"}`
-          );
-          uploadedPath = stored.marker;
-          blobUrl = stored.url;
-          showPlayback(stored.url);
-          syncInput();
-          setStatus({
-            state: "complete",
-            title: "Đã lưu trên máy",
-            hint: "Sẽ tự tải lên khi có mạng trở lại.",
+      const uploadTask = (async () => {
+        try {
+          const response = await fetch(uploadUrl, {
+            method: "POST",
+            body: formData,
+            credentials: "same-origin",
+            headers: {
+              "X-CSRF-TOKEN": tokenValue,
+              "X-Requested-With": "XMLHttpRequest",
+              Accept: "application/json",
+            },
           });
-          window.dispatchEvent(new Event("assessment:network-error"));
-          return;
-        }
+          const data = await response.json().catch(() => null);
 
-        setStatus({
-          state: "error",
-          title: "Tải lên thất bại",
-          hint: error instanceof Error ? error.message : "Không tải được bản ghi âm.",
-        });
-      }
+          if (!response.ok || !data?.ok) {
+            throw new Error(data?.message || "Upload thất bại");
+          }
+
+          uploadedPath = data.path || "";
+          if (data.csrfName && data.csrfHash) {
+            board.dataset.csrfName = data.csrfName;
+            board.dataset.csrfHash = data.csrfHash;
+          }
+          syncInput();
+          const studentWrap = board.closest("[data-session-phat-am-student]");
+          if (studentWrap && typeof window.syncPhatAmStudentPayload === "function") {
+            window.syncPhatAmStudentPayload(studentWrap);
+          }
+        } catch (error) {
+          const offline =
+            window.AssessmentOffline?.isOffline?.() ||
+            (typeof navigator.onLine === "boolean" && !navigator.onLine) ||
+            error instanceof TypeError;
+
+          if (offline && window.AssessmentOffline?.putBlob) {
+            const stored = await window.AssessmentOffline.putBlob("audio", blob, `recording.${ext}`);
+            uploadedPath = stored.marker;
+            blobUrl = stored.url;
+            showPlayback(stored.url);
+            syncInput();
+            setStatus({
+              state: "complete",
+              title: "Đã lưu trên máy",
+              hint: "Sẽ tự tải lên khi có mạng trở lại.",
+            });
+            window.dispatchEvent(new Event("assessment:network-error"));
+            return;
+          }
+
+          setStatus({
+            state: "error",
+            title: "Tải lên thất bại",
+            hint: error instanceof Error ? error.message : "Không tải được bản ghi âm.",
+          });
+        } finally {
+          board.dataset.phatAmUploading = "0";
+          pendingUploads.delete(uploadTask);
+        }
+      })();
+
+      pendingUploads.add(uploadTask);
+      return uploadTask;
     };
 
     recordBtn.addEventListener("click", async () => {
@@ -455,10 +487,16 @@
         player?.pause();
 
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-          ? "audio/webm;codecs=opus"
-          : MediaRecorder.isTypeSupported("audio/webm")
-            ? "audio/webm"
+        const candidateMimes = [
+          "audio/webm;codecs=opus",
+          "audio/webm",
+          "audio/mp4",
+          "audio/ogg;codecs=opus",
+          "audio/ogg",
+        ];
+        const mimeType =
+          typeof MediaRecorder.isTypeSupported === "function"
+            ? candidateMimes.find((m) => MediaRecorder.isTypeSupported(m)) || ""
             : "";
 
         mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
@@ -471,7 +509,8 @@
         mediaRecorder.addEventListener("stop", () => {
           clearRecordingLimitTimer();
           stream.getTracks().forEach((track) => track.stop());
-          const blob = new Blob(chunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          const recordedType = mediaRecorder.mimeType || mimeType || (chunks[0]?.type || "audio/webm");
+          const blob = new Blob(chunks, { type: recordedType });
           blobUrl = URL.createObjectURL(blob);
           showPlayback(blobUrl);
           uploadBlob(blob);

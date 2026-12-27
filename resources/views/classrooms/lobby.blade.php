@@ -18,11 +18,11 @@
 @section('title', $room->title.' · Phòng chờ')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/classroom-lobby.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/classroom-lobby.css') }}?v={{ @filemtime(public_path('assets/css/classroom-lobby.css')) ?: 3 }}">
 @endpush
 
 @section('content')
-<div class="cr-lobby-page">
+<div class="cr-lobby-page" data-room-id="{{ $roomId }}">
     <header class="cr-lobby-hero">
         <div class="cr-lobby-hero-copy">
             <p class="cr-lobby-kicker">Phòng chờ</p>
@@ -55,11 +55,11 @@
                         <span>{{ $userName }}</span>
                     </div>
                     <div class="cr-preview-controls">
-                        <button class="cr-device-btn" type="button" id="toggleMic" aria-pressed="false" title="Micro">
+                        <button class="cr-device-btn" type="button" id="toggleMic" aria-pressed="true" title="Micro">
                             <i class="fa-solid fa-microphone"></i>
                             <span>Mic</span>
                         </button>
-                        <button class="cr-device-btn" type="button" id="toggleCam" aria-pressed="false" title="Camera">
+                        <button class="cr-device-btn" type="button" id="toggleCam" aria-pressed="true" title="Camera">
                             <i class="fa-solid fa-video"></i>
                             <span>Camera</span>
                         </button>
@@ -197,6 +197,6 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/classroom-lobby.js') }}?v=2"></script>
-    <script src="{{ asset('assets/js/classroom-join-wait.js') }}?v=2"></script>
+    <script src="{{ asset('assets/js/classroom-lobby.js') }}?v={{ @filemtime(public_path('assets/js/classroom-lobby.js')) ?: 3 }}"></script>
+    <script src="{{ asset('assets/js/classroom-join-wait.js') }}?v={{ @filemtime(public_path('assets/js/classroom-join-wait.js')) ?: 3 }}"></script>
 @endpush

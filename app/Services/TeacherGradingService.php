@@ -10,6 +10,7 @@ use App\Models\CourseKnowledgeReviewAnswer;
 use App\Models\CourseMember;
 use App\Models\CourseSession;
 use App\Models\CourseSessionQuizAnswer;
+use App\Models\StudyProgramAssessment;
 use App\Support\HtmlContent;
 use App\Support\MediaUrl;
 use App\Support\Questions\QuestionParser;
@@ -29,7 +30,7 @@ class TeacherGradingService
 
     public const TAB_ASSESSMENT = 'bai-thi';
 
-    public const PER_PAGE = 8;
+    public const PER_PAGE = 15;
 
     /** @var list<string> */
     private const AVATAR_TONES = ['orange', 'blue', 'green', 'purple', 'pink'];
@@ -57,7 +58,7 @@ class TeacherGradingService
         string $selectedKey = '',
         string $search = '',
         string $statusFilter = 'all',
-        string $sort = 'priority',
+        string $sort = 'newest',
         int $page = 1,
         bool $forceEdit = false,
         int $focusQuestionId = 0,
@@ -135,7 +136,7 @@ class TeacherGradingService
             'diem' => $scoreFilter !== 'all' ? $scoreFilter : null,
             'tu_ngay' => $timeFilter === 'custom' && $dateFrom !== '' ? $dateFrom : null,
             'den_ngay' => $timeFilter === 'custom' && $dateTo !== '' ? $dateTo : null,
-            'sap_xep' => $sort !== 'priority' ? $sort : null,
+            'sap_xep' => ! in_array($sort, ['newest', 'priority'], true) ? $sort : null,
         ], static fn ($v) => $v !== null && $v !== '');
 
         // Nếu đang mở chi tiết một bài nộp cụ thể, tải ngay chi tiết bài nộp đó
@@ -156,8 +157,20 @@ class TeacherGradingService
         // Tải danh sách bài nộp gom theo (Học viên × Bài làm) cho khóa đang chọn
         $coursePre = $this->getSessionSubmissions($teacherId, $courseId, 'pre', $selectedCourseLevel);
         $coursePost = $this->getSessionSubmissions($teacherId, $courseId, 'post_practice', $selectedCourseLevel);
-        $courseKr = $this->getKnowledgeReviewSubmissions($teacherId, $courseId, $selectedCourseLevel);
-        $courseAssessments = $this->getAssessmentSubmissions($course, $selectedCourseLevel);
+        $allAssessmentItems = $this->getAssessmentSubmissions($course, $selectedCourseLevel);
+        $courseTestAssessments = [];
+        $courseAssessments = [];
+        foreach ($allAssessmentItems as $assItem) {
+            if (($assItem['tab'] ?? self::TAB_ASSESSMENT) === self::TAB_KNOWLEDGE_REVIEW) {
+                $courseTestAssessments[] = $assItem;
+            } else {
+                $courseAssessments[] = $assItem;
+            }
+        }
+        $courseKr = array_merge(
+            $this->getKnowledgeReviewSubmissions($teacherId, $courseId, $selectedCourseLevel),
+            $courseTestAssessments
+        );
 
         $allCourseItems = array_merge($coursePre, $coursePost, $courseKr, $courseAssessments);
 
@@ -238,7 +251,20 @@ class TeacherGradingService
             $submissionDetail === null
             && in_array($activeTab, [self::TAB_KNOWLEDGE_REVIEW, self::TAB_ASSESSMENT], true)
         ) {
-            $scoreMatrix = $this->buildScoreMatrix($course, $activeTab, $tabItems, $search, $page, $filterQuery);
+            $scoreMatrix = $this->buildScoreMatrix(
+                $course,
+                $selectedCourseLevel,
+                $activeTab,
+                $filteredItems,
+                $search,
+                $page,
+                $filterQuery,
+                $statusFilter,
+                $timeFilter,
+                $scoreFilter,
+                $lessonFilter,
+                $sort
+            );
         }
 
         $pendingPreCount = $this->countStatus($coursePre, 'pending');
@@ -293,62 +319,146 @@ class TeacherGradingService
     /**
      * Bảng điểm: hàng = học sinh đang học, cột = từng bài kiểm tra / bài thi của khóa.
      *
-     * @param  list<array<string, mixed>>  $tabItems
+     * @param  list<array<string, mixed>>  $filteredItems
      * @param  array<string, mixed>  $filterQuery
      * @return array<string, mixed>
      */
     private function buildScoreMatrix(
         Course $course,
+        string $courseLevelTitle,
         string $tab,
-        array $tabItems,
+        array $filteredItems,
         string $search,
         int $page,
-        array $filterQuery
+        array $filterQuery,
+        string $statusFilter = 'all',
+        string $timeFilter = 'all',
+        string $scoreFilter = 'all',
+        string $lessonFilter = 'all',
+        string $sort = 'newest'
     ): array {
         $courseId = (int) $course->id;
         $isExamTab = $tab === self::TAB_ASSESSMENT;
-        $idField = $isExamTab ? 'assessment_id' : 'review_id';
+        $hasKindColumn = Schema::hasTable('course_assessments')
+            && Schema::hasColumn('course_assessments', 'assessment_kind');
 
         $columns = [];
         if ($isExamTab) {
             if (Schema::hasTable('course_assessments')) {
-                $rows = CourseAssessment::query()
+                $query = CourseAssessment::query()
+                    ->where('course_id', $courseId)
+                    ->orderBy('sort_order')
+                    ->orderBy('id');
+                if ($hasKindColumn) {
+                    $query->where('assessment_kind', StudyProgramAssessment::KIND_EXAM);
+                }
+                foreach ($query->get(['id', 'title']) as $row) {
+                    $title = trim((string) $row->title);
+                    $columns[] = [
+                        'id' => 'ass-'.(int) $row->id,
+                        'label' => $title !== '' ? $title : 'Bài thi',
+                        'title' => $title !== '' ? $title : 'Bài thi',
+                    ];
+                }
+            }
+        } else {
+            $colIdx = 0;
+            if (Schema::hasTable('course_knowledge_reviews')) {
+                $rows = DB::table('course_knowledge_reviews')
                     ->where('course_id', $courseId)
                     ->orderBy('sort_order')
                     ->orderBy('id')
                     ->get(['id', 'title']);
                 foreach ($rows as $row) {
+                    $colIdx++;
                     $title = trim((string) $row->title);
-                    $columns[] = ['id' => (int) $row->id, 'label' => $title !== '' ? $title : 'Bài thi', 'title' => $title];
+                    $columns[] = [
+                        'id' => 'kr-'.(int) $row->id,
+                        'label' => 'Bài '.$colIdx,
+                        'title' => $title !== '' ? $title : 'Bài '.$colIdx,
+                    ];
                 }
             }
-        } elseif (Schema::hasTable('course_knowledge_reviews')) {
-            $rows = DB::table('course_knowledge_reviews')
-                ->where('course_id', $courseId)
-                ->orderBy('sort_order')
-                ->orderBy('id')
-                ->get(['id', 'title']);
-            foreach ($rows as $idx => $row) {
-                $columns[] = ['id' => (int) $row->id, 'label' => 'Bài '.($idx + 1), 'title' => trim((string) $row->title)];
+            if ($hasKindColumn) {
+                $testQuery = CourseAssessment::query()
+                    ->where('course_id', $courseId)
+                    ->where(function ($q): void {
+                        $q->whereNull('assessment_kind')
+                            ->orWhere('assessment_kind', '!=', StudyProgramAssessment::KIND_EXAM);
+                    })
+                    ->orderBy('sort_order')
+                    ->orderBy('id');
+                if ($lessonFilter !== 'all' && ctype_digit($lessonFilter) && Schema::hasColumn('course_assessments', 'course_session_id')) {
+                    $testQuery->where('course_session_id', (int) $lessonFilter);
+                }
+                foreach ($testQuery->get(['id', 'title']) as $row) {
+                    $colIdx++;
+                    $title = trim((string) $row->title);
+                    $columns[] = [
+                        'id' => 'ass-'.(int) $row->id,
+                        'label' => 'Bài '.$colIdx,
+                        'title' => $title !== '' ? $title : 'Bài '.$colIdx,
+                    ];
+                }
             }
         }
 
         $cells = [];
-        foreach ($tabItems as $item) {
-            $colId = (int) ($item[$idField] ?? 0);
+        $studentStats = [];
+        foreach ($filteredItems as $item) {
+            $source = (string) ($item['source'] ?? '');
+            $colKey = $source === 'assessment'
+                ? 'ass-'.(int) ($item['assessment_id'] ?? 0)
+                : 'kr-'.(int) ($item['review_id'] ?? 0);
             $uid = (int) ($item['user_id'] ?? 0);
-            if ($colId <= 0 || $uid <= 0) {
+            if ($colKey === 'ass-0' || $colKey === 'kr-0' || $uid <= 0) {
                 continue;
             }
             $status = (string) ($item['status'] ?? 'pending');
-            $cells[$uid][$colId] = [
+            $scoreDisplay = (string) ($item['score_display'] ?? '—');
+            $cells[$uid][$colKey] = [
                 'status' => $status,
-                'text' => $status === 'graded' ? (string) ($item['score_display'] ?? '—') : '',
+                'text' => $status === 'graded' ? $scoreDisplay : '',
                 'url' => $this->pageUrl($courseId, $tab, (string) ($item['key'] ?? ''), $filterQuery),
             ];
+
+            $submittedAt = (string) ($item['submitted_at'] ?? '');
+            $scoreVal = -1.0;
+            if (preg_match('/^([\d,.]+)/', trim($scoreDisplay), $m) === 1) {
+                $scoreVal = (float) str_replace(',', '.', $m[1]);
+            }
+
+            if (! isset($studentStats[$uid])) {
+                $studentStats[$uid] = [
+                    'latest_submitted_at' => $submittedAt,
+                    'earliest_submitted_at' => $submittedAt,
+                    'best_score' => $scoreVal,
+                    'matched_count' => 1,
+                ];
+            } else {
+                $studentStats[$uid]['matched_count']++;
+                if ($submittedAt !== '' && strcmp($submittedAt, $studentStats[$uid]['latest_submitted_at']) > 0) {
+                    $studentStats[$uid]['latest_submitted_at'] = $submittedAt;
+                }
+                if (
+                    $submittedAt !== ''
+                    && ($studentStats[$uid]['earliest_submitted_at'] === '' || strcmp($submittedAt, $studentStats[$uid]['earliest_submitted_at']) < 0)
+                ) {
+                    $studentStats[$uid]['earliest_submitted_at'] = $submittedAt;
+                }
+                if ($scoreVal > $studentStats[$uid]['best_score']) {
+                    $studentStats[$uid]['best_score'] = $scoreVal;
+                }
+            }
         }
 
+        $hasSubmissionFilter = $statusFilter !== 'all'
+            || $timeFilter !== 'all'
+            || $scoreFilter !== 'all'
+            || $lessonFilter !== 'all';
+
         $needle = mb_strtolower(trim($search), 'UTF-8');
+        $courseSubtitle = trim((string) $course->title.($courseLevelTitle !== '' ? ' · '.$courseLevelTitle : ''));
         $students = [];
         foreach (CourseMember::activeMembersForCourse($courseId) as $member) {
             $user = $member->user;
@@ -356,24 +466,76 @@ class TeacherGradingService
                 continue;
             }
             $uid = (int) $user->id;
+            if ($hasSubmissionFilter && empty($cells[$uid])) {
+                continue;
+            }
             $name = trim((string) ($user->full_name ?: $user->username ?: $user->name ?: ''));
             $name = $name !== '' ? $name : 'Học viên';
             $code = trim((string) ($user->student_code ?: $user->username));
-            if ($needle !== '' && ! str_contains(mb_strtolower($name.' '.$code, 'UTF-8'), $needle)) {
+            if ($needle !== '' && ! str_contains(mb_strtolower($name.' '.$code.' '.$courseSubtitle, 'UTF-8'), $needle)) {
                 continue;
             }
+            $stats = $studentStats[$uid] ?? [
+                'latest_submitted_at' => '',
+                'earliest_submitted_at' => '',
+                'best_score' => -1.0,
+                'matched_count' => 0,
+            ];
             $students[$uid] = [
                 'user_id' => $uid,
                 'name' => $name,
-                'subtitle' => implode(' · ', array_filter([$code, (string) $course->title])),
+                'subtitle' => $courseSubtitle !== '' ? $courseSubtitle : $code,
                 'avatar' => $user->avatarUrl(),
                 'initials' => $this->buildInitials($name),
                 'tone' => self::AVATAR_TONES[$uid % count(self::AVATAR_TONES)],
                 'cells' => $cells[$uid] ?? [],
+                '_latest' => $stats['latest_submitted_at'],
+                '_earliest' => $stats['earliest_submitted_at'],
+                '_score' => $stats['best_score'],
             ];
         }
         $students = array_values($students);
-        usort($students, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
+
+        usort($students, static function (array $a, array $b) use ($sort): int {
+            if ($sort === 'name') {
+                return strcmp(mb_strtolower($a['name'], 'UTF-8'), mb_strtolower($b['name'], 'UTF-8'));
+            }
+            if ($sort === 'name_desc') {
+                return strcmp(mb_strtolower($b['name'], 'UTF-8'), mb_strtolower($a['name'], 'UTF-8'));
+            }
+            if ($sort === 'score_desc') {
+                $cmp = $b['_score'] <=> $a['_score'];
+                if ($cmp !== 0) {
+                    return $cmp;
+                }
+            } elseif ($sort === 'oldest') {
+                $aHas = $a['_earliest'] !== '';
+                $bHas = $b['_earliest'] !== '';
+                if ($aHas !== $bHas) {
+                    return $aHas ? -1 : 1;
+                }
+                if ($aHas) {
+                    $cmp = strcmp($a['_earliest'], $b['_earliest']);
+                    if ($cmp !== 0) {
+                        return $cmp;
+                    }
+                }
+            } elseif ($sort === 'newest') {
+                $aHas = $a['_latest'] !== '';
+                $bHas = $b['_latest'] !== '';
+                if ($aHas !== $bHas) {
+                    return $aHas ? -1 : 1;
+                }
+                if ($aHas) {
+                    $cmp = strcmp($b['_latest'], $a['_latest']);
+                    if ($cmp !== 0) {
+                        return $cmp;
+                    }
+                }
+            }
+
+            return strcmp(mb_strtolower($a['name'], 'UTF-8'), mb_strtolower($b['name'], 'UTF-8'));
+        });
 
         $total = count($students);
         $lastPage = max(1, (int) ceil($total / self::PER_PAGE));
@@ -384,7 +546,8 @@ class TeacherGradingService
         return [
             'columns' => $columns,
             'rows' => $pageRows,
-            'unit_label' => $isExamTab ? 'bài thi' : 'bài kiểm tra',
+            'is_exam_tab' => $isExamTab,
+            'unit_label' => $isExamTab ? 'bài thi định kỳ' : 'bài kiểm tra',
             'pagination' => [
                 'total' => $total,
                 'current_page' => $currentPage,
@@ -616,8 +779,8 @@ class TeacherGradingService
     public function normalizeSort(string $sort): string
     {
         return match ($sort) {
-            'newest', 'oldest', 'name', 'name_desc', 'score_desc' => $sort,
-            default => 'priority',
+            'newest', 'oldest', 'name', 'name_desc', 'score_desc', 'priority' => $sort,
+            default => 'newest',
         };
     }
 
@@ -679,7 +842,10 @@ class TeacherGradingService
         if (($params['diem'] ?? '') === 'all') {
             unset($params['diem']);
         }
-        if (($params['sap_xep'] ?? '') === 'priority') {
+        if (($params['buoi_hoc'] ?? '') === 'all') {
+            unset($params['buoi_hoc']);
+        }
+        if (in_array((string) ($params['sap_xep'] ?? ''), ['newest', 'priority'], true)) {
             unset($params['sap_xep']);
         }
 
@@ -1342,6 +1508,7 @@ class TeacherGradingService
                 'assignment_label' => $sessionTitle,
                 'subtitle' => implode(' · ', $subtitleParts),
                 'submitted_at' => $g['latest_submitted_at'],
+                'submitted_display' => $this->formatSubmittedDisplay($g['latest_submitted_at']),
                 'graded_at' => $g['latest_graded_at'],
                 'tab' => $tabKey,
                 'tab_label' => $contentLabel,
@@ -1511,6 +1678,7 @@ class TeacherGradingService
                 'assignment_label' => $g['review_title'],
                 'subtitle' => implode(' · ', $subtitleParts),
                 'submitted_at' => $g['latest_submitted_at'],
+                'submitted_display' => $this->formatSubmittedDisplay($g['latest_submitted_at']),
                 'graded_at' => $g['latest_graded_at'],
                 'tab' => self::TAB_KNOWLEDGE_REVIEW,
                 'tab_label' => 'Bài kiểm tra',
@@ -1563,9 +1731,14 @@ class TeacherGradingService
 
         $items = [];
 
+        $hasKindColumn = Schema::hasColumn('course_assessments', 'assessment_kind');
+
         foreach ($assessments as $assessment) {
             $assessmentId = (int) $assessment->id;
-            $assessmentTitle = trim((string) ($assessment->title ?: 'Bài thi'));
+            $isExam = $hasKindColumn ? $assessment->isExam() : true;
+            $kindTab = $isExam ? self::TAB_ASSESSMENT : self::TAB_KNOWLEDGE_REVIEW;
+            $kindLabel = $isExam ? 'Bài thi' : 'Bài kiểm tra';
+            $assessmentTitle = trim((string) ($assessment->title ?: $kindLabel));
 
             $submissionMap = $this->assessmentScoring->submissionSummariesForAssessment($assessmentId);
             if (Schema::hasTable('course_assessment_submissions')) {
@@ -1641,10 +1814,12 @@ class TeacherGradingService
                     'assignment_label' => $assessmentTitle,
                     'subtitle' => implode(' · ', $subtitleParts),
                     'submitted_at' => $submittedAt,
+                    'submitted_display' => $this->formatSubmittedDisplay($submittedAt),
                     'graded_at' => (string) ($summary['graded_at'] ?? ''),
-                    'tab' => self::TAB_ASSESSMENT,
-                    'tab_label' => 'Bài thi',
-                    'content_type_label' => 'Bài thi',
+                    'tab' => $kindTab,
+                    'tab_label' => $kindLabel,
+                    'content_type_label' => $kindLabel,
+                    'assessment_kind' => $isExam ? StudyProgramAssessment::KIND_EXAM : StudyProgramAssessment::KIND_TEST,
                     'status' => $status,
                     'status_label' => $this->statusLabel($status),
                     'pending_manual' => (int) ($summary['pending_manual'] ?? 0),
@@ -2139,10 +2314,14 @@ class TeacherGradingService
         }
 
         $isReadOnly = ! $hasManualQuestions || (($isPublished || $isDraftPreview) && ! $forceEdit);
-        $assessmentTitle = trim((string) ($assessment?->title ?? 'Bài thi'));
+        $isExam = ($assessment instanceof CourseAssessment) && Schema::hasColumn('course_assessments', 'assessment_kind')
+            ? $assessment->isExam()
+            : true;
+        $kindLabel = $isExam ? 'Bài thi' : 'Bài kiểm tra';
+        $assessmentTitle = trim((string) ($assessment?->title ?? $kindLabel));
         $submissionKey = 'ass-'.$assessmentId.'-'.$userId;
         $coursePill = trim($course->title.($courseLevelTitle !== '' ? ' · '.$courseLevelTitle : ''));
-        $contextPills = array_values(array_filter([$coursePill, $assessmentTitle, 'Bài thi']));
+        $contextPills = array_values(array_filter([$coursePill, $assessmentTitle, $kindLabel]));
 
         $defaultMode = 'manual';
 
@@ -2153,7 +2332,7 @@ class TeacherGradingService
             'course_title' => (string) $course->title,
             'level_title' => $courseLevelTitle,
             'assignment_title' => $assessmentTitle,
-            'content_type_label' => 'Bài thi',
+            'content_type_label' => $kindLabel,
             'context_pills' => $contextPills,
             'student' => [
                 'id' => $userId,
@@ -2439,18 +2618,40 @@ class TeacherGradingService
         }
 
         if (Schema::hasTable('course_assessment_submissions') && Schema::hasTable('course_assessments')) {
-            $assRows = DB::table('course_assessment_submissions as sub')
+            $hasKindCol = Schema::hasColumn('course_assessments', 'assessment_kind');
+            $assQuery = DB::table('course_assessment_submissions as sub')
                 ->join('course_assessments as ca', 'ca.id', '=', 'sub.course_assessment_id')
                 ->whereIn('ca.course_id', $otherIds)
-                ->where('sub.status', '!=', 'graded')
-                ->groupBy('ca.course_id')
-                ->selectRaw('ca.course_id, COUNT(*) as total')
-                ->get();
+                ->where('sub.status', '!=', 'graded');
 
-            foreach ($assRows as $row) {
-                $cid = (int) $row->course_id;
-                if (isset($result[$cid])) {
-                    $result[$cid]['assessment'] = (int) $row->total;
+            if ($hasKindCol) {
+                $assRows = $assQuery
+                    ->groupBy('ca.course_id', 'ca.assessment_kind')
+                    ->selectRaw('ca.course_id, ca.assessment_kind, COUNT(*) as total')
+                    ->get();
+
+                foreach ($assRows as $row) {
+                    $cid = (int) $row->course_id;
+                    if (! isset($result[$cid])) {
+                        continue;
+                    }
+                    if ((string) ($row->assessment_kind ?? '') === StudyProgramAssessment::KIND_EXAM) {
+                        $result[$cid]['assessment'] += (int) $row->total;
+                    } else {
+                        $result[$cid]['kr'] += (int) $row->total;
+                    }
+                }
+            } else {
+                $assRows = $assQuery
+                    ->groupBy('ca.course_id')
+                    ->selectRaw('ca.course_id, COUNT(*) as total')
+                    ->get();
+
+                foreach ($assRows as $row) {
+                    $cid = (int) $row->course_id;
+                    if (isset($result[$cid])) {
+                        $result[$cid]['assessment'] = (int) $row->total;
+                    }
                 }
             }
         }
@@ -2469,11 +2670,14 @@ class TeacherGradingService
             return [];
         }
 
+        $hasDateCol = Schema::hasColumn('course_sessions', 'session_date');
+        $columns = $hasDateCol ? ['id', 'title', 'sort_order', 'session_date'] : ['id', 'title', 'sort_order'];
+
         $sessions = CourseSession::query()
             ->where('course_id', $courseId)
             ->where('status', '!=', 'cancelled')
             ->inProgramOrder()
-            ->get(['id', 'title', 'sort_order']);
+            ->get($columns);
 
         $options = [];
         foreach ($sessions->values() as $idx => $session) {
@@ -2484,6 +2688,14 @@ class TeacherGradingService
                 $label = 'Buổi '.$ordinal;
             } else {
                 $label = $rawTitle;
+            }
+            if ($hasDateCol) {
+                $rawDate = $session->session_date instanceof \DateTimeInterface
+                    ? $session->session_date->format('Y-m-d')
+                    : trim((string) ($session->session_date ?? ''));
+                if ($rawDate !== '' && ($ts = strtotime($rawDate)) !== false) {
+                    $label .= ' · '.date('d/m/Y', $ts);
+                }
             }
             $options[$sid] = $label;
         }
@@ -2782,6 +2994,20 @@ class TeacherGradingService
         }
 
         return trim((string) $value);
+    }
+
+    private function formatSubmittedDisplay(string $raw): string
+    {
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return '';
+        }
+        $ts = strtotime($trimmed);
+        if ($ts === false) {
+            return '';
+        }
+
+        return date('d/m/Y · H:i', $ts);
     }
 
     private function tablesReady(): bool

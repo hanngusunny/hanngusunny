@@ -219,6 +219,102 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
             </div>
           <?php endforeach ?>
         </div>
+      <?php elseif ($itemMode === 'word_link'): ?>
+        <?php
+          $expectedPairs = $questionPairModel->normalizeWordLinkPairRows($expectedItem['word_link_pairs'] ?? []);
+          $submittedLinks = is_array($subItem['links'] ?? null) ? $subItem['links'] : [];
+        ?>
+        <div class="session-memory-result session-word-link-result">
+          <?php if (($subItem['status'] ?? '') === 'completed'): ?>
+            <p class="session-memory-result-summary"><i class="bi bi-check-circle-fill"></i> Đã nối đủ <strong><?= esc((string) count($expectedPairs)) ?></strong> cặp</p>
+          <?php else: ?>
+            <p class="session-memory-result-summary session-memory-result-summary--pending">Chưa hoàn thành nối từ.</p>
+          <?php endif ?>
+          <?php if ($expectedPairs !== []): ?>
+            <div class="session-memory-result-pairs">
+              <?php foreach ($expectedPairs as $pair): ?>
+                <div class="session-memory-result-pair">
+                  <span class="session-memory-result-card session-memory-result-card--<?= ($pair['a_type'] ?? '') === 'text' ? 'text' : 'image' ?>">
+                    <?php if (($pair['a_type'] ?? '') === 'image' && ($pair['a_value'] ?? '') !== ''): ?>
+                      <img src="<?= esc($questionPairModel->resolveWordLinkMediaUrl((string) $pair['a_value'])) ?>" alt="">
+                    <?php else: ?>
+                      <?= esc((string) ($pair['a_value'] ?? '')) ?>
+                    <?php endif ?>
+                  </span>
+                  <span class="session-memory-result-pair-arrow" aria-hidden="true">↔</span>
+                  <span class="session-memory-result-card session-memory-result-card--<?= ($pair['b_type'] ?? '') === 'text' ? 'text' : 'image' ?>">
+                    <?php if (($pair['b_type'] ?? '') === 'image' && ($pair['b_value'] ?? '') !== ''): ?>
+                      <img src="<?= esc($questionPairModel->resolveWordLinkMediaUrl((string) $pair['b_value'])) ?>" alt="">
+                    <?php else: ?>
+                      <?= esc((string) ($pair['b_value'] ?? '')) ?>
+                    <?php endif ?>
+                  </span>
+                </div>
+              <?php endforeach ?>
+            </div>
+          <?php endif ?>
+        </div>
+      <?php elseif ($itemMode === 'fill_blanks'): ?>
+        <?php
+          $expectedData = $questionPairModel->normalizeFillBlanksData($expectedItem['fill_blanks'] ?? []);
+          $fillBlanksLineGroups = $questionPairModel->parseFillBlanksLineGroups((string) ($expectedData['template'] ?? ''));
+          $submittedBlanks = is_array($subItem['blanks'] ?? null) ? $subItem['blanks'] : [];
+          $expectedBlanks = $expectedData['answers'] ?? [];
+          $expectedBlankCount = count($expectedBlanks);
+          $filledBlankCount = 0;
+
+          if (is_array($submittedBlanks)) {
+              foreach ($submittedBlanks as $blankValue) {
+                  if (trim((string) $blankValue) !== '') {
+                      $filledBlankCount++;
+                  }
+              }
+          }
+
+          $fillBlanksCompleted = $expectedBlankCount > 0
+              && is_array($submittedBlanks)
+              && count($submittedBlanks) === $expectedBlankCount
+              && $filledBlankCount === $expectedBlankCount;
+          $fillBlanksCorrect = $fillBlanksCompleted
+              && $questionPairModel->gradeFillBlanksDataSubmission($expectedData, ['blanks' => $submittedBlanks]);
+        ?>
+        <div class="session-fill-blanks-result">
+          <?php if ($fillBlanksCompleted): ?>
+            <p class="session-memory-result-summary">
+              <i class="bi bi-check-circle-fill"></i>
+              <?= $teacherReviewMode ? 'Học viên đã điền đủ' : 'Bạn đã điền đủ' ?> <strong><?= esc((string) count($submittedBlanks)) ?></strong> ô
+              <?php if ($fillBlanksCorrect): ?>
+                — <strong>tất cả đều đúng</strong>
+              <?php else: ?>
+                — <strong>còn ô sai</strong>
+              <?php endif ?>
+            </p>
+          <?php else: ?>
+            <p class="session-memory-result-summary session-memory-result-summary--pending">Chưa điền đủ các ô trống.</p>
+          <?php endif ?>
+          <div class="session-fill-blanks-result-block">
+            <span class="session-fill-blanks-result-label"><i class="bi bi-pencil-square"></i> <?= $teacherReviewMode ? 'Câu học viên điền' : 'Câu bạn điền' ?></span>
+            <?= view('courses/_session_blanks_result_sentence', [
+                'lineGroups'     => $fillBlanksLineGroups,
+                'studentBlanks'  => $submittedBlanks,
+                'expectedBlanks' => $expectedBlanks,
+                'displayMode'    => 'student',
+                'variant'        => 'fill_blanks',
+            ]) ?>
+          </div>
+          <?php if (! $teacherReviewMode && $expectedBlanks !== []): ?>
+            <div class="session-fill-blanks-result-block session-fill-blanks-result-block--model">
+              <span class="session-fill-blanks-result-label"><i class="bi bi-check2-circle"></i> Đáp án đúng</span>
+              <?= view('courses/_session_blanks_result_sentence', [
+                  'lineGroups'     => $fillBlanksLineGroups,
+                  'studentBlanks'  => $submittedBlanks,
+                  'expectedBlanks' => $expectedBlanks,
+                  'displayMode'    => 'model',
+                  'variant'        => 'fill_blanks',
+              ]) ?>
+            </div>
+          <?php endif ?>
+        </div>
       <?php else: ?>
         <?php
           $itemOptions = is_array($expectedItem['options'] ?? null) ? array_values($expectedItem['options']) : [];

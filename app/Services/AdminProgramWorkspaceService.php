@@ -1113,7 +1113,20 @@ class AdminProgramWorkspaceService
 
         $title = $assessment->title;
         $kindText = $assessment->isExam() ? 'bài thi' : 'bài kiểm tra';
-        $assessment->delete();
+
+        DB::transaction(function () use ($assessment): void {
+            // Preserve any CourseAssessment that already has student submissions or answers
+            // instead of letting FK cascade-delete destroy student exam records.
+            CourseAssessment::query()
+                ->where('program_assessment_id', $assessment->id)
+                ->where(static function ($q): void {
+                    $q->whereHas('submissions')->orWhereHas('answers');
+                })
+                ->update(['program_assessment_id' => null]);
+
+            $assessment->delete();
+        });
+
         $program->touch();
 
         return [

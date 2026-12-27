@@ -172,18 +172,25 @@ class StudentAssessmentService
 
         $hasSubmitted = CourseAssessmentAnswer::hasSubmitted($assessmentId, $userId);
         $allowRetake = CourseAssessmentRetake::isAllowed($assessmentId, $userId);
+        $attemptsUsed = $hasSubmitted ? CourseAssessmentSubmission::attemptsUsed($assessmentId, $userId) : 0;
+        $canRetakeByLimit = $hasSubmitted && CourseAssessmentSubmission::canRetakeByMaxAttempts($assessmentId, $userId, $assessment);
         $isGraded = ! $hasSubmitted || CourseAssessmentSubmission::isGraded($assessmentId, $userId);
 
         $row = $assessment->toStudentArray();
         $row['has_submitted'] = $hasSubmitted;
         $row['allow_retake'] = $allowRetake;
+        $row['attempts_used'] = $attemptsUsed;
+        $row['can_retake_by_limit'] = $canRetakeByLimit;
         $row['is_graded'] = $isGraded;
-        $row['results_visible'] = $hasSubmitted && $isGraded && ! $allowRetake;
         $row['phase'] = $assessment->studentPhase($hasSubmitted, $allowRetake);
-        $row['is_takeable'] = $this->isTakeableWith($assessment, $hasSubmitted, $allowRetake, $questionCount > 0);
+        $row['is_takeable'] = $this->isTakeableWith($assessment, $hasSubmitted, $allowRetake || $canRetakeByLimit, $questionCount > 0);
         $row['question_count'] = $questionCount;
 
-        return $this->attempts->enrichAssessmentTimer($row, $userId, $hasSubmitted, $allowRetake);
+        $enriched = $this->attempts->enrichAssessmentTimer($row, $userId, $hasSubmitted, $allowRetake, $canRetakeByLimit);
+        $retakeInProgress = $canRetakeByLimit && ! empty($enriched['quiz_started']) && ! empty($enriched['is_takeable']);
+        $enriched['results_visible'] = $hasSubmitted && $isGraded && ! $allowRetake && ! $retakeInProgress;
+
+        return $enriched;
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Course;
 use App\Models\CourseAssessment;
 use App\Models\CourseAssessmentAnswer;
+use App\Models\CourseAssessmentSubmission;
 use App\Models\CourseKnowledgeReview;
 use App\Models\CourseKnowledgeReviewAnswer;
 use App\Models\CourseMember;
@@ -298,7 +299,10 @@ class TeacherCourseManageService
 
         $selectedSession = $selectedSessionId > 0 ? ($sessionById[$selectedSessionId] ?? null) : null;
 
-        // Xác định tuần đang lọc: ưu tiên ?tuan= -> tuần của ?buoi= được chọn -> tuần hiện tại (nếu có lịch) -> tuần buổi mặc định
+        // Bản đồ thứ tự tuần tăng dần liên tục theo lộ trình khóa học: Tuần 1 -> Tuần N
+        $courseWeekOrder = $this->buildCourseWeekOrderMap($sessions);
+
+        // Xác định tuần đang lọc: ưu tiên ?tuan= -> tuần của ?buoi= được chọn -> tuần hiện tại (nếu có lịch) -> tuần buổi mặc định -> tuần gần nhất của khóa
         $requestedWeek = trim((string) ($options['week'] ?? ''));
         $currentWeekKey = CourseMonthlyEvaluation::currentWeekKey();
         if ($explicitSessionRequested && $selectedSession !== null && ($selectedSession['week_key'] ?? '') !== '') {
@@ -308,30 +312,42 @@ class TeacherCourseManageService
         } elseif ($selectedSession !== null && ($selectedSession['week_key'] ?? '') !== '') {
             $defaultWeek = (string) $selectedSession['week_key'];
         } else {
-            $defaultWeek = $currentWeekKey;
+            $defaultWeek = $this->resolveDefaultCourseWeek($courseWeekOrder, $currentWeekKey);
         }
 
         $activeWeek = ($requestedWeek !== '' && CourseMonthlyEvaluation::isWeeklyPeriod($requestedWeek))
             ? CourseMonthlyEvaluation::normalizePeriod($requestedWeek)
             : $defaultWeek;
 
-        // Danh sách tuần khả dụng (tuần có buổi học của khóa + 16 tuần gần nhất)
-        $mergedWeeks = array_values(array_unique(array_merge(
-            array_keys($courseWeeksMap),
-            CourseMonthlyEvaluation::weekOptions(16),
-            [$activeWeek]
-        )));
-        usort($mergedWeeks, static fn (string $a, string $b): int => CourseMonthlyEvaluation::compareWeeklyPeriods($b, $a));
+        // Danh sách tuần khả dụng: chỉ các tuần có buổi học của khóa, xếp tăng dần Tuần 1 -> Tuần N
+        $orderedWeeks = array_keys($courseWeekOrder);
+        if ($orderedWeeks === [] || ! isset($courseWeekOrder[$activeWeek])) {
+            $orderedWeeks[] = $activeWeek;
+            $orderedWeeks = array_values(array_unique($orderedWeeks));
+            usort($orderedWeeks, static fn (string $a, string $b): int => CourseMonthlyEvaluation::compareWeeklyPeriods($a, $b));
+        }
+
+        $weekSessionCounts = [];
+        foreach ($sessions as $s) {
+            $sWk = (string) ($s['week_key'] ?? '');
+            if ($sWk !== '') {
+                $weekSessionCounts[$sWk] = ($weekSessionCounts[$sWk] ?? 0) + 1;
+            }
+        }
 
         $weekOptions = [];
-        foreach ($mergedWeeks as $wk) {
+        foreach ($orderedWeeks as $wk) {
+            $weekNo = $courseWeekOrder[$wk] ?? null;
             $weekOptions[] = [
                 'key' => $wk,
-                'label' => $this->formatWeekDropdownLabel($wk),
-                'short_label' => $this->formatWeekShortLabel($wk),
-                'session_count' => count(array_filter($sessions, static fn (array $s): bool => ($s['week_key'] ?? '') === $wk)),
+                'number' => $weekNo,
+                'label' => $this->formatWeekDropdownLabel($wk, $weekNo),
+                'short_label' => $this->formatWeekShortLabel($wk, $weekNo),
+                'session_count' => (int) ($weekSessionCounts[$wk] ?? 0),
             ];
         }
+
+        $activeWeekNo = $courseWeekOrder[$activeWeek] ?? null;
 
         $activeTab = (string) ($options['tab'] ?? self::TAB_INFO);
         if (! in_array($activeTab, [self::TAB_INFO, self::TAB_STUDENTS], true)) {
@@ -517,8 +533,8 @@ class TeacherCourseManageService
             'selectedSession' => $selectedSession,
             'selectedSessionId' => $selectedSessionId,
             'activeWeek' => $activeWeek,
-            'activeWeekShort' => $this->formatWeekShortLabel($activeWeek),
-            'activeWeekFull' => $this->formatWeekDropdownLabel($activeWeek),
+            'activeWeekShort' => $this->formatWeekShortLabel($activeWeek, $activeWeekNo),
+            'activeWeekFull' => $this->formatWeekDropdownLabel($activeWeek, $activeWeekNo),
             'weekOptions' => $weekOptions,
             'phaseLabels' => CourseSession::phaseLabels(),
             'members' => $members,
@@ -530,8 +546,8 @@ class TeacherCourseManageService
                 'pending_grading_count' => $pendingGradingStats['count'],
                 'pending_grading_subtitle' => $pendingGradingStats['subtitle'],
                 'pending_eval_count' => $pendingEvalCount,
-                'eval_week_label' => $this->formatWeekShortLabel($activeWeek),
-                'eval_week_full_label' => $this->formatWeekFullRangeLabel($activeWeek),
+                'eval_week_label' => $this->formatWeekShortLabel($activeWeek, $activeWeekNo),
+                'eval_week_full_label' => $this->formatWeekFullRangeLabel($activeWeek, $activeWeekNo),
             ],
             'sessionMetrics' => $sessionMetrics,
             'onlineRoom' => $onlineRoom,
@@ -633,10 +649,11 @@ class TeacherCourseManageService
             $courseLevelTitle = trim((string) ($course->program?->levels?->first()?->title ?? ''));
         }
 
+        $courseWeekOrder = $this->buildCourseWeekOrderMap($sessions);
         if ($evalWeek === '' || ! CourseMonthlyEvaluation::isWeeklyPeriod($evalWeek)) {
             $evalWeek = $selectedSessionWeek !== ''
                 ? $selectedSessionWeek
-                : CourseMonthlyEvaluation::currentWeekKey();
+                : $this->resolveDefaultCourseWeek($courseWeekOrder, CourseMonthlyEvaluation::currentWeekKey());
         } else {
             $evalWeek = CourseMonthlyEvaluation::normalizePeriod($evalWeek);
         }
@@ -700,10 +717,12 @@ class TeacherCourseManageService
             }
         }
 
+        $courseWeekNo = $courseWeekOrder[$evalWeek] ?? null;
+
         $scoreLabels = CourseMonthlyEvaluation::scoreLabels();
         $weekStart = CourseMonthlyEvaluation::weekToDate($evalWeek);
         $weekEnd = $weekStart !== null ? (clone $weekStart)->modify('+6 days') : null;
-        $weekNo = $weekStart !== null ? (int) $weekStart->format('W') : 0;
+        $displayWeekNo = $courseWeekNo ?? ($weekStart !== null ? (int) $weekStart->format('W') : 0);
         $weekDateRangeText = ($weekStart !== null && $weekEnd !== null)
             ? $weekStart->format('d/m/Y').' - '.$weekEnd->format('d/m/Y')
             : $evalWeek;
@@ -734,8 +753,9 @@ class TeacherCourseManageService
             'commitment' => $commitment,
             'week' => [
                 'key' => $evalWeek,
-                'title' => $weekNo > 0 ? 'Tuần '.sprintf('%02d', $weekNo) : $evalWeek,
-                'full_header' => $this->formatWeekFullRangeLabel($evalWeek),
+                'number' => $displayWeekNo > 0 ? $displayWeekNo : null,
+                'title' => $displayWeekNo > 0 ? 'Tuần '.$displayWeekNo : $evalWeek,
+                'full_header' => $this->formatWeekFullRangeLabel($evalWeek, $courseWeekNo),
                 'range_text' => $weekDateRangeText,
                 'session_count' => count($attendanceItems),
                 'attended_count' => $presentCount,
@@ -962,7 +982,7 @@ class TeacherCourseManageService
         $baseMessage = $isDraft
             ? 'Đã lưu nháp thành công.'
             : ($wasEvaluated
-                ? "Đã cập nhật đánh giá {$weekTitle}."
+                ? "Đã lưu thay đổi đánh giá {$weekTitle}."
                 : "Đã gửi đánh giá {$weekTitle} cho {$studentName}.");
 
         $message = $baseMessage;
@@ -1281,20 +1301,50 @@ class TeacherCourseManageService
             }
         }
 
-        // Bài thi (CourseAssessment) nằm trong tuần đang chọn (chỉ khi filterMode = week)
+        // Bài kiểm tra (CourseAssessment): gắn trực tiếp vào buổi học (cả chế độ Tuần & Buổi)
+        // hoặc có lịch ngày kiểm tra nằm trong tuần đang chọn (loại trừ bài thi tổng cuối khóa).
         $scopeAssessmentIds = [];
+        $hasAssessmentSessionCol = Schema::hasColumn('course_assessments', 'course_session_id');
+        $hasAssessmentKindCol = Schema::hasColumn('course_assessments', 'assessment_kind');
+
+        $applyTestFilter = static function ($query) use ($hasAssessmentKindCol): void {
+            $query->where('status', '!=', 'cancelled');
+            if ($hasAssessmentKindCol) {
+                $query->where(static function ($q): void {
+                    $q->whereNull('assessment_kind')
+                        ->orWhere('assessment_kind', '!=', 'exam');
+                });
+            }
+        };
+
+        if ($hasAssessmentSessionCol && $scopeSessionIds !== []) {
+            $sessionAssessmentQuery = CourseAssessment::query()
+                ->where('course_id', $courseId)
+                ->whereIn('course_session_id', $scopeSessionIds);
+            $applyTestFilter($sessionAssessmentQuery);
+
+            $scopeAssessmentIds = $sessionAssessmentQuery
+                ->pluck('id')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+        }
+
         if ($filterMode === self::FILTER_WEEK) {
             $range = CourseMonthlyEvaluation::weekDateRange($activeWeek);
             if ($range !== null) {
-                $scopeAssessmentIds = CourseAssessment::query()
+                $datedAssessmentQuery = CourseAssessment::query()
                     ->where('course_id', $courseId)
-                    ->where('status', '!=', 'cancelled')
                     ->whereNotNull('assessment_date')
                     ->whereDate('assessment_date', '>=', $range['start'])
-                    ->whereDate('assessment_date', '<', $range['end'])
+                    ->whereDate('assessment_date', '<', $range['end']);
+                $applyTestFilter($datedAssessmentQuery);
+
+                $datedIds = $datedAssessmentQuery
                     ->pluck('id')
                     ->map(static fn ($id): int => (int) $id)
                     ->all();
+
+                $scopeAssessmentIds = array_values(array_unique(array_merge($scopeAssessmentIds, $datedIds)));
             }
         }
 
@@ -1309,6 +1359,19 @@ class TeacherCourseManageService
 
             foreach ($assAns as $aa) {
                 $assDoneByUser[(int) $aa->user_id][(int) $aa->course_assessment_id] = true;
+            }
+
+            if (Schema::hasTable('course_assessment_submissions')) {
+                $assSubs = CourseAssessmentSubmission::query()
+                    ->whereIn('course_assessment_id', $scopeAssessmentIds)
+                    ->whereIn('user_id', $memberIds)
+                    ->select('course_assessment_id', 'user_id')
+                    ->distinct()
+                    ->get();
+
+                foreach ($assSubs as $as) {
+                    $assDoneByUser[(int) $as->user_id][(int) $as->course_assessment_id] = true;
+                }
             }
         }
 
@@ -1831,49 +1894,105 @@ class TeacherCourseManageService
         return $ts ? date('o', $ts).'-W'.date('W', $ts) : '';
     }
 
-    private function formatWeekDropdownLabel(string $evalWeek): string
+    /**
+     * Đánh số tuần tăng dần liên tục từ 1 -> N theo các tuần thực tế có buổi học của khóa
+     * (không tách theo cấp độ và không lặp lại theo năm lịch 1..52).
+     *
+     * @param  list<array<string, mixed>>  $sessions
+     * @return array<string, int> [week_key => ordinal_1_based]
+     */
+    public function buildCourseWeekOrderMap(array $sessions): array
+    {
+        $weekKeys = [];
+        foreach ($sessions as $session) {
+            $wk = trim((string) ($session['week_key'] ?? ''));
+            if ($wk !== '' && CourseMonthlyEvaluation::isWeeklyPeriod($wk)) {
+                $weekKeys[$wk] = true;
+            }
+        }
+
+        $ordered = array_keys($weekKeys);
+        usort($ordered, static fn (string $a, string $b): int => CourseMonthlyEvaluation::compareWeeklyPeriods($a, $b));
+
+        $map = [];
+        foreach ($ordered as $idx => $wk) {
+            $map[$wk] = $idx + 1;
+        }
+
+        return $map;
+    }
+
+    /**
+     * Chọn tuần mặc định thuộc lộ trình khóa học khi không có ?tuan= hoặc buổi đang chọn chưa xếp ngày.
+     *
+     * @param  array<string, int>  $courseWeekOrder
+     */
+    private function resolveDefaultCourseWeek(array $courseWeekOrder, string $currentWeekKey): string
+    {
+        if ($courseWeekOrder === []) {
+            return $currentWeekKey;
+        }
+
+        if (isset($courseWeekOrder[$currentWeekKey])) {
+            return $currentWeekKey;
+        }
+
+        $latestPastOrCurrent = null;
+        foreach (array_keys($courseWeekOrder) as $wk) {
+            if (CourseMonthlyEvaluation::compareWeeklyPeriods($wk, $currentWeekKey) <= 0) {
+                $latestPastOrCurrent = $wk;
+            }
+        }
+
+        return $latestPastOrCurrent ?? (string) array_key_first($courseWeekOrder);
+    }
+
+    private function formatWeekDropdownLabel(string $evalWeek, ?int $courseWeekNumber = null): string
     {
         $start = CourseMonthlyEvaluation::weekToDate($evalWeek);
         if ($start === null) {
-            return $evalWeek;
+            return $courseWeekNumber !== null ? 'Tuần '.$courseWeekNumber : $evalWeek;
         }
         $end = (clone $start)->modify('+6 days');
+        $num = $courseWeekNumber ?? (int) $start->format('W');
 
         return sprintf(
-            'Tuần %02d (%s – %s)',
-            (int) $start->format('W'),
+            'Tuần %d (%s – %s)',
+            $num,
             $start->format('d/m'),
             $end->format('d/m')
         );
     }
 
-    private function formatWeekShortLabel(string $evalWeek): string
+    private function formatWeekShortLabel(string $evalWeek, ?int $courseWeekNumber = null): string
     {
         $start = CourseMonthlyEvaluation::weekToDate($evalWeek);
         if ($start === null) {
-            return $evalWeek;
+            return $courseWeekNumber !== null ? 'Tuần '.$courseWeekNumber : $evalWeek;
         }
         $end = (clone $start)->modify('+6 days');
+        $num = $courseWeekNumber ?? (int) $start->format('W');
 
         return sprintf(
-            'Tuần %02d · %s – %s',
-            (int) $start->format('W'),
+            'Tuần %d · %s – %s',
+            $num,
             $start->format('d/m'),
             $end->format('d/m')
         );
     }
 
-    private function formatWeekFullRangeLabel(string $evalWeek): string
+    private function formatWeekFullRangeLabel(string $evalWeek, ?int $courseWeekNumber = null): string
     {
         $start = CourseMonthlyEvaluation::weekToDate($evalWeek);
         if ($start === null) {
-            return $evalWeek;
+            return $courseWeekNumber !== null ? 'Tuần '.$courseWeekNumber : $evalWeek;
         }
         $end = (clone $start)->modify('+6 days');
+        $num = $courseWeekNumber ?? (int) $start->format('W');
 
         return sprintf(
-            'Tuần %02d · %s – %s',
-            (int) $start->format('W'),
+            'Tuần %d · %s – %s',
+            $num,
             $start->format('d/m'),
             $end->format('d/m/Y')
         );

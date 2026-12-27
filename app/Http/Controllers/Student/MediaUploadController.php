@@ -52,7 +52,7 @@ class MediaUploadController extends Controller
         if ($path === null) {
             return response()->json([
                 'ok' => false,
-                'message' => 'Không tải được bản ghi. Chỉ hỗ trợ WEBM, OGG, MP3, WAV tối đa 15MB.',
+                'message' => 'Không tải được bản ghi. Chỉ hỗ trợ WEBM, OGG, MP4, M4A, MP3, WAV tối đa 15MB.',
             ], 422);
         }
 

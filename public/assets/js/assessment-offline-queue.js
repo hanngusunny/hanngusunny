@@ -25,6 +25,7 @@
     answers: {},
     pendingSubmit: false,
     timedOut: false,
+    fullscreenViolated: false,
     updatedAt: 0,
   });
 
@@ -40,6 +41,7 @@
         answers: parsed.answers && typeof parsed.answers === "object" ? parsed.answers : {},
         pendingSubmit: Boolean(parsed.pendingSubmit),
         timedOut: Boolean(parsed.timedOut),
+        fullscreenViolated: Boolean(parsed.fullscreenViolated),
         updatedAt: Number(parsed.updatedAt || 0),
       };
     } catch (_error) {
@@ -213,6 +215,30 @@
   };
 
   const applyAnswerToItem = (item, value) => {
+    // Ưu tiên input tổng của câu composite (listening / phat_am) trước .session-quiz-essay-input bên trong câu con
+    const compositeOutput = item.querySelector(
+      "[data-session-phat-am-answer-output], [data-session-listening-answer-output]"
+    );
+
+    if (compositeOutput) {
+      compositeOutput.value = value;
+      compositeOutput.dispatchEvent(new Event("input", { bubbles: true }));
+      compositeOutput.dispatchEvent(new Event("change", { bubbles: true }));
+      return;
+    }
+
+    const essayTranslateOutput = item.querySelector("[data-essay-translate-complete-input]");
+
+    if (essayTranslateOutput) {
+      essayTranslateOutput.value = value;
+      const board = item.querySelector("[data-session-essay-translate-board]");
+      if (board && typeof board._restoreEssayTranslateFromInput === "function") {
+        board._restoreEssayTranslateFromInput();
+      }
+      essayTranslateOutput.dispatchEvent(new Event("input", { bubbles: true }));
+      return;
+    }
+
     const radios = item.querySelectorAll('input[type="radio"][name^="answers["]');
 
     if (radios.length > 0) {
@@ -237,7 +263,9 @@
       return;
     }
 
-    const essay = item.querySelector(".session-quiz-essay-input");
+    const essay = [...item.querySelectorAll(".session-quiz-essay-input")].find(
+      (el) => !el.closest("[data-session-listening-student], [data-session-phat-am-student]")
+    );
 
     if (essay) {
       essay.value = value;
@@ -245,7 +273,7 @@
     }
 
     const named = item.querySelector(
-      "[data-session-phat-am-answer-output], [data-session-listening-answer-output], [data-word-translate-complete-input], [data-fill-blanks-complete-input], [data-memory-complete-input], [data-word-link-complete-input], [data-word-order-complete-input], [data-category-sort-complete-input], [data-multi-select-complete-input], [data-listening-true-false-complete-input], [data-listening-multi-choice-complete-input], input[name^='answers['], textarea[name^='answers[']"
+      "[data-word-translate-complete-input], [data-fill-blanks-complete-input], [data-memory-complete-input], [data-word-link-complete-input], [data-word-order-complete-input], [data-category-sort-complete-input], [data-multi-select-complete-input], [data-listening-true-false-complete-input], [data-listening-multi-choice-complete-input], input[name^='answers['], textarea[name^='answers[']"
     );
 
     if (named) {
@@ -273,7 +301,12 @@
         return;
       }
 
-      if (el.classList.contains("js-timed-out") || el.name === "timed_out") {
+      if (
+        el.classList.contains("js-timed-out") ||
+        el.name === "timed_out" ||
+        el.classList.contains("js-fullscreen-violated") ||
+        el.name === "fullscreen_violated"
+      ) {
         return;
       }
 
@@ -339,9 +372,27 @@
     }
 
     const body = csrfFormData(new FormData());
-    const ext = (record.type || "").includes("ogg") ? "ogg" : "webm";
+    const mime = String(record.type || "").toLowerCase();
+    const ext = mime.includes("mp4") || mime.includes("m4a") || mime.includes("aac")
+      ? "mp4"
+      : mime.includes("ogg")
+        ? "ogg"
+        : mime.includes("mpeg") || mime.includes("mp3")
+          ? "mp3"
+          : mime.includes("wav")
+            ? "wav"
+            : "webm";
     body.append("recording", record.blob, record.filename || "recording." + ext);
-    const response = await fetch(url, { method: "POST", body, credentials: "same-origin" });
+    const response = await fetch(url, {
+      method: "POST",
+      body,
+      credentials: "same-origin",
+      headers: {
+        "X-CSRF-TOKEN": csrfToken(),
+        "X-Requested-With": "XMLHttpRequest",
+        Accept: "application/json",
+      },
+    });
     const data = await response.json();
     syncCsrf(data);
 
@@ -400,9 +451,14 @@
   const nativeSubmit = () => {
     const state = readState();
     const timedOutInput = form.querySelector("[name='timed_out']");
+    const fsViolatedInput = form.querySelector("[name='fullscreen_violated']");
 
     if (state.timedOut && timedOutInput) {
       timedOutInput.value = "1";
+    }
+
+    if (state.fullscreenViolated && fsViolatedInput) {
+      fsViolatedInput.value = "1";
     }
 
     form.querySelectorAll("[disabled]").forEach((el) => {
@@ -462,7 +518,15 @@
     const state = readState();
     state.pendingSubmit = true;
     state.timedOut = Boolean(options.timedOut) || state.timedOut;
+    state.fullscreenViolated = Boolean(options.fullscreenViolated) || state.fullscreenViolated;
     writeState(state);
+
+    if (state.fullscreenViolated) {
+      const fsViolatedInput = form.querySelector("[name='fullscreen_violated']");
+      if (fsViolatedInput) {
+        fsViolatedInput.value = "1";
+      }
+    }
 
     if (state.timedOut) {
       const timedOutInput = form.querySelector("[name='timed_out']");
@@ -558,6 +622,7 @@
     }
 
     const timedOut = form.querySelector("[name='timed_out']")?.value === "1";
+    const fullscreenViolated = form.querySelector("[name='fullscreen_violated']")?.value === "1";
 
     if (!timedOut && event.eventPhase === Event.CAPTURING_PHASE) {
       return;
@@ -568,7 +633,7 @@
     }
 
     event.preventDefault();
-    queueSubmit({ timedOut });
+    queueSubmit({ timedOut, fullscreenViolated });
   };
 
   form.addEventListener("submit", onOfflineSubmit, true);

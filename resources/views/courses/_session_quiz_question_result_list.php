@@ -283,18 +283,76 @@
                   </form>
                   <?php endif ?>
                 <?php elseif ($questionType === 'fill'): ?>
-                  <div class="session-quiz-essay-results">
-                    <div class="session-quiz-essay-block session-quiz-essay-block--yours">
-                      <div class="session-quiz-essay-label"><i class="bi bi-pencil-square"></i> <?= $teacherReviewMode ? 'Câu trả lời học viên' : 'Câu trả lời của bạn' ?></div>
-                      <div class="course-rich-content session-quiz-essay-text"><?= $selected !== '' ? sessionQuizRenderRichHtml($selected, $richTextModel) : '<span class="muted">Chưa trả lời</span>' ?></div>
-                    </div>
-                    <?php if (! $teacherReviewMode && $correct !== ''): ?>
-                      <div class="session-quiz-essay-block session-quiz-essay-block--model">
-                        <div class="session-quiz-essay-label"><i class="bi bi-check2-circle"></i> Đáp án mẫu</div>
-                        <div class="course-rich-content session-quiz-essay-text"><?= sessionQuizRenderRichHtml($correct, $richTextModel) ?></div>
+                  <?php
+                    $essayTranslateRes = $questionPairModel->decodeEssayTranslateData($question);
+                    $etResSentences = is_array($essayTranslateRes['sentences'] ?? null) ? $essayTranslateRes['sentences'] : [];
+                    $etResGrammarNote = trim((string) ($essayTranslateRes['grammar_note'] ?? ''));
+                    $etResDecoded = json_decode($selected, true);
+                    $etResRows = is_array($etResDecoded)
+                        ? ($etResDecoded['translations'] ?? $etResDecoded['sentences'] ?? $etResDecoded['answers'] ?? null)
+                        : null;
+                  ?>
+                  <?php if ($etResSentences !== []): ?>
+                    <div class="session-essay-translate-result">
+                      <?php if ($etResGrammarNote !== ''): ?>
+                        <div class="session-essay-translate-note">
+                          <i class="bi bi-lightbulb" aria-hidden="true"></i>
+                          <span><?= esc($etResGrammarNote) ?></span>
+                        </div>
+                      <?php endif ?>
+                      <div class="session-essay-translate-result-list">
+                        <?php foreach ($etResSentences as $etIdx => $etRow): ?>
+                          <?php
+                            $etNo = (int) $etIdx + 1;
+                            $etPrompt = trim((string) ($etRow['prompt'] ?? ''));
+                            $etRef = trim((string) ($etRow['reference'] ?? ''));
+                            $etStu = is_array($etResRows)
+                                ? trim((string) ($etResRows[$etIdx] ?? ($etResRows[(string) $etIdx] ?? '')))
+                                : '';
+                          ?>
+                          <div class="session-essay-translate-result-item">
+                            <div class="session-essay-translate-prompt">
+                              <span class="session-essay-translate-no"><?= esc((string) $etNo) ?></span>
+                              <span class="session-essay-translate-text"><?= esc($etPrompt !== '' ? $etPrompt : 'Câu ' . $etNo) ?></span>
+                            </div>
+                            <div class="session-quiz-essay-results">
+                              <div class="session-quiz-essay-block session-quiz-essay-block--yours">
+                                <div class="session-quiz-essay-label"><i class="bi bi-pencil-square"></i> <?= $teacherReviewMode ? 'Học viên dịch' : 'Bạn dịch' ?></div>
+                                <div class="course-rich-content session-quiz-essay-text">
+                                  <?php if ($etStu !== ''): ?>
+                                    <?= nl2br(esc($etStu)) ?>
+                                  <?php elseif (! is_array($etResRows) && $etIdx === 0 && trim($selected) !== ''): ?>
+                                    <?= sessionQuizRenderRichHtml($selected, $richTextModel) ?>
+                                  <?php else: ?>
+                                    <span class="muted">Chưa trả lời</span>
+                                  <?php endif ?>
+                                </div>
+                              </div>
+                              <?php if (! $teacherReviewMode && $etRef !== ''): ?>
+                                <div class="session-quiz-essay-block session-quiz-essay-block--model">
+                                  <div class="session-quiz-essay-label"><i class="bi bi-check2-circle"></i> Gợi ý đáp án</div>
+                                  <div class="course-rich-content session-quiz-essay-text"><?= nl2br(esc($etRef)) ?></div>
+                                </div>
+                              <?php endif ?>
+                            </div>
+                          </div>
+                        <?php endforeach ?>
                       </div>
-                    <?php endif ?>
-                  </div>
+                    </div>
+                  <?php else: ?>
+                    <div class="session-quiz-essay-results">
+                      <div class="session-quiz-essay-block session-quiz-essay-block--yours">
+                        <div class="session-quiz-essay-label"><i class="bi bi-pencil-square"></i> <?= $teacherReviewMode ? 'Câu trả lời học viên' : 'Câu trả lời của bạn' ?></div>
+                        <div class="course-rich-content session-quiz-essay-text"><?= $selected !== '' ? sessionQuizRenderRichHtml($selected, $richTextModel) : '<span class="muted">Chưa trả lời</span>' ?></div>
+                      </div>
+                      <?php if (! $teacherReviewMode && $correct !== ''): ?>
+                        <div class="session-quiz-essay-block session-quiz-essay-block--model">
+                          <div class="session-quiz-essay-label"><i class="bi bi-check2-circle"></i> Đáp án mẫu</div>
+                          <div class="course-rich-content session-quiz-essay-text"><?= sessionQuizRenderRichHtml($correct, $richTextModel) ?></div>
+                        </div>
+                      <?php endif ?>
+                    </div>
+                  <?php endif ?>
                   <?php if ($teacherReviewMode && $teacherEssayGradeUrl !== '' && ! $useAssessmentGradeForm): ?>
                     <?= view('courses/_teacher_student_essay_grade_form', [
                       'questionId'    => $questionId,

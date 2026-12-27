@@ -164,13 +164,8 @@
         return;
       }
 
+      // Không gọi permitLeave() ở capturing phase cho form làm bài — để modal xác nhận (session-quiz-submit-guard) chạy trước.
       if (submitted.matches("[data-assessment-leave-guard]")) {
-        if (window.AssessmentOffline?.isOffline?.()) {
-          return;
-        }
-
-        flushAutosave();
-        permitLeave();
         return;
       }
 
@@ -187,6 +182,16 @@
     },
     true
   );
+
+  // Chỉ cho phép rời trang khi form làm bài thực sự vượt qua modal xác nhận (không bị preventDefault).
+  form.addEventListener("submit", (event) => {
+    if (event.defaultPrevented || window.AssessmentOffline?.isOffline?.()) {
+      return;
+    }
+
+    flushAutosave();
+    permitLeave();
+  });
 
   history.pushState({ assessmentLeaveGuard: true }, "", window.location.href);
 

@@ -272,7 +272,7 @@ class PwaController extends Controller
         if ($user !== null) {
             app(OnlineRoomParticipant::class)->leaveRoom($id, (int) $user->id);
 
-            if ($user->isStudent()) {
+            if ($user->isLearner()) {
                 $reviewPrompt = app(\App\Services\ClassroomService::class)->resolveStudentReviewPrompt($id, $user);
                 if ($reviewPrompt !== null && ! empty($reviewPrompt['ended'])) {
                     return redirect()->route('dashboard', ['buoi' => $reviewPrompt['public_code']])
@@ -313,7 +313,7 @@ class PwaController extends Controller
             'id' => $rootUrl,
             'name' => 'Hàn Ngữ SUNNY',
             'short_name' => 'Hàn Ngữ SUNNY',
-            'description' => 'Nền tảng học tập tiếng Hàn trực tuyến của Hàn ngữ SUNNY',
+            'description' => 'Nền tảng học tập tiếng Hàn trực tuyến của Hàn Ngữ SUNNY',
             'start_url' => $rootUrl,
             'scope' => $rootUrl,
             'display' => 'standalone',

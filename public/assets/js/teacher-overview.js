@@ -89,10 +89,14 @@
   const toggleCamBtn = modalEl.querySelector("[data-modal-toggle-cam]");
   const cameraSelect = modalEl.querySelector("[data-modal-camera-select]");
   const micSelect = modalEl.querySelector("[data-modal-mic-select]");
+  const micMeterFillEl = modalEl.querySelector("[data-modal-mic-meter]");
+  const micStatusEl = modalEl.querySelector("[data-modal-mic-status]");
+  const speakerTestBtn = modalEl.querySelector("[data-modal-test-speaker]");
   const deviceNoteEl = modalEl.querySelector("[data-modal-device-note]");
   const confirmBtn = modalEl.querySelector("[data-modal-confirm]");
   const confirmLabelEl = confirmBtn ? confirmBtn.querySelector(".sn-td-cta-label") : null;
   const backdropEl = modalEl.querySelector("[data-modal-backdrop]");
+  const isStudentMode = modalEl.getAttribute("data-student-mode") === "1";
   const viewNodes = {
     permission: modalEl.querySelector('[data-modal-view="permission"]'),
     preview: modalEl.querySelector('[data-modal-view="preview"]'),
@@ -103,13 +107,145 @@
   let activeRoomUrl = "";
   let activeRoomId = 0;
   let localStream = null;
-  let micOn = true;
+  let audioMeterCtx = null;
+  let audioMeterRaf = 0;
+  let micDetectedSignal = false;
+  let micOn = !isStudentMode;
   let camOn = true;
   let hasVideoDevice = false;
   let hasAudioDevice = false;
   let selectedCameraId = "";
   let selectedMicId = "";
   let isJoining = false;
+
+  const stopMicMeter = () => {
+    if (audioMeterRaf) {
+      cancelAnimationFrame(audioMeterRaf);
+      audioMeterRaf = 0;
+    }
+    if (audioMeterCtx) {
+      try {
+        audioMeterCtx.close();
+      } catch (e) {
+        /* ignore */
+      }
+      audioMeterCtx = null;
+    }
+    micDetectedSignal = false;
+    if (micMeterFillEl) micMeterFillEl.style.width = "0%";
+  };
+
+  const updateMicMeterLabel = () => {
+    if (!micStatusEl) return;
+    const activeAudioTracks = localStream ? localStream.getAudioTracks() : [];
+    micStatusEl.classList.remove("is-active");
+    if (!hasAudioDevice && activeAudioTracks.length === 0) {
+      micStatusEl.textContent = "Không phát hiện micro trên thiết bị";
+      return;
+    }
+    if (!micOn) {
+      micStatusEl.textContent = isStudentMode
+        ? "Micro đang tắt mặc định — bấm biểu tượng mic để thử"
+        : "Micro đang tắt";
+      return;
+    }
+    if (micDetectedSignal) {
+      micStatusEl.textContent = "Micro đang thu âm tốt";
+      micStatusEl.classList.add("is-active");
+      return;
+    }
+    micStatusEl.textContent = "Nói thử để kiểm tra micro…";
+  };
+
+  const startMicMeter = (stream) => {
+    stopMicMeter();
+    if (!stream || stream.getAudioTracks().length === 0 || !micMeterFillEl) {
+      updateMicMeterLabel();
+      return;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) {
+      updateMicMeterLabel();
+      return;
+    }
+    try {
+      audioMeterCtx = new AudioCtx();
+      const source = audioMeterCtx.createMediaStreamSource(stream);
+      const analyser = audioMeterCtx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.7;
+      source.connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+
+      const tick = () => {
+        if (!audioMeterCtx || !localStream) return;
+        if (!micOn) {
+          micMeterFillEl.style.width = "0%";
+        } else {
+          analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i += 1) {
+            const v = (data[i] - 128) / 128;
+            sum += v * v;
+          }
+          const rms = Math.sqrt(sum / data.length);
+          const pct = Math.min(100, Math.round(rms * 380));
+          micMeterFillEl.style.width = pct + "%";
+          if (pct >= 12 && !micDetectedSignal) {
+            micDetectedSignal = true;
+            updateMicMeterLabel();
+          }
+        }
+        audioMeterRaf = requestAnimationFrame(tick);
+      };
+      audioMeterRaf = requestAnimationFrame(tick);
+    } catch (e) {
+      /* ignore Web Audio restrictions */
+    }
+    updateMicMeterLabel();
+  };
+
+  const playSpeakerTestChime = () => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) {
+      setDeviceNote("Trình duyệt không hỗ trợ phát âm thanh thử loa.");
+      return;
+    }
+    try {
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const playNote = (freq, startOffset, duration) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + startOffset);
+        gain.gain.setValueAtTime(0.001, now + startOffset);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + startOffset + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + startOffset);
+        osc.stop(now + startOffset + duration + 0.02);
+      };
+      playNote(523.25, 0, 0.16);
+      playNote(659.25, 0.16, 0.22);
+
+      if (speakerTestBtn) {
+        speakerTestBtn.classList.add("is-playing");
+        const label = speakerTestBtn.querySelector("span");
+        if (label) label.textContent = "Đang phát…";
+        window.setTimeout(() => {
+          speakerTestBtn.classList.remove("is-playing");
+          if (label) label.textContent = "Thử loa";
+          try { ctx.close(); } catch (e) { /* ignore */ }
+        }, 550);
+      } else {
+        window.setTimeout(() => { try { ctx.close(); } catch (e) { /* ignore */ } }, 600);
+      }
+    } catch (e) {
+      setDeviceNote("Không phát được âm thanh thử loa. Hãy kiểm tra loa hoặc tai nghe.");
+    }
+  };
 
   const setView = (name) => {
     Object.keys(viewNodes).forEach((key) => {
@@ -130,6 +266,7 @@
   };
 
   const stopStream = () => {
+    stopMicMeter();
     if (localStream) {
       localStream.getTracks().forEach((track) => {
         try {
@@ -198,6 +335,8 @@
       toggleCamBtn.setAttribute("aria-label", effectiveCam ? "Tắt camera" : "Bật camera");
       toggleCamBtn.disabled = !hasVideoDevice && activeVideoTracks.length === 0;
     }
+
+    updateMicMeterLabel();
   };
 
   const populateDeviceSelect = (selectEl, devices, currentId, fallbackLabel) => {
@@ -270,45 +409,72 @@
 
     stopStream();
 
+    const isPermErr = (err) => {
+      const name = String((err && err.name) || "");
+      return name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError";
+    };
+
+    const tryGetMedia = async (constraints, fallbackConstraints) => {
+      try {
+        return { stream: await navigator.mediaDevices.getUserMedia(constraints), error: null };
+      } catch (err) {
+        const name = String((err && err.name) || "");
+        if (fallbackConstraints && (name === "OverconstrainedError" || name === "NotFoundError" || name === "ConstraintNotSatisfiedError")) {
+          try {
+            return { stream: await navigator.mediaDevices.getUserMedia(fallbackConstraints), error: null };
+          } catch (fbErr) {
+            return { stream: null, error: fbErr };
+          }
+        }
+        return { stream: null, error: err };
+      }
+    };
+
     const videoConstraint = preferredCamId ? { deviceId: { exact: preferredCamId } } : true;
-    const audioConstraint = preferredMicId ? { deviceId: { exact: preferredMicId } } : true;
+    const audioConstraint = preferredMicId
+      ? { deviceId: { exact: preferredMicId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      : { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    const defaultAudioConstraint = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 
     let stream = null;
     let partialNotice = "";
 
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: videoConstraint,
-        audio: audioConstraint,
-      });
-    } catch (err) {
-      const name = String((err && err.name) || "");
-      if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
-        setView("denied");
-        return;
-      }
+    const combined = await tryGetMedia(
+      { video: videoConstraint, audio: audioConstraint },
+      (preferredCamId || preferredMicId) ? { video: true, audio: defaultAudioConstraint } : null
+    );
 
-      // Thử fallback từng thiết bị nếu thiếu camera hoặc thiếu micro
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: false, audio: audioConstraint });
+    if (combined.stream) {
+      stream = combined.stream;
+    } else {
+      // Thử riêng từng thiết bị để tránh trường hợp bị chặn 1 quyền (vd chặn cam) nhưng thiết bị còn lại (mic) vẫn dùng được
+      const audioRes = await tryGetMedia(
+        { video: false, audio: audioConstraint },
+        preferredMicId ? { video: false, audio: defaultAudioConstraint } : null
+      );
+
+      if (audioRes.stream) {
+        stream = audioRes.stream;
         camOn = false;
-        partialNotice = "Không phát hiện camera. Bạn vẫn có thể vào lớp bằng micro.";
-      } catch (audioErr) {
-        const audioErrName = String((audioErr && audioErr.name) || "");
-        if (audioErrName === "NotAllowedError" || audioErrName === "PermissionDeniedError") {
+        partialNotice = isPermErr(combined.error)
+          ? "Trình duyệt đang chặn quyền camera — micro vẫn hoạt động bình thường."
+          : "Không phát hiện camera. Bạn vẫn có thể vào lớp bằng micro.";
+      } else {
+        const videoRes = await tryGetMedia(
+          { video: videoConstraint, audio: false },
+          preferredCamId ? { video: true, audio: false } : null
+        );
+
+        if (videoRes.stream) {
+          stream = videoRes.stream;
+          micOn = false;
+          partialNotice = isPermErr(audioRes.error)
+            ? "Trình duyệt đang chặn quyền micro. Bấm ổ khóa trên thanh địa chỉ để cho phép Micro."
+            : "Không phát hiện micro. Bạn vẫn có thể vào lớp với camera.";
+        } else if (isPermErr(combined.error) || isPermErr(audioRes.error) || isPermErr(videoRes.error)) {
           setView("denied");
           return;
-        }
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraint, audio: false });
-          micOn = false;
-          partialNotice = "Không phát hiện micro. Bạn vẫn có thể vào lớp với camera.";
-        } catch (videoErr) {
-          const videoErrName = String((videoErr && videoErr.name) || "");
-          if (videoErrName === "NotAllowedError" || videoErrName === "PermissionDeniedError") {
-            setView("denied");
-            return;
-          }
+        } else {
           camOn = false;
           micOn = false;
           partialNotice = "Không tìm thấy camera và micro trên thiết bị. Bạn vẫn có thể mở phòng học.";
@@ -332,6 +498,7 @@
     setDeviceNote(partialNotice);
     setView("preview");
     syncControlUI();
+    startMicMeter(localStream);
   };
 
   const detectPermissionAndInit = async () => {
@@ -393,7 +560,7 @@
     activeTriggerBtn = triggerBtn;
     activeRoomUrl = roomUrl;
     activeRoomId = Number(triggerBtn.getAttribute("data-room-id") || 0);
-    micOn = true;
+    micOn = !isStudentMode;
     camOn = true;
     selectedCameraId = "";
     selectedMicId = "";
@@ -460,14 +627,16 @@
 
     const selectedCamOpt = cameraSelect && cameraSelect.selectedOptions ? cameraSelect.selectedOptions[0] : null;
     const selectedMicOpt = micSelect && micSelect.selectedOptions ? micSelect.selectedOptions[0] : null;
+    const hasAudioTrack = Boolean(hasAudioDevice || (localStream && localStream.getAudioTracks().length > 0));
+    const hasVideoTrack = Boolean(hasVideoDevice || (localStream && localStream.getVideoTracks().length > 0));
 
     savePrejoinPrefs({
-      micOn: mutedOnly ? false : Boolean(micOn && hasAudioDevice),
-      camOn: mutedOnly ? false : Boolean(camOn && hasVideoDevice),
+      micOn: mutedOnly ? false : Boolean(micOn && hasAudioTrack),
+      camOn: mutedOnly ? false : Boolean(camOn && hasVideoTrack),
       cameraId: mutedOnly ? "" : selectedCameraId,
-      cameraLabel: mutedOnly ? "" : (selectedCamOpt ? selectedCamOpt.textContent : ""),
+      cameraLabel: mutedOnly ? "" : (selectedCamOpt && selectedCamOpt.value ? selectedCamOpt.textContent : ""),
       micId: mutedOnly ? "" : selectedMicId,
-      micLabel: mutedOnly ? "" : (selectedMicOpt ? selectedMicOpt.textContent : ""),
+      micLabel: mutedOnly ? "" : (selectedMicOpt && selectedMicOpt.value ? selectedMicOpt.textContent : ""),
     });
 
     // Giải phóng camera/micro trước khi chuyển sang Jitsi
@@ -535,7 +704,16 @@
   if (toggleMicBtn) {
     toggleMicBtn.addEventListener("click", () => {
       micOn = !micOn;
+      if (micOn && audioMeterCtx && audioMeterCtx.state === "suspended") {
+        audioMeterCtx.resume().catch(() => {});
+      }
       syncControlUI();
+    });
+  }
+
+  if (speakerTestBtn) {
+    speakerTestBtn.addEventListener("click", () => {
+      playSpeakerTestChime();
     });
   }
 

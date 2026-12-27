@@ -29,7 +29,7 @@ class GradingController extends Controller
             (string) ($request->query('bai') ?: ''),
             (string) ($request->query('q') ?: ''),
             (string) ($request->query('trang_thai') ?: 'all'),
-            (string) ($request->query('sap_xep') ?: 'priority'),
+            (string) ($request->query('sap_xep') ?: 'newest'),
             max(1, (int) $request->query('page', 1)),
             $request->boolean('sua'),
             max(0, (int) $request->query('cau', 0)),

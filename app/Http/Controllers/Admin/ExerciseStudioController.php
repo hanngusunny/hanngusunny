@@ -17,6 +17,7 @@ use App\Services\ProgramCourseSyncService;
 use App\Support\Questions\QuestionParser;
 use App\Support\Questions\QuestionUploader;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\View\View;
@@ -29,7 +30,7 @@ class ExerciseStudioController extends Controller
     ) {
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         $programId = $request->query('program') ? (int) $request->query('program') : null;
         $mode = $request->query('mode') ? (string) $request->query('mode') : null;
@@ -150,6 +151,9 @@ class ExerciseStudioController extends Controller
         if ($program->isArchived()) {
             return response()->json(['ok' => false, 'message' => 'Chương trình đã lưu trữ — không thể chỉnh sửa.'], 422);
         }
+        if ($scope === 'assessment' && $target instanceof StudyProgramAssessment && $target->isLockedByStudentActivity()) {
+            return response()->json(['ok' => false, 'message' => 'Bài thi đã tổ chức hoặc đã có học viên nộp bài — không thể chỉnh sửa câu hỏi.'], 422);
+        }
 
         $group = $scope === 'session'
             ? $this->normalizeGroup((string) $request->input('group', 'post_practice'))
@@ -268,6 +272,9 @@ class ExerciseStudioController extends Controller
         if ($program->isArchived()) {
             return response()->json(['ok' => false, 'message' => 'Chương trình đã lưu trữ — không thể xóa.'], 422);
         }
+        if ($scope === 'assessment' && $target instanceof StudyProgramAssessment && $target->isLockedByStudentActivity()) {
+            return response()->json(['ok' => false, 'message' => 'Bài thi đã tổ chức hoặc đã có học viên nộp bài — không thể xóa câu hỏi.'], 422);
+        }
 
         $question = $this->findQuestion($scope, $target, $questionId);
         if (! $question) {
@@ -305,6 +312,9 @@ class ExerciseStudioController extends Controller
         [$program, $target] = $resolved;
         if ($program->isArchived()) {
             return response()->json(['ok' => false, 'message' => 'Chương trình đã lưu trữ — không thể sắp xếp.'], 422);
+        }
+        if ($scope === 'assessment' && $target instanceof StudyProgramAssessment && $target->isLockedByStudentActivity()) {
+            return response()->json(['ok' => false, 'message' => 'Bài thi đã tổ chức hoặc đã có học viên nộp bài — không thể sắp xếp lại câu hỏi.'], 422);
         }
 
         $group = $scope === 'session'

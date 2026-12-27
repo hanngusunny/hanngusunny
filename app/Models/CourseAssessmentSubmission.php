@@ -4,13 +4,17 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Schema;
 
 class CourseAssessmentSubmission extends Model
 {
+    private static ?bool $hasAttemptsCountColumn = null;
+
     protected $fillable = [
         'course_assessment_id',
         'user_id',
         'status',
+        'attempts_count',
         'submitted_at',
         'graded_at',
         'graded_by',
@@ -18,9 +22,59 @@ class CourseAssessmentSubmission extends Model
     ];
 
     protected $casts = [
+        'attempts_count' => 'integer',
         'submitted_at' => 'datetime',
         'graded_at' => 'datetime',
     ];
+
+    public static function hasAttemptsCountColumn(): bool
+    {
+        if (self::$hasAttemptsCountColumn === null) {
+            self::$hasAttemptsCountColumn = Schema::hasColumn('course_assessment_submissions', 'attempts_count');
+        }
+
+        return self::$hasAttemptsCountColumn;
+    }
+
+    public static function attemptsUsed(int $assessmentId, int $userId): int
+    {
+        $row = self::getForStudent($assessmentId, $userId);
+
+        if ($row === null) {
+            return CourseAssessmentAnswer::hasSubmitted($assessmentId, $userId) ? 1 : 0;
+        }
+
+        if (self::hasAttemptsCountColumn()) {
+            return max(1, (int) ($row->attempts_count ?? 1));
+        }
+
+        return 1;
+    }
+
+    public static function canRetakeByMaxAttempts(int $assessmentId, int $userId, ?CourseAssessment $assessment = null): bool
+    {
+        if ($assessmentId <= 0 || $userId <= 0) {
+            return false;
+        }
+
+        $assessment ??= CourseAssessment::query()->find($assessmentId);
+
+        if ($assessment === null || ! $assessment->isScheduleOpen()) {
+            return false;
+        }
+
+        $maxAttempts = (int) ($assessment->max_attempts ?? 1);
+
+        if ($maxAttempts === 1) {
+            return false;
+        }
+
+        if ($maxAttempts <= 0) {
+            return true;
+        }
+
+        return self::attemptsUsed($assessmentId, $userId) < $maxAttempts;
+    }
 
     public function assessment(): BelongsTo
     {
@@ -46,7 +100,7 @@ class CourseAssessmentSubmission extends Model
         return $row !== null && $row->status === 'graded';
     }
 
-    public static function markSubmitted(int $assessmentId, int $userId): void
+    public static function markSubmitted(int $assessmentId, int $userId, bool $incrementAttempt = false): void
     {
         if ($assessmentId <= 0 || $userId <= 0) {
             return;
@@ -60,25 +114,38 @@ class CourseAssessmentSubmission extends Model
 
         $row = self::getForStudent($assessmentId, $userId);
         $now = now();
+        $hasAttemptsCol = self::hasAttemptsCountColumn();
 
         if ($row !== null) {
-            $row->fill([
+            $payload = [
                 'status' => 'submitted',
                 'submitted_at' => $now,
                 'graded_at' => null,
                 'graded_by' => null,
                 'general_comment' => null,
-            ])->save();
+            ];
+
+            if ($hasAttemptsCol && $incrementAttempt) {
+                $payload['attempts_count'] = max(1, (int) ($row->attempts_count ?? 1)) + 1;
+            }
+
+            $row->fill($payload)->save();
 
             return;
         }
 
-        static::query()->create([
+        $createPayload = [
             'course_assessment_id' => $assessmentId,
             'user_id' => $userId,
             'status' => 'submitted',
             'submitted_at' => $now,
-        ]);
+        ];
+
+        if ($hasAttemptsCol) {
+            $createPayload['attempts_count'] = 1;
+        }
+
+        static::query()->create($createPayload);
     }
 
     public static function clearForStudent(int $assessmentId, int $userId): void
@@ -130,7 +197,7 @@ class CourseAssessmentSubmission extends Model
         return $summaries;
     }
 
-    public static function markGraded(int $assessmentId, int $userId, int $graderId): void
+    public static function markGraded(int $assessmentId, int $userId, int $graderId, bool $incrementAttempt = false): void
     {
         if ($assessmentId <= 0 || $userId <= 0) {
             return;
@@ -144,22 +211,39 @@ class CourseAssessmentSubmission extends Model
 
         $now = now();
         $row = self::getForStudent($assessmentId, $userId);
+        $hasAttemptsCol = self::hasAttemptsCountColumn();
 
         if ($row === null) {
-            static::query()->create([
+            $createPayload = [
                 'course_assessment_id' => $assessmentId,
                 'user_id' => $userId,
                 'status' => 'graded',
                 'submitted_at' => $now,
                 'graded_at' => $now,
                 'graded_by' => $graderId > 0 ? $graderId : null,
-            ]);
+            ];
+
+            if ($hasAttemptsCol) {
+                $createPayload['attempts_count'] = 1;
+            }
+
+            static::query()->create($createPayload);
         } else {
-            $row->fill([
+            $payload = [
                 'status' => 'graded',
                 'graded_at' => $now,
                 'graded_by' => $graderId > 0 ? $graderId : null,
-            ])->save();
+            ];
+
+            if ($incrementAttempt) {
+                $payload['submitted_at'] = $now;
+                $payload['general_comment'] = null;
+                if ($hasAttemptsCol) {
+                    $payload['attempts_count'] = max(1, (int) ($row->attempts_count ?? 1)) + 1;
+                }
+            }
+
+            $row->fill($payload)->save();
         }
 
         app(\App\Services\AssessmentDraftService::class)->clear($assessmentId, $userId);

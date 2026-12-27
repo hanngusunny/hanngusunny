@@ -26,16 +26,16 @@ class AssessmentFlowService
         int $assessmentId,
         int $userId,
         array $questions,
-        bool $hasSubmitted
+        bool $hasSubmitted,
+        bool $allowRetake = false
     ): bool {
         if (
-            $hasSubmitted
+            ($hasSubmitted && ! $allowRetake)
             || $questions === []
             || $assessmentId <= 0
             || $userId <= 0
             || empty($assessment['quiz_started'])
             || empty($assessment['is_expired'])
-            || empty($assessment['has_time_limit'])
         ) {
             return false;
         }
@@ -55,7 +55,7 @@ class AssessmentFlowService
             $assessmentId = (int) ($row['course_assessment_id'] ?? 0);
             $userId = (int) ($row['user_id'] ?? 0);
 
-            if ($assessmentId <= 0 || $userId <= 0 || CourseAssessmentAnswer::hasSubmitted($assessmentId, $userId)) {
+            if ($assessmentId <= 0 || $userId <= 0 || ! $this->submissions->canSubmit($assessmentId, $userId)) {
                 continue;
             }
 
@@ -78,7 +78,7 @@ class AssessmentFlowService
      */
     private function submitTimedOutAttempt(int $assessmentId, int $userId, array $questions): bool
     {
-        if (CourseAssessmentAnswer::hasSubmitted($assessmentId, $userId)) {
+        if (! $this->submissions->canSubmit($assessmentId, $userId)) {
             return false;
         }
 
@@ -116,11 +116,18 @@ class AssessmentFlowService
             ->whereIn('course_assessment_id', $ids)
             ->whereNotNull('expires_at')
             ->where('expires_at', '<=', now())
-            ->whereNotExists(function ($query): void {
-                $query->selectRaw('1')
-                    ->from('course_assessment_answers as ans')
-                    ->whereColumn('ans.course_assessment_id', 'course_assessment_attempts.course_assessment_id')
-                    ->whereColumn('ans.user_id', 'course_assessment_attempts.user_id');
+            ->where(function ($query): void {
+                $query->whereNotExists(function ($sub): void {
+                    $sub->selectRaw('1')
+                        ->from('course_assessment_answers as ans')
+                        ->whereColumn('ans.course_assessment_id', 'course_assessment_attempts.course_assessment_id')
+                        ->whereColumn('ans.user_id', 'course_assessment_attempts.user_id');
+                })->orWhereExists(function ($sub): void {
+                    $sub->selectRaw('1')
+                        ->from('course_assessment_retakes as ret')
+                        ->whereColumn('ret.course_assessment_id', 'course_assessment_attempts.course_assessment_id')
+                        ->whereColumn('ret.user_id', 'course_assessment_attempts.user_id');
+                });
             })
             ->orderBy('expires_at')
             ->orderBy('id')

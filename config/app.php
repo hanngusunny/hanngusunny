@@ -16,7 +16,9 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => in_array(trim((string) env('APP_NAME', '')), ['', 'Laravel', 'SUNNY'], true)
+        ? 'Hàn Ngữ SUNNY'
+        : env('APP_NAME', 'Hàn Ngữ SUNNY'),
 
     /*
     |--------------------------------------------------------------------------

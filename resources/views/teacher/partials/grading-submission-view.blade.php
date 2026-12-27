@@ -44,6 +44,17 @@
 @endphp
 
 <div class="sn-tg-view-shell" id="snTgReadOnlyView">
+    @if (session('success'))
+        {{-- Banner xác nhận sau khi gửi kết quả (#636:60388) --}}
+        <div class="sn-tg-sent-banner" role="status">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="#10B266"/>
+                <path d="M8 12.2L10.8 15L16.2 9.4" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>{{ session('success') }}</span>
+        </div>
+    @endif
+
     {{-- Thanh điều hướng trên cùng (#652:30679) --}}
     <div class="sn-tg-view-top">
         <div class="sn-tg-view-top-left">
@@ -66,6 +77,7 @@
                         <input type="hidden" name="course_id" value="{{ (int) ($detail['course_id'] ?? 0) }}">
                         <input type="hidden" name="assessment_id" value="{{ (int) ($detail['assessment_id'] ?? 0) }}">
                         <input type="hidden" name="user_id" value="{{ (int) ($student['id'] ?? 0) }}">
+                        <input type="hidden" name="muc" value="{{ $activeTab }}">
                         <button type="submit" class="sn-tg-retake-btn">Hủy làm lại</button>
                     </form>
                 @elseif (! empty($detail['retake_grant_url']))
@@ -74,6 +86,7 @@
                         <input type="hidden" name="course_id" value="{{ (int) ($detail['course_id'] ?? 0) }}">
                         <input type="hidden" name="assessment_id" value="{{ (int) ($detail['assessment_id'] ?? 0) }}">
                         <input type="hidden" name="user_id" value="{{ (int) ($student['id'] ?? 0) }}">
+                        <input type="hidden" name="muc" value="{{ $activeTab }}">
                         <button type="submit" class="sn-tg-retake-btn">Cho làm lại</button>
                     </form>
                 @endif
@@ -127,12 +140,12 @@
             </div>
         </div>
 
-        {{-- Bộ lọc 3 tab (#923:42177) --}}
+        {{-- Bộ lọc 3 tab (#923:42177 / #652:30845) --}}
         <div class="sn-tg-view-tabs-row">
             <div class="sn-tg-tabs" role="tablist" aria-label="Lọc câu hỏi đã chấm">
                 <button type="button" class="sn-tg-tab is-active" data-view-filter="all" role="tab" aria-selected="true">Tất cả ({{ $totalCount }})</button>
                 <button type="button" class="sn-tg-tab" data-view-filter="auto" role="tab" aria-selected="false">Tự động ({{ $autoCount }})</button>
-                <button type="button" class="sn-tg-tab" data-view-filter="manual" role="tab" aria-selected="false">Giáo viên chấm ({{ $manualCount }})</button>
+                <button type="button" class="sn-tg-tab" data-view-filter="manual" role="tab" aria-selected="false">Chấm tay ({{ $manualCount }})</button>
             </div>
         </div>
 
@@ -155,10 +168,10 @@
             </div>
         </div>
 
-        {{-- Nhóm 1: Tự động chấm (#923:42204) --}}
+        {{-- Nhóm 1: Tự động (#923:42204 / #652:30845) --}}
         @if ($autoCount > 0)
             <div class="sn-tg-view-section" data-view-section="auto">
-                <h3 class="sn-tg-view-section-title">Tự động chấm · {{ $autoCount }} câu</h3>
+                <h3 class="sn-tg-view-section-title">Tự động · {{ $autoCount }} câu</h3>
 
                 <div class="sn-tg-view-cards">
                     @foreach ($autoQuestions as $aq)
@@ -189,10 +202,10 @@
             </div>
         @endif
 
-        {{-- Nhóm 2: Giáo viên chấm --}}
+        {{-- Nhóm 2: Chấm tay (#652:30845) --}}
         @if ($manualCount > 0)
             <div class="sn-tg-view-section" data-view-section="manual">
-                <h3 class="sn-tg-view-section-title">Giáo viên chấm · {{ $manualCount }} câu</h3>
+                <h3 class="sn-tg-view-section-title">Chấm tay · {{ $manualCount }} câu</h3>
 
                 <div class="sn-tg-view-cards">
                     @foreach ($manualQuestions as $mq)

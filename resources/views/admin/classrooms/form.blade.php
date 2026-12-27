@@ -25,7 +25,7 @@
 @section('title', $isEdit ? 'Sửa phòng học' : 'Thêm phòng học')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v=6">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v={{ @filemtime(public_path('assets/css/admin-classrooms.css')) ?: 7 }}">
 @endpush
 
 @if (! $isEdit)
@@ -90,18 +90,38 @@
                     <section class="cr-quick-section">
                         <h2><span><img src="{{ asset('assets/images/classroom-figma/form-calendar.svg') }}" alt=""></span>Lịch học</h2>
                         <div class="cr-time-grid">
-                            <label class="cr-quick-field" for="edit-room-start">
-                                <span>Thời gian bắt đầu</span>
-                                <input id="edit-room-start" type="datetime-local" name="scheduled_start" value="{{ old('scheduled_start', $dt($room->scheduled_start ?? '')) }}" class="{{ $errors->has('scheduled_start') ? 'is-invalid' : '' }}">
-                                @error('scheduled_start')<small class="is-error">{{ $message }}</small>@enderror
-                            </label>
-                            <label class="cr-quick-field" for="edit-room-end">
-                                <span>Thời gian kết thúc</span>
-                                <input id="edit-room-end" type="datetime-local" name="scheduled_end" value="{{ old('scheduled_end', $dt($room->scheduled_end ?? '')) }}" class="{{ $errors->has('scheduled_end') ? 'is-invalid' : '' }}">
-                                @error('scheduled_end')<small class="is-error">{{ $message }}</small>@enderror
-                            </label>
+                            <div class="cr-quick-field">
+                                <label for="edit-room-start-date">Thời gian bắt đầu</label>
+                                @include('admin.classrooms._datetime-24h', [
+                                    'name' => 'scheduled_start',
+                                    'idPrefix' => 'edit-room-start',
+                                    'value' => $room->scheduled_start ?? null,
+                                    'required' => false,
+                                    'hasError' => $errors->has('scheduled_start'),
+                                    'errorId' => 'edit-room-start-error',
+                                    'dateAria' => 'Ngày bắt đầu',
+                                    'timeAria' => 'Giờ bắt đầu (24 giờ)',
+                                    'timePlaceholder' => '19:30',
+                                ])
+                                @error('scheduled_start')<small class="is-error" id="edit-room-start-error">{{ $message }}</small>@enderror
+                            </div>
+                            <div class="cr-quick-field">
+                                <label for="edit-room-end-date">Thời gian kết thúc</label>
+                                @include('admin.classrooms._datetime-24h', [
+                                    'name' => 'scheduled_end',
+                                    'idPrefix' => 'edit-room-end',
+                                    'value' => $room->scheduled_end ?? null,
+                                    'required' => false,
+                                    'hasError' => $errors->has('scheduled_end'),
+                                    'errorId' => 'edit-room-end-error',
+                                    'dateAria' => 'Ngày kết thúc',
+                                    'timeAria' => 'Giờ kết thúc (24 giờ)',
+                                    'timePlaceholder' => '21:30',
+                                ])
+                                @error('scheduled_end')<small class="is-error" id="edit-room-end-error">{{ $message }}</small>@enderror
+                            </div>
                         </div>
-                        <p class="cr-date-hint">Định dạng 24 giờ, ví dụ 19:30 · 17/11/2026</p>
+                        <p class="cr-date-hint">Chọn ngày và nhập giờ theo định dạng 24 giờ (00:00 – 23:59), ví dụ 19:30 · 17/11/2026</p>
                     </section>
                 </div>
 
@@ -179,14 +199,37 @@
                         <span class="op-panel-title">Lịch học</span>
                     </div>
                     <div class="op-panel-body cr-fields">
-                        <label class="cr-field">
-                            <span>Thời gian bắt đầu</span>
-                            <input type="datetime-local" name="scheduled_start" value="{{ old('scheduled_start', $dt($room->scheduled_start ?? '')) }}">
-                        </label>
-                        <label class="cr-field">
-                            <span>Thời gian kết thúc</span>
-                            <input type="datetime-local" name="scheduled_end" value="{{ old('scheduled_end', $dt($room->scheduled_end ?? '')) }}">
-                        </label>
+                        <div class="cr-field">
+                            <label for="create-room-start-date">Thời gian bắt đầu</label>
+                            @include('admin.classrooms._datetime-24h', [
+                                'name' => 'scheduled_start',
+                                'idPrefix' => 'create-room-start',
+                                'value' => $room->scheduled_start ?? null,
+                                'required' => false,
+                                'hasError' => $errors->has('scheduled_start'),
+                                'errorId' => 'create-room-start-error',
+                                'dateAria' => 'Ngày bắt đầu',
+                                'timeAria' => 'Giờ bắt đầu (24 giờ)',
+                                'timePlaceholder' => '19:30',
+                            ])
+                            @error('scheduled_start')<small class="is-error" id="create-room-start-error">{{ $message }}</small>@enderror
+                        </div>
+                        <div class="cr-field">
+                            <label for="create-room-end-date">Thời gian kết thúc</label>
+                            @include('admin.classrooms._datetime-24h', [
+                                'name' => 'scheduled_end',
+                                'idPrefix' => 'create-room-end',
+                                'value' => $room->scheduled_end ?? null,
+                                'required' => false,
+                                'hasError' => $errors->has('scheduled_end'),
+                                'errorId' => 'create-room-end-error',
+                                'dateAria' => 'Ngày kết thúc',
+                                'timeAria' => 'Giờ kết thúc (24 giờ)',
+                                'timePlaceholder' => '21:30',
+                            ])
+                            @error('scheduled_end')<small class="is-error" id="create-room-end-error">{{ $message }}</small>@enderror
+                        </div>
+                        <p class="cr-date-hint cr-field is-full">Định dạng 24 giờ (00:00 – 23:59), ví dụ 19:30 · 17/11/2026</p>
                     </div>
                 </section>
 
@@ -306,5 +349,6 @@
 @endsection
 
 @push('scripts')
+    <script src="{{ asset('assets/js/admin-classrooms.js') }}?v={{ @filemtime(public_path('assets/js/admin-classrooms.js')) ?: 4 }}"></script>
     <script src="{{ asset('assets/js/classroom-preset-form.js') }}"></script>
 @endpush

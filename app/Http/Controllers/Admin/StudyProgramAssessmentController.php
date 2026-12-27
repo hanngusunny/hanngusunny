@@ -38,11 +38,18 @@ class StudyProgramAssessmentController extends Controller
         }
 
         $data = $this->validateMeta($request);
+        $kind = $data['assessment_kind'] ?? StudyProgramAssessment::KIND_TEST;
+        if ($kind === StudyProgramAssessment::KIND_EXAM) {
+            $examCount = $program->assessments()->where('assessment_kind', StudyProgramAssessment::KIND_EXAM)->count();
+            if ($examCount >= \App\Services\AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM) {
+                return back()->with('error', 'Đã đủ '.\App\Services\AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM.' bài thi trong chương trình.');
+            }
+        }
         $assessment = $program->assessments()->create([
             'title' => $data['title'],
             'description' => $data['description'] ?? null,
             'duration_minutes' => $data['duration_minutes'] ?? null,
-            'assessment_kind' => $data['assessment_kind'] ?? StudyProgramAssessment::KIND_TEST,
+            'assessment_kind' => $kind,
             'sort_order' => ((int) $program->assessments()->max('sort_order')) + 1,
         ]);
 
@@ -65,7 +72,18 @@ class StudyProgramAssessmentController extends Controller
             return $this->archivedRedirect($program);
         }
 
-        $assessment->update($this->validateMeta($request));
+        $meta = $this->validateMeta($request);
+        if (($meta['assessment_kind'] ?? null) === StudyProgramAssessment::KIND_EXAM && ! $assessment->isExam()) {
+            $otherExams = $program->assessments()
+                ->where('assessment_kind', StudyProgramAssessment::KIND_EXAM)
+                ->where('id', '!=', $assessment->id)
+                ->count();
+            if ($otherExams >= \App\Services\AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM) {
+                return back()->with('error', 'Đã đủ '.\App\Services\AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM.' bài thi trong chương trình.');
+            }
+        }
+
+        $assessment->update($meta);
         $this->sync->syncAssessment($assessment);
 
         return redirect()
@@ -85,7 +103,16 @@ class StudyProgramAssessmentController extends Controller
             return $this->archivedRedirect($program);
         }
 
-        $assessment->delete();
+        DB::transaction(function () use ($assessment): void {
+            CourseAssessment::query()
+                ->where('program_assessment_id', $assessment->id)
+                ->where(static function ($q): void {
+                    $q->whereHas('submissions')->orWhereHas('answers');
+                })
+                ->update(['program_assessment_id' => null]);
+
+            $assessment->delete();
+        });
 
         return redirect()
             ->route('admin.programs.show', ['id' => $program->id, 'tab' => 'assessments'])
@@ -350,6 +377,10 @@ class StudyProgramAssessmentController extends Controller
         if ($program->isArchived()) {
             return $this->archivedRedirect($program);
         }
+        if ($assessment->isLockedByStudentActivity()) {
+            return redirect()->route('admin.programs.assessments.show', [$program->id, $assessment->id])
+                ->with('error', 'Bài thi đã tổ chức hoặc có học viên nộp bài — không thể thêm câu hỏi.');
+        }
 
         $type = $this->resolveQuestionType($typeSlug ?? (string) $request->query('type'));
         $question = StudyProgramAssessmentQuestion::createEmpty($assessment->id, $type);
@@ -427,6 +458,10 @@ class StudyProgramAssessmentController extends Controller
         if ($program->isArchived()) {
             return $this->archivedRedirect($program);
         }
+        if ($assessment->isLockedByStudentActivity()) {
+            return redirect()->route('admin.programs.assessments.show', [$program->id, $assessment->id])
+                ->with('error', 'Bài thi đã tổ chức hoặc có học viên nộp bài — không thể xóa câu hỏi.');
+        }
 
         $question->delete();
         $this->sync->syncAssessment($assessment);
@@ -440,7 +475,7 @@ class StudyProgramAssessmentController extends Controller
     {
         [$program, $assessment] = $this->pair($id, $assessmentId);
 
-        if (! $program || ! $assessment || $program->isArchived()) {
+        if (! $program || ! $assessment || $program->isArchived() || $assessment->isLockedByStudentActivity()) {
             return $this->jsonError('Không thể sắp xếp.');
         }
 
@@ -532,6 +567,12 @@ class StudyProgramAssessmentController extends Controller
 
         if ($program->isArchived()) {
             return $autosave ? $this->jsonError('Chương trình đã lưu trữ.') : $this->archivedRedirect($program);
+        }
+        if ($assessment->isLockedByStudentActivity()) {
+            return $autosave
+                ? $this->jsonError('Bài thi đã tổ chức hoặc có học viên nộp bài — không thể sửa câu hỏi.')
+                : redirect()->route('admin.programs.assessments.show', [$program->id, $assessment->id])
+                    ->with('error', 'Bài thi đã tổ chức hoặc có học viên nộp bài — không thể sửa câu hỏi.');
         }
 
         $question->updateFromPost($this->questionPayload($request));

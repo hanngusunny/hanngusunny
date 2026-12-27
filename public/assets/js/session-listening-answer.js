@@ -82,6 +82,19 @@
       );
     }
 
+    if (mode === "multi_select") {
+      const checked = [...itemWrap.querySelectorAll("[data-listening-multi-select-choice]:checked")]
+        .map((input) => String(input.value || "").trim().toLowerCase())
+        .filter(Boolean)
+        .sort();
+      const hidden = itemWrap.querySelector("[data-listening-multi-select-output]");
+      const joined = checked.join(",");
+      if (hidden && hidden.value !== joined) {
+        hidden.value = joined;
+      }
+      return joined || hidden?.value.trim() || "";
+    }
+
     if (mode === "word_link") {
       return itemWrap.querySelector("[data-listening-word-link-output]")?.value.trim() || "";
     }
@@ -102,7 +115,7 @@
       return payload;
     }
 
-    if (mode === "choice") {
+    if (mode === "choice" || mode === "multi_select") {
       payload.choice = answerPart;
     } else if (mode === "fill") {
       payload.text = answerPart;
@@ -201,6 +214,22 @@
 
     if (mode === "choice" && answer.choice) {
       setCheckedValue(itemWrap, "[data-listening-choice-input]", answer.choice);
+      return;
+    }
+
+    if (mode === "multi_select" && answer.choice) {
+      const keys = String(answer.choice)
+        .toLowerCase()
+        .split(/[^a-z]+/)
+        .filter(Boolean);
+      const keySet = new Set(keys);
+      itemWrap.querySelectorAll("[data-listening-multi-select-choice]").forEach((input) => {
+        input.checked = keySet.has(String(input.value || "").trim().toLowerCase());
+      });
+      const hidden = itemWrap.querySelector("[data-listening-multi-select-output]");
+      if (hidden) {
+        hidden.value = [...keySet].sort().join(",");
+      }
       return;
     }
 

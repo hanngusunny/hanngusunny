@@ -4,9 +4,9 @@
         : \App\Models\CourseMonthlyEvaluation::scoreLabels();
 @endphp
 
-{{-- Toast thông báo chuẩn Figma (#1259:33424) --}}
+{{-- Toast thông báo chuẩn Figma (#1259:33424 & #1259:32613) --}}
 <div class="sn-tc-toast" id="snTcToast" role="status" aria-live="polite" hidden>
-    <span class="sn-tc-toast-ico" aria-hidden="true">
+    <span class="sn-tc-toast-ico" id="snTcToastIco" aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
             <circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.8"/>
             <path d="M6.8 10.2L9 12.4L13.5 7.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -211,6 +211,12 @@
                             <div class="sn-tc-editor-toolbar" role="toolbar" aria-label="Định dạng nhận xét">
                                 <button type="button" data-cmd="undo" title="Hoàn tác" aria-label="Hoàn tác">↶</button>
                                 <button type="button" data-cmd="redo" title="Làm lại" aria-label="Làm lại">↷</button>
+                                <span class="sn-tc-editor-sep"></span>
+                                <select class="sn-tc-editor-block" id="snTcEvalBlockFormat" data-block-cmd aria-label="Kiểu đoạn văn">
+                                    <option value="p">Đoạn văn</option>
+                                    <option value="h3">Tiêu đề</option>
+                                    <option value="ul">Danh sách</option>
+                                </select>
                                 <span class="sn-tc-editor-sep"></span>
                                 <button type="button" data-cmd="bold" title="In đậm"><strong>B</strong></button>
                                 <button type="button" data-cmd="italic" title="In nghiêng"><em>I</em></button>

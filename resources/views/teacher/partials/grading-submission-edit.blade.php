@@ -1,4 +1,5 @@
 @php
+    $scoring = app(\App\Services\AssessmentSubmissionService::class);
     $detail = is_array($detail ?? null) ? $detail : [];
     $activeTab = (string) ($activeTab ?? \App\Services\TeacherGradingService::TAB_ALL);
     $student = is_array($detail['student'] ?? null) ? $detail['student'] : [];
@@ -44,16 +45,22 @@
     data-view-url="{{ (string) ($detail['view_url'] ?? '') }}"
     data-pending-manual="{{ $pendingManual }}"
 >
-    {{-- Thanh điều hướng trên cùng gọn gàng (#652:30679 / comment 20/11) --}}
+    {{-- Thanh ngữ cảnh trên cùng (#636:58543 / #909:123422) --}}
     <div class="sn-tg-ctx-bar">
-        <a class="sn-tg-back-sq" href="{{ (string) ($detail['back_url'] ?? route('teacher.grading')) }}" aria-label="Quay lại danh sách bài nộp" title="Quay lại danh sách bài nộp">
+        <a class="sn-tg-back-circle" href="{{ (string) ($detail['back_url'] ?? route('teacher.grading')) }}" aria-label="Quay lại danh sách bài nộp" title="Quay lại danh sách bài nộp">
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
         </a>
-        <span class="sn-tg-view-top-title">Danh sách bài nộp</span>
         @if ($contextPills !== [])
-            <span class="sn-tg-ctx-summary">{{ implode(' · ', $contextPills) }}</span>
+            <span class="sn-tg-ctx-label">Giữ nguyên:</span>
+            <div class="sn-tg-ctx-pills">
+                @foreach ($contextPills as $pill)
+                    <span class="sn-tg-ctx-pill">{{ $pill }}</span>
+                @endforeach
+            </div>
+        @else
+            <span class="sn-tg-view-top-title">Danh sách bài nộp</span>
         @endif
     </div>
 
@@ -83,6 +90,7 @@
                         <input type="hidden" name="course_id" value="{{ (int) ($detail['course_id'] ?? 0) }}">
                         <input type="hidden" name="assessment_id" value="{{ (int) ($detail['assessment_id'] ?? 0) }}">
                         <input type="hidden" name="user_id" value="{{ (int) ($student['id'] ?? 0) }}">
+                        <input type="hidden" name="muc" value="{{ $activeTab }}">
                         <button type="submit" class="sn-tg-retake-btn">Hủy làm lại</button>
                     </form>
                 @elseif (! empty($detail['retake_grant_url']))
@@ -91,6 +99,7 @@
                         <input type="hidden" name="course_id" value="{{ (int) ($detail['course_id'] ?? 0) }}">
                         <input type="hidden" name="assessment_id" value="{{ (int) ($detail['assessment_id'] ?? 0) }}">
                         <input type="hidden" name="user_id" value="{{ (int) ($student['id'] ?? 0) }}">
+                        <input type="hidden" name="muc" value="{{ $activeTab }}">
                         <button type="submit" class="sn-tg-retake-btn">Cho làm lại</button>
                     </form>
                 @endif
@@ -171,27 +180,57 @@
             </div>
 
             @foreach ($manualQuestions as $mIdx => $mq)
+                @php
+                    $mqQid = (int) ($mq['question_id'] ?? 0);
+                    $mqLabel = (string) ($mq['label'] ?? ($mIdx + 1));
+                    $mqGradeMode = (string) ($mq['grade_mode'] ?? 'essay');
+                    $mqMaxPoints = (float) ($mq['max_points'] ?? 0);
+                    $mqEarned = $mq['earned_points'] ?? null;
+                    $mqScoreState = (string) ($mq['score_state'] ?? 'pending');
+                    $mqUseHeaderInput = $isAssessment && ! $isPassFailOnly && $mqGradeMode !== 'composite_items';
+                    $mqIsCompositeScore = $isAssessment && ! $isPassFailOnly && $mqGradeMode === 'composite_items';
+                @endphp
                 <article
                     class="sn-tg-qcard"
                     data-qcard="manual"
                     data-qcard-index="{{ $mIdx }}"
-                    data-qcard-qid="{{ (int) ($mq['question_id'] ?? 0) }}"
+                    data-qcard-qid="{{ $mqQid }}"
+                    data-qcard-label="{{ $mqLabel }}"
+                    data-qcard-graded="{{ ! empty($mq['is_graded']) ? '1' : '0' }}"
                     @if ($mIdx !== $defaultManualIdx) hidden @endif
                 >
                     <header class="sn-tg-qcard-head">
-                        <span class="sn-tg-qbadge">Câu {{ $mq['label'] ?? ($mIdx + 1) }}</span>
+                        <span class="sn-tg-qbadge">Câu {{ $mqLabel }}</span>
                         <strong class="sn-tg-qtype">{{ $mq['question_type_label'] ?? 'Tự luận' }}</strong>
                         <span class="sn-tg-qhead-spacer"></span>
                         <div class="sn-tg-qscore-wrap">
                             @if ($isPassFailOnly)
                                 <span
                                     class="sn-tg-qscore-box is-{{ (string) ($mq['verdict_state'] ?? ($mq['score_state'] ?? 'pending')) }}"
-                                    data-qscore-box="{{ (int) ($mq['question_id'] ?? 0) }}"
+                                    data-qscore-box="{{ $mqQid }}"
                                 >{{ $mq['verdict_label'] ?? 'Chờ chấm' }}</span>
+                            @elseif ($mqUseHeaderInput)
+                                <input
+                                    type="text"
+                                    class="sn-tg-qscore-input is-{{ $mqScoreState }}"
+                                    name="points_earned"
+                                    form="sn-tg-qform-{{ $mqQid }}"
+                                    value="{{ $mqEarned !== null ? $scoring->formatPoints((float) $mqEarned) : '' }}"
+                                    max="{{ $scoring->formatPoints($mqMaxPoints) }}"
+                                    placeholder="—"
+                                    inputmode="decimal"
+                                    aria-label="Điểm câu {{ $mqLabel }}"
+                                    data-question-points-input
+                                    data-qscore-box="{{ $mqQid }}"
+                                >
+                                <span class="sn-tg-qscore-max">/ {{ $mq['max_points_display'] ?? '0' }} điểm</span>
                             @else
+                                @if ($mqIsCompositeScore)
+                                    <span class="sn-tg-qscore-prefix">Tổng câu:</span>
+                                @endif
                                 <span
-                                    class="sn-tg-qscore-box is-{{ (string) ($mq['score_state'] ?? 'pending') }}"
-                                    data-qscore-box="{{ (int) ($mq['question_id'] ?? 0) }}"
+                                    class="sn-tg-qscore-box is-{{ $mqScoreState }}"
+                                    data-qscore-box="{{ $mqQid }}"
                                 >{{ $mq['earned_points_display'] ?? '—' }}</span>
                                 <span class="sn-tg-qscore-max">/ {{ $mq['max_points_display'] ?? '0' }} điểm</span>
                             @endif
@@ -203,6 +242,7 @@
                         'detail' => $detail,
                         'interactive' => true,
                         'activeTab' => $activeTab,
+                        'useHeaderScoreInput' => $mqUseHeaderInput,
                     ])
                 </article>
             @endforeach
@@ -246,9 +286,9 @@
                 type="text"
                 class="sn-tg-comment-input"
                 id="snTgGeneralComment"
-                placeholder="Nhận xét chung gửi đến học sinh…"
-            maxlength="5000"
-            value="{{ $detail['general_comment'] ?? '' }}"
+                placeholder="Nhận xét chung"
+                maxlength="5000"
+                value="{{ $detail['general_comment'] ?? '' }}"
                 autocomplete="off"
             >
         </div>
@@ -267,13 +307,14 @@
                         <input type="hidden" name="course_id" value="{{ (int) ($detail['course_id'] ?? 0) }}">
                         <input type="hidden" name="assessment_id" value="{{ (int) ($detail['assessment_id'] ?? 0) }}">
                         <input type="hidden" name="user_id" value="{{ (int) ($student['id'] ?? 0) }}">
+                        <input type="hidden" name="muc" value="{{ $activeTab }}">
                         <input type="hidden" name="general_comment" value="">
                         <span hidden data-comment-url="{{ route('teacher.assessments.comment') }}"></span>
                         <button
                             type="submit"
                             class="sn-tg-btn-submit{{ $pendingManual === 0 ? ' is-ready' : '' }}"
                             id="snTgSubmitResultBtn"
-                            @disabled($pendingManual > 0)
+                            aria-disabled="{{ $pendingManual > 0 ? 'true' : 'false' }}"
                         >Gửi kết quả</button>
                     </form>
                 @else
@@ -282,7 +323,7 @@
                         class="sn-tg-btn-submit{{ $pendingManual === 0 ? ' is-ready' : '' }}"
                         id="snTgSubmitResultBtn"
                         data-finish-url="{{ (string) ($detail['view_url'] ?? '') }}"
-                        @disabled($pendingManual > 0)
+                        aria-disabled="{{ $pendingManual > 0 ? 'true' : 'false' }}"
                     >Gửi kết quả</button>
                 @endif
             </div>
@@ -291,6 +332,7 @@
 
     {{-- Toast thông báo lưu nháp / lỗi chấm điểm (#636:58872 / #636:58881) --}}
     <div class="sn-tg-toast" id="snTgToast" role="status" aria-live="polite" hidden>
+        <span class="sn-tg-toast-icon" id="snTgToastIcon" aria-hidden="true"></span>
         <span id="snTgToastMsg"></span>
     </div>
 

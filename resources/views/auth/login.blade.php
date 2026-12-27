@@ -6,13 +6,13 @@
 <main class="sn-login-page">
     <div class="sn-login-container">
         <!-- Cột trái: Giới thiệu & Mascot Anh Cam (Figma #188:5662 / Mobile #1121:20638) -->
-        <section class="sn-login-hero" aria-label="Giới thiệu Hàn ngữ Sunny">
+        <section class="sn-login-hero" aria-label="Giới thiệu Hàn Ngữ SUNNY">
             <div class="sn-login-mobile-logo" aria-hidden="true">
                 <img src="{{ asset('assets/images/sunny-logo-icon.svg') }}" alt="" width="40" height="37">
             </div>
             <div class="sn-login-brandmark">
                 <p class="sn-login-lead">Nền tảng học tập online của</p>
-                <h1 class="sn-login-title">Hàn ngữ <span>Sunny</span></h1>
+                <h1 class="sn-login-title">Hàn Ngữ <span>SUNNY</span></h1>
             </div>
 
             <div class="sn-mascot-stage">
@@ -28,7 +28,7 @@
                 <img
                     class="sn-mascot-img"
                     src="{{ asset('assets/images/anh-cam-mascot.png') }}"
-                    alt="Anh Cam - Hàn ngữ Sunny"
+                    alt="Anh Cam - Hàn Ngữ SUNNY"
                     width="619"
                     height="325"
                     loading="eager"
@@ -154,7 +154,7 @@
                     <button type="button" id="pwa-install-btn" class="sn-login-app-link" data-pwa-install-trigger>Cài app điện thoại</button>
                     <span class="sn-login-foot-dot" aria-hidden="true">·</span>
                 </span>
-                <span class="sn-login-copyright">© {{ date('Y') }} Hàn ngữ SUNNY</span>
+                <span class="sn-login-copyright">© {{ date('Y') }} Hàn Ngữ SUNNY</span>
             </footer>
         </section>
     </div>

@@ -107,5 +107,5 @@
     };
 </script>
 <script src="https://{{ $jitsiDomain }}/external_api.js"></script>
-<script src="{{ asset('assets/js/pwa-room.js') }}?v=9"></script>
+<script src="{{ asset('assets/js/pwa-room.js') }}?v={{ @filemtime(public_path('assets/js/pwa-room.js')) ?: 10 }}"></script>
 @endpush

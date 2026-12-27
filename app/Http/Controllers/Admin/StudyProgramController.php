@@ -404,6 +404,16 @@ class StudyProgramController extends Controller
             'schedules.*.close_time.required' => 'Thiếu giờ đóng.',
         ]);
 
+        $existingExamCount = $program->assessments()
+            ->where('assessment_kind', StudyProgramAssessment::KIND_EXAM)
+            ->count();
+        if ($existingExamCount >= AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM) {
+            return back()
+                ->withErrors(['title' => 'Đã đủ '.AdminProgramWorkspaceService::MAX_EXAMS_PER_PROGRAM.' bài thi trong chương trình. Hãy xóa bớt bài thi cũ trước khi tạo thêm.'])
+                ->withInput()
+                ->with('open_exam_drawer', true);
+        }
+
         $validCourseIds = $program->courses()
             ->where('status', '!=', Course::STATUS_CANCELLED)
             ->pluck('id')
@@ -441,6 +451,12 @@ class StudyProgramController extends Controller
                 'duration_minutes' => (int) $data['duration_minutes'],
                 'exam_type' => 'midterm',
                 'assessment_kind' => StudyProgramAssessment::KIND_EXAM,
+                'pass_score' => 50,
+                'max_attempts' => 1,
+                'sections_json' => json_encode([['id' => 'sec_1', 'title' => 'Phần 1']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'preparation_notes' => AdminProgramWorkspaceService::DEFAULT_PREPARATION_NOTES,
+                'important_notes' => AdminProgramWorkspaceService::DEFAULT_IMPORTANT_NOTES,
+                'description' => nl2br(e(AdminProgramWorkspaceService::DEFAULT_PREPARATION_NOTES)),
                 'sort_order' => ((int) $program->assessments()->max('sort_order')) + 1,
             ]);
             $this->sync->syncAssessment($assessment);
@@ -662,6 +678,10 @@ class StudyProgramController extends Controller
         if (! $program || $program->isArchived()) {
             return response()->json(['ok' => false, 'message' => 'Không thể thêm phần thi.'], 422);
         }
+        $assessment = $program->assessments()->whereKey($assessmentId)->first();
+        if ($assessment && $assessment->isLockedByStudentActivity()) {
+            return response()->json(['ok' => false, 'message' => 'Bài thi đã tổ chức hoặc có học viên nộp bài — không thể thêm phần thi.'], 422);
+        }
 
         $result = $this->workspace->addExamSection($program, $assessmentId, (string) $request->input('title', ''));
 
@@ -675,6 +695,9 @@ class StudyProgramController extends Controller
         if (! $program || ! $assessment || $program->isArchived()) {
             return response()->json(['ok' => false, 'message' => 'Không thể cập nhật phần thi.'], 422);
         }
+        if ($assessment->isLockedByStudentActivity()) {
+            return response()->json(['ok' => false, 'message' => 'Bài thi đã tổ chức hoặc có học viên nộp bài — không thể chỉnh sửa phần thi.'], 422);
+        }
 
         $sections = $assessment->decodedSections();
         $sectionId = trim((string) $request->input('section_id', ''));
@@ -686,17 +709,13 @@ class StudyProgramController extends Controller
 
         if ($action === 'delete') {
             if (count($sections) <= 1) {
-                StudyProgramAssessmentQuestion::query()
-                    ->where('assessment_id', $assessment->id)
-                    ->delete();
-                $sections = [];
-            } else {
-                $fallbackId = $sections[0]['id'] === $sectionId ? $sections[1]['id'] : $sections[0]['id'];
-                StudyProgramAssessmentQuestion::query()
-                    ->where('assessment_id', $assessment->id)->where('section_key', $sectionId)
-                    ->update(['section_key' => $fallbackId]);
-                array_splice($sections, (int) $index, 1);
+                return response()->json(['ok' => false, 'message' => 'Bài thi cần giữ ít nhất 1 phần thi.'], 422);
             }
+            $fallbackId = $sections[0]['id'] === $sectionId ? $sections[1]['id'] : $sections[0]['id'];
+            StudyProgramAssessmentQuestion::query()
+                ->where('assessment_id', $assessment->id)->where('section_key', $sectionId)
+                ->update(['section_key' => $fallbackId]);
+            array_splice($sections, (int) $index, 1);
         } else {
             $data = $request->validate(['title' => ['nullable', 'string', 'max:140']]);
             $partNo = ((int) $index) + 1;

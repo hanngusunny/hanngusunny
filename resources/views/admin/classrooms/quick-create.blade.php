@@ -3,7 +3,7 @@
 @section('title', 'Mở phòng họp nhanh')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v=6">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-classrooms.css') }}?v={{ @filemtime(public_path('assets/css/admin-classrooms.css')) ?: 7 }}">
 @endpush
 
 @section('content')
@@ -19,7 +19,18 @@
             @if ($errors->any())
                 @php
                     $missingRequiredCount = collect(['course_id', 'scheduled_start', 'scheduled_end'])
-                        ->filter(fn ($field) => $errors->has($field) && old($field, '') === '')->count();
+                        ->filter(function ($field) use ($errors) {
+                            if (! $errors->has($field)) {
+                                return false;
+                            }
+                            if ($field === 'course_id') {
+                                return old('course_id', '') === '';
+                            }
+
+                            return old($field, '') === ''
+                                && old($field.'_date', '') === ''
+                                && old($field.'_time', '') === '';
+                        })->count();
                 @endphp
                 <div class="cr-errors" role="alert" tabindex="-1">@if($missingRequiredCount > 0)Còn {{ $missingRequiredCount }} trường bắt buộc chưa điền. @else Thông tin chưa hợp lệ. @endif Kiểm tra các ô được đánh dấu đỏ.</div>
             @endif
@@ -50,18 +61,38 @@
                     <section class="cr-quick-section">
                         <h2><span><img src="{{ asset('assets/images/classroom-figma/form-calendar.svg') }}" alt=""></span>Thời gian</h2>
                         <div class="cr-time-grid">
-                            <label class="cr-quick-field" for="quick-start">
-                                <span>Thời gian bắt đầu <em>*</em></span>
-                                <input id="quick-start" type="datetime-local" name="scheduled_start" value="{{ old('scheduled_start') }}" placeholder="Chọn ngày, giờ" required class="{{ $errors->has('scheduled_start') ? 'is-invalid' : '' }}" @if($errors->has('scheduled_start')) aria-invalid="true" aria-describedby="quick-start-error" @endif>
+                            <div class="cr-quick-field">
+                                <label for="quick-start-date">Thời gian bắt đầu <em>*</em></label>
+                                @include('admin.classrooms._datetime-24h', [
+                                    'name' => 'scheduled_start',
+                                    'idPrefix' => 'quick-start',
+                                    'value' => null,
+                                    'required' => true,
+                                    'hasError' => $errors->has('scheduled_start'),
+                                    'errorId' => 'quick-start-error',
+                                    'dateAria' => 'Ngày bắt đầu',
+                                    'timeAria' => 'Giờ bắt đầu (24 giờ)',
+                                    'timePlaceholder' => '19:30',
+                                ])
                                 @error('scheduled_start')<small class="is-error" id="quick-start-error">{{ $message }}</small>@enderror
-                            </label>
-                            <label class="cr-quick-field" for="quick-end">
-                                <span>Thời gian kết thúc <em>*</em></span>
-                                <input id="quick-end" type="datetime-local" name="scheduled_end" value="{{ old('scheduled_end') }}" placeholder="Chọn ngày, giờ" required class="{{ $errors->has('scheduled_end') ? 'is-invalid' : '' }}" @if($errors->has('scheduled_end')) aria-invalid="true" aria-describedby="quick-end-error" @endif>
+                            </div>
+                            <div class="cr-quick-field">
+                                <label for="quick-end-date">Thời gian kết thúc <em>*</em></label>
+                                @include('admin.classrooms._datetime-24h', [
+                                    'name' => 'scheduled_end',
+                                    'idPrefix' => 'quick-end',
+                                    'value' => null,
+                                    'required' => true,
+                                    'hasError' => $errors->has('scheduled_end'),
+                                    'errorId' => 'quick-end-error',
+                                    'dateAria' => 'Ngày kết thúc',
+                                    'timeAria' => 'Giờ kết thúc (24 giờ)',
+                                    'timePlaceholder' => '21:30',
+                                ])
                                 @error('scheduled_end')<small class="is-error" id="quick-end-error">{{ $message }}</small>@enderror
-                            </label>
+                            </div>
                         </div>
-                        <p class="cr-date-hint">Định dạng 24 giờ, ví dụ 19:30 · 17/11/2026</p>
+                        <p class="cr-date-hint">Chọn ngày và nhập giờ theo định dạng 24 giờ (00:00 – 23:59), ví dụ 19:30 · 17/11/2026</p>
                     </section>
                 </div>
 
@@ -85,5 +116,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/admin-classrooms.js') }}?v=3"></script>
+    <script src="{{ asset('assets/js/admin-classrooms.js') }}?v={{ @filemtime(public_path('assets/js/admin-classrooms.js')) ?: 4 }}"></script>
 @endpush

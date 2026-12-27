@@ -30,9 +30,19 @@ class HtmlContent
             return '';
         }
 
+        // Gỡ hoàn toàn nội dung thẻ <script> và <style> trước khi strip_tags
+        $html = preg_replace('/<\s*(script|style)\b[^>]*>.*?<\s*\/\s*\1\s*>/is', '', $html) ?? $html;
+
         $allowed = '<p><br><strong><b><em><i><u><s><ul><ol><li><a><h1><h2><h3><h4><h5><h6><img><span><div><table><thead><tbody><tr><td><th><blockquote><hr><video><source><iframe><pre><code><sub><sup><figure><figcaption>';
 
-        return strip_tags($html, $allowed);
+        $clean = strip_tags($html, $allowed);
+
+        // Gỡ thuộc tính event handler (onerror, onclick, onload, ...) và URI nguy hiểm (javascript:, vbscript:, data:text/html)
+        $clean = preg_replace('/\s+on[a-z0-9_-]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/iu', '', $clean) ?? $clean;
+        $clean = preg_replace('/\b(href|src)\s*=\s*(["\'])\s*(?:javascript|vbscript|data\s*:\s*text\/html)\s*:[^"\']*\2/iu', '$1=$2#$2', $clean) ?? $clean;
+        $clean = preg_replace('/\b(href|src)\s*=\s*(?:javascript|vbscript|data\s*:\s*text\/html)\s*:[^\s>]+/iu', '$1="#"', $clean) ?? $clean;
+
+        return trim($clean);
     }
 
     public static function plain(?string $html): string

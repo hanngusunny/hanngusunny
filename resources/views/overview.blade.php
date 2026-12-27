@@ -191,7 +191,7 @@
 
 @push('scripts')
 @if (auth()->user()?->isLearner())
-    <script src="{{ asset('assets/js/teacher-overview.js') }}?v=2" defer></script>
+    <script src="{{ asset('assets/js/teacher-overview.js') }}?v={{ @filemtime(public_path('assets/js/teacher-overview.js')) ?: 3 }}" defer></script>
 @endif
 <script>
     (function () {

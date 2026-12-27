@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CourseAssessment;
 use App\Models\CourseAssessmentAttempt;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Session;
 
 class AssessmentAttemptService
@@ -73,12 +74,24 @@ class AssessmentAttemptService
         }
 
         $startedAt = now();
+        $expiresAt = $startedAt->copy()->addMinutes($durationMinutes);
+
+        $model = CourseAssessment::query()->with('slots')->find($assessmentId);
+
+        if ($model !== null && $model->isScheduled()) {
+            $window = $model->window();
+            $windowEnd = (int) ($window['end'] ?? 0);
+
+            if ($windowEnd > $startedAt->getTimestamp() && $windowEnd < $expiresAt->getTimestamp()) {
+                $expiresAt = Carbon::createFromTimestamp($windowEnd);
+            }
+        }
 
         return CourseAssessmentAttempt::query()->create([
             'course_assessment_id' => $assessmentId,
             'user_id' => $userId,
             'started_at' => $startedAt,
-            'expires_at' => $startedAt->copy()->addMinutes($durationMinutes),
+            'expires_at' => $expiresAt,
         ]);
     }
 
@@ -126,11 +139,16 @@ class AssessmentAttemptService
 
     public function shouldTreatAsTimedOut(array $assessment, bool $timedOut): bool
     {
-        if ($timedOut) {
+        // Tuyệt đối không coi là hết giờ / tự nộp nếu học viên chưa từng bắt đầu phiên thi.
+        if (empty($assessment['quiz_started'])) {
+            return false;
+        }
+
+        if (! empty($assessment['is_expired'])) {
             return true;
         }
 
-        return ! empty($assessment['quiz_started']) && ! empty($assessment['is_expired']);
+        return $timedOut;
     }
 
     public function isSubmitWindowClosed(array $assessment, bool $timedOut): bool
@@ -146,8 +164,13 @@ class AssessmentAttemptService
      * @param  array<string, mixed>  $assessment
      * @return array<string, mixed>
      */
-    public function enrichAssessmentTimer(array $assessment, int $userId, bool $hasSubmitted, bool $allowRetake): array
-    {
+    public function enrichAssessmentTimer(
+        array $assessment,
+        int $userId,
+        bool $hasSubmitted,
+        bool $allowRetake,
+        bool $canRetakeByLimit = false
+    ): array {
         $durationMinutes = $this->getDurationMinutes($assessment);
         $assessmentId = (int) ($assessment['id'] ?? 0);
         $hasTimeLimit = $durationMinutes > 0;
@@ -160,18 +183,29 @@ class AssessmentAttemptService
         $assessment['timer_label'] = $hasTimeLimit ? ($durationMinutes.' phút') : '';
         $assessment['quiz_started'] = $this->isQuizStarted($assessmentId, $userId, $hasTimeLimit);
 
-        if ($hasSubmitted && ! $allowRetake) {
+        if ($hasSubmitted && ! $allowRetake && ! $canRetakeByLimit) {
             $assessment['is_takeable'] = false;
 
             return $assessment;
         }
 
         if (! $assessment['quiz_started']) {
+            if ($hasSubmitted && $canRetakeByLimit && ! $allowRetake) {
+                $assessment['is_takeable'] = false;
+            }
+
             return $assessment;
         }
 
+        $model = CourseAssessment::query()->with('slots')->find($assessmentId);
+        $scheduleOpen = $model?->isScheduleOpen() ?? false;
+
         if (! $hasTimeLimit) {
             $assessment['offline_attempt_key'] = (string) (Session::get($this->startedKey($assessmentId, $userId)) ?: '');
+            if (! $scheduleOpen) {
+                $assessment['is_expired'] = true;
+                $assessment['is_takeable'] = false;
+            }
 
             return $assessment;
         }
@@ -184,12 +218,23 @@ class AssessmentAttemptService
             return $assessment;
         }
 
-        $model = CourseAssessment::query()->find($assessmentId);
-        $assessment['expires_ts'] = $this->getExpiresTimestamp($attempt);
-        $assessment['remaining_seconds'] = $this->getRemainingSeconds($attempt);
-        $assessment['is_expired'] = $this->isExpired($attempt);
-        $assessment['is_takeable'] = ! $assessment['is_expired'] && ($model?->isScheduleOpen() ?? false);
-        $assessment['offline_attempt_key'] = (string) (int) $assessment['expires_ts'];
+        $effectiveExpiresTs = $this->getExpiresTimestamp($attempt);
+
+        if ($model !== null && $model->isScheduled()) {
+            $windowEnd = (int) ($model->window()['end'] ?? 0);
+            if ($windowEnd > 0 && $windowEnd < $effectiveExpiresTs) {
+                $effectiveExpiresTs = $windowEnd;
+            }
+        }
+
+        $remainingSeconds = $scheduleOpen ? max(0, $effectiveExpiresTs - time()) : 0;
+        $isExpired = ! $scheduleOpen || time() > $effectiveExpiresTs;
+
+        $assessment['expires_ts'] = $effectiveExpiresTs;
+        $assessment['remaining_seconds'] = $remainingSeconds;
+        $assessment['is_expired'] = $isExpired;
+        $assessment['is_takeable'] = ! $isExpired && $scheduleOpen;
+        $assessment['offline_attempt_key'] = (string) (int) $effectiveExpiresTs;
 
         return $assessment;
     }
@@ -197,38 +242,60 @@ class AssessmentAttemptService
     /**
      * @param  array<string, mixed>  $assessment
      */
-    public function validateSubmit(int $assessmentId, int $userId, array $assessment, bool $timedOut = false): ?string
-    {
+    public function validateSubmit(
+        int $assessmentId,
+        int $userId,
+        array $assessment,
+        bool $timedOut = false,
+        bool $fullscreenViolated = false
+    ): ?string {
         $hasTimeLimit = $this->hasTimeLimit($assessment);
 
         if (! $this->isQuizStarted($assessmentId, $userId, $hasTimeLimit)) {
             return 'Bạn chưa bắt đầu làm bài. Vui lòng bấm «Bắt đầu làm bài» trước.';
         }
 
-        return $this->validateSubmitTiming($assessmentId, $userId, $assessment, $timedOut);
+        return $this->validateSubmitTiming($assessmentId, $userId, $assessment, $timedOut, $fullscreenViolated);
     }
 
-    public function validateSubmitTiming(int $assessmentId, int $userId, array $assessment, bool $timedOut = false): ?string
-    {
-        $model = CourseAssessment::query()->find($assessmentId);
+    public function validateSubmitTiming(
+        int $assessmentId,
+        int $userId,
+        array $assessment,
+        bool $timedOut = false,
+        bool $fullscreenViolated = false
+    ): ?string {
+        $model = CourseAssessment::query()->with('slots')->find($assessmentId);
         $scheduleOpen = $model?->isScheduleOpen() ?? false;
+        $attempt = CourseAssessmentAttempt::findActive($assessmentId, $userId);
 
-        if (! $timedOut && ! $scheduleOpen) {
-            return 'Đã hết thời gian làm bài theo lịch khóa học. Không thể nộp bài.';
-        }
+        if ($this->hasTimeLimit($assessment)) {
+            if ($attempt === null) {
+                return 'Không tìm thấy phiên làm bài. Vui lòng tải lại trang và bấm «Bắt đầu làm bài».';
+            }
 
-        if (! $this->hasTimeLimit($assessment)) {
+            if ($fullscreenViolated || $timedOut) {
+                return null;
+            }
+
+            if (! $scheduleOpen) {
+                return 'Đã hết thời gian làm bài theo lịch khóa học. Không thể nộp bài.';
+            }
+
+            if ($this->isExpired($attempt, false)) {
+                return 'Đã hết thời gian làm bài. Hệ thống không nhận bài nộp muộn.';
+            }
+
             return null;
         }
 
-        $attempt = CourseAssessmentAttempt::findActive($assessmentId, $userId);
+        // Bài không giới hạn thời gian: nếu có phiên đang mở (attempt tồn tại), cho phép tự nộp khi hết khung lịch hoặc vi phạm toàn màn hình.
+        if (! $scheduleOpen) {
+            if (($timedOut || $fullscreenViolated) && $attempt !== null) {
+                return null;
+            }
 
-        if ($attempt === null) {
-            return 'Không tìm thấy phiên làm bài. Vui lòng tải lại trang và bấm «Bắt đầu làm bài».';
-        }
-
-        if ($this->isExpired($attempt, $timedOut)) {
-            return 'Đã hết thời gian làm bài. Hệ thống không nhận bài nộp muộn.';
+            return 'Đã hết thời gian làm bài theo lịch khóa học. Không thể nộp bài.';
         }
 
         return null;

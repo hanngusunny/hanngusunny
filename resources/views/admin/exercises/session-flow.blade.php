@@ -108,8 +108,8 @@
         targetTitle: @json('Buổi '.($selectedSession->display_number ?? 1).' · '.$selectedSession->title),
         archived: @json($isArchived),
         allowAll: @json($flowGroup['allow_all_types']),
-        showPoints: true,
+        showPoints: false,
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=15"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=19"></script>
 @endpush

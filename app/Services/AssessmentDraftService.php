@@ -62,6 +62,21 @@ class AssessmentDraftService
         return true;
     }
 
+    public function deleteQuestion(int $assessmentId, int $userId, int $questionId): bool
+    {
+        if ($assessmentId <= 0 || $userId <= 0 || $questionId <= 0) {
+            return false;
+        }
+
+        CourseAssessmentAnswerDraft::query()
+            ->where('course_assessment_id', $assessmentId)
+            ->where('user_id', $userId)
+            ->where('question_id', $questionId)
+            ->delete();
+
+        return true;
+    }
+
     public function clear(int $assessmentId, int $userId): void
     {
         CourseAssessmentAnswerDraft::clearForStudent($assessmentId, $userId);
@@ -159,7 +174,9 @@ class AssessmentDraftService
         $drafts = $this->alignMapToQuestions($this->getMap($assessmentId, $userId), $questions);
 
         foreach ($drafts as $questionId => $value) {
-            if (! isset($alignedIncoming[$questionId]) || trim((string) $alignedIncoming[$questionId]) === '') {
+            // Chỉ bù từ bản nháp khi client không gửi trường câu hỏi đó (VD: tự nộp phía server hoặc rớt gói);
+            // không hồi sinh bản nháp cũ nếu học viên cố tình xóa trống câu trả lời ("" đã được gửi lên).
+            if (! array_key_exists($questionId, $alignedIncoming)) {
                 $alignedIncoming[$questionId] = $value;
             }
         }

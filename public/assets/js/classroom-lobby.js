@@ -6,9 +6,15 @@
 
   if (!video) return;
 
+  const PREJOIN_STORAGE_KEY = "sunny_classroom_prejoin_prefs";
+  const lobbyPage = document.querySelector(".cr-lobby-page");
+  const roomId = Number(lobbyPage?.getAttribute("data-room-id") || 0);
+
   let stream = null;
   let micOn = true;
   let camOn = true;
+  let hasAudio = false;
+  let hasVideo = false;
 
   const setDeviceButton = (btn, on, onIcon, offIcon) => {
     if (!btn) return;
@@ -19,23 +25,83 @@
   };
 
   const updateButtons = () => {
-    setDeviceButton(toggleMic, micOn, "fa-microphone", "fa-microphone-slash");
-    setDeviceButton(toggleCam, camOn, "fa-video", "fa-video-slash");
+    setDeviceButton(toggleMic, micOn && hasAudio, "fa-microphone", "fa-microphone-slash");
+    setDeviceButton(toggleCam, camOn && hasVideo, "fa-video", "fa-video-slash");
   };
 
-  const startPreview = async () => {
+  const saveLobbyPrejoinPrefs = () => {
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      video.srcObject = stream;
-      if (placeholder) placeholder.hidden = true;
+      const audioTrack = stream ? stream.getAudioTracks()[0] : null;
+      const videoTrack = stream ? stream.getVideoTracks()[0] : null;
+      sessionStorage.setItem(
+        PREJOIN_STORAGE_KEY,
+        JSON.stringify({
+          roomId,
+          micOn: Boolean(micOn && hasAudio),
+          camOn: Boolean(camOn && hasVideo),
+          cameraLabel: videoTrack && videoTrack.label ? videoTrack.label : "",
+          micLabel: audioTrack && audioTrack.label ? audioTrack.label : "",
+          ts: Date.now(),
+        })
+      );
     } catch (e) {
-      if (placeholder) {
-        placeholder.innerHTML = "<i class=\"fa-solid fa-video-slash\"></i><span>Không truy cập được camera</span>";
-      }
+      /* ignore */
     }
   };
 
+  const startPreview = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      hasAudio = false;
+      hasVideo = false;
+      micOn = false;
+      camOn = false;
+      if (placeholder) {
+        placeholder.innerHTML = "<i class=\"fa-solid fa-video-slash\"></i><span>Trình duyệt chưa hỗ trợ xem trước thiết bị</span>";
+      }
+      updateButtons();
+      return;
+    }
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      hasVideo = stream.getVideoTracks().length > 0;
+      hasAudio = stream.getAudioTracks().length > 0;
+      video.srcObject = stream;
+      if (placeholder) placeholder.hidden = true;
+    } catch (e) {
+      // Fallback sang chỉ micro nếu máy không có camera
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: false,
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
+        hasVideo = false;
+        hasAudio = stream.getAudioTracks().length > 0;
+        camOn = false;
+        if (placeholder) {
+          placeholder.innerHTML = "<i class=\"fa-solid fa-microphone\"></i><span>Không có camera — micro đang hoạt động</span>";
+        }
+      } catch (audioErr) {
+        hasVideo = false;
+        hasAudio = false;
+        micOn = false;
+        camOn = false;
+        if (placeholder) {
+          const isDenied = audioErr && (audioErr.name === "NotAllowedError" || audioErr.name === "PermissionDeniedError");
+          placeholder.innerHTML = isDenied
+            ? "<i class=\"fa-solid fa-microphone-slash\"></i><span>Trình duyệt chưa cấp quyền camera / micro</span>"
+            : "<i class=\"fa-solid fa-video-slash\"></i><span>Không truy cập được camera và micro</span>";
+        }
+      }
+    }
+    updateButtons();
+  };
+
   toggleMic?.addEventListener("click", () => {
+    if (!hasAudio) return;
     micOn = !micOn;
     stream?.getAudioTracks().forEach((t) => {
       t.enabled = micOn;
@@ -44,6 +110,7 @@
   });
 
   toggleCam?.addEventListener("click", () => {
+    if (!hasVideo) return;
     camOn = !camOn;
     stream?.getVideoTracks().forEach((t) => {
       t.enabled = camOn;
@@ -52,7 +119,10 @@
     updateButtons();
   });
 
-  const stopLobbyStream = () => {
+  const stopLobbyStream = (shouldSavePrefs = false) => {
+    if (shouldSavePrefs) {
+      saveLobbyPrejoinPrefs();
+    }
     if (stream) {
       try {
         stream.getTracks().forEach((t) => {
@@ -69,16 +139,16 @@
     }
   };
 
-  window.stopLobbyPreviewStream = stopLobbyStream;
+  window.stopLobbyPreviewStream = () => stopLobbyStream(true);
 
   document.querySelectorAll("form.cr-enter-form").forEach((form) => {
     form.addEventListener("submit", () => {
-      stopLobbyStream();
+      stopLobbyStream(true);
     });
   });
 
-  window.addEventListener("beforeunload", stopLobbyStream);
-  window.addEventListener("pagehide", stopLobbyStream);
+  window.addEventListener("beforeunload", () => stopLobbyStream(false));
+  window.addEventListener("pagehide", () => stopLobbyStream(false));
 
   startPreview();
   updateButtons();

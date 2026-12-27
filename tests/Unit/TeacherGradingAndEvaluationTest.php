@@ -117,6 +117,38 @@ class TeacherGradingAndEvaluationTest extends TestCase
 
         $byNameDesc = $sortMethod->invoke($service, $items, 'name_desc');
         $this->assertSame(['pre-1-2', 'pre-1-3', 'pre-1-1'], array_column($byNameDesc, 'key'));
+
+        // Default sort is newest (Figma #2003:175398) & pagination max 15 items per page
+        $this->assertSame(15, TeacherGradingService::PER_PAGE);
+        $this->assertSame('newest', $service->normalizeSort('unknown'));
+        $this->assertSame('newest', $service->normalizeSort('newest'));
+        $this->assertSame('oldest', $service->normalizeSort('oldest'));
+
+        $byNewest = $sortMethod->invoke($service, $items, 'newest');
+        $this->assertSame(['pre-1-2', 'pre-1-3', 'pre-1-1'], array_column($byNewest, 'key'));
+
+        $fmtMethod = new ReflectionMethod($service, 'formatSubmittedDisplay');
+        $fmtMethod->setAccessible(true);
+        $this->assertSame('05/11/2026 · 12:00', $fmtMethod->invoke($service, '2026-11-05 12:00:00'));
+        $this->assertSame('', $fmtMethod->invoke($service, ''));
+    }
+
+    public function test_course_assessment_kind_splits_test_and_exam_cleanly(): void
+    {
+        $exam = new \App\Models\CourseAssessment(['assessment_kind' => \App\Models\StudyProgramAssessment::KIND_EXAM]);
+        $test = new \App\Models\CourseAssessment(['assessment_kind' => \App\Models\StudyProgramAssessment::KIND_TEST]);
+        $defaultKind = new \App\Models\CourseAssessment();
+
+        $this->assertTrue($exam->isExam());
+        $this->assertFalse($exam->isTest());
+        $this->assertSame('Bài thi', $exam->assessmentKindLabel());
+
+        $this->assertTrue($test->isTest());
+        $this->assertFalse($test->isExam());
+        $this->assertSame('Bài kiểm tra', $test->assessmentKindLabel());
+
+        $this->assertTrue($defaultKind->isTest());
+        $this->assertFalse($defaultKind->isExam());
     }
 
     public function test_fill_blanks_and_word_translate_strictly_auto_score_without_teacher_overrides(): void

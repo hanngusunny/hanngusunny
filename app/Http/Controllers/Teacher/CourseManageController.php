@@ -118,7 +118,7 @@ class CourseManageController extends Controller
         }
 
         $metricLabel = $metric === 'homework' ? 'bài tập' : 'chuyên cần';
-        $actionLabel = $delta < 0 ? 'Đã đặc cách giảm 1 buổi' : 'Đã cộng lại 1 buổi';
+        $actionLabel = $delta < 0 ? 'Đã đặc cách 1 buổi' : 'Đã cộng lại 1 buổi';
 
         return response()->json([
             'ok' => true,

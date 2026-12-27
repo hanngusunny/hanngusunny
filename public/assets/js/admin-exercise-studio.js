@@ -59,8 +59,10 @@
         attemptedSubmit: false,
         saving: false,
         catAddingGroupIdx: null,
-        // Preview interactive scratchpad
+        // Preview interactive scratchpad (per-question buckets for full-page preview & editor preview)
         previewState: {},
+        previewStates: {},
+        editorDirty: false,
         // Delete pending
         pendingDeleteId: null,
         // Inline workspace metadata
@@ -389,7 +391,6 @@
             else if (validRows < 1) fail('words', 'Thêm ít nhất 1 cặp Từ và Nghĩa.', 'Chưa lưu được: chưa nhập từ cần dịch.');
         } else if (code === '05') {
             if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
-            if (!(d.content || '').trim()) fail('content', 'Nhập nội dung câu cần sắp xếp trước khi lưu.', 'Chưa lưu được: thiếu nội dung.');
             const s = (d.sentence || '').trim();
             const tokens = splitSentence(s, d.separator || 'space');
             if (!s) {
@@ -487,7 +488,6 @@
             }
         } else if (code === '10') {
             if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
-            if (!(d.content || '').trim()) fail('content', 'Nhập nội dung câu hỏi trước khi lưu.', 'Chưa lưu được: thiếu nội dung.');
         } else if (code === '11') {
             if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             let validSent = 0;
@@ -513,15 +513,16 @@
             if (!hasSubQuestions) {
                 fail('sub_questions', 'Thêm ít nhất 1 câu hỏi nhỏ trước khi lưu.', `Chưa lưu được: ${hasReading ? 'thiếu câu hỏi nhỏ.' : 'thiếu đoạn văn và câu hỏi nhỏ.'}`);
             }
-            validateSubQuestions(d.sub_questions, '1');
+            validateSubQuestions(d.sub_questions, String(state.questionNumber || 1));
         } else if (code === '13') {
             const hasSubQuestions = Array.isArray(d.sub_questions) && d.sub_questions.length > 0;
+            const hasAudioOrTts = Boolean((d.audio || '').trim() || (d.tts_text || '').trim());
             if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
-            if (!(d.audio || '').trim()) {
+            if (!hasAudioOrTts) {
                 fail('audio', 'Chưa có tệp nghe. Tải tệp lên trước khi lưu.', `Chưa lưu được: ${hasSubQuestions ? 'chưa có file audio.' : 'thiếu file audio và câu hỏi nhỏ.'}`);
             }
             if (!hasSubQuestions) {
-                fail('sub_questions', 'Thêm ít nhất 1 câu hỏi nhỏ trước khi lưu.', `${(d.audio || '').trim() ? 'Chưa lưu được: thiếu câu hỏi nhỏ.' : 'Chưa lưu được: thiếu file audio và câu hỏi nhỏ.'}`);
+                fail('sub_questions', 'Thêm ít nhất 1 câu hỏi nhỏ trước khi lưu.', `${hasAudioOrTts ? 'Chưa lưu được: thiếu câu hỏi nhỏ.' : 'Chưa lưu được: thiếu file audio và câu hỏi nhỏ.'}`);
             }
             validateSubQuestions(d.sub_questions, '');
         }
@@ -775,8 +776,7 @@
                                 state.figmaCode = q.figma_code || '01';
                                 state.points = q.points ?? 10;
                                 state.data = cloneObj(q.data || {});
-                                state.previewState = {};
-                                return renderStudentPreviewHtml();
+                                return renderStudentPreviewHtml(`exam-${sec.id}-${q.id || idx}`);
                             })
                             .join('')
                         : '<p class="sn-ex-flow-preview-note">Chưa có câu hỏi trong phần này.</p>';
@@ -870,7 +870,7 @@
                                     }
                                     <span class="sn-ex-flow-count">${partQs.length} câu</span>
                                 </div>
-                                ${state.archived ? '' : `
+                                ${state.archived || state.examSections.length <= 1 ? '' : `
                                     <div class="sn-exam-flow-part-actions">
                                         <button type="button" class="sn-ex-icon-btn is-danger" data-part-delete="${esc(sec.id)}" data-part-title="${esc(sec.title)}" data-part-qcount="${partQs.length}" title="Xóa phần"${isComposing ? ' disabled' : ''}>
                                             <i class="fa-regular fa-trash-can"></i>
@@ -956,8 +956,7 @@
                         state.figmaCode = q.figma_code || '01';
                         state.points = q.points ?? 10;
                         state.data = cloneObj(q.data || {});
-                        state.previewState = {};
-                        return renderStudentPreviewHtml();
+                        return renderStudentPreviewHtml(`session-${q.id || idx}`);
                     })
                     .join('');
                 state.questionNumber = prevSnapshot.questionNumber;
@@ -973,7 +972,7 @@
                 bindPreviewEvents();
             } else {
                 const listHtml = questionCount
-                    ? `<div class="sn-ex-qlist sn-ex-flow-question-list" id="snExFlowQuestionList">${renderQuestionRowsHtml(state.questions, { archived: state.archived, showPoints: true, flowMode: true, allowAll: state.allowAll })}</div>`
+                    ? `<div class="sn-ex-qlist sn-ex-flow-question-list" id="snExFlowQuestionList">${renderQuestionRowsHtml(state.questions, { archived: state.archived, showPoints: state.showPoints, flowMode: true, allowAll: state.allowAll })}</div>`
                     : `<div class="sn-ex-flow-empty"><p>Chưa có câu hỏi trong phần này.</p>${state.archived ? '' : '<button type="button" class="sn-ex-flow-add" data-ex-goto-picker>+ Thêm câu hỏi</button>'}</div>`;
                 bodyEl.innerHTML = `
                     <section class="sn-ex-flow-section">
@@ -993,7 +992,7 @@
             }
 
             footStatusEl.className = 'sn-ex-flow-total';
-            footStatusEl.textContent = state.flowTab === 'preview'
+            footStatusEl.textContent = state.flowTab === 'preview' || !state.showPoints
                 ? `${questionCount} câu`
                 : `${questionCount} câu${totalPoints > 0 ? ` · ${totalPoints} điểm` : ''}`;
             footActionsEl.innerHTML = `
@@ -1027,7 +1026,7 @@
 
         footStatusEl.className = 'sn-ex-flow-total';
         footStatusEl.textContent = questionCount > 0
-            ? `${questionCount} câu${totalPoints > 0 ? ` · ${totalPoints} điểm` : ''}`
+            ? `${questionCount} câu${state.showPoints && totalPoints > 0 ? ` · ${totalPoints} điểm` : ''}`
             : '';
         footActionsEl.innerHTML = `
             <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-cancel" data-ex-flow-cancel disabled>Hủy</button>
@@ -1369,7 +1368,7 @@
                     ${errHtml('prompt')}
                 </div>
                 <div class="sn-ex-field">
-                    <label class="sn-ex-label">Nội dung <span class="req">*</span></label>
+                    <label class="sn-ex-label">Nội dung <span class="sn-ex-label-hint">Không bắt buộc</span></label>
                     <textarea class="sn-ex-textarea${errCls('content')}" data-field="content" placeholder="VD: Tôi có 4 người trong gia đình.">${esc(d.content || '')}</textarea>
                     ${errHtml('content')}
                 </div>
@@ -1570,7 +1569,7 @@
                     ${errHtml('prompt')}
                 </div>
                 <div class="sn-ex-field">
-                    <label class="sn-ex-label">Nội dung <span class="req">*</span></label>
+                    <label class="sn-ex-label">Nội dung <span class="sn-ex-label-hint">Không bắt buộc</span></label>
                     <textarea class="sn-ex-textarea${errCls('content')}" data-field="content" placeholder="VD: 가족을 소개해 주세요.">${esc(d.content || '')}</textarea>
                     ${errHtml('content')}
                 </div>
@@ -1593,8 +1592,15 @@
                 </div>
                 <div class="sn-ex-field">
                     <label class="sn-ex-label">
+                        <span>Yêu cầu ngữ pháp</span>
+                        <span class="sn-ex-label-hint">Không bắt buộc</span>
+                    </label>
+                    <input type="text" class="sn-ex-input" data-field="grammar_note" value="${esc(d.grammar_note || '')}" placeholder="VD: Dùng đuôi -아/어요 hoặc tiểu từ -에/에서...">
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">
                         <span>Các câu cần dịch <span class="req">*</span></span>
-                        <span class="sn-ex-label-hint">${sentences.length} câu${sentPts > 0 ? ` · ${sentPts} điểm` : ''}</span>
+                        <span class="sn-ex-label-hint">${sentences.length} câu${state.showPoints && sentPts > 0 ? ` · ${sentPts} điểm` : ''}</span>
                     </label>
                     <div class="sn-ex-opt-list">
                         ${sentences
@@ -1604,10 +1610,10 @@
                                     <div class="sn-ex-sent-top">
                                         <span class="sn-ex-sent-num">(${idx + 1})</span>
                                         <input type="text" class="sn-ex-input${errCls(`sentence_${idx}`)}" data-sent-prompt="${idx}" value="${esc(s.prompt)}" placeholder="Nhập câu tiếng Việt cần dịch...">
-                                        <label class="sn-ex-subq-point-control">
+                                        ${state.showPoints ? `<label class="sn-ex-subq-point-control">
                                             <input type="number" class="sn-ex-subq-points" data-sent-points="${idx}" min="0" max="1000" step="0.25" value="${esc(s.points ?? '')}" placeholder="2.5" aria-label="Điểm câu ${idx + 1}">
                                             <span>điểm</span>
-                                        </label>
+                                        </label>` : ''}
                                         ${sentences.length > 1 ? `<button type="button" class="sn-ex-row-del" data-sent-del="${idx}" title="Xóa câu"><i class="fa-regular fa-trash-can"></i></button>` : ''}
                                     </div>
                                     ${errHtml(`sentence_${idx}`)}
@@ -1640,7 +1646,8 @@
                 ? 'Chưa có câu'
                 : (state.activeSubStage === 'editor'
                     ? `${subs.length} câu · đang soạn`
-                    : `${subs.length} câu${subPts > 0 ? ` · ${subPts} điểm` : ''}`);
+                    : `${subs.length} câu${state.showPoints && subPts > 0 ? ` · ${subPts} điểm` : ''}`);
+            const qPrefix12 = String(state.questionNumber || 1);
             inner += `
                 <div class="sn-ex-parent-card">
                     <div class="sn-ex-field">
@@ -1658,6 +1665,20 @@
                         <span class="sn-ex-switch" aria-hidden="true"></span>
                         <span>Yêu cầu học viên ghi âm</span>
                     </label>
+                    ${recording ? `
+                        <div style="display:grid;grid-template-columns:repeat(${state.showPoints ? 2 : 1},minmax(0,1fr));gap:12px;margin-top:4px;">
+                            <div class="sn-ex-field" style="margin:0;">
+                                <label class="sn-ex-label">Thời lượng ghi âm tối đa (giây)</label>
+                                <input type="number" class="sn-ex-input" data-parent-num="max_duration_seconds" min="15" max="300" step="5" value="${esc(d.max_duration_seconds ?? 60)}">
+                            </div>
+                            ${state.showPoints ? `
+                                <div class="sn-ex-field" style="margin:0;">
+                                    <label class="sn-ex-label">Điểm phần ghi âm</label>
+                                    <input type="number" class="sn-ex-input" data-parent-num="recording_points" min="0" max="1000" step="0.25" value="${esc(d.recording_points ?? 2)}">
+                                </div>
+                            ` : ''}
+                        </div>
+                    ` : ''}
                 </div>
                 <div class="sn-ex-field">
                     <div class="sn-ex-subq-section-head">
@@ -1665,7 +1686,7 @@
                         <span>${esc(subSummary)}</span>
                     </div>
                     <div class="sn-ex-opt-list">
-                        ${renderSubQuestionsEditorHtml(subs, '1')}
+                        ${renderSubQuestionsEditorHtml(subs, qPrefix12)}
                     </div>
                     ${errHtml('sub_questions')}
                     ${subs.length > 0 && state.activeSubStage !== 'picker' ? '<button type="button" class="sn-ex-add-link" data-sub-add><i class="fa-solid fa-plus"></i> Thêm câu hỏi nhỏ</button>' : ''}
@@ -1673,6 +1694,7 @@
             `;
         } else if (code === '13') {
             const hasAudio = Boolean((d.audio || '').trim());
+            const hasTts = Boolean((d.tts_text || '').trim());
             const plays = Number(d.max_plays ?? 2);
             const subs = Array.isArray(d.sub_questions) ? d.sub_questions : [];
             const subPts = subs.reduce((s, q) => s + (Number(q.points) > 0 ? Number(q.points) : 0), 0);
@@ -1680,7 +1702,7 @@
                 ? 'Chưa có câu'
                 : (state.activeSubStage === 'editor'
                     ? `${subs.length} câu · đang soạn`
-                    : `${subs.length} câu${subPts > 0 ? ` · ${subPts} điểm` : ''}`);
+                    : `${subs.length} câu${state.showPoints && subPts > 0 ? ` · ${subPts} điểm` : ''}`);
             inner += `
                 <div class="sn-ex-parent-card">
                     <div class="sn-ex-field">
@@ -1710,6 +1732,7 @@
                             }
                             <input type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" hidden data-audio-file>
                         </div>
+                        ${!hasAudio && hasTts ? `<span class="sn-ex-helper" style="color:#0D63B8;">Đang dùng nội dung đọc tự động (TTS): “${esc(String(d.tts_text).slice(0, 120))}” — có thể giữ nguyên hoặc tải tệp MP3/M4A thay thế.</span>` : ''}
                         ${errHtml('audio')}
                     </div>
                     <div class="sn-ex-field">
@@ -1873,10 +1896,10 @@
                             <header class="sn-ex-flow-question-head">
                                 <span class="sn-ex-flow-question-title">Câu ${esc(tag)}</span>
                                 <div class="sn-ex-flow-head-right">
-                                    <label class="sn-ex-flow-points-inline">
+                                    ${state.showPoints ? `<label class="sn-ex-flow-points-inline">
                                         <input type="number" class="sn-ex-subq-points" data-sub-points="${idx}" min="0" max="1000" step="0.25" value="${esc(sq.points ?? '')}" placeholder="5" aria-label="Điểm câu hỏi ${esc(tag)}">
                                         <span>điểm</span>
-                                    </label>
+                                    </label>` : ''}
                                     <button type="button" class="sn-ex-change-type-btn" data-sub-convert="${idx}">Đổi dạng</button>
                                 </div>
                             </header>
@@ -1892,11 +1915,12 @@
                     `;
                 }
 
-                const ptsText = sq.points != null && sq.points !== '' ? `<span class="sn-ex-flow-qpts">${esc(sq.points)} điểm</span>` : '';
+                const ptsText = state.showPoints && sq.points != null && sq.points !== '' ? `<span class="sn-ex-flow-qpts">${esc(sq.points)} điểm</span>` : '';
                 const previewText = String(sq.prompt || sq.sub_data?.content || sq.sub_data?.prompt || '').trim();
+                const canDragSub = list.length > 1;
                 return `
-                    <div class="sn-ex-subq-row">
-                        <span class="sn-ex-grip" aria-hidden="true"><i class="fa-solid fa-grip-vertical"></i></span>
+                    <div class="sn-ex-subq-row" data-sub-idx="${idx}" draggable="${canDragSub ? 'true' : 'false'}">
+                        ${canDragSub ? '<span class="sn-ex-grip" title="Kéo để đổi thứ tự câu hỏi nhỏ" aria-hidden="true"><i class="fa-solid fa-grip-vertical"></i></span>' : ''}
                         <span class="sn-ex-qnum">${esc(tag)}</span>
                         <span class="sn-ex-qtext" data-sub-edit="${idx}" title="${esc(previewText)}">${esc(previewText || '(Chưa nhập nội dung)')}</span>
                         ${ptsText}
@@ -1919,16 +1943,34 @@
     /* ------------------------------------------------------------------
      * Interactive Student Preview ("Xem trước") for all 13 types
      * ------------------------------------------------------------------ */
-    const renderStudentPreviewHtml = () => {
+    const getPreviewBucket = (key = 'editor') => {
+        const k = String(key || 'editor');
+        if (!state.previewStates[k] || typeof state.previewStates[k] !== 'object') {
+            state.previewStates[k] = {};
+        }
+        return state.previewStates[k];
+    };
+
+    const rerenderPreview = () => {
+        if (state.stage === 'editor') {
+            renderEditorStage();
+        } else if (fullPageMode && state.stage === 'list' && state.flowTab === 'preview') {
+            renderFullPageStage();
+        }
+    };
+
+    const renderStudentPreviewHtml = (previewKey = 'editor') => {
         const code = state.figmaCode;
         const d = state.data || {};
         const qNo = state.questionNumber || state.questions.length + 1;
+        const prevBucket = getPreviewBucket(previewKey);
+        const keyAttr = ` data-prev-key="${esc(previewKey)}"`;
         let cardInner = '';
 
         if (code === '01' || code === '02') {
             const isMulti = code === '02';
             const opts = (d.options || []).map((o) => String(o ?? '').trim()).filter(Boolean);
-            const picked = new Set(state.previewState.picked || []);
+            const picked = new Set(prevBucket.picked || []);
             cardInner = `
                 <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}</h4>
                 <p class="sn-ex-prev-prompt">${esc((d.prompt || '').trim() || '(Chưa nhập đề bài)')}</p>
@@ -1937,7 +1979,7 @@
                     ${opts
                         .map(
                             (o, idx) => `
-                            <button type="button" class="sn-ex-prev-opt${picked.has(idx) ? ' is-picked' : ''}" data-prev-choice="${idx}" data-prev-multi="${isMulti ? '1' : '0'}">
+                            <button type="button" class="sn-ex-prev-opt${picked.has(idx) ? ' is-picked' : ''}" data-prev-choice="${idx}" data-prev-multi="${isMulti ? '1' : '0'}"${keyAttr}>
                                 <span class="sn-ex-prev-opt-badge">${LETTERS[idx] || idx + 1}</span>
                                 <span>${esc(o)}</span>
                             </button>
@@ -1980,7 +2022,7 @@
             `;
         } else if (code === '05') {
             const tokens = splitSentence(d.sentence || '', d.separator || 'space');
-            const chosen = state.previewState.wordOrder || [];
+            const chosen = prevBucket.wordOrder || [];
             const shuffled = [...tokens].reverse();
             cardInner = `
                 <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Sắp xếp thành câu hoàn chỉnh.')}</h4>
@@ -1988,7 +2030,7 @@
                 <div class="sn-ex-prev-dropzone">
                     ${
                         chosen.length
-                            ? chosen.map((idx, pos) => `<button type="button" class="sn-ex-chip" style="border:none;cursor:pointer;" data-prev-wo-remove="${pos}">${esc(shuffled[idx] || '')} ×</button>`).join('')
+                            ? chosen.map((idx, pos) => `<button type="button" class="sn-ex-chip" style="border:none;cursor:pointer;" data-prev-wo-remove="${pos}"${keyAttr}>${esc(shuffled[idx] || '')} ×</button>`).join('')
                             : '<span class="sn-ex-helper">Bấm các mảnh từ bên dưới để ghép câu...</span>'
                     }
                 </div>
@@ -1996,7 +2038,7 @@
                     ${shuffled
                         .map(
                             (tk, idx) => `
-                            <button type="button" class="sn-ex-prev-word-btn${chosen.includes(idx) ? ' is-used' : ''}" data-prev-wo-pick="${idx}">${esc(tk)}</button>
+                            <button type="button" class="sn-ex-prev-word-btn${chosen.includes(idx) ? ' is-used' : ''}" data-prev-wo-pick="${idx}"${keyAttr}>${esc(tk)}</button>
                         `
                         )
                         .join('')}
@@ -2051,30 +2093,30 @@
             `;
         } else if (code === '09') {
             const pairs = (d.pairs || []).filter((p) => (p.word || '').trim() || (p.image || '').trim());
-            if (!state.previewState.memDeck || state.previewState.memDeck.length !== pairs.length * 2) {
+            if (!prevBucket.memDeck || prevBucket.memDeck.length !== pairs.length * 2) {
                 const deck = [];
                 pairs.forEach((p, idx) => {
                     deck.push({ pairId: idx, kind: 'word', value: p.word || `Từ ${idx + 1}` });
                     deck.push({ pairId: idx, kind: 'image', value: p.image_url || p.image || '', label: p.word || '' });
                 });
-                state.previewState.memDeck = deck;
-                state.previewState.memOpen = [];
-                state.previewState.memMatched = [];
+                prevBucket.memDeck = deck;
+                prevBucket.memOpen = [];
+                prevBucket.memMatched = [];
             }
-            const open = state.previewState.memOpen || [];
-            const matched = state.previewState.memMatched || [];
+            const open = prevBucket.memOpen || [];
+            const matched = prevBucket.memMatched || [];
             cardInner = `
                 <div style="display:flex;align-items:center;justify-content:space-between;">
                     <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Lật thẻ ghép từ – ảnh.')}</h4>
                     <span class="sn-ex-type-pill">Đã ghép: ${matched.length}/${pairs.length} cặp</span>
                 </div>
                 <div class="sn-ex-prev-mem-grid">
-                    ${state.previewState.memDeck
+                    ${prevBucket.memDeck
                         .map((card, idx) => {
                             const isMatched = matched.includes(card.pairId);
                             const isFlipped = isMatched || open.includes(idx);
                             return `
-                                <button type="button" class="sn-ex-prev-mem-card${isFlipped ? ' is-flipped' : ''}${isMatched ? ' is-matched' : ''}" data-prev-mem="${idx}">
+                                <button type="button" class="sn-ex-prev-mem-card${isFlipped ? ' is-flipped' : ''}${isMatched ? ' is-matched' : ''}" data-prev-mem="${idx}"${keyAttr}>
                                     ${
                                         isFlipped
                                             ? card.kind === 'image' && card.value
@@ -2099,8 +2141,10 @@
             `;
         } else if (code === '11') {
             const sentences = (d.sentences || []).filter((s) => (s.prompt || '').trim());
+            const grammarNote = (d.grammar_note || '').trim();
             cardInner = `
                 <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Dịch những câu sau sang tiếng Hàn.')}</h4>
+                ${grammarNote ? `<p class="sn-ex-helper" style="color:#0D63B8;font-weight:600;">Yêu cầu ngữ pháp: ${esc(grammarNote)}</p>` : ''}
                 <div class="sn-ex-opt-list">
                     ${sentences
                         .map(
@@ -2132,7 +2176,7 @@
                     <div class="sn-ex-prev-record-divider" aria-hidden="true"></div>
                     <button type="button" class="sn-ex-prev-record-btn">Ghi âm</button>
                 </div>` : ''}
-                ${renderSubQuestionsPreviewHtml(subs, '1')}
+                ${renderSubQuestionsPreviewHtml(subs, String(qNo), previewKey)}
             `;
         } else if (code === '13') {
             const subs = (d.sub_questions || []).filter(hasSubQuestionPreviewContent);
@@ -2144,13 +2188,13 @@
                     <div class="sn-ex-audio-info">
                         <span class="sn-ex-audio-ico"><i class="fa-solid fa-volume-high"></i></span>
                         <div style="min-width:0;flex:1;">
-                            <div class="sn-ex-audio-name">${esc(d.audio_name || 'Chưa có tệp nghe')}</div>
+                            <div class="sn-ex-audio-name">${esc(d.audio_name || ((d.tts_text || '').trim() ? 'Giọng đọc tự động (TTS)' : 'Chưa có tệp nghe'))}</div>
                             <div class="sn-ex-helper">${esc(playsLabel)}</div>
                             ${d.audio_url ? `<audio controls src="${esc(d.audio_url)}" style="height:30px;width:100%;margin-top:6px;"></audio>` : ''}
                         </div>
                     </div>
                 </div>
-                ${renderSubQuestionsPreviewHtml(subs, '')}
+                ${renderSubQuestionsPreviewHtml(subs, '', previewKey)}
             `;
         }
 
@@ -2172,7 +2216,7 @@
         return false;
     };
 
-    const renderSubQuestionsPreviewHtml = (subs, prefix) => {
+    const renderSubQuestionsPreviewHtml = (subs, prefix, parentKey = 'editor') => {
         if (!subs || subs.length === 0) return '';
         const prevSnapshot = {
             figmaCode: state.figmaCode,
@@ -2189,7 +2233,7 @@
                         state.figmaCode = subCode;
                         state.data = sq.sub_data;
                         state.questionNumber = tag;
-                        const rendered = renderStudentPreviewHtml();
+                        const rendered = renderStudentPreviewHtml(`${parentKey}-sub-${idx}`);
                         return `<div style="padding-top:10px;border-top:1px solid #eef2f7;">${rendered}</div>`;
                     }
                     const opts = (sq.options || []).map((o) => String(o).trim()).filter(Boolean);
@@ -2230,12 +2274,14 @@
     const bindEditorFormEvents = () => {
         // Points input
         bodyEl.querySelector('[data-ex-points]')?.addEventListener('input', (e) => {
+            state.editorDirty = true;
             state.points = Number(e.target.value) || 1;
         });
 
         // Composite parent fields (Dạng 12 & 13)
         bodyEl.querySelectorAll('[data-parent-field]').forEach((el) => {
             el.addEventListener('input', () => {
+                state.editorDirty = true;
                 const key = el.dataset.parentField;
                 state.data[key] = el.value;
                 clearEditorFieldError(el, key);
@@ -2243,14 +2289,18 @@
             });
         });
         bodyEl.querySelectorAll('[data-parent-num]').forEach((el) => {
-            el.addEventListener('change', () => {
+            const syncNum = () => {
+                state.editorDirty = true;
                 state.data[el.dataset.parentNum] = Number(el.value);
                 refreshAutoPointsBar();
                 updateFooterStatusOnly();
-            });
+            };
+            el.addEventListener('change', syncNum);
+            el.addEventListener('input', syncNum);
         });
         bodyEl.querySelectorAll('[data-parent-bool]').forEach((el) => {
             el.addEventListener('change', () => {
+                state.editorDirty = true;
                 const activeSq = (state.activeSubIdx !== null) ? state.data?.sub_questions?.[state.activeSubIdx] : null;
                 if (activeSq) syncSubFromSubData(activeSq);
                 state.data[el.dataset.parentBool] = el.checked;
@@ -2266,6 +2316,7 @@
         const formData = activeSub ? ensureSubData(activeSub) : state.data;
         const formCode = activeSub ? (activeSub.figma_code || '01') : state.figmaCode;
         const onFormMutate = () => {
+            state.editorDirty = true;
             if (activeSub) {
                 syncSubFromSubData(activeSub);
                 const subStatusEl = bodyEl.querySelector('[data-sub-editor-status]');
@@ -2854,6 +2905,7 @@
         });
         bodyEl.querySelectorAll('[data-sub-points]').forEach((el) => {
             el.addEventListener('input', () => {
+                state.editorDirty = true;
                 const idx = Number(el.dataset.subPoints);
                 const raw = String(el.value || '').trim();
                 state.data.sub_questions[idx].points = raw === '' ? null : Number(raw);
@@ -2861,6 +2913,42 @@
                 updateFooterStatusOnly();
             });
         });
+
+        // Drag-and-drop reorder for composite sub-questions (Type 12 & 13)
+        const subRows = bodyEl.querySelectorAll('.sn-ex-subq-row[draggable="true"]');
+        if (subRows.length > 1 && Array.isArray(state.data?.sub_questions)) {
+            let draggedSubIdx = null;
+            subRows.forEach((row) => {
+                row.addEventListener('dragstart', () => {
+                    draggedSubIdx = Number(row.dataset.subIdx);
+                    row.classList.add('is-dragging');
+                });
+                row.addEventListener('dragend', () => {
+                    draggedSubIdx = null;
+                    row.classList.remove('is-dragging');
+                    bodyEl.querySelectorAll('.sn-ex-subq-row.is-over').forEach((r) => r.classList.remove('is-over'));
+                });
+                row.addEventListener('dragover', (ev) => {
+                    ev.preventDefault();
+                    if (draggedSubIdx !== null && Number(row.dataset.subIdx) !== draggedSubIdx) {
+                        row.classList.add('is-over');
+                    }
+                });
+                row.addEventListener('dragleave', () => row.classList.remove('is-over'));
+                row.addEventListener('drop', (ev) => {
+                    ev.preventDefault();
+                    row.classList.remove('is-over');
+                    const targetIdx = Number(row.dataset.subIdx);
+                    if (draggedSubIdx === null || Number.isNaN(targetIdx) || draggedSubIdx === targetIdx) return;
+                    const list = state.data.sub_questions;
+                    const [moved] = list.splice(draggedSubIdx, 1);
+                    list.splice(targetIdx, 0, moved);
+                    state.editorDirty = true;
+                    draggedSubIdx = null;
+                    renderEditorStage();
+                });
+            });
+        }
     };
 
     const bindBlankRowInputs = (rootEl = bodyEl, dataObj = state.data, onMutate = updateFooterStatusOnly) => {
@@ -2886,25 +2974,27 @@
             btn.addEventListener('click', () => {
                 const idx = Number(btn.dataset.prevChoice);
                 const multi = btn.dataset.prevMulti === '1';
+                const bucket = getPreviewBucket(btn.dataset.prevKey || 'editor');
                 if (multi) {
-                    const set = new Set(state.previewState.picked || []);
+                    const set = new Set(bucket.picked || []);
                     if (set.has(idx)) set.delete(idx);
                     else set.add(idx);
-                    state.previewState.picked = Array.from(set);
+                    bucket.picked = Array.from(set);
                 } else {
-                    state.previewState.picked = [idx];
+                    bucket.picked = [idx];
                 }
-                renderEditorStage();
+                rerenderPreview();
             });
         });
 
         bodyEl.querySelectorAll('[data-prev-wo-pick]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const idx = Number(btn.dataset.prevWoPick);
-                const cur = state.previewState.wordOrder || [];
+                const bucket = getPreviewBucket(btn.dataset.prevKey || 'editor');
+                const cur = bucket.wordOrder || [];
                 if (!cur.includes(idx)) {
-                    state.previewState.wordOrder = [...cur, idx];
-                    renderEditorStage();
+                    bucket.wordOrder = [...cur, idx];
+                    rerenderPreview();
                 }
             });
         });
@@ -2912,37 +3002,39 @@
         bodyEl.querySelectorAll('[data-prev-wo-remove]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const pos = Number(btn.dataset.prevWoRemove);
-                const cur = [...(state.previewState.wordOrder || [])];
+                const bucket = getPreviewBucket(btn.dataset.prevKey || 'editor');
+                const cur = [...(bucket.wordOrder || [])];
                 cur.splice(pos, 1);
-                state.previewState.wordOrder = cur;
-                renderEditorStage();
+                bucket.wordOrder = cur;
+                rerenderPreview();
             });
         });
 
         bodyEl.querySelectorAll('[data-prev-mem]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const idx = Number(btn.dataset.prevMem);
-                const deck = state.previewState.memDeck || [];
+                const bucket = getPreviewBucket(btn.dataset.prevKey || 'editor');
+                const deck = bucket.memDeck || [];
                 const card = deck[idx];
                 if (!card) return;
-                const matched = state.previewState.memMatched || [];
-                const open = [...(state.previewState.memOpen || [])];
+                const matched = bucket.memMatched || [];
+                const open = [...(bucket.memOpen || [])];
                 if (matched.includes(card.pairId) || open.includes(idx)) return;
                 if (open.length >= 2) {
-                    state.previewState.memOpen = [idx];
-                    renderEditorStage();
+                    bucket.memOpen = [idx];
+                    rerenderPreview();
                     return;
                 }
                 open.push(idx);
-                state.previewState.memOpen = open;
+                bucket.memOpen = open;
                 if (open.length === 2) {
                     const first = deck[open[0]];
                     if (first && first.pairId === card.pairId && first.kind !== card.kind) {
-                        state.previewState.memMatched = [...matched, card.pairId];
-                        state.previewState.memOpen = [];
+                        bucket.memMatched = [...matched, card.pairId];
+                        bucket.memOpen = [];
                     }
                 }
-                renderEditorStage();
+                rerenderPreview();
             });
         });
     };
@@ -3031,6 +3123,7 @@
             if (examFlowMode && state.sectionKey) state.examEmptyErrors.delete(state.sectionKey);
             if (!fullPageMode) showToast('success', json.message || 'Đã lưu câu hỏi.');
             syncHostPageAfterMutation(state.questions, json.group_counts || null);
+            state.editorDirty = false;
             if (fullPageMode) state.questionId = null;
             if (state.closeAfterSave) {
                 closeDrawer();
@@ -3323,6 +3416,8 @@
             state.points = 1;
             state.editorTab = 'edit';
             state.previewState = {};
+            state.previewStates = {};
+            state.editorDirty = false;
             state.stage = 'editor';
         } else {
             state.stage = 'picker';
@@ -3375,6 +3470,8 @@
             state.activeSubBackup = null;
             state.editorTab = 'edit';
             state.previewState = {};
+            state.previewStates = {};
+            state.editorDirty = false;
             state.stage = 'editor';
             renderDrawer();
         } catch (err) {
@@ -3397,7 +3494,7 @@
     document.addEventListener('click', (e) => {
         if (fullPageMode) {
             const leaveModal = document.getElementById('snExLeaveModal');
-            const hasUnsavedLeaveState = () => !state.archived;
+            const hasUnsavedLeaveState = () => !state.archived && state.stage === 'editor' && state.editorDirty;
 
             const openLeaveModal = (targetUrl) => {
                 if (!leaveModal) {
@@ -3458,40 +3555,9 @@
             if (e.target.closest('[data-ex-leave-discard]')) {
                 if (state.leaveProcessing) return;
                 const dest = state.pendingLeaveUrl || fullPageHost.dataset.backUrl;
-                const idsToDelete = [...state.sessionCreatedQuestionIds];
-                if (idsToDelete.length === 0) {
-                    closeLeaveModal();
-                    window.location.href = dest;
-                    return;
-                }
-                state.leaveProcessing = true;
-                const discardBtn = leaveModal?.querySelector('[data-ex-leave-discard]');
-                const saveBtn = leaveModal?.querySelector('[data-ex-leave-save]');
-                if (discardBtn) discardBtn.disabled = true;
-                if (saveBtn) saveBtn.disabled = true;
-                (async () => {
-                    try {
-                        for (const qid of idsToDelete) {
-                            const delUrl = buildUrl(cfg.endpoints.destroy, {
-                                scope: state.scope,
-                                target: state.targetId,
-                                id: qid,
-                            });
-                            await fetch(delUrl, {
-                                method: 'POST',
-                                headers: {
-                                    Accept: 'application/json',
-                                    'X-CSRF-TOKEN': cfg.csrf,
-                                },
-                            }).catch(() => null);
-                        }
-                    } finally {
-                        state.sessionCreatedQuestionIds = [];
-                        state.leaveProcessing = false;
-                        closeLeaveModal();
-                        window.location.href = dest;
-                    }
-                })();
+                state.editorDirty = false;
+                closeLeaveModal();
+                window.location.href = dest;
                 return;
             }
 
@@ -3514,6 +3580,7 @@
             if (flowTab) {
                 state.flowTab = flowTab.dataset.exFlowTab === 'preview' ? 'preview' : 'edit';
                 state.stage = 'list';
+                if (state.flowTab === 'preview') state.previewStates = {};
                 renderDrawer();
                 return;
             }
@@ -3630,12 +3697,8 @@
                     modal.setAttribute('aria-hidden', 'false');
                     state.pendingTypeChange = true;
                 } else {
-                    openQuestionEditorById(qId, ctx).then(() => {
-                        if (state.questionId === qId) {
-                            state.stage = 'picker';
-                            renderDrawer();
-                        }
-                    });
+                    state.stage = 'picker';
+                    renderDrawer();
                 }
                 return;
             }
@@ -3684,6 +3747,8 @@
             state.activeSubBackup = null;
             state.editorTab = 'edit';
             state.previewState = {};
+            state.previewStates = {};
+            state.editorDirty = false;
             state.stage = 'editor';
             renderDrawer();
             return;
@@ -3693,6 +3758,7 @@
         if (tabBtn && tabsEl.contains(tabBtn)) {
             state.editorTab = tabBtn.dataset.exTab;
             state.previewState = {};
+            state.previewStates = {};
             renderEditorStage();
             return;
         }
@@ -3707,9 +3773,11 @@
                 state.stage = 'editor';
                 renderDrawer();
             } else if (fullPageMode) {
+                state.editorDirty = false;
                 state.stage = 'list';
                 renderDrawer();
             } else if (state.questions.length > 0) {
+                state.editorDirty = false;
                 state.stage = 'list';
                 renderDrawer();
             } else {
@@ -3719,6 +3787,7 @@
         }
 
         if (e.target.closest('[data-ex-cancel-editor]')) {
+            state.editorDirty = false;
             if (fullPageMode || state.questions.length > 0) {
                 if (fullPageMode) state.questionId = null;
                 state.stage = 'list';
@@ -3797,7 +3866,7 @@
             targetTitle: fullPageHost.dataset.targetTitle,
             archived: fullPageHost.dataset.archived === '1',
             allowAll: fullPageHost.dataset.allowAll !== '0',
-            showPoints: true,
+            showPoints: fullPageHost.dataset.scope === 'assessment',
         });
         state.questions = Array.isArray(window.SN_EXERCISE_INITIAL_QUESTIONS) ? window.SN_EXERCISE_INITIAL_QUESTIONS : [];
         state.stage = 'list';

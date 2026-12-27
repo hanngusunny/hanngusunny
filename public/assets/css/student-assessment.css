@@ -1878,3 +1878,116 @@ body.os-body .os-main .sn-course-assessments-sub {
 body.os-body .os-main .sn-course-assessments-panel .sn-exam-list-well {
   min-height: 280px;
 }
+
+/* ==========================================================================
+   Dạng 11: Tự luận · Dịch nhiều câu (essay_translate) & nút Làm lại
+   ========================================================================== */
+body.os-body .os-main .sn-exam-result-head-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+body.os-body .os-main .sn-exam-retake-form {
+  margin: 0;
+}
+
+.session-essay-translate-board,
+.session-essay-translate-result {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.session-essay-translate-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #EFF5FD;
+  color: #0369A1;
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 600;
+}
+
+.session-essay-translate-note i {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.session-essay-translate-list,
+.session-essay-translate-result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.session-essay-translate-item,
+.session-essay-translate-result-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #F8FAFC;
+  border: 1px solid #E4E8ED;
+}
+
+.session-essay-translate-prompt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: #171C22;
+}
+
+.session-essay-translate-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: #0D99FF;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.session-essay-translate-input {
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 2px solid #E4E8ED;
+  background: #FFFFFF;
+  font-size: 15px;
+  line-height: 22px;
+  color: #171C22;
+  resize: vertical;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.session-essay-translate-input:focus {
+  border-color: #0D99FF;
+  box-shadow: 0 2px 0 0 #088AE9;
+  outline: none;
+}
+
+.session-essay-translate-status {
+  margin: 0;
+  font-size: 13px;
+  color: #63758D;
+  font-weight: 600;
+}
+
+.session-essay-translate-status.is-complete {
+  color: #10B266;
+}

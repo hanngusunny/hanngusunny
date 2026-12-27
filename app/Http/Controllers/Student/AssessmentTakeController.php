@@ -80,13 +80,15 @@ class AssessmentTakeController extends Controller
         $assessment = $this->assessments->enrichForStudent($context['assessment'], $userId, $questions);
         $hasSubmitted = ! empty($assessment['has_submitted']);
         $allowRetake = ! empty($assessment['allow_retake']);
+        $canRetakeByLimit = ! empty($assessment['can_retake_by_limit']);
+        $canRetake = $allowRetake || $canRetakeByLimit;
 
-        if ($hasSubmitted && ! $allowRetake) {
+        if ($hasSubmitted && ! $canRetake) {
             return redirect()->to($redirectUrl)
-                ->with('error', 'Bạn đã nộp '.$kindLower.' này và chỉ được làm một lần.');
+                ->with('error', 'Bạn đã nộp '.$kindLower.' này và đã hết số lần làm cho phép.');
         }
 
-        if (! $this->assessments->canStartAssessment($context['assessment'], $hasSubmitted, $allowRetake, $questions)) {
+        if (! $this->assessments->canStartAssessment($context['assessment'], $hasSubmitted, $canRetake, $questions)) {
             $display = $this->assessments->studentDisplay($assessment);
             $timeHint = ! empty($display['hasSchedule']) && ! empty($display['timeLabel'])
                 ? ' '.$kindUpper.' chỉ mở trong khung giờ '.$display['timeLabel'].'.'
@@ -106,9 +108,9 @@ class AssessmentTakeController extends Controller
             return redirect()->to($redirectUrl);
         }
 
-        $resetExisting = $allowRetake && $hasSubmitted;
+        $resetExisting = $canRetake && $hasSubmitted;
 
-        if ($allowRetake) {
+        if ($canRetake && $hasSubmitted) {
             $this->drafts->seedForRetake($id, $userId, $questions);
         }
 
@@ -140,10 +142,11 @@ class AssessmentTakeController extends Controller
 
         $questions = $this->assessments->readyQuestions($id);
         $assessment = $this->assessments->enrichForStudent($context['assessment'], $userId, $questions);
+        $canRetake = ! empty($assessment['allow_retake']) || ! empty($assessment['can_retake_by_limit']);
 
-        if (! empty($assessment['has_submitted']) && empty($assessment['allow_retake'])) {
+        if (! empty($assessment['has_submitted']) && ! $canRetake) {
             return redirect()->to($redirectUrl)
-                ->with('error', 'Bạn đã nộp '.$kindLower.' này và chỉ được làm một lần.');
+                ->with('error', 'Bạn đã nộp '.$kindLower.' này và đã hết số lần làm cho phép.');
         }
 
         $fullscreenViolated = $isExam && $request->input('fullscreen_violated') === '1';
@@ -161,9 +164,9 @@ class AssessmentTakeController extends Controller
             return redirect()->to($redirectUrl)->with('error', $kindUpper.' chưa có câu hỏi.');
         }
 
-        $submitError = $this->attempts->validateSubmit($id, $userId, $assessment, $timedOut);
+        $submitError = $this->attempts->validateSubmit($id, $userId, $assessment, $timedOut, $fullscreenViolated);
 
-        if ($submitError !== null && ! $timedOut) {
+        if ($submitError !== null) {
             return redirect()->to($redirectUrl)->with('error', $submitError);
         }
 
@@ -177,10 +180,10 @@ class AssessmentTakeController extends Controller
             $questions
         );
 
-        $wasRetake = ! empty($assessment['allow_retake']);
+        $wasRetake = ! empty($assessment['has_submitted']) && $canRetake;
 
         try {
-            $this->submissions->saveSubmission($id, $userId, $parsed, $questions, [
+            $result = $this->submissions->saveSubmission($id, $userId, $parsed, $questions, [
                 'allowPartial' => true,
                 'fillUnanswered' => true,
             ]);
@@ -215,13 +218,21 @@ class AssessmentTakeController extends Controller
 
         $this->attempts->clearAfterSubmit($id, $userId);
 
+        $isAutoGradedNow = (int) ($result['pending_manual'] ?? 0) === 0
+            && (int) ($result['manual_total'] ?? 0) === 0;
+        $tail = $isAutoGradedNow
+            ? 'Kết quả đã được chấm tự động.'
+            : 'Giáo viên sẽ chấm và công bố kết quả.';
+
         $message = $fullscreenViolated
-            ? 'Hệ thống đã tự động nộp bài thi do thoát chế độ toàn màn hình quá 10 giây. Giáo viên sẽ chấm và công bố kết quả.'
+            ? 'Hệ thống đã tự động nộp bài thi do thoát chế độ toàn màn hình quá 10 giây. '.$tail
             : ($timedOut
-                ? 'Đã hết thời gian làm bài — hệ thống đã tự nộp '.$kindLower.'. Giáo viên sẽ chấm và công bố kết quả.'
+                ? 'Đã hết thời gian làm bài — hệ thống đã tự nộp '.$kindLower.'. '.$tail
                 : ($wasRetake
-                    ? 'Đã nộp bài làm lại. Giáo viên sẽ chấm và công bố kết quả.'
-                    : 'Đã nộp '.$kindLower.'. Giáo viên đã được thông báo và sẽ chấm bài sớm.'));
+                    ? 'Đã nộp bài làm lại. '.$tail
+                    : ($isAutoGradedNow
+                        ? 'Đã nộp '.$kindLower.'. Kết quả đã được chấm tự động.'
+                        : 'Đã nộp '.$kindLower.'. Giáo viên đã được thông báo và sẽ chấm bài sớm.')));
 
         return redirect()->to($redirectUrl)->with('success', $message);
     }
@@ -246,8 +257,9 @@ class AssessmentTakeController extends Controller
 
         $questions = $this->assessments->readyQuestions($id);
         $assessment = $this->assessments->enrichForStudent($context['assessment'], $userId, $questions);
+        $canRetake = ! empty($assessment['allow_retake']) || ! empty($assessment['can_retake_by_limit']);
 
-        if (! empty($assessment['has_submitted']) && empty($assessment['allow_retake'])) {
+        if (! empty($assessment['has_submitted']) && ! $canRetake) {
             return $fail('Bạn đã nộp '.$kindLower.' này.');
         }
 
@@ -259,8 +271,9 @@ class AssessmentTakeController extends Controller
             return $fail('Bạn chưa bắt đầu làm bài.');
         }
 
+        $rawAnswers = $request->input('answers');
         $parsed = $this->submissions->sanitizeEssayAnswers(
-            $this->grader->parsePostedAnswers($request->input('answers')),
+            $this->grader->parsePostedAnswers($rawAnswers),
             $questions
         );
         $questionId = (int) ($request->input('question_id') ?: 0);
@@ -269,20 +282,33 @@ class AssessmentTakeController extends Controller
             $questionId = (int) array_key_first($parsed);
         }
 
-        $value = trim((string) ($parsed[$questionId] ?? ''));
-
-        if ($questionId <= 0 || $value === '') {
-            return $fail('Chưa có nội dung để lưu.');
-        }
-
         $knownIds = [];
 
         foreach ($questions as $question) {
             $knownIds[(int) ($question['id'] ?? 0)] = true;
         }
 
-        if (empty($knownIds[$questionId])) {
+        if ($questionId <= 0 || empty($knownIds[$questionId])) {
             return $fail('Không tìm thấy câu hỏi.');
+        }
+
+        $value = trim((string) ($parsed[$questionId] ?? ''));
+        $isExplicitClear = $request->boolean('clear')
+            || (is_array($rawAnswers) && array_key_exists($questionId, $rawAnswers) && $value === '');
+
+        if ($value === '') {
+            if ($isExplicitClear) {
+                $this->drafts->deleteQuestion($id, $userId, $questionId);
+
+                return response()->json([
+                    'ok' => true,
+                    'cleared' => true,
+                    'message' => 'Đã xóa câu trả lời nháp',
+                    'question_id' => $questionId,
+                ]);
+            }
+
+            return $fail('Chưa có nội dung để lưu.');
         }
 
         if (! $this->drafts->saveQuestion($id, $userId, $questionId, $value, $questions)) {

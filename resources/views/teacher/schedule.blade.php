@@ -23,8 +23,8 @@
 @section('title', 'Lịch dạy')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-overview.css') }}?v=2">
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-schedule.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-overview.css') }}?v={{ @filemtime(public_path('assets/css/teacher-overview.css')) ?: 3 }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-schedule.css') }}?v={{ @filemtime(public_path('assets/css/teacher-schedule.css')) ?: 4 }}">
 @endpush
 
 @section('content')
@@ -130,6 +130,6 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/teacher-schedule.js') }}?v=4"></script>
-    <script src="{{ asset('assets/js/teacher-overview.js') }}?v=2" defer></script>
+    <script src="{{ asset('assets/js/teacher-schedule.js') }}?v={{ @filemtime(public_path('assets/js/teacher-schedule.js')) ?: 4 }}"></script>
+    <script src="{{ asset('assets/js/teacher-overview.js') }}?v={{ @filemtime(public_path('assets/js/teacher-overview.js')) ?: 3 }}" defer></script>
 @endpush

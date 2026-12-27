@@ -215,7 +215,7 @@
         showPoints: true,
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=18"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=19"></script>
 <script>
 (function () {
     const infoDrawer = document.getElementById('snExamInfoDrawer');

@@ -8,7 +8,7 @@
 
     <header class="pwa-login-brand">
         <img class="pwa-mark" src="{{ asset('assets/images/pwa-icon.png') }}" alt="Hàn Ngữ SUNNY" width="64" height="64">
-        <p>Hàn ngữ SUNNY</p>
+        <p>Hàn Ngữ SUNNY</p>
         <h1>Chào mừng trở lại</h1>
         <span class="pwa-login-lead">Tài khoản, email hoặc số điện thoại</span>
     </header>

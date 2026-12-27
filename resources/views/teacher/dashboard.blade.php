@@ -13,7 +13,7 @@
 @section('title', 'Tổng quan')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-overview.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-overview.css') }}?v={{ @filemtime(public_path('assets/css/teacher-overview.css')) ?: 3 }}">
 @endpush
 
 @section('content')
@@ -119,5 +119,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/teacher-overview.js') }}?v=1" defer></script>
+    <script src="{{ asset('assets/js/teacher-overview.js') }}?v={{ @filemtime(public_path('assets/js/teacher-overview.js')) ?: 3 }}" defer></script>
 @endpush

@@ -8,6 +8,7 @@
     "[data-category-sort-complete-input]",
     "[data-fill-blanks-complete-input]",
     "[data-word-translate-complete-input]",
+    "[data-essay-translate-complete-input]",
     "[data-multi-select-complete-input]",
     "[data-listening-true-false-complete-input]",
     "[data-listening-multi-choice-complete-input]",
@@ -17,6 +18,7 @@
   const hiddenInputSelector = [
     'input[type="hidden"][name^="answers["]',
     "input[data-word-translate-complete-input]",
+    "input[data-essay-translate-complete-input]",
     "input[data-fill-blanks-complete-input]",
     "input[data-memory-complete-input]",
     "input[data-word-link-complete-input]",
@@ -88,7 +90,7 @@
       return checked ? String(checked.value || "").trim() : "";
     }
 
-    const translateInput = item.querySelector("[data-word-translate-complete-input]");
+    const translateInput = item.querySelector("[data-word-translate-complete-input], [data-essay-translate-complete-input]");
     if (translateInput) {
       return wordTranslateHasProgress(translateInput) ? String(translateInput.value || "").trim() : "";
     }
@@ -204,7 +206,10 @@
         value = window.AssessmentOffline.serializeValue(value);
       }
 
-      if (!questionId || !value || (!options.force && value === item.dataset.lastAutosaved)) {
+      const prevSaved = String(item.dataset.lastAutosaved || "");
+      const isClearing = !value && prevSaved !== "";
+
+      if (!questionId || (!value && !isClearing) || (!options.force && value === prevSaved)) {
         return;
       }
 
@@ -214,7 +219,11 @@
 
       if (window.AssessmentOffline?.isOffline?.()) {
         item.dataset.lastAutosaved = value;
-        markSavedLocal(item);
+        if (isClearing) {
+          markSaved(item, false);
+        } else {
+          markSavedLocal(item);
+        }
         return;
       }
 
@@ -229,6 +238,9 @@
       body.append("_token", csrfToken());
       body.append("question_id", questionId);
       body.append("answers[" + questionId + "]", value);
+      if (isClearing) {
+        body.append("clear", "1");
+      }
 
       try {
         const response = await fetch(url, {
@@ -246,7 +258,9 @@
 
         if (!response.ok || !data?.ok) {
           if (response.status >= 500 || response.status === 0) {
-            markSavedLocal(item);
+            if (!isClearing) {
+              markSavedLocal(item);
+            }
             window.dispatchEvent(new Event("assessment:network-error"));
             return;
           }
@@ -260,13 +274,15 @@
 
         window.dispatchEvent(new Event("assessment:network-ok"));
         item.dataset.lastAutosaved = value;
-        markSaved(item, true);
+        markSaved(item, !isClearing);
 
-        if (!options.silent) {
+        if (!options.silent && !isClearing) {
           showToast("Đã lưu câu " + questionNo(form, item));
         }
       } catch (_error) {
-        markSavedLocal(item);
+        if (!isClearing) {
+          markSavedLocal(item);
+        }
         window.dispatchEvent(new Event("assessment:network-error"));
       } finally {
         item.dataset.autosaving = "0";
@@ -282,14 +298,23 @@
       item.dataset.autosaveTimer = String(window.setTimeout(() => saveItem(item), delay));
     };
 
-    const flush = () => {
+    const flush = (options = {}) => {
       if (typeof tinymce !== "undefined") {
         tinymce.triggerSave();
       }
 
+      // Chỉ đồng bộ các câu thực sự có thay đổi (không gửi bão request trùng lên server).
       const jobs = [];
       form.querySelectorAll(".session-quiz-item[data-question-id]").forEach((item) => {
-        jobs.push(Promise.resolve(saveItem(item, { force: true, silent: true, keepalive: true })));
+        jobs.push(
+          Promise.resolve(
+            saveItem(item, {
+              force: Boolean(options.force),
+              silent: true,
+              keepalive: options.keepalive !== false,
+            })
+          )
+        );
       });
 
       return Promise.all(jobs);
@@ -327,7 +352,7 @@
           return;
         }
 
-        if (target.matches("textarea, .session-quiz-essay-input, [data-word-translate-input], [data-fill-blank-input]")) {
+        if (target.matches("textarea, .session-quiz-essay-input, [data-word-translate-input], [data-essay-translate-input], [data-fill-blank-input]")) {
           debounceSave(item, 900);
           return;
         }
@@ -361,7 +386,18 @@
       tinymce.on("AddEditor", () => window.setTimeout(bindEditors, 0));
     }
 
-    form.addEventListener("submit", flush);
+    form.addEventListener("submit", (event) => {
+      if (event.defaultPrevented) {
+        return;
+      }
+      if (typeof tinymce !== "undefined") {
+        tinymce.triggerSave();
+      }
+      // Đồng bộ payload composite vào form trước khi submit; không gửi thêm POST /luu-cau song song khi đang nộp trực tuyến.
+      form.querySelectorAll(".session-quiz-item[data-question-id]").forEach((item) => {
+        syncCompositePayload(item);
+      });
+    });
 
     return { flush };
   };

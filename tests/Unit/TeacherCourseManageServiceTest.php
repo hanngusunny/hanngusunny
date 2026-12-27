@@ -160,5 +160,88 @@ class TeacherCourseManageServiceTest extends TestCase
             'text' => $attMethod->invoke($service, 0, 3, TeacherCourseManageService::FILTER_WEEK, CourseSessionAttendance::STATUS_ABSENT)['text'],
             'tone' => $attMethod->invoke($service, 0, 3, TeacherCourseManageService::FILTER_WEEK, CourseSessionAttendance::STATUS_ABSENT)['tone'],
         ]);
+
+        // Chế độ Buổi học (FILTER_SESSION)
+        $this->assertSame(['text' => 'Đã làm', 'tone' => 'done-text'], [
+            'text' => $workMethod->invoke($service, 1, 1, TeacherCourseManageService::FILTER_SESSION)['text'],
+            'tone' => $workMethod->invoke($service, 1, 1, TeacherCourseManageService::FILTER_SESSION)['tone'],
+        ]);
+        $this->assertSame(['text' => 'Chưa làm', 'tone' => 'missing-text'], [
+            'text' => $workMethod->invoke($service, 0, 1, TeacherCourseManageService::FILTER_SESSION)['text'],
+            'tone' => $workMethod->invoke($service, 0, 1, TeacherCourseManageService::FILTER_SESSION)['tone'],
+        ]);
+        $this->assertSame(['text' => '—', 'tone' => 'muted'], [
+            'text' => $workMethod->invoke($service, 0, 0, TeacherCourseManageService::FILTER_SESSION)['text'],
+            'tone' => $workMethod->invoke($service, 0, 0, TeacherCourseManageService::FILTER_SESSION)['tone'],
+        ]);
+
+        $this->assertSame(['text' => 'Có mặt', 'tone' => 'green'], [
+            'text' => $attMethod->invoke($service, 1, 1, TeacherCourseManageService::FILTER_SESSION, CourseSessionAttendance::STATUS_PRESENT)['text'],
+            'tone' => $attMethod->invoke($service, 1, 1, TeacherCourseManageService::FILTER_SESSION, CourseSessionAttendance::STATUS_PRESENT)['tone'],
+        ]);
+        $this->assertSame(['text' => 'Đi muộn', 'tone' => 'yellow'], [
+            'text' => $attMethod->invoke($service, 1, 1, TeacherCourseManageService::FILTER_SESSION, CourseSessionAttendance::STATUS_LATE)['text'],
+            'tone' => $attMethod->invoke($service, 1, 1, TeacherCourseManageService::FILTER_SESSION, CourseSessionAttendance::STATUS_LATE)['tone'],
+        ]);
+        $this->assertSame(['text' => 'Vắng', 'tone' => 'red'], [
+            'text' => $attMethod->invoke($service, 0, 1, TeacherCourseManageService::FILTER_SESSION, CourseSessionAttendance::STATUS_ABSENT)['text'],
+            'tone' => $attMethod->invoke($service, 0, 1, TeacherCourseManageService::FILTER_SESSION, CourseSessionAttendance::STATUS_ABSENT)['tone'],
+        ]);
+    }
+
+    public function test_package_config_matches_figma_commitment_limits(): void
+    {
+        $service = $this->makeService();
+        $method = new ReflectionMethod($service, 'resolvePackageConfig');
+        $method->setAccessible(true);
+
+        $course = new Course(['title' => 'Khoá DH-1108']);
+
+        $topik4 = $method->invoke($service, $course, new CourseMember(['package_type' => 'combo_topik4']), 159);
+        $this->assertSame(16, $topik4['limit']);
+        $this->assertSame('Cam kết đầu ra', $topik4['title']);
+
+        $topik2 = $method->invoke($service, $course, new CourseMember(['package_type' => 'combo_topik2']), 50);
+        $this->assertSame(6, $topik2['limit']);
+        $this->assertSame('Cam kết đầu ra', $topik2['title']);
+
+        $single = $method->invoke($service, $course, new CourseMember(['package_type' => 'single']), 20);
+        $this->assertNull($single['limit']);
+        $this->assertSame('Quỹ vi phạm', $single['title']);
+    }
+
+    public function test_course_week_order_map_is_continuous_ascending_across_levels_and_years(): void
+    {
+        $service = $this->makeService();
+
+        // Các buổi học vắt ngang nhiều cấp độ (SC1 -> SC2 -> TC) và chuyển năm (2026 -> 2027)
+        $sessions = [
+            ['id' => 1, 'week_key' => '2026-W35', 'level_title' => 'Sơ cấp 1'],
+            ['id' => 2, 'week_key' => '2026-W35', 'level_title' => 'Sơ cấp 1'],
+            ['id' => 3, 'week_key' => '2026-W36', 'level_title' => 'Sơ cấp 1'],
+            ['id' => 4, 'week_key' => '2026-W52', 'level_title' => 'Sơ cấp 2'],
+            ['id' => 5, 'week_key' => '2027-W01', 'level_title' => 'Sơ cấp 2'],
+            ['id' => 6, 'week_key' => '2027-W02', 'level_title' => 'Trung cấp'],
+            ['id' => 7, 'week_key' => '', 'level_title' => 'Trung cấp'],
+        ];
+
+        $map = $service->buildCourseWeekOrderMap($sessions);
+
+        $this->assertSame([
+            '2026-W35' => 1,
+            '2026-W36' => 2,
+            '2026-W52' => 3,
+            '2027-W01' => 4,
+            '2027-W02' => 5,
+        ], $map);
+
+        $dropdownMethod = new ReflectionMethod($service, 'formatWeekDropdownLabel');
+        $dropdownMethod->setAccessible(true);
+        $fullMethod = new ReflectionMethod($service, 'formatWeekFullRangeLabel');
+        $fullMethod->setAccessible(true);
+
+        $this->assertSame('Tuần 1 (24/08 – 30/08)', $dropdownMethod->invoke($service, '2026-W35', $map['2026-W35']));
+        $this->assertSame('Tuần 4 (04/01 – 10/01)', $dropdownMethod->invoke($service, '2027-W01', $map['2027-W01']));
+        $this->assertSame('Tuần 4 · 04/01 – 10/01/2027', $fullMethod->invoke($service, '2027-W01', $map['2027-W01']));
     }
 }

@@ -146,5 +146,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/admin-classrooms.js') }}?v=3"></script>
+    <script src="{{ asset('assets/js/admin-classrooms.js') }}?v={{ @filemtime(public_path('assets/js/admin-classrooms.js')) ?: 4 }}"></script>
 @endpush

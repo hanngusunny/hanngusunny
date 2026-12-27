@@ -1187,7 +1187,7 @@ class ClassroomService
                 continue;
             }
 
-            $options = $this->normalizeOptions(json_decode((string) ($row->options_json ?? '[]'), true) ?: []);
+            $options = $this->normalizeOptions(app(\App\Support\Questions\QuestionParser::class)->decodeChoiceOptions($row->toArray()));
             $question = $this->plainText((string) $row->question_text);
             $group = (string) ($row->question_group ?? '');
 
@@ -1256,7 +1256,7 @@ class ClassroomService
         return [
             'question' => $this->plainText((string) $row->question_text),
             'type' => in_array($type, ['fill', 'choice'], true) ? $type : 'fill',
-            'options' => $this->normalizeOptions(json_decode((string) ($row->options_json ?? '[]'), true) ?: []),
+            'options' => $this->normalizeOptions(app(\App\Support\Questions\QuestionParser::class)->decodeChoiceOptions($row->toArray())),
         ];
     }
 
@@ -1456,7 +1456,7 @@ class ClassroomService
      */
     public function resolveStudentReviewPrompt(int $roomId, User $user): ?array
     {
-        if (! $user->isStudent() || $roomId <= 0) {
+        if (! $user->isLearner() || $roomId <= 0) {
             return null;
         }
 

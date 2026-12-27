@@ -388,7 +388,7 @@ class OnlineClassroomController extends Controller
         $avatarUrl = $user->avatarUrl()
             ?: 'https://ui-avatars.com/api/?name='.urlencode($user->name).'&background=ea580c&color=fff&size=128';
         $sessionContext = $this->classroom->roomSessionContext($room);
-        $studentReview = (! $isModerator && $user->isStudent())
+        $studentReview = (! $isModerator && $user->isLearner())
             ? $this->classroom->resolveStudentReviewPrompt($id, $user)
             : null;
 
@@ -549,7 +549,7 @@ class OnlineClassroomController extends Controller
             return redirect()->route('login')->with('success', 'Bạn đã rời phòng học.');
         }
 
-        if ($user !== null && $user->isStudent()) {
+        if ($user !== null && $user->isLearner()) {
             $reviewPrompt = $this->classroom->resolveStudentReviewPrompt($id, $user);
             if ($reviewPrompt !== null && ! empty($reviewPrompt['ended'])) {
                 return redirect()->route('dashboard', ['buoi' => $reviewPrompt['public_code']])

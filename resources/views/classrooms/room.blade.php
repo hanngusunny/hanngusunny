@@ -414,7 +414,7 @@
             <div class="meeting-end-modal-copy">
                 <h2 class="meeting-end-modal-title" id="endClassModalTitle">Kết thúc buổi học cho cả lớp?</h2>
                 <p class="meeting-end-modal-desc">
-                    Tất cả học viên sẽ rời phòng và dừng ghi hình. Video record được lưu vào khóa {{ $courseTitle }}.
+                    Tất cả học viên sẽ rời phòng và buổi học của khóa {{ $courseTitle }} sẽ chuyển sang trạng thái đã kết thúc.
                 </p>
             </div>
             <div class="meeting-end-modal-actions">
@@ -776,6 +776,6 @@
     <script src="{{ asset('assets/js/annotation/sync.js') }}?v=1"></script>
     <script src="{{ asset('assets/js/annotation/toolbar.js') }}?v=1"></script>
     <script src="{{ asset('assets/js/annotation/index.js') }}?v=1"></script>
-    <script src="{{ asset('assets/js/classroom-room.js') }}?v=34"></script>
-    <script src="{{ asset('assets/js/classroom-polls.js') }}?v=6"></script>
+    <script src="{{ asset('assets/js/classroom-room.js') }}?v={{ @filemtime(public_path('assets/js/classroom-room.js')) ?: 35 }}"></script>
+    <script src="{{ asset('assets/js/classroom-polls.js') }}?v={{ @filemtime(public_path('assets/js/classroom-polls.js')) ?: 7 }}"></script>
 @endpush

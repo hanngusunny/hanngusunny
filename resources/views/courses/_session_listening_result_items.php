@@ -119,6 +119,44 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
             <?php endforeach ?>
           </ol>
         </div>
+      <?php elseif ($itemMode === 'multi_select'): ?>
+        <?php
+          $itemOptions = is_array($expectedItem['options'] ?? null) ? array_values($expectedItem['options']) : [];
+          $selectedMulti = $questionPairModel->parseMultiSelectLetters((string) ($subItem['choice'] ?? ''));
+          $correctMulti = $questionPairModel->parseMultiSelectLetters((string) ($expectedItem['correct'] ?? ''));
+        ?>
+        <div class="session-quiz-options session-quiz-options--result session-quiz-options--multi">
+          <?php foreach ($itemOptions as $optIndex => $optText): ?>
+            <?php
+              $key = chr(97 + (int) $optIndex);
+              $label = $answerLabels[$key] ?? strtoupper($key);
+              $optText = trim((string) $optText);
+              if ($optText === '') {
+                  continue;
+              }
+              $isSelected = in_array($key, $selectedMulti, true);
+              $isCorrectOption = in_array($key, $correctMulti, true);
+              $optionClass = 'session-quiz-option session-quiz-option--result';
+              if ($isSelected && ! $isCorrectOption) {
+                  $optionClass .= ' session-quiz-option--picked-wrong';
+              } elseif ($isCorrectOption) {
+                  $optionClass .= ' session-quiz-option--picked-correct';
+              }
+            ?>
+            <div class="<?= esc($optionClass) ?>">
+              <span class="session-quiz-option-key"><?= esc($label) ?></span>
+              <span class="session-quiz-option-main">
+                <span class="session-quiz-option-text course-rich-content"><?= app(\App\Support\Questions\QuestionBankItemModel::class)->renderOptionContent($optText, $label) ?></span>
+                <?php if ($isSelected): ?>
+                  <span class="session-quiz-option-tag session-quiz-option-tag--yours">Bạn chọn</span>
+                <?php endif ?>
+                <?php if ($isCorrectOption && ! $isSelected): ?>
+                  <span class="session-quiz-option-tag session-quiz-option-tag--answer">Đáp án đúng</span>
+                <?php endif ?>
+              </span>
+            </div>
+          <?php endforeach ?>
+        </div>
       <?php elseif ($itemMode === 'word_link'): ?>
         <?php
           $expectedPairs = $questionPairModel->normalizeWordLinkPairRows($expectedItem['word_link_pairs'] ?? []);

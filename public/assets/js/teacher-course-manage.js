@@ -140,19 +140,33 @@
         const selectedSessionId = parseInt(page.getAttribute('data-selected-session') || '0', 10) || 0;
 
         /* ------------------------------------------------------------------
-           1. Toast thông báo xanh (#1259:33424)
+           1. Toast thông báo chuẩn Figma (#1259:33424 xanh & #1259:32613 đỏ)
            ------------------------------------------------------------------ */
         const toastEl = document.getElementById('snTcToast');
+        const toastIcoEl = document.getElementById('snTcToastIco');
         const toastMsgEl = document.getElementById('snTcToastMsg');
+        const TOAST_SVG_OK = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none">' +
+            '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.8"/>' +
+            '<path d="M6.8 10.2L9 12.4L13.5 7.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+            '</svg>';
+        const TOAST_SVG_ERR = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none">' +
+            '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.8"/>' +
+            '<path d="M10 6.2V10.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
+            '<circle cx="10" cy="13.6" r="1" fill="currentColor"/>' +
+            '</svg>';
         let toastTimer = null;
 
         function showToast(message, isError) {
             if (!message) return;
-            if (window.TemplateUI && typeof window.TemplateUI.toast === 'function') {
-                window.TemplateUI.toast(isError ? 'error' : 'success', message);
+            if (!toastEl || !toastMsgEl) {
+                if (window.TemplateUI && typeof window.TemplateUI.toast === 'function') {
+                    window.TemplateUI.toast(isError ? 'error' : 'success', message);
+                }
                 return;
             }
-            if (!toastEl || !toastMsgEl) return;
+            if (toastIcoEl) {
+                toastIcoEl.innerHTML = isError ? TOAST_SVG_ERR : TOAST_SVG_OK;
+            }
             toastMsgEl.textContent = message;
             toastEl.classList.toggle('is-error', !!isError);
             toastEl.hidden = false;
@@ -362,6 +376,7 @@
         const selProgress = document.getElementById('snTcSelectProgress');
         const selParticipation = document.getElementById('snTcSelectParticipation');
         const evalEditor = document.getElementById('snTcEvalEditor');
+        const evalBlockSelect = document.getElementById('snTcEvalBlockFormat');
         const evalCharCount = document.getElementById('snTcEvalCharCount');
         const drawerEvalFooter = document.getElementById('snTcDrawerEvalFooter');
         const evalSecondaryBtn = document.getElementById('snTcEvalSecondaryBtn');
@@ -411,8 +426,10 @@
             if (!elAttList) return;
             elAttList.querySelectorAll('.sn-tc-att-dd').forEach(function (dd) {
                 if (dd === except) return;
-                dd.classList.remove('is-open');
+                dd.classList.remove('is-open', 'is-dropup');
+                const btn = dd.querySelector('[data-att-toggle]');
                 const menu = dd.querySelector('.sn-tc-att-menu');
+                if (btn) btn.setAttribute('aria-expanded', 'false');
                 if (menu) menu.hidden = true;
             });
         }
@@ -470,6 +487,11 @@
             if (selProgress) selProgress.value = ev.score_progress ? String(ev.score_progress) : '';
             if (selParticipation) selParticipation.value = ev.score_participation ? String(ev.score_participation) : '';
             if (evalEditor) evalEditor.innerHTML = ev.comment_html || '';
+            if (evalBlockSelect) evalBlockSelect.value = 'p';
+            if (evalForm) {
+                const footTag = evalForm.querySelector('.sn-tc-editor-foot span:first-child');
+                if (footTag) footTag.textContent = 'p';
+            }
 
             if (evalSecondaryBtn) {
                 evalSecondaryBtn.textContent = mode === 'edit' ? 'Hủy' : 'Lưu nháp';
@@ -834,7 +856,65 @@
             });
         }
 
-        // Attendance 3-state dropdown inside drawer
+        // Attendance 3-state dropdown inside drawer (#888:40596 -> #888:41196)
+        function attendanceStatusText(status) {
+            if (status === 'present') return 'Có mặt';
+            if (status === 'late') return 'Đi muộn';
+            return 'Vắng';
+        }
+
+        function openAttendanceConfirmModal(opts) {
+            if (!currentDrawer || !modalRoot || !modalDesc) {
+                executeAttendanceUpdate({ url: opts.url, status: opts.nextStatus });
+                return;
+            }
+            pendingModalAction = {
+                type: 'attendance',
+                url: opts.url,
+                status: opts.nextStatus
+            };
+
+            const cm = currentDrawer.commitment || {};
+            const rawAbsent = parseInt(cm.absence_raw || 0, 10);
+            const rawLate = parseInt(cm.late_count || 0, 10);
+            const absAdj = parseInt(cm.absence_adjustment || 0, 10);
+            const currentEffective = parseInt(cm.absence_count || 0, 10);
+            const limit = cm.limit !== null && cm.limit !== undefined && cm.limit !== ''
+                ? parseInt(cm.limit, 10)
+                : null;
+
+            const deltaRawAbsent = opts.phase === 'ended'
+                ? ((opts.nextStatus === 'absent' ? 1 : 0) - (opts.currentStatus === 'absent' ? 1 : 0))
+                : 0;
+            const deltaRawLate = (opts.nextStatus === 'late' ? 1 : 0) - (opts.currentStatus === 'late' ? 1 : 0);
+            const nextRawAbsent = Math.max(0, rawAbsent + deltaRawAbsent);
+            const nextRawLate = Math.max(0, rawLate + deltaRawLate);
+            const nextEffective = Math.max(0, nextRawAbsent + Math.floor(nextRawLate / 2) + absAdj);
+
+            const sessionHead = (opts.sessionLabel || 'Buổi học')
+                + (opts.dateLabel && opts.dateLabel !== '—' ? ' · ' + opts.dateLabel : '');
+            const transitionText = attendanceStatusText(opts.currentStatus) + ' → ' + attendanceStatusText(opts.nextStatus);
+
+            let impactText = '';
+            if (nextEffective !== currentEffective) {
+                if (limit !== null) {
+                    impactText = 'Số buổi vắng tính vào cam kết sẽ đổi từ ' + currentEffective + '/' + limit + ' thành ' + nextEffective + '/' + limit + '.';
+                } else {
+                    impactText = 'Số buổi vắng sẽ đổi từ ' + currentEffective + ' buổi thành ' + nextEffective + ' buổi.';
+                }
+            } else if (limit !== null) {
+                impactText = 'Số buổi vắng tính vào cam kết giữ nguyên ' + currentEffective + '/' + limit + ' (2 lần đi muộn = 1 buổi vắng).';
+            } else {
+                impactText = 'Số buổi vắng giữ nguyên ' + currentEffective + ' buổi (2 lần đi muộn = 1 buổi vắng).';
+            }
+
+            if (modalTitle) {
+                modalTitle.textContent = 'Cập nhật trạng thái điểm danh?';
+            }
+            modalDesc.textContent = sessionHead + ': ' + transitionText + '. ' + impactText;
+            modalRoot.hidden = false;
+        }
+
         if (elAttList) {
             elAttList.addEventListener('click', function (ev) {
                 const toggleBtn = ev.target.closest('[data-att-toggle]');
@@ -845,9 +925,18 @@
                     if (!dd || !menu) return;
                     const willOpen = menu.hidden;
                     closeAllAttendanceMenus(dd);
+                    dd.classList.remove('is-dropup');
                     menu.hidden = !willOpen;
                     dd.classList.toggle('is-open', willOpen);
                     toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+                    if (willOpen) {
+                        const menuRect = menu.getBoundingClientRect();
+                        const bodyRect = drawerBody ? drawerBody.getBoundingClientRect() : null;
+                        const limitBottom = bodyRect ? Math.min(bodyRect.bottom, window.innerHeight) : window.innerHeight;
+                        if (menuRect.bottom > limitBottom - 8) {
+                            dd.classList.add('is-dropup');
+                        }
+                    }
                     return;
                 }
 
@@ -856,10 +945,20 @@
                     ev.stopPropagation();
                     const status = pickBtn.getAttribute('data-att-pick');
                     const currentStatus = pickBtn.getAttribute('data-att-current') || 'absent';
+                    const sessionLabel = pickBtn.getAttribute('data-att-label') || 'Buổi học';
+                    const dateLabel = pickBtn.getAttribute('data-att-date') || '';
+                    const phase = pickBtn.getAttribute('data-att-phase') || '';
                     const url = pickBtn.getAttribute('data-att-url');
                     closeAllAttendanceMenus();
                     if (!url || !status || status === currentStatus) return;
-                    executeAttendanceUpdate({ url: url, status: status });
+                    openAttendanceConfirmModal({
+                        url: url,
+                        currentStatus: currentStatus,
+                        nextStatus: status,
+                        sessionLabel: sessionLabel,
+                        dateLabel: dateLabel,
+                        phase: phase
+                    });
                 }
             });
         }
@@ -946,6 +1045,11 @@
                 if (!pendingModalAction || !currentDrawer || isBusy) return;
                 const action = pendingModalAction;
                 closeConfirmModal();
+
+                if (action.type === 'attendance') {
+                    executeAttendanceUpdate(action);
+                    return;
+                }
 
                 if (!currentDrawer.commitment_url) return;
                 const reqData = {
@@ -1067,6 +1171,25 @@
                     updateEditorCharCount();
                 });
             });
+
+            if (evalBlockSelect) {
+                evalBlockSelect.addEventListener('change', function () {
+                    const fmt = evalBlockSelect.value || 'p';
+                    if (evalEditor) evalEditor.focus();
+                    try {
+                        if (fmt === 'ul') {
+                            document.execCommand('insertUnorderedList', false, null);
+                        } else {
+                            document.execCommand('formatBlock', false, fmt);
+                        }
+                    } catch (e) {
+                        // Browser does not support execCommand
+                    }
+                    const footTag = evalForm.querySelector('.sn-tc-editor-foot span:first-child');
+                    if (footTag) footTag.textContent = fmt;
+                    updateEditorCharCount();
+                });
+            }
         }
 
         function submitDrawerEvaluation(mode) {

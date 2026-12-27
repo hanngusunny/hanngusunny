@@ -56,19 +56,31 @@ class AssessmentTakePageService
         }
 
         $submitted = ! empty($assessment['has_submitted']);
+        $allowRetake = ! empty($assessment['allow_retake']);
+        $canRetakeByLimit = ! empty($assessment['can_retake_by_limit']);
 
         if (
-            ! $submitted
-            && $this->flow->autoSubmitExpiredIfNeeded($assessment, $id, $userId, $questions, $submitted)
+            (! $submitted || $allowRetake || $canRetakeByLimit)
+            && $this->flow->autoSubmitExpiredIfNeeded(
+                $assessment,
+                $id,
+                $userId,
+                $questions,
+                $submitted,
+                $allowRetake || $canRetakeByLimit
+            )
         ) {
+            $autoGradedNow = CourseAssessmentSubmission::isGraded($id, $userId);
+
             return [
                 'status' => 'autosubmit',
-                'message' => 'Đã hết thời gian làm bài — hệ thống đã tự nộp '.$kindLower.'. Giáo viên sẽ chấm và công bố kết quả.',
+                'message' => $autoGradedNow
+                    ? 'Đã hết thời gian làm bài — hệ thống đã tự nộp '.$kindLower.' và chấm điểm tự động.'
+                    : 'Đã hết thời gian làm bài — hệ thống đã tự nộp '.$kindLower.'. Giáo viên sẽ chấm và công bố kết quả.',
             ];
         }
 
         $showResults = ! empty($assessment['results_visible']);
-        $allowRetake = ! empty($assessment['allow_retake']);
         $pendingReview = $submitted && ! $showResults && empty($assessment['is_takeable']);
         $answerMap = ($submitted && $showResults) ? CourseAssessmentAnswer::mapForUser($id, $userId) : [];
         $result = $showResults ? $this->submissions->buildResult($questions, $answerMap) : null;
@@ -88,11 +100,13 @@ class AssessmentTakePageService
                 'pendingReview' => $pendingReview,
                 'isGraded' => ! empty($assessment['is_graded']),
                 'allowRetake' => $allowRetake,
+                'canRetakeByLimit' => $canRetakeByLimit,
+                'attemptsUsed' => (int) ($assessment['attempts_used'] ?? 0),
                 'result' => $result,
                 'submissionMeta' => CourseAssessmentSubmission::getForStudent($id, $userId),
                 'teacherName' => trim((string) ($context['course']->teacher?->name ?? '')),
                 'levelTitle' => $levelTitle,
-                'draftAnswers' => $this->drafts->answersForTakeForm($id, $userId, $questions, $submitted, $allowRetake),
+                'draftAnswers' => $this->drafts->answersForTakeForm($id, $userId, $questions, $submitted, $allowRetake || $canRetakeByLimit),
             ],
         ];
     }

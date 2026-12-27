@@ -177,6 +177,9 @@ class StudentQuizGrader
         } elseif ($type === 'word_translate') {
             $storedAnswer = $rawSelected;
             $isCorrect = $this->parser->gradeWordTranslateSubmission($question, $rawSelected);
+        } elseif ($type === 'listening') {
+            $storedAnswer = $rawSelected;
+            $isCorrect = $this->parser->gradeListeningSubmission($question, $rawSelected);
         } elseif ($type === 'multi_select') {
             $normalized = $this->parser->normalizeMultiSelectAnswer($rawSelected);
             $storedAnswer = $normalized !== '' ? $normalized : null;

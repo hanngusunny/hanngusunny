@@ -99,6 +99,30 @@ class StudyProgramAssessment extends Model
     }
 
     /**
+     * Returns true when any linked course has already taken/closed this assessment or has student submissions/answers.
+     */
+    public function isLockedByStudentActivity(): bool
+    {
+        $linked = CourseAssessment::query()
+            ->where('program_assessment_id', $this->id)
+            ->with(['slots'])
+            ->withCount(['submissions', 'answers'])
+            ->get();
+
+        foreach ($linked as $ca) {
+            if ((int) ($ca->submissions_count ?? 0) > 0 || (int) ($ca->answers_count ?? 0) > 0) {
+                return true;
+            }
+            $isSelected = (bool) $ca->is_selected || $ca->completeSlots()->isNotEmpty();
+            if ($isSelected && $ca->timePhase() === 'closed') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @return list<array{id: string, title: string}>
      */
     public function decodedSections(): array

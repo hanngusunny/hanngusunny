@@ -69,9 +69,9 @@
 @section('title', ($course?->title ?? 'Khóa học').' · Quản lý khóa học')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v=6">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-course-manage.css') }}?v={{ @filemtime(public_path('assets/css/teacher-course-manage.css')) ?: 7 }}">
     @if ($canEnterRoom && $liveSessionModal !== null)
-        <link rel="stylesheet" href="{{ asset('assets/css/teacher-overview.css') }}?v=2">
+        <link rel="stylesheet" href="{{ asset('assets/css/teacher-overview.css') }}?v={{ @filemtime(public_path('assets/css/teacher-overview.css')) ?: 2 }}">
     @endif
 @endpush
 
@@ -188,8 +188,8 @@
                                     </svg>
                                 </button>
 
-                                <div class="sn-tc-dd-menu sn-tc-dd-menu--right" data-tc-dd-menu hidden>
-                                    <div class="sn-tc-dd-head">Danh sách buổi học</div>
+                                <div class="sn-tc-dd-menu sn-tc-dd-menu--right sn-tc-dd-menu--wide" data-tc-dd-menu hidden>
+                                    <div class="sn-tc-dd-head sn-tc-dd-head--figma">Danh sách buổi học</div>
                                     <div class="sn-tc-dd-list">
                                         @foreach ($sessions as $sItem)
                                             @php $isSel = (int) ($sItem['id'] ?? 0) === $selectedSessionId; @endphp
@@ -378,17 +378,26 @@
                             </svg>
                         </button>
 
-                        <div class="sn-tc-dd-menu" data-tc-dd-menu hidden>
+                        <div class="sn-tc-dd-menu sn-tc-dd-menu--pkg" data-tc-dd-menu hidden>
                             <div class="sn-tc-dd-list">
                                 @foreach ($packageOptions as $pkKey => $pkLabel)
                                     @php
                                         $pkQuery = array_merge($baseStudentsQuery, ['loai' => $pkKey !== 'all' ? $pkKey : null, 'page' => null]);
                                         $pkQuery = array_filter($pkQuery, static fn ($v) => $v !== null && $v !== '');
+                                        $isPkSelected = $packageFilter === $pkKey;
                                     @endphp
                                     <a
-                                        class="sn-tc-dd-opt sn-tc-dd-opt--simple{{ $packageFilter === $pkKey ? ' is-selected' : '' }}"
+                                        class="sn-tc-dd-opt sn-tc-dd-opt--simple{{ $isPkSelected ? ' is-selected' : '' }}"
                                         href="{{ route('teacher.course.show', array_merge(['id' => $courseId], $pkQuery)) }}"
-                                    >{{ $pkLabel }}</a>
+                                    >
+                                        <span>{{ $pkLabel }}</span>
+                                        @if ($isPkSelected)
+                                            <svg class="sn-tc-dd-tick" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                                <circle cx="10" cy="10" r="8.25" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.5"/>
+                                                <path d="M6.8 10.2L9 12.4L13.5 7.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                                            </svg>
+                                        @endif
+                                    </a>
                                 @endforeach
                             </div>
                         </div>
@@ -625,8 +634,8 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v=5"></script>
+    <script src="{{ asset('assets/js/teacher-course-manage.js') }}?v={{ @filemtime(public_path('assets/js/teacher-course-manage.js')) ?: 6 }}"></script>
     @if ($canEnterRoom && $liveSessionModal !== null)
-        <script src="{{ asset('assets/js/teacher-overview.js') }}?v=1" defer></script>
+        <script src="{{ asset('assets/js/teacher-overview.js') }}?v={{ @filemtime(public_path('assets/js/teacher-overview.js')) ?: 1 }}" defer></script>
     @endif
 @endpush

@@ -55,6 +55,11 @@ class ClassroomController extends Controller
 
     public function quickStore(Request $request): RedirectResponse
     {
+        $mergedDateTimes = SaveClassroomRequest::mergeDateTimeFields($request->all());
+        if ($mergedDateTimes !== []) {
+            $request->merge($mergedDateTimes);
+        }
+
         $data = $request->validate([
             'course_id' => ['required', 'integer', 'exists:courses,id'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -64,10 +69,10 @@ class ClassroomController extends Controller
             'course_id.required' => 'Vui lòng chọn lớp học.',
             'course_id.exists' => 'Lớp học đã chọn không hợp lệ.',
             'scheduled_start.required' => 'Vui lòng chọn thời gian bắt đầu.',
-            'scheduled_start.date' => 'Vui lòng chọn thời gian bắt đầu hợp lệ.',
+            'scheduled_start.date' => 'Thời gian bắt đầu không hợp lệ. Nhập đủ ngày và giờ theo định dạng 24 giờ (HH:mm).',
             'scheduled_start.after' => 'Thời gian bắt đầu phải sau hiện tại.',
             'scheduled_end.required' => 'Vui lòng chọn thời gian kết thúc.',
-            'scheduled_end.date' => 'Vui lòng chọn thời gian kết thúc hợp lệ.',
+            'scheduled_end.date' => 'Thời gian kết thúc không hợp lệ. Nhập đủ ngày và giờ theo định dạng 24 giờ (HH:mm).',
             'scheduled_end.after' => 'Thời gian kết thúc phải sau thời gian bắt đầu.',
             'description.max' => 'Mô tả không được dài hơn 2.000 ký tự.',
         ]);

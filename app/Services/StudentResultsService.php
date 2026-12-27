@@ -5,11 +5,13 @@ namespace App\Services;
 use App\Models\Course;
 use App\Models\CourseAssessment;
 use App\Models\CourseAssessmentAnswer;
+use App\Models\CourseAssessmentQuestion;
 use App\Models\CourseAssessmentSubmission;
 use App\Models\CourseKnowledgeReview;
 use App\Models\CourseKnowledgeReviewQuestion;
 use App\Models\CourseSession;
 use App\Models\CourseSessionQuestion;
+use App\Models\StudyProgramAssessment;
 use App\Support\HtmlContent;
 use App\Support\Questions\QuestionParser;
 use App\Support\StudentQuizGrader;
@@ -17,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 
 class StudentResultsService
 {
-    public const VALID_TYPES = ['pre', 'post', 'kr', 'exam'];
+    public const VALID_TYPES = ['pre', 'post', 'kr', 'test', 'exam'];
 
     public const FILTER_KEYS = ['all', 'pre', 'post', 'kr', 'exam'];
 
@@ -182,14 +184,14 @@ class StudentResultsService
             }
         }
 
-        // 4. Bài thi định kỳ (exam) — gom nhóm trực tiếp, không N+1
+        // 4. Bài thi định kỳ (exam) & Bài kiểm tra theo buổi (test) — tách đúng loại và tính đúng điểm tối đa composite
         $examAnswerRows = DB::table('course_assessment_answers as a')
             ->join('course_assessments as ca', 'ca.id', '=', 'a.course_assessment_id')
             ->where('a.user_id', $userId)
             ->where('ca.course_id', $courseId)
             ->where('ca.status', '!=', 'cancelled')
-            ->selectRaw('ca.id, ca.title, SUM(COALESCE(a.points_earned, 0)) as earned_sum, SUM(CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END) as correct_sum, COUNT(*) as answered_sum, MAX(a.updated_at) as last_at')
-            ->groupBy('ca.id', 'ca.title')
+            ->selectRaw('ca.id, ca.title, ca.assessment_kind, SUM(COALESCE(a.points_earned, 0)) as earned_sum, SUM(CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END) as correct_sum, COUNT(*) as answered_sum, MAX(a.updated_at) as last_at')
+            ->groupBy('ca.id', 'ca.title', 'ca.assessment_kind')
             ->get();
 
         if ($examAnswerRows->isNotEmpty()) {
@@ -207,12 +209,12 @@ class StudentResultsService
                 ->pluck('course_assessment_id')
                 ->flip();
 
-            $possibleByExam = DB::table('course_assessment_questions')
+            $questionsByExam = CourseAssessmentQuestion::query()
                 ->whereIn('course_assessment_id', $examIds)
-                ->selectRaw('course_assessment_id, SUM(CASE WHEN COALESCE(points, 0) > 0 THEN points ELSE 1 END) as possible_sum, COUNT(*) as total_q')
-                ->groupBy('course_assessment_id')
+                ->orderBy('sort_order')
+                ->orderBy('id')
                 ->get()
-                ->keyBy('course_assessment_id');
+                ->groupBy('course_assessment_id');
 
             foreach ($examAnswerRows as $row) {
                 $examId = (int) $row->id;
@@ -221,24 +223,38 @@ class StudentResultsService
                 $allowRetake = isset($retakeExamIds[$examId]);
                 $visible = $isGraded && ! $allowRetake;
 
-                $possibleRow = $possibleByExam[$examId] ?? null;
-                $qCount = (int) ($possibleRow->total_q ?? $row->answered_sum ?? 0);
+                $examQuestions = $questionsByExam->get($examId);
+                $qCount = $examQuestions ? $examQuestions->count() : (int) ($row->answered_sum ?? 0);
                 if ($qCount <= 0) {
                     continue;
                 }
+
+                $possible = 0.0;
+                if ($examQuestions) {
+                    foreach ($examQuestions as $qModel) {
+                        $possible += $this->submissions->questionPoints(
+                            $this->parser->normalizeQuestionRowForEdit($qModel->toArray())
+                        );
+                    }
+                    $possible = round($possible, 2);
+                }
+
+                $isExamKind = (string) ($row->assessment_kind ?? StudyProgramAssessment::KIND_TEST) === StudyProgramAssessment::KIND_EXAM;
+                $filterType = $isExamKind ? 'exam' : 'kr';
+                $detailType = $isExamKind ? 'exam' : 'test';
+                $typeLabel = $isExamKind ? 'Bài thi' : 'Bài kiểm tra';
 
                 $submittedTs = $this->toTimestamp($meta?->submitted_at ?? $meta?->created_at ?? $row->last_at);
                 $gradedTs = $this->toTimestamp($meta?->graded_at ?? null);
                 $sortTs = $visible ? ($gradedTs ?: $submittedTs) : $submittedTs;
 
-                $subParts = ['Bài thi', $qCount.' câu'];
+                $subParts = [$typeLabel, $qCount.' câu'];
                 if ($submittedTs > 0) {
                     $subParts[] = 'Nộp '.$this->formatDateTime($submittedTs);
                 }
 
                 $score = null;
                 if ($visible) {
-                    $possible = (float) ($possibleRow->possible_sum ?? 0);
                     $earned = (float) ($row->earned_sum ?? 0);
                     $score = $possible > 0
                         ? (int) round(min(100, max(0, ($earned / $possible) * 100)))
@@ -246,10 +262,11 @@ class StudentResultsService
                 }
 
                 $items[] = [
-                    'type' => 'exam',
+                    'type' => $filterType,
+                    'detail_type' => $detailType,
                     'id' => $examId,
-                    'title' => trim((string) ($row->title ?? 'Bài thi')),
-                    'type_label' => 'Bài thi',
+                    'title' => trim((string) ($row->title ?? $typeLabel)),
+                    'type_label' => $typeLabel,
                     'subtitle' => implode(' · ', $subParts),
                     'is_pending' => ! $visible,
                     'status_key' => $visible ? 'graded' : 'pending',
@@ -263,7 +280,7 @@ class StudentResultsService
                     'sort_ts' => $sortTs,
                     'detail_url' => route('student.evaluations', [
                         'tab' => 'ket-qua',
-                        'loai' => 'exam',
+                        'loai' => $detailType,
                         'id' => $examId,
                     ]),
                 ];
@@ -300,7 +317,7 @@ class StudentResultsService
         $teacherAvatar = $course?->teacher?->avatarUrl() ?? '';
         $teacherInitials = $this->initials($teacherName);
 
-        if ($type === 'exam') {
+        if ($type === 'exam' || $type === 'test') {
             return $this->detailExam($courseId, $userId, $targetId, $teacherName, $teacherAvatar, $teacherInitials);
         }
 
@@ -533,7 +550,10 @@ class StudentResultsService
         $submittedTs = $this->toTimestamp($submissionMeta?->submitted_at ?? $submissionMeta?->created_at ?? null);
         $gradedTs = $this->toTimestamp($submissionMeta?->graded_at ?? null);
         $visible = ! empty($enriched['results_visible']);
-        $title = trim((string) $model->title) ?: ('Bài thi #'.$assessmentId);
+        $isExamKind = $model->isExam();
+        $resultType = $isExamKind ? 'exam' : 'kr';
+        $resultTypeLabel = $isExamKind ? 'Bài thi' : 'Bài kiểm tra';
+        $title = trim((string) $model->title) ?: ($resultTypeLabel.' #'.$assessmentId);
 
         // Chờ giáo viên chấm → TUYỆT ĐỐI không trả đáp án hay điểm
         if (! $visible) {
@@ -562,8 +582,8 @@ class StudentResultsService
             }
 
             return [
-                'type' => 'exam',
-                'type_label' => 'Bài thi',
+                'type' => $resultType,
+                'type_label' => $resultTypeLabel,
                 'title' => $title,
                 'is_pending' => true,
                 'time_subtitle' => ($submittedTs > 0 ? 'Đã nộp '.$this->formatDateTime($submittedTs).' · ' : '').'Chờ giáo viên chấm',
@@ -605,8 +625,8 @@ class StudentResultsService
             : $scorePct.' / 100';
 
         return [
-            'type' => 'exam',
-            'type_label' => 'Bài thi',
+            'type' => $resultType,
+            'type_label' => $resultTypeLabel,
             'title' => $title,
             'is_pending' => false,
             'time_subtitle' => $gradedTs > 0
@@ -737,7 +757,24 @@ class StudentResultsService
             }
         } elseif ($qType === 'fill') {
             $isEssayBox = true;
-            $essayHtml = $hasAnswer ? HtmlContent::render($rawSelected) : '';
+            $essayTranslate = $this->parser->decodeEssayTranslateData($question);
+            $etSentences = is_array($essayTranslate['sentences'] ?? null) ? $essayTranslate['sentences'] : [];
+            $decodedFill = json_decode($rawSelected, true);
+            $etRows = is_array($decodedFill)
+                ? ($decodedFill['translations'] ?? $decodedFill['sentences'] ?? $decodedFill['answers'] ?? null)
+                : null;
+
+            if ($etSentences !== [] && is_array($etRows)) {
+                $lines = [];
+                foreach ($etSentences as $etIdx => $etRow) {
+                    $etPrompt = trim((string) ($etRow['prompt'] ?? ''));
+                    $etVal = trim((string) ($etRows[$etIdx] ?? ($etRows[(string) $etIdx] ?? '')));
+                    $lines[] = '<p><strong>'.($etIdx + 1).'. '.e($etPrompt).'</strong><br>'.($etVal !== '' ? e($etVal) : '<em>Chưa dịch</em>').'</p>';
+                }
+                $essayHtml = implode('', $lines);
+            } else {
+                $essayHtml = $hasAnswer ? HtmlContent::render($rawSelected) : '';
+            }
             $modelAns = trim((string) ($question['correct_answer'] ?? ''));
             if ($modelAns !== '' && $status !== 'correct') {
                 $correctText = QuestionParser::plainTextFromHtml($modelAns);
@@ -803,6 +840,11 @@ class StudentResultsService
                     foreach ($decoded['answers'] as $sub) {
                         if (is_string($sub) && trim($sub) !== '') {
                             $flat[] = trim($sub);
+                        } elseif (is_array($sub)) {
+                            $val = trim((string) ($sub['choice'] ?? $sub['text'] ?? ''));
+                            if ($val !== '') {
+                                $flat[] = isset($sub['choice']) ? strtoupper($val) : QuestionParser::plainTextFromHtml($val);
+                            }
                         }
                     }
                     if ($flat !== []) {

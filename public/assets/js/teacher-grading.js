@@ -8,22 +8,33 @@
 (() => {
   const filterToggle = document.getElementById("snTgFilterToggle");
   const filterMenu = document.getElementById("snTgFilterMenu");
+  const filterBackdrop = document.getElementById("snTgFilterBackdrop");
+  const filterClose = document.getElementById("snTgFilterClose");
   const courseDropdowns = Array.from(document.querySelectorAll(".sn-tg-course-dd"));
 
-  const closeFilterMenu = () => {
+  const setFilterOpen = (open) => {
     if (!filterMenu || !filterToggle) return;
-    filterMenu.hidden = true;
-    filterToggle.setAttribute("aria-expanded", "false");
+    filterMenu.hidden = !open;
+    if (filterBackdrop) filterBackdrop.hidden = !open;
+    filterToggle.setAttribute("aria-expanded", open ? "true" : "false");
   };
+
+  const closeFilterMenu = () => setFilterOpen(false);
 
   if (filterToggle && filterMenu) {
     filterToggle.addEventListener("click", (event) => {
       event.stopPropagation();
       const willOpen = filterMenu.hidden;
       courseDropdowns.forEach((dd) => dd.removeAttribute("open"));
-      filterMenu.hidden = !willOpen;
-      filterToggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      setFilterOpen(willOpen);
     });
+
+    if (filterClose) {
+      filterClose.addEventListener("click", closeFilterMenu);
+    }
+    if (filterBackdrop) {
+      filterBackdrop.addEventListener("click", closeFilterMenu);
+    }
 
     filterMenu.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -37,14 +48,14 @@
       const timeVal = filterMenu.querySelector('input[name="thoi_gian"]:checked')?.value || "all";
       const lessonVal = lessonSelect ? (lessonSelect.value || "all") : "all";
       const scoreVal = filterMenu.querySelector('input[name="diem"]:checked')?.value || "all";
-      const sortVal = filterMenu.querySelector('input[name="sap_xep"]:checked')?.value || "priority";
+      const sortVal = filterMenu.querySelector('input[name="sap_xep"]:checked')?.value || "newest";
 
       let count = 0;
       if (statusVal !== "all") count += 1;
       if (timeVal !== "all") count += 1;
       if (lessonVal !== "all") count += 1;
       if (scoreVal !== "all") count += 1;
-      if (sortVal !== "priority") count += 1;
+      if (sortVal !== "newest" && sortVal !== "priority") count += 1;
 
       headCountPill.hidden = count === 0;
       if (count > 0) {
@@ -87,6 +98,107 @@
     if (event.key !== "Escape") return;
     closeFilterMenu();
     courseDropdowns.forEach((dd) => dd.removeAttribute("open"));
+  });
+
+  // Trạng thái tải skeleton khi chuyển vào chi tiết bài chấm (#652:32576)
+  const detailSkeleton = document.getElementById("snTgDetailSkeleton");
+  const surface = document.querySelector(".sn-tg-surface");
+  const toggleListSkeleton = (show) => {
+    if (!detailSkeleton || !surface) return;
+    detailSkeleton.hidden = !show;
+    surface.querySelectorAll(".sn-tg-top-row, .sn-tg-search-row, .sn-tg-active-bar, .sn-tg-list-shell").forEach((el) => {
+      el.hidden = show;
+    });
+  };
+  if (detailSkeleton) {
+    document.querySelectorAll("[data-tg-open-detail]").forEach((link) => {
+      link.addEventListener("click", (ev) => {
+        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
+        toggleListSkeleton(true);
+      });
+    });
+    window.addEventListener("pageshow", () => toggleListSkeleton(false));
+  }
+})();
+
+// Audio player tùy chỉnh màu cam (#909:123591)
+(() => {
+  const players = Array.from(document.querySelectorAll("[data-sn-audio-player]"));
+  if (players.length === 0) return;
+
+  const fmtTime = (sec) => {
+    if (!Number.isFinite(sec) || sec < 0) return "00:00";
+    const total = Math.floor(sec);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  };
+
+  players.forEach((wrap) => {
+    const audio = wrap.querySelector("[data-audio-el]");
+    const btn = wrap.querySelector("[data-audio-toggle]");
+    const icoPlay = wrap.querySelector(".sn-tg-audio-ico-play");
+    const icoPause = wrap.querySelector(".sn-tg-audio-ico-pause");
+    const track = wrap.querySelector("[data-audio-track]");
+    const fill = wrap.querySelector("[data-audio-fill]");
+    const timeEl = wrap.querySelector("[data-audio-time]");
+    if (!audio || !btn) return;
+
+    const syncUi = () => {
+      const playing = !audio.paused && !audio.ended;
+      if (icoPlay) icoPlay.hidden = playing;
+      if (icoPause) icoPause.hidden = !playing;
+      btn.setAttribute("aria-label", playing ? "Tạm dừng" : "Phát audio");
+      const dur = Number.isFinite(audio.duration) ? audio.duration : 0;
+      const cur = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+      const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
+      if (fill) fill.style.width = `${pct}%`;
+      if (track) track.setAttribute("aria-valuenow", String(Math.round(pct)));
+      if (timeEl) timeEl.textContent = `${fmtTime(cur)} / ${fmtTime(dur)}`;
+    };
+
+    btn.addEventListener("click", () => {
+      if (audio.paused) {
+        players.forEach((other) => {
+          const otherAudio = other.querySelector("[data-audio-el]");
+          if (otherAudio && otherAudio !== audio && !otherAudio.paused) {
+            otherAudio.pause();
+          }
+        });
+        audio.play().catch(() => {});
+      } else {
+        audio.pause();
+      }
+      syncUi();
+    });
+
+    if (track) {
+      const seekAt = (clientX) => {
+        if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+        const rect = track.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
+        audio.currentTime = ratio * audio.duration;
+        syncUi();
+      };
+      track.addEventListener("click", (ev) => seekAt(ev.clientX));
+      track.addEventListener("keydown", (ev) => {
+        if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+        if (ev.key === "ArrowRight") {
+          audio.currentTime = Math.min(audio.duration, audio.currentTime + 5);
+          syncUi();
+        } else if (ev.key === "ArrowLeft") {
+          audio.currentTime = Math.max(0, audio.currentTime - 5);
+          syncUi();
+        }
+      });
+    }
+
+    audio.addEventListener("loadedmetadata", syncUi);
+    audio.addEventListener("timeupdate", syncUi);
+    audio.addEventListener("play", syncUi);
+    audio.addEventListener("pause", syncUi);
+    audio.addEventListener("ended", syncUi);
+    syncUi();
   });
 })();
 
@@ -305,6 +417,7 @@
   const submitResultBtn = document.getElementById("snTgSubmitResultBtn");
   const publishForm = document.getElementById("snTgPublishForm");
   const toastEl = document.getElementById("snTgToast");
+  const toastIconEl = document.getElementById("snTgToastIcon");
   const toastMsgEl = document.getElementById("snTgToastMsg");
   const confirmModal = document.getElementById("snTgConfirmModal");
   const confirmBackdrop = document.getElementById("snTgConfirmBackdrop");
@@ -313,24 +426,93 @@
   let toastTimer = 0;
   let pendingConfirmAction = null;
 
+  const toastSvgInfo = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#0D99FF"/><path d="M8 12.2L10.8 15L16.2 9.4" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const toastSvgError = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#EC0707"/><path d="M12 7.5V13M12 16.2H12.01" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>';
+
   const showToast = (msg, isError = false) => {
     if (!msg) return;
-    if (window.TemplateUI && typeof window.TemplateUI.toast === "function") {
-      window.TemplateUI.toast(isError ? "error" : "success", msg);
+    if (toastEl && toastMsgEl) {
+      toastMsgEl.textContent = msg;
+      if (toastIconEl) toastIconEl.innerHTML = isError ? toastSvgError : toastSvgInfo;
+      toastEl.classList.toggle("is-error", Boolean(isError));
+      toastEl.hidden = false;
+      window.requestAnimationFrame(() => toastEl.classList.add("is-visible"));
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
+        toastEl.classList.remove("is-visible");
+        window.setTimeout(() => {
+          if (!toastEl.classList.contains("is-visible")) toastEl.hidden = true;
+        }, 220);
+      }, 3600);
       return;
     }
-    if (!toastEl || !toastMsgEl) return;
-    toastMsgEl.textContent = msg;
-    toastEl.classList.toggle("is-error", Boolean(isError));
-    toastEl.hidden = false;
-    window.requestAnimationFrame(() => toastEl.classList.add("is-visible"));
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => {
-      toastEl.classList.remove("is-visible");
-      window.setTimeout(() => {
-        if (!toastEl.classList.contains("is-visible")) toastEl.hidden = true;
-      }, 220);
-    }, 3200);
+    if (window.TemplateUI && typeof window.TemplateUI.toast === "function") {
+      window.TemplateUI.toast(isError ? "error" : "success", msg);
+    }
+  };
+
+  const getFormPointsInput = (form) => {
+    const inside = form.querySelector("[data-question-points-input]");
+    if (inside) return inside;
+    if (form.id) {
+      return workspace.querySelector(`[data-question-points-input][form="${CSS.escape(form.id)}"]`);
+    }
+    return null;
+  };
+
+  const syncInputColorState = (input, maxOverride = NaN) => {
+    if (!input || input.type === "hidden") return;
+    const val = parseDecimal(input.value);
+    const maxVal = Number.isFinite(maxOverride) ? maxOverride : parseDecimal(input.getAttribute("max"));
+    const state = Number.isFinite(val) ? computeScoreState(val, maxVal) : "pending";
+    input.classList.remove("is-full", "is-partial", "is-zero", "is-pending");
+    input.classList.add(`is-${state}`);
+  };
+
+  const clearCardError = (qId) => {
+    if (!qId) return;
+    const card = workspace.querySelector(`[data-qcard="manual"][data-qcard-qid="${qId}"]`);
+    const nav = workspace.querySelector(`[data-qnav-btn="manual"][data-qnav-qid="${qId}"]`);
+    if (card) card.classList.remove("is-error");
+    if (nav) nav.classList.remove("is-error");
+  };
+
+  const highlightFirstPendingQuestion = () => {
+    const manualCards = Array.from(workspace.querySelectorAll('[data-qcard="manual"]'));
+    const pendingCards = manualCards.filter((card) => card.dataset.qcardGraded !== "1");
+    if (pendingCards.length === 0) return;
+
+    const firstCard = pendingCards[0];
+    const targetIdx = firstCard.dataset.qcardIndex;
+    switchMode("manual");
+
+    workspace.querySelectorAll('[data-qnav-btn="manual"]').forEach((btn) => {
+      const active = btn.dataset.qnavIndex === targetIdx;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    manualCards.forEach((card) => {
+      card.hidden = card.dataset.qcardIndex !== targetIdx;
+    });
+
+    pendingCards.forEach((card) => {
+      card.classList.add("is-error");
+      const qId = card.dataset.qcardQid;
+      const nav = qId ? workspace.querySelector(`[data-qnav-btn="manual"][data-qnav-qid="${qId}"]`) : null;
+      if (nav) nav.classList.add("is-error");
+    });
+
+    firstCard.scrollIntoView({ behavior: "smooth", block: "center" });
+    const scoreInp = firstCard.querySelector("input[data-question-points-input], input[data-sub-points]");
+    if (scoreInp) scoreInp.focus({ preventScroll: true });
+
+    const missingLabels = pendingCards.map((c) => c.dataset.qcardLabel).filter(Boolean);
+    const msg = missingLabels.length > 0
+      ? (isPassFailMode
+          ? `Chưa thể gửi kết quả: vẫn còn câu ${missingLabels.join(", ")} chưa chấm Đúng/Sai.`
+          : `Chưa thể gửi kết quả: vẫn còn câu ${missingLabels.join(", ")} chưa có điểm.`)
+      : "Chưa thể gửi kết quả: vẫn còn câu chấm tay chưa hoàn tất.";
+    showToast(msg, true);
   };
 
   const closeConfirm = () => {
@@ -440,7 +622,7 @@
     }
 
     if (kind === "points") {
-      const inp = form.querySelector("[data-question-points-input]");
+      const inp = getFormPointsInput(form);
       return Boolean(inp && Number.isFinite(parseDecimal(inp.value)));
     }
 
@@ -458,11 +640,12 @@
     let sum = 0;
     subInputs.forEach((inp) => {
       const v = clampPointsInput(inp);
+      syncInputColorState(inp);
       if (Number.isFinite(v)) {
         sum += v;
       }
     });
-    const hiddenTotal = form.querySelector('input[name="points_earned"][data-question-points-input]');
+    const hiddenTotal = getFormPointsInput(form);
     if (hiddenTotal) {
       hiddenTotal.value = String(Math.round(sum * 100) / 100);
     }
@@ -472,7 +655,9 @@
     if (!qId) return;
     const box = workspace.querySelector(`[data-qscore-box="${qId}"]`);
     if (box) {
-      box.textContent = earnedDisplay;
+      if (box.tagName !== "INPUT") {
+        box.textContent = earnedDisplay;
+      }
       box.classList.remove("is-full", "is-partial", "is-zero", "is-pending");
       box.classList.add(`is-${scoreState}`);
     }
@@ -525,7 +710,7 @@
       }
 
       if (submitResultBtn) {
-        submitResultBtn.disabled = pending > 0;
+        submitResultBtn.setAttribute("aria-disabled", pending > 0 ? "true" : "false");
         submitResultBtn.classList.toggle("is-ready", pending === 0);
       }
     }
@@ -544,9 +729,10 @@
       syncCompositeTotal(form);
     }
 
-    const singlePtsInput = form.querySelector('input[type="text"][data-question-points-input]');
-    if (singlePtsInput) {
+    const singlePtsInput = getFormPointsInput(form);
+    if (singlePtsInput && singlePtsInput.type !== "hidden") {
       clampPointsInput(singlePtsInput);
+      syncInputColorState(singlePtsInput, parseDecimal(form.dataset.maxPoints));
     }
 
     if (applyGeneralComment && generalCommentEl) {
@@ -623,6 +809,11 @@
         if (navPill) {
           navPill.classList.add("is-graded");
         }
+        const card = workspace.querySelector(`[data-qcard="manual"][data-qcard-qid="${qId}"]`);
+        if (card) {
+          card.dataset.qcardGraded = "1";
+        }
+        clearCardError(qId);
       }
 
       updateSummaryUi(data);
@@ -703,7 +894,27 @@
     const markDirty = () => {
       form.dataset.dirty = "1";
       form.dataset.gradeRevision = String(Number(form.dataset.gradeRevision || 0) + 1);
+      clearCardError(form.dataset.questionId);
     };
+
+    // Gắn sự kiện trực tiếp nếu ô nhập điểm nằm ở header thẻ câu hỏi (liên kết qua form="...")
+    const headerPtsInput = form.id
+      ? workspace.querySelector(`[data-question-points-input][form="${CSS.escape(form.id)}"]`)
+      : null;
+    if (headerPtsInput) {
+      headerPtsInput.addEventListener("input", () => {
+        markDirty();
+        syncInputColorState(headerPtsInput, parseDecimal(form.dataset.maxPoints));
+        setFormStatus(form, "Chưa lưu thay đổi", "");
+        scheduleAutoSave(650);
+      });
+      headerPtsInput.addEventListener("change", () => {
+        markDirty();
+        clampPointsInput(headerPtsInput);
+        syncInputColorState(headerPtsInput, parseDecimal(form.dataset.maxPoints));
+        scheduleAutoSave(300);
+      });
+    }
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -728,6 +939,7 @@
 
       if (target instanceof HTMLInputElement && target.hasAttribute("data-question-points-input")) {
         clampPointsInput(target);
+        syncInputColorState(target, parseDecimal(form.dataset.maxPoints));
         scheduleAutoSave(400);
       }
     });
@@ -738,9 +950,11 @@
       setFormStatus(form, "Chưa lưu thay đổi", "");
 
       if (target instanceof HTMLInputElement && target.hasAttribute("data-sub-points")) {
+        syncInputColorState(target);
         syncCompositeTotal(form);
         scheduleAutoSave(750);
       } else if (target instanceof HTMLInputElement && target.hasAttribute("data-question-points-input")) {
+        syncInputColorState(target, parseDecimal(form.dataset.maxPoints));
         scheduleAutoSave(750);
       } else if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) {
         if (isFormReadyForAutoSave(form)) {
@@ -830,14 +1044,22 @@
 
   let confirmedPublish = false;
   if (publishForm) {
-    publishForm.addEventListener("submit", (event) => {
+    publishForm.addEventListener("submit", async (event) => {
       if (confirmedPublish) return;
       event.preventDefault();
+      if (gradeForms.some((f) => f.dataset.dirty === "1")) {
+        const flushed = await flushDirtyForms(false);
+        if (!flushed) return;
+      }
+      if (Number(workspace.dataset.pendingManual || 0) > 0) {
+        highlightFirstPendingQuestion();
+        return;
+      }
       openConfirm(async () => {
         const ok = await flushDirtyForms(false);
         if (!ok) return;
         if (Number(workspace.dataset.pendingManual || 0) > 0) {
-          showToast("Chưa thể gửi kết quả: vẫn còn câu chấm tay chưa có điểm.", true);
+          highlightFirstPendingQuestion();
           return;
         }
         await saveAssessmentComment();
@@ -846,13 +1068,22 @@
       });
     });
   } else if (submitResultBtn && submitResultBtn.type === "button") {
-    submitResultBtn.addEventListener("click", () => {
+    submitResultBtn.addEventListener("click", async () => {
+      if (gradeForms.some((f) => f.dataset.dirty === "1")) {
+        const flushed = await flushDirtyForms(true);
+        if (!flushed) return;
+      }
+      if (Number(workspace.dataset.pendingManual || 0) > 0) {
+        setGlobalState("Vui lòng chấm đủ tất cả câu chấm tay trước khi gửi", "error");
+        highlightFirstPendingQuestion();
+        return;
+      }
       openConfirm(async () => {
         const ok = await flushDirtyForms(true);
         if (!ok) return;
         if (Number(workspace.dataset.pendingManual || 0) > 0) {
           setGlobalState("Vui lòng chấm đủ tất cả câu chấm tay trước khi gửi", "error");
-          showToast("Chưa thể gửi kết quả: vẫn còn câu chấm tay chưa có điểm.", true);
+          highlightFirstPendingQuestion();
           return;
         }
         const finishUrl = submitResultBtn.dataset.finishUrl || workspace.dataset.viewUrl;

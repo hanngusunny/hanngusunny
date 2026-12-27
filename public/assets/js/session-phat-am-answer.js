@@ -99,6 +99,12 @@
     }
 
     if (mode === "fill_blanks") {
+      const blanks = [...itemWrap.querySelectorAll("[data-fill-blank-input]")].map((input) =>
+        String(input.value || "").trim()
+      );
+      if (blanks.some((value) => value !== "")) {
+        return JSON.stringify({ blanks });
+      }
       return itemWrap.querySelector("[data-phat-am-fill-blanks-output]")?.value.trim() || "";
     }
 
@@ -204,6 +210,28 @@
       itemWrap.querySelectorAll(".session-listening-multi-choice-student-item").forEach((row, index) => {
         setCheckedValue(row, "[data-listening-multi-choice-choice]", answer.answers[index]);
       });
+      return;
+    }
+
+    if (mode === "fill_blanks" && Array.isArray(answer.blanks)) {
+      itemWrap.querySelectorAll("[data-fill-blank-input]").forEach((input, index) => {
+        if (typeof answer.blanks[index] === "string" && !input.value) {
+          input.value = answer.blanks[index];
+        }
+      });
+      return;
+    }
+
+    if (mode === "word_link" && (Array.isArray(answer.links) || answer.status)) {
+      const hidden = itemWrap.querySelector("[data-phat-am-word-link-output], [data-word-link-complete-input]");
+
+      if (hidden) {
+        hidden.value = JSON.stringify({
+          status: answer.status || "in_progress",
+          moves: Number(answer.moves || 0),
+          links: Array.isArray(answer.links) ? answer.links : [],
+        });
+      }
     }
   };
 
@@ -232,6 +260,12 @@
 
     wrap.querySelectorAll("[data-session-phat-am-student-item]").forEach((itemWrap, index) => {
       restoreItem(itemWrap, answers[index]);
+    });
+
+    wrap.querySelectorAll("[data-session-word-link-board]").forEach((board) => {
+      if (typeof board._restoreWordLinkFromInput === "function") {
+        board._restoreWordLinkFromInput();
+      }
     });
 
     resyncNestedBoards(wrap);
