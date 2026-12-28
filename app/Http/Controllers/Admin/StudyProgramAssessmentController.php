@@ -245,7 +245,9 @@ class StudyProgramAssessmentController extends Controller
         $data = $request->validate([
             'title' => ['required', 'string', 'min:3', 'max:255'],
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:600'],
-            'schedules' => ['required', 'array', 'min:1'],
+            'preparation_notes' => ['nullable', 'string', 'max:2000'],
+            'important_notes' => ['nullable', 'string', 'max:500'],
+            'schedules' => ['nullable', 'array'],
             'schedules.*.course_id' => ['required', 'integer', 'min:1'],
             'schedules.*.open_date' => ['required', 'date_format:Y-m-d'],
             'schedules.*.open_time' => ['required', 'date_format:H:i'],
@@ -275,8 +277,9 @@ class StudyProgramAssessmentController extends Controller
             ->map(static fn ($v): int => (int) $v)
             ->all();
 
+        $rawSchedules = is_array($data['schedules'] ?? null) ? $data['schedules'] : [];
         $normalizedSchedules = [];
-        foreach ($data['schedules'] as $row) {
+        foreach ($rawSchedules as $row) {
             $cid = (int) $row['course_id'];
             if (! in_array($cid, $validCourseIds, true)) {
                 return response()->json(['ok' => false, 'message' => 'Có lớp học không thuộc chương trình này.'], 422);
@@ -312,19 +315,36 @@ class StudyProgramAssessmentController extends Controller
         }
 
         $nextDuration = $anyTaken ? (int) $assessment->duration_minutes : (int) $data['duration_minutes'];
+        $updateFields = [
+            'title' => trim($data['title']),
+            'duration_minutes' => $nextDuration,
+        ];
+        if (array_key_exists('preparation_notes', $data)) {
+            $prepVal = trim((string) ($data['preparation_notes'] ?? ''));
+            $updateFields['preparation_notes'] = $prepVal !== '' ? $prepVal : null;
+            // Clear duplicated legacy description if it merely mirrored old preparation_notes
+            $oldPrepPlain = preg_replace('/\s+/u', ' ', trim(strip_tags((string) ($assessment->preparation_notes ?? ''))));
+            $oldDescPlain = preg_replace('/\s+/u', ' ', trim(strip_tags((string) ($assessment->description ?? ''))));
+            if ($oldDescPlain !== '' && $oldDescPlain === $oldPrepPlain) {
+                $updateFields['description'] = null;
+            }
+        }
+        if (array_key_exists('important_notes', $data)) {
+            $impVal = trim((string) ($data['important_notes'] ?? ''));
+            $updateFields['important_notes'] = $impVal !== '' ? $impVal : null;
+        }
 
-        DB::transaction(function () use ($assessment, $data, $nextDuration, $normalizedSchedules, $takenIds): void {
-            $assessment->update([
-                'title' => trim($data['title']),
-                'duration_minutes' => $nextDuration,
-            ]);
+        DB::transaction(function () use ($assessment, $data, $nextDuration, $updateFields, $normalizedSchedules, $takenIds): void {
+            $assessment->update($updateFields);
             $this->sync->syncAssessment($assessment->fresh() ?? $assessment);
 
-            $selectedIds = array_keys($normalizedSchedules);
-            CourseAssessment::query()
-                ->where('program_assessment_id', $assessment->id)
-                ->whereNotIn('course_id', array_merge($selectedIds, $takenIds))
-                ->update(['is_selected' => false]);
+            $keepIds = array_values(array_unique(array_merge(array_keys($normalizedSchedules), $takenIds)));
+            $unselectQuery = CourseAssessment::query()
+                ->where('program_assessment_id', $assessment->id);
+            if ($keepIds !== []) {
+                $unselectQuery->whereNotIn('course_id', $keepIds);
+            }
+            $unselectQuery->update(['is_selected' => false]);
 
             foreach ($normalizedSchedules as $cid => $sched) {
                 if (! empty($sched['locked'])) {
@@ -376,10 +396,6 @@ class StudyProgramAssessmentController extends Controller
 
         if ($program->isArchived()) {
             return $this->archivedRedirect($program);
-        }
-        if ($assessment->isLockedByStudentActivity()) {
-            return redirect()->route('admin.programs.assessments.show', [$program->id, $assessment->id])
-                ->with('error', 'Bài thi đã tổ chức hoặc có học viên nộp bài — không thể thêm câu hỏi.');
         }
 
         $type = $this->resolveQuestionType($typeSlug ?? (string) $request->query('type'));
@@ -458,10 +474,6 @@ class StudyProgramAssessmentController extends Controller
         if ($program->isArchived()) {
             return $this->archivedRedirect($program);
         }
-        if ($assessment->isLockedByStudentActivity()) {
-            return redirect()->route('admin.programs.assessments.show', [$program->id, $assessment->id])
-                ->with('error', 'Bài thi đã tổ chức hoặc có học viên nộp bài — không thể xóa câu hỏi.');
-        }
 
         $question->delete();
         $this->sync->syncAssessment($assessment);
@@ -475,7 +487,7 @@ class StudyProgramAssessmentController extends Controller
     {
         [$program, $assessment] = $this->pair($id, $assessmentId);
 
-        if (! $program || ! $assessment || $program->isArchived() || $assessment->isLockedByStudentActivity()) {
+        if (! $program || ! $assessment || $program->isArchived()) {
             return $this->jsonError('Không thể sắp xếp.');
         }
 
@@ -567,12 +579,6 @@ class StudyProgramAssessmentController extends Controller
 
         if ($program->isArchived()) {
             return $autosave ? $this->jsonError('Chương trình đã lưu trữ.') : $this->archivedRedirect($program);
-        }
-        if ($assessment->isLockedByStudentActivity()) {
-            return $autosave
-                ? $this->jsonError('Bài thi đã tổ chức hoặc có học viên nộp bài — không thể sửa câu hỏi.')
-                : redirect()->route('admin.programs.assessments.show', [$program->id, $assessment->id])
-                    ->with('error', 'Bài thi đã tổ chức hoặc có học viên nộp bài — không thể sửa câu hỏi.');
         }
 
         $question->updateFromPost($this->questionPayload($request));

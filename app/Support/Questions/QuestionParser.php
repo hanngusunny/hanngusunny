@@ -14,7 +14,6 @@ class QuestionParser
         'choice',
         'multi_select',
         'fill_blanks',
-        'word_translate',
         'word_order',
         'word_link',
         'category_sort',
@@ -22,9 +21,10 @@ class QuestionParser
     ];
 
     /**
-     * Canonical DB question types for Teacher-Graded set (Figma 10–13, 100% manual).
+     * Canonical DB question types for Teacher-Graded set (04 Dịch từ & 10–13, 100% manual).
      */
     public const TEACHER_GRADED_TYPES = [
+        'word_translate',
         'fill',
         'phat_am',
         'listening',
@@ -107,7 +107,7 @@ class QuestionParser
             ['code' => '01', 'number' => '01', 'group' => 'auto', 'label' => 'Trắc nghiệm (1 đáp án)', 'short_label' => 'Một đáp án', 'desc' => 'Chọn 1 đáp án đúng', 'db_type' => 'choice'],
             ['code' => '02', 'number' => '02', 'group' => 'auto', 'label' => 'Trắc nghiệm (Nhiều đáp án)', 'short_label' => 'Nhiều đáp án', 'desc' => 'Chọn nhiều đáp án đúng', 'db_type' => 'multi_select'],
             ['code' => '03', 'number' => '03', 'group' => 'auto', 'label' => 'Điền chỗ trống', 'short_label' => 'Điền chỗ trống', 'desc' => 'Điền từ vào ô trống', 'db_type' => 'fill_blanks'],
-            ['code' => '04', 'number' => '04', 'group' => 'auto', 'label' => 'Dịch từ', 'short_label' => 'Dịch từ', 'desc' => 'Dịch từ Việt → Hàn', 'db_type' => 'word_translate'],
+            ['code' => '04', 'number' => '04', 'group' => 'teacher', 'label' => 'Dịch từ', 'short_label' => 'Dịch từ', 'desc' => 'Dịch từ Việt → Hàn (giáo viên chấm từng từ)', 'db_type' => 'word_translate'],
             ['code' => '05', 'number' => '05', 'group' => 'auto', 'label' => 'Sắp xếp câu', 'short_label' => 'Sắp xếp câu', 'desc' => 'Sắp xếp từ thành câu', 'db_type' => 'word_order'],
             ['code' => '06', 'number' => '06', 'group' => 'auto', 'label' => 'Nối từ – từ', 'short_label' => 'Nối từ – từ', 'desc' => 'Nối từ với nghĩa', 'db_type' => 'word_link'],
             ['code' => '07', 'number' => '07', 'group' => 'auto', 'label' => 'Nối ảnh – từ', 'short_label' => 'Nối ảnh – từ', 'desc' => 'Nối ảnh với từ tương ứng', 'db_type' => 'word_link'],
@@ -1979,20 +1979,24 @@ public function defaultPhatAmData(): array
             'prompt'               => '',
             'questions'            => [$this->defaultPhatAmQuestion()],
             'require_recording'    => true,
-            'max_duration_seconds' => 60,
+            'max_duration_seconds' => 0,
             'recording_points'     => null,
         ];
     }
 
 public function normalizePhatAmMaxDuration(mixed $value): int
     {
-        $seconds = (int) $value;
-
-        if ($seconds < 15) {
-            return 60;
+        if ($value === null || $value === '') {
+            return 0;
         }
 
-        return min(600, $seconds);
+        $seconds = (int) $value;
+
+        if ($seconds <= 0) {
+            return 0;
+        }
+
+        return min(3600, $seconds);
     }
 
 public function normalizePhatAmRequireRecording(mixed $value): bool
@@ -2960,21 +2964,47 @@ public function decodeWordTranslateItemReview(string $teacherComment): array
         return $result;
     }
 
-public function encodeWordTranslateItemReview(array $itemGrades): string
+public function decodeWordTranslateReviewComment(string $teacherComment): string
+    {
+        $teacherComment = trim($teacherComment);
+        if ($teacherComment === '') {
+            return '';
+        }
+        $decoded = json_decode($teacherComment, true);
+        if (is_array($decoded) && ($decoded['type'] ?? '') === 'word_translate_items') {
+            return trim(HtmlContent::plain((string) ($decoded['comment'] ?? '')));
+        }
+        if (str_starts_with(ltrim($teacherComment), '{')) {
+            return '';
+        }
+
+        return trim(HtmlContent::plain($teacherComment));
+    }
+
+public function encodeWordTranslateItemReview(array $itemGrades, string $comment = ''): string
     {
         $items = [];
 
         foreach ($itemGrades as $index => $grade) {
+            if (! is_array($grade) || ! array_key_exists('is_correct', $grade)) {
+                continue;
+            }
             $items[(int) $index] = [
                 'is_correct' => ! empty($grade['is_correct']) ? 1 : 0,
                 'comment'    => HtmlContent::sanitize((string) ($grade['comment'] ?? '')),
             ];
         }
 
-        return json_encode([
+        $payload = [
             'type'  => 'word_translate_items',
             'items' => $items,
-        ], JSON_UNESCAPED_UNICODE);
+        ];
+        $cleanComment = trim(HtmlContent::plain($comment));
+        if ($cleanComment !== '') {
+            $payload['comment'] = $cleanComment;
+        }
+
+        return json_encode($payload, JSON_UNESCAPED_UNICODE);
     }
 
 public function decodeFillBlanksBlankReview(string $teacherComment): array
@@ -3537,11 +3567,12 @@ public function hasPhatAmRecordingInSubmission(string $raw): bool
 
 public function isWordTranslateItemReviewComplete(array $itemGrades, int $itemCount): bool
     {
-        if ($itemCount <= 0 || count($itemGrades) !== $itemCount) {
+        if ($itemCount <= 0) {
             return false;
         }
 
-        foreach ($itemGrades as $grade) {
+        for ($i = 0; $i < $itemCount; $i++) {
+            $grade = $itemGrades[$i] ?? $itemGrades[(string) $i] ?? null;
             if (! is_array($grade) || ! array_key_exists('is_correct', $grade)) {
                 return false;
             }

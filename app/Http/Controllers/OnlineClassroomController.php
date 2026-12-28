@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreOnlineClassroomRequest;
+use App\Models\Course;
 use App\Models\OnlineRoom;
 use App\Models\OnlineRoomJoinRequest;
+use App\Models\User;
 use App\Services\AdminClassroomService;
 use App\Services\ClassroomService;
 use App\Services\GuestUserService;
+use App\Services\OnlineRoomService;
 use App\Services\StudentSessionCatalogService;
 use App\Support\ClassroomConfig;
 use App\Support\PwaClient;
@@ -64,7 +67,7 @@ class OnlineClassroomController extends Controller
         $user = $request->user();
 
         if ($user === null || ! $user->isStaff()) {
-            return redirect()->route('classroom.index')->with('error', 'Bạn không có quyền tạo phòng học.');
+            return redirect()->to($user?->homePath() ?? route('login'))->with('error', 'Bạn không có quyền tạo phòng học.');
         }
 
         return view('classrooms.form', [
@@ -92,11 +95,12 @@ class OnlineClassroomController extends Controller
     public function lobby(Request $request, int $id): View|RedirectResponse
     {
         $user = $request->user();
-        $room = $this->classroom->findRoom($id);
 
-        if ($room?->is_quick && $room->status === 'ended') {
-            return redirect()->route('classroom.index')->with('error', 'Phòng họp nhanh đã hết thời gian.');
+        if ($expiredRedirect = $this->resolveExpiredQuickRoomRedirect($request, $id, $user, false)) {
+            return $expiredRedirect;
         }
+
+        $room = $this->classroom->findRoom($id);
 
         if ($room === null || $user === null || ! $this->classroom->canAccessLobby($room, $user)) {
             return redirect()->to($user?->homePath() ?? route('login'))->with('error', 'Không có quyền truy cập phòng học.');
@@ -149,11 +153,12 @@ class OnlineClassroomController extends Controller
     public function enter(Request $request, int $id): RedirectResponse
     {
         $user = $request->user();
-        $room = $this->classroom->findRoom($id);
 
-        if ($room?->is_quick && $room->status === 'ended') {
-            return redirect()->route('classroom.index')->with('error', 'Phòng họp nhanh đã hết thời gian.');
+        if ($expiredRedirect = $this->resolveExpiredQuickRoomRedirect($request, $id, $user, false)) {
+            return $expiredRedirect;
         }
+
+        $room = $this->classroom->findRoom($id);
 
         if ($room === null || $user === null || ! $this->classroom->canAccessLobby($room, $user)) {
             return redirect()->to($user?->homePath() ?? route('login'))->with('error', 'Không có quyền truy cập phòng học.');
@@ -356,10 +361,15 @@ class OnlineClassroomController extends Controller
     public function room(Request $request, int $id): View|RedirectResponse
     {
         $user = $request->user();
+
+        if ($expiredRedirect = $this->resolveExpiredQuickRoomRedirect($request, $id, $user, true)) {
+            return $expiredRedirect;
+        }
+
         $room = $this->classroom->findRoom($id);
 
         if ($room === null || $user === null || ! $this->classroom->canAccess($room, $user)) {
-            return redirect()->route('dashboard')->with('error', 'Phòng học không tồn tại hoặc bạn không có quyền truy cập.');
+            return redirect()->to($user?->homePath() ?? route('dashboard'))->with('error', 'Phòng học không tồn tại hoặc bạn không có quyền truy cập.');
         }
 
         if ($this->config->isJaasConfigured() && ! $this->config->isJaasReady()) {
@@ -903,10 +913,14 @@ class OnlineClassroomController extends Controller
         $room = $this->classroom->findRoom($id);
 
         if ($user === null || $room === null || ! $this->classroom->canAccess($room, $user)) {
+            $fallback = $user?->isAdmin()
+                ? route('admin.classrooms.index')
+                : ($user?->homePath() ?? route('login'));
+
             return [
                 'ok' => false,
                 'message' => 'Không có quyền truy cập phòng học.',
-                'redirect' => route('classroom.index'),
+                'redirect' => $fallback,
                 'status' => 403,
             ];
         }
@@ -934,6 +948,52 @@ class OnlineClassroomController extends Controller
         $payload['redirect'] = route('classroom.room', $id);
 
         return $payload;
+    }
+
+    private function resolveExpiredQuickRoomRedirect(
+        Request $request,
+        int $roomId,
+        ?User $user,
+        bool $preferDirectRoom = false
+    ): ?RedirectResponse {
+        if ($roomId <= 0) {
+            return null;
+        }
+
+        $rawRoom = OnlineRoom::query()->find($roomId);
+        $roomService = app(OnlineRoomService::class);
+
+        if ($rawRoom === null || ! $roomService->isExpiredQuickRoom($rawRoom)) {
+            return null;
+        }
+
+        if ((string) $rawRoom->status !== 'ended') {
+            $rawRoom->update(['status' => 'ended']);
+        }
+
+        $course = Course::findByOnlineRoomId((int) $rawRoom->id);
+
+        if ($course !== null && $user !== null) {
+            $recovered = $roomService->ensure($course);
+
+            if (
+                $recovered !== null
+                && (int) $recovered->id !== (int) $rawRoom->id
+                && $this->classroom->canAccessLobby($recovered, $user)
+            ) {
+                $targetUrl = $preferDirectRoom
+                    ? PwaClient::roomUrl((int) $recovered->id, $user, $request)
+                    : route('classroom.lobby', $recovered->id);
+
+                return redirect()->to($targetUrl);
+            }
+        }
+
+        $fallback = $user?->isAdmin()
+            ? route('admin.classrooms.index')
+            : ($user?->homePath() ?? route('login'));
+
+        return redirect()->to($fallback)->with('error', 'Phòng họp nhanh đã hết thời gian.');
     }
 
     private function normalizeDateTime(mixed $value): ?string

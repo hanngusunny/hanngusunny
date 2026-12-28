@@ -671,15 +671,26 @@ class ExerciseCreationFlowTest extends TestCase
         $this->assertSame(0, (int) $caQ2->sort_order);
     }
 
-    public function test_taken_exam_is_locked_on_backend_and_deleting_exam_preserves_submitted_course_assessments(): void
+    public function test_taken_exam_allows_question_editing_and_deleting_exam_preserves_submitted_course_assessments(): void
     {
         [$admin, $student, $program, , $assessment, , $course] = $this->createFixture();
+        $existingQ = StudyProgramAssessmentQuestion::query()->create([
+            'assessment_id' => $assessment->id,
+            'section_key' => 'sec_1',
+            'question_text' => 'Câu gốc trước khi sửa',
+            'question_type' => 'choice',
+            'options_json' => json_encode(['A', 'B']),
+            'correct_answer' => 'a',
+            'points' => 5,
+            'sort_order' => 0,
+        ]);
         app(ProgramCourseSyncService::class)->syncAssessment($assessment);
 
         $ca = CourseAssessment::query()
             ->where('course_id', $course->id)
             ->where('program_assessment_id', $assessment->id)
             ->firstOrFail();
+        $caQ = CourseAssessmentQuestion::query()->where('course_assessment_id', $ca->id)->firstOrFail();
 
         CourseAssessmentSubmission::query()->create([
             'course_assessment_id' => $ca->id,
@@ -687,35 +698,50 @@ class ExerciseCreationFlowTest extends TestCase
             'status' => 'submitted',
             'submitted_at' => now(),
         ]);
+        DB::table('course_assessment_answers')->insert([
+            'course_assessment_id' => $ca->id,
+            'question_id' => $caQ->id,
+            'user_id' => $student->id,
+            'selected_answer' => 'a',
+            'is_correct' => 1,
+            'points_earned' => 5,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-        // P1-2: Backend must block saveQuestion, addExamSection, updateExamSection once taken
+        // Admin MUST still be able to edit existing question, add new question, and add section even after exam is taken
         $this->actingAs($admin)
             ->postJson("/nhap-bai-tap/cau-hoi/assessment/{$assessment->id}/luu", [
+                'question_id' => $existingQ->id,
                 'group' => 'post_practice',
                 'section_key' => 'sec_1',
                 'figma_code' => '01',
                 'points' => 5,
                 'data' => [
-                    'prompt' => 'Blocked',
-                    'content' => 'Blocked',
+                    'prompt' => 'Đã sửa đề bài',
+                    'content' => 'Câu đã chỉnh sửa sau khi thi',
                     'options' => ['A', 'B'],
                     'correct_index' => 0,
                 ],
             ])
-            ->assertStatus(422);
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        // Editing an existing answered question updates in place without duplicating rows
+        $this->assertSame(1, CourseAssessmentQuestion::query()->where('course_assessment_id', $ca->id)->count());
 
         $this->actingAs($admin)
             ->postJson("/chuong-trinh-hoc/{$program->id}/bai-thi/{$assessment->id}/them-phan", ['title' => 'Phần 3'])
-            ->assertStatus(422);
+            ->assertOk()
+            ->assertJsonPath('ok', true);
 
+        // Editor page opens unlocked (data-archived="0") for taken non-archived exam
         $this->actingAs($admin)
-            ->postJson("/chuong-trinh-hoc/{$program->id}/bai-thi/{$assessment->id}/phan", [
-                'action' => 'delete',
-                'section_id' => 'sec_1',
-            ])
-            ->assertStatus(422);
+            ->get("/chuong-trinh-hoc/{$program->id}/bai-kiem-tra/{$assessment->id}")
+            ->assertOk()
+            ->assertSee('data-archived="0"', false);
 
-        // P0-4: Deleting program exam must NOT cascade-delete the submitted CourseAssessment!
+        // Deleting program exam must NOT cascade-delete the submitted CourseAssessment!
         $this->actingAs($admin)
             ->postJson("/chuong-trinh-hoc/{$program->id}/bai-thi/{$assessment->id}/xoa-nhanh")
             ->assertOk()
@@ -725,6 +751,181 @@ class ExerciseCreationFlowTest extends TestCase
         $this->assertNotNull($caFresh);
         $this->assertNull($caFresh->program_assessment_id);
         $this->assertSame(1, CourseAssessmentSubmission::query()->where('course_assessment_id', $ca->id)->count());
+    }
+
+    public function test_exam_draft_creation_without_courses_saves_custom_rules_and_word_translate_manual_grading_works(): void
+    {
+        [$admin, $student, $program, , , , $course] = $this->createFixture();
+        $teacher = User::query()->create([
+            'username' => 'gv_wt_' . uniqid(),
+            'email' => 'gv_wt_' . uniqid() . '@example.test',
+            'password' => bcrypt('secret123'),
+            'full_name' => 'GV Dịch Từ',
+            'role' => 'teacher',
+            'status' => 'active',
+        ]);
+        $course->update(['teacher_id' => $teacher->id]);
+        DB::table('course_members')->insert([
+            'course_id' => $course->id,
+            'user_id' => $student->id,
+            'status' => 'active',
+            'joined_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // 1. Admin creates a draft exam WITHOUT attaching any class yet + custom rules
+        $createResp = $this->actingAs($admin)
+            ->post("/chuong-trinh-hoc/{$program->id}/bai-thi/tao", [
+                'title' => 'Bài thi nháp không cần gắn lớp trước',
+                'duration_minutes' => 90,
+                'preparation_notes' => "• Chuẩn bị tai nghe\n• Không dùng từ điển",
+                'important_notes' => 'Thoát toàn màn hình 10 giây tự nộp.',
+            ]);
+        $createResp->assertRedirect();
+
+        $draftExam = StudyProgramAssessment::query()
+            ->where('program_id', $program->id)
+            ->where('title', 'Bài thi nháp không cần gắn lớp trước')
+            ->firstOrFail();
+        $this->assertSame("• Chuẩn bị tai nghe\n• Không dùng từ điển", $draftExam->preparation_notes);
+        $this->assertSame('Thoát toàn màn hình 10 giây tự nộp.', $draftExam->important_notes);
+        $this->assertNull($draftExam->description);
+
+        // 2. Admin can update exam details with 24H times & custom rules
+        $this->actingAs($admin)
+            ->postJson("/chuong-trinh-hoc/{$program->id}/bai-kiem-tra/{$draftExam->id}/thong-tin", [
+                'title' => 'Bài thi đã cập nhật quy định',
+                'duration_minutes' => 90,
+                'preparation_notes' => "• Quy định mới 1\n• Quy định mới 2",
+                'important_notes' => 'Lưu ý mới 24h',
+                'schedules' => [[
+                    'course_id' => $course->id,
+                    'open_date' => '2026-12-28',
+                    'open_time' => '14:30',
+                    'close_date' => '2026-12-28',
+                    'close_time' => '23:59',
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $draftExam->refresh();
+        $this->assertSame("• Quy định mới 1\n• Quy định mới 2", $draftExam->preparation_notes);
+        $this->assertSame('Lưu ý mới 24h', $draftExam->important_notes);
+
+        // 3. Add a 3-word word_translate question (6 points -> 2 pts/word) and sync to course
+        $this->actingAs($admin)
+            ->postJson("/nhap-bai-tap/cau-hoi/assessment/{$draftExam->id}/luu", [
+                'group' => 'post_practice',
+                'section_key' => 'sec_1',
+                'figma_code' => '04',
+                'points' => 6,
+                'data' => [
+                    'prompt' => 'Dịch các từ sau sang tiếng Việt',
+                    'words' => [
+                        ['source' => '등산하다', 'answer' => 'Leo núi'],
+                        ['source' => '여름방학', 'answer' => 'Kỳ nghỉ hè'],
+                        ['source' => '졸업하다', 'answer' => 'Tốt nghiệp'],
+                    ],
+                ],
+            ])
+            ->assertOk();
+
+        $ca = CourseAssessment::query()
+            ->where('course_id', $course->id)
+            ->where('program_assessment_id', $draftExam->id)
+            ->firstOrFail();
+        $caQ = CourseAssessmentQuestion::query()->where('course_assessment_id', $ca->id)->firstOrFail();
+
+        // 3b. Student waiting room shows custom admin rules cleanly without duplicated guide details
+        $ca->slots()->delete();
+        $ca->slots()->create([
+            'slot_date' => now()->format('Y-m-d'),
+            'start_time' => '00:00:00',
+            'end_time' => '23:59:00',
+            'sort_order' => 1,
+        ]);
+        $ca->unsetRelation('slots');
+        $ca->syncScheduleFromSlots();
+        $this->actingAs($student)
+            ->get(route('student.assessment.show', $ca->id))
+            ->assertOk()
+            ->assertSee('Quy định mới 1')
+            ->assertSee('Lưu ý mới 24h')
+            ->assertDontSee('Hướng dẫn thêm từ giáo viên');
+
+        // Student submits exam -> word_translate must stay pending teacher manual grading
+        $submissionService = app(\App\Services\AssessmentSubmissionService::class);
+        $stored = $submissionService->storedAnswerFields(
+            $caQ->toArray(),
+            json_encode(['translations' => ['Leo núi', 'Mùa xuân', 'Tốt nghiệp']], JSON_UNESCAPED_UNICODE)
+        );
+        $this->assertNull($stored['points_earned']);
+        DB::table('course_assessment_answers')->insert([
+            'course_assessment_id' => $ca->id,
+            'question_id' => $caQ->id,
+            'user_id' => $student->id,
+            'selected_answer' => $stored['selected_answer'],
+            'is_correct' => 0,
+            'points_earned' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        CourseAssessmentSubmission::query()->create([
+            'course_assessment_id' => $ca->id,
+            'user_id' => $student->id,
+            'status' => 'submitted',
+            'submitted_at' => now(),
+        ]);
+
+        // 4a. Teacher ticks only 1 of 3 words -> saves draft (complete=false), live score = 2.0, pending_manual = 1
+        $this->actingAs($teacher)
+            ->postJson('/bai-kiem-tra/cham-diem', [
+                'course_id' => $course->id,
+                'assessment_id' => $ca->id,
+                'user_id' => $student->id,
+                'question_id' => $caQ->id,
+                'grade_mode' => 'word_translate',
+                'item_grades' => [
+                    0 => ['is_correct' => '1'],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('complete', false)
+            ->assertJsonPath('question_earned', 2)
+            ->assertJsonPath('pending_manual', 1);
+
+        // 4b. Teacher ticks all 3 words (2 right, 1 wrong) -> complete=true, score = 4.0, pending_manual = 0
+        $this->actingAs($teacher)
+            ->postJson('/bai-kiem-tra/cham-diem', [
+                'course_id' => $course->id,
+                'assessment_id' => $ca->id,
+                'user_id' => $student->id,
+                'question_id' => $caQ->id,
+                'grade_mode' => 'word_translate',
+                'item_grades' => [
+                    0 => ['is_correct' => '1'],
+                    1 => ['is_correct' => '0'],
+                    2 => ['is_correct' => '1'],
+                ],
+                'teacher_comment' => 'Đúng 2/3 từ rất tốt',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('complete', true)
+            ->assertJsonPath('question_earned', 4)
+            ->assertJsonPath('points_earned', 4)
+            ->assertJsonPath('pending_manual', 0);
+
+        // 5. Teacher grading page shows word_translate under "Chấm tay" with interactive radios
+        $this->actingAs($teacher)
+            ->get("/giao-vien/cham-diem?khoa={$course->id}&muc=bai_thi&bai=ass-{$ca->id}-{$student->id}&sua=1")
+            ->assertOk()
+            ->assertSee('data-grade-kind="word_translate"', false)
+            ->assertSee('data-wt-verdict="0"', false)
+            ->assertSee('Chấm tay (1)', false);
     }
 
     public function test_cannot_delete_last_exam_section_and_three_exam_limit_is_enforced_everywhere(): void

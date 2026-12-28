@@ -887,13 +887,13 @@ class TeacherGradingService
 
     /**
      * @param  array<string, mixed>  $item
-     * @param  list<array{is_correct: bool, comment?: string}>  $itemGrades
+     * @param  array<int, array{is_correct: bool, comment?: string}>  $itemGrades
      */
-    public function saveWordTranslateGrade(array $item, array $itemGrades): bool
+    public function saveWordTranslateGrade(array $item, array $itemGrades, string $comment = ''): bool
     {
         $itemCount = $this->wordTranslateItemCount($item);
 
-        if ($itemCount <= 0 || ! $this->parser->isWordTranslateItemReviewComplete($itemGrades, $itemCount)) {
+        if ($itemCount <= 0 || $itemGrades === []) {
             return false;
         }
 
@@ -903,7 +903,7 @@ class TeacherGradingService
             return false;
         }
 
-        return $row->saveTeacherWordTranslateReview($itemGrades, $itemCount);
+        return $row->saveTeacherWordTranslateReview($itemGrades, $itemCount, $comment);
     }
 
     /**
@@ -1027,31 +1027,46 @@ class TeacherGradingService
 
     /**
      * @param  mixed  $rawGrades
-     * @return list<array{is_correct: bool, comment: string}>|null
+     * @return array<int, array{is_correct: bool, comment: string}>|null
      */
-    public function parseWordTranslateItemGrades(mixed $rawGrades, int $itemCount): ?array
+    public function parseWordTranslateItemGrades(mixed $rawGrades, int $itemCount, bool $allowPartial = false): ?array
     {
-        if ($itemCount <= 0 || ! is_array($rawGrades) || count($rawGrades) !== $itemCount) {
+        if ($itemCount <= 0 || ! is_array($rawGrades)) {
             return null;
         }
 
         $result = [];
 
-        foreach ($rawGrades as $grade) {
+        for ($i = 0; $i < $itemCount; $i++) {
+            $grade = $rawGrades[$i] ?? $rawGrades[(string) $i] ?? null;
             if (! is_array($grade)) {
-                return null;
+                if (! $allowPartial) {
+                    return null;
+                }
+                continue;
             }
 
             $isCorrectRaw = (string) ($grade['is_correct'] ?? '');
 
             if (! in_array($isCorrectRaw, ['0', '1'], true)) {
-                return null;
+                if (! $allowPartial) {
+                    return null;
+                }
+                continue;
             }
 
-            $result[] = [
+            $result[$i] = [
                 'is_correct' => $isCorrectRaw === '1',
                 'comment' => trim((string) ($grade['comment'] ?? '')),
             ];
+        }
+
+        if ($result === []) {
+            return null;
+        }
+
+        if (! $allowPartial && count($result) !== $itemCount) {
+            return null;
         }
 
         return $result;
@@ -2404,7 +2419,16 @@ class TeacherGradingService
         $selected = (string) ($ansRow['selected_answer'] ?? '');
 
         if ($type === 'word_translate') {
-            return (float) ($this->parser->scoreWordTranslateSubmission($qNorm, $selected, $weight)['earned'] ?? 0.0);
+            $reviews = $this->parser->decodeWordTranslateItemReview($comment);
+            $items = $this->parser->decodeWordTranslateData($qNorm)['items'] ?? [];
+            $itemCount = count($items);
+            if ($reviews !== [] && $itemCount > 0) {
+                $correctCount = $this->parser->countWordTranslateCorrectItems($reviews);
+
+                return round($weight * ($correctCount / $itemCount), 2);
+            }
+
+            return ! empty($ansRow['is_correct']) ? $weight : 0.0;
         }
 
         if ($type === 'fill_blanks') {
@@ -2469,6 +2493,9 @@ class TeacherGradingService
         if (! $this->isManualQuestion($qNorm, $selected)) {
             return '';
         }
+        if ($type === 'word_translate') {
+            return 'word_translate';
+        }
         if ($this->parser->hasCompositeReviewItems($qNorm)) {
             return 'composite_fill';
         }
@@ -2487,6 +2514,9 @@ class TeacherGradingService
         $type = (string) ($qNorm['question_type'] ?? 'choice');
         if (! $this->assessmentScoring->questionNeedsTeacherReview($qNorm)) {
             return '';
+        }
+        if ($type === 'word_translate') {
+            return 'word_translate';
         }
         if (in_array($type, ['listening', 'phat_am'], true)) {
             $bundle = $type === 'listening'

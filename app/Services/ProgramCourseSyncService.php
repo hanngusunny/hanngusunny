@@ -311,6 +311,8 @@ class ProgramCourseSyncService
                 || $sourceType !== (string) $dest->question_type
                 || (string) ($source->correct_answer ?? '') !== (string) ($dest->correct_answer ?? '')
                 || (string) ($source->answer_explanation ?? '') !== (string) ($dest->answer_explanation ?? '')
+                || ($source->points === null) !== ($dest->points === null)
+                || abs((float) ($source->points ?? 0) - (float) ($dest->points ?? 0)) > 0.001
             ) {
                 return true;
             }
@@ -512,6 +514,7 @@ class ProgramCourseSyncService
             'options_json' => $row->options_json,
             'correct_answer' => $row->correct_answer,
             'answer_explanation' => $row->answer_explanation,
+            'points' => $row->points,
             'sort_order' => $row->sort_order,
         ];
     }
@@ -898,6 +901,28 @@ class ProgramCourseSyncService
                     && ! isset($answeredIds[(int) $dest->id])
                     && (int) $dest->sort_order === (int) $source->sort_order
                     && (string) $dest->question_type === $sourceType
+                ) {
+                    $matchedPairs[$sIndex] = $dest;
+                    $usedDestIds[(int) $dest->id] = true;
+                    break;
+                }
+            }
+        }
+
+        // Pass 2b: If an admin edited wording of an existing answered question without changing its slot/type,
+        // update that row in place instead of duplicating the question inside the course assessment.
+        foreach ($sourceRows as $sIndex => $source) {
+            if (isset($matchedPairs[$sIndex])) {
+                continue;
+            }
+
+            $sourceType = $this->syncedQuestionType($parser, $source->toArray());
+
+            foreach ($destRows as $dest) {
+                if (! isset($usedDestIds[(int) $dest->id])
+                    && (int) $dest->sort_order === (int) $source->sort_order
+                    && (string) $dest->question_type === $sourceType
+                    && (string) ($dest->section_key ?? '') === (string) ($source->section_key ?? '')
                 ) {
                     $matchedPairs[$sIndex] = $dest;
                     $usedDestIds[(int) $dest->id] = true;

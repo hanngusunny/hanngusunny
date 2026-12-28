@@ -91,12 +91,7 @@
                     <circle cx="12" cy="12" r="9.25" stroke="#0364C6" stroke-width="1.8"/>
                     <path d="M12 11V16M12 8H12.01" stroke="#0364C6" stroke-width="2" stroke-linecap="round"/>
                 </svg>
-                <span>Bấm “Thêm liên kết video” để thêm từng video. Tiêu đề tự lấy từ liên kết, có thể sửa lại; số thứ tự 1.1, 1.2… tự đánh, kéo để đổi thứ tự.</span>
-            </div>
-
-            <div class="sn-pg-seg-tabs" role="tablist" aria-label="Nhóm video trước buổi">
-                <button type="button" class="sn-pg-seg-tab is-active" role="tab" aria-selected="true" data-pg-video-cat="vocab">Từ vựng</button>
-                <button type="button" class="sn-pg-seg-tab" role="tab" aria-selected="false" data-pg-video-cat="grammar">Ngữ pháp</button>
+                <span>Bấm “Thêm liên kết video” để thêm từng video. Tiêu đề tự lấy từ liên kết, có thể sửa lại; số thứ tự 1, 2, 3… tự đánh, kéo để đổi thứ tự.</span>
             </div>
 
             <div class="sn-pg-list-head">
@@ -358,7 +353,7 @@
                 </div>
 
                 <div class="sn-pg-field">
-                    <label for="snPgCeClassSearch" class="sn-pg-label">Gắn với lớp *</label>
+                    <label for="snPgCeClassSearch" class="sn-pg-label">Gắn với lớp <span style="font-weight:500;color:#8092A8;">(tùy chọn — có thể gắn sau)</span></label>
                     <div class="sn-pg-ce-picker" id="snPgCeClassPicker">
                         <div class="sn-pg-ce-picker-wrap" id="snPgCeClassWrap">
                             <input type="text" id="snPgCeClassSearch" class="sn-pg-ce-picker-input sn-search-input-bare" placeholder="Tìm và chọn lớp (chọn được nhiều lớp)" autocomplete="off" aria-expanded="false">
@@ -370,16 +365,50 @@
                         <div id="snPgCeClassChips" class="sn-pg-ce-chips" hidden></div>
                     </div>
                     <div id="snPgCeNoCourseHint" class="sn-pg-info-banner" hidden style="margin-top:8px;justify-content:space-between;align-items:center;gap:10px;">
-                        <span>Chương trình chưa có lớp nào. Gắn khoá học trước khi tạo bài thi.</span>
+                        <span>Chương trình chưa có lớp nào. Bạn vẫn có thể soạn câu hỏi trước rồi gắn lớp sau, hoặc gắn khóa học ngay bây giờ.</span>
                         <button type="button" class="sn-pg-ghost-blue" id="snPgCeQuickAttach" style="white-space:nowrap;">Gắn khoá học</button>
                     </div>
                     <p id="snPgCeErrClasses" class="sn-pg-error-msg" @unless($errors->has('schedules')) hidden @endunless>{{ $errors->first('schedules') }}</p>
                 </div>
 
                 <div id="snPgCeSchedSection" hidden>
-                    <p class="sn-pg-exam-section-label">Lịch thi từng lớp</p>
+                    <p class="sn-pg-exam-section-label">Lịch thi từng lớp (định dạng 24 giờ)</p>
                     <div id="snPgCeSchedList" class="sn-pg-ce-sched-list"></div>
                 </div>
+
+                <div class="sn-pg-ce-rules-box">
+                    <p class="sn-pg-exam-section-label">Quy định bài thi</p>
+                    <div class="sn-pg-field sn-pg-field--textarea">
+                        <label for="snPgCePrepNotes" class="sn-pg-label">Chuẩn bị trước khi bắt đầu</label>
+                        <textarea
+                            id="snPgCePrepNotes"
+                            name="preparation_notes"
+                            rows="4"
+                            maxlength="2000"
+                            class="sn-pg-textarea"
+                            placeholder="Mỗi dòng là một quy định ngắn gọn cho học viên..."
+                        >{{ old('preparation_notes', $defaultPrepNotes ?? \App\Services\AdminProgramWorkspaceService::DEFAULT_PREPARATION_NOTES) }}</textarea>
+                    </div>
+                    <div class="sn-pg-field sn-pg-field--textarea">
+                        <label for="snPgCeImportantNotes" class="sn-pg-label">Lưu ý quan trọng</label>
+                        <textarea
+                            id="snPgCeImportantNotes"
+                            name="important_notes"
+                            rows="2"
+                            maxlength="500"
+                            class="sn-pg-textarea"
+                            placeholder="VD: Thoát toàn màn hình quá 10 giây hệ thống sẽ tự động nộp bài."
+                        >{{ old('important_notes', $defaultImportantNotes ?? \App\Services\AdminProgramWorkspaceService::DEFAULT_IMPORTANT_NOTES) }}</textarea>
+                    </div>
+                </div>
+
+                <datalist id="sn-exam-time-24h-list">
+                    @for ($h = 0; $h < 24; $h++)
+                        <option value="{{ sprintf('%02d:00', $h) }}"></option>
+                        <option value="{{ sprintf('%02d:30', $h) }}"></option>
+                    @endfor
+                    <option value="23:59"></option>
+                </datalist>
             </div>
             <footer class="sn-pg-drawer-foot">
                 <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-drawer="createExam">Hủy</button>

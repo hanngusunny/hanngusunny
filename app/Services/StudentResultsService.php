@@ -115,9 +115,10 @@ class StudentResultsService
                     'is_pending' => false,
                     'status_key' => 'graded',
                     'status_label' => 'Đã có kết quả',
-                    'status_sub' => $resultTs > 0 ? 'Có kết quả '.$this->formatDateTime($resultTs) : 'Đã chấm điểm',
-                    'score' => $score,
-                    'score_display' => $score.' / 100',
+                    'status_sub' => $resultTs > 0 ? 'Có kết quả '.$this->formatDateTime($resultTs) : 'Đã hoàn thành',
+                    'hide_score' => true,
+                    'score' => null,
+                    'score_display' => '',
                     'is_new' => $resultTs > 0 && $resultTs >= $recentThreshold,
                     'sort_ts' => $resultTs,
                     'detail_url' => route('student.evaluations', [
@@ -386,7 +387,7 @@ class StudentResultsService
         $cards = [];
 
         foreach ($questions as $index => $question) {
-            $card = $this->formatQuestionCard($index + 1, $question, $answerMap[(int) ($question['id'] ?? 0)] ?? null, false, $unitPts);
+            $card = $this->formatQuestionCard($index + 1, $question, $answerMap[(int) ($question['id'] ?? 0)] ?? null, false, $unitPts, true);
             if ($card['status'] === 'correct') {
                 $correctCount++;
             } elseif ($card['status'] === 'pending') {
@@ -401,17 +402,19 @@ class StudentResultsService
         $scorePct = $totalQ > 0 ? (int) round(($correctCount / $totalQ) * 100) : 0;
         $resultTs = $latestGraded ?: $latestSubmitted;
         $typeLabel = $type === 'pre' ? 'Bài tập trước buổi' : 'Bài tập sau buổi';
-        $scoreSub = $correctCount.'/'.$totalQ.' câu đúng'.($pendingCount > 0 ? ' · '.$pendingCount.' câu chờ giáo viên chấm' : '');
+        $scoreSub = $pendingCount > 0 ? $pendingCount.' câu chờ giáo viên chấm' : 'Bài tập luyện tập';
 
         return [
             'type' => $type,
             'type_label' => $typeLabel,
             'title' => trim((string) $session->title) ?: ('Buổi #'.$sessionId),
             'is_pending' => false,
+            'hide_score' => true,
+            'score_label' => 'Kết quả',
             'time_subtitle' => $resultTs > 0
                 ? ($latestGraded > 0 ? 'Có kết quả ' : 'Đã nộp ').$this->formatDateTime($resultTs)
                 : $typeLabel,
-            'score_display' => $scorePct.' / 100',
+            'score_display' => $correctCount.' / '.$totalQ.' câu đúng',
             'score_sub' => $scoreSub,
             'teacher_name' => $teacherName,
             'teacher_avatar' => $teacherAvatar,
@@ -654,7 +657,8 @@ class StudentResultsService
         array $question,
         ?array $answerRow,
         bool $useExamPoints,
-        float $maxPoints
+        float $maxPoints,
+        bool $hidePoints = false
     ): array {
         $qType = strtolower((string) ($question['question_type'] ?? 'choice'));
         if ($qType === 'text' || $qType === 'essay') {
@@ -683,7 +687,13 @@ class StudentResultsService
         } elseif ($hasAnswer && $qType === 'fill_blanks') {
             $earned = (float) ($this->parser->scoreFillBlanksSubmission($question, $rawSelected, $maxPoints)['earned'] ?? 0.0);
         } elseif ($hasAnswer && $qType === 'word_translate') {
-            $earned = (float) ($this->parser->scoreWordTranslateSubmission($question, $rawSelected, $maxPoints)['earned'] ?? 0.0);
+            $wtReviews = $this->parser->decodeWordTranslateItemReview((string) ($answerRow['teacher_comment'] ?? ''));
+            $wtItems = $this->parser->decodeWordTranslateData($question)['items'] ?? [];
+            if ($wtReviews !== [] && count($wtItems) > 0) {
+                $earned = round($maxPoints * ($this->parser->countWordTranslateCorrectItems($wtReviews) / count($wtItems)), 2);
+            } else {
+                $earned = $isCorrect ? $maxPoints : 0.0;
+            }
         } else {
             $earned = $isCorrect ? $maxPoints : 0.0;
         }
@@ -710,16 +720,21 @@ class StudentResultsService
         $teacherAudioUrl = '';
 
         if ($rawTeacherComment !== '') {
-            $phatAmRev = $this->parser->decodePhatAmTeacherReview($rawTeacherComment);
-            if ($phatAmRev['recording'] !== '') {
-                $teacherAudioUrl = $this->parser->resolvePhatAmRecordingUrl($phatAmRev['recording']);
+            if ($qType === 'word_translate') {
+                $teacherComment = $this->parser->decodeWordTranslateReviewComment($rawTeacherComment);
+            } else {
+                $phatAmRev = $this->parser->decodePhatAmTeacherReview($rawTeacherComment);
+                if ($phatAmRev['recording'] !== '') {
+                    $teacherAudioUrl = $this->parser->resolvePhatAmRecordingUrl($phatAmRev['recording']);
+                }
+                $teacherComment = $this->parser->decodeCompositeFillReviewComment($rawTeacherComment);
             }
-            $teacherComment = $this->parser->decodeCompositeFillReviewComment($rawTeacherComment);
         }
 
         $promptHtml = $this->resolvePromptHtml($question, $qType);
         $studentText = '';
         $correctText = '';
+        $answerRows = [];
         $isEssayBox = false;
         $essayHtml = '';
         $audioUrl = '';
@@ -731,12 +746,10 @@ class StudentResultsService
             $corKey = strtolower(trim((string) ($question['correct_answer'] ?? '')));
 
             if ($hasAnswer) {
-                $optVal = trim((string) ($options[$selKey] ?? ''));
-                $studentText = $optVal !== '' ? $optVal : strtoupper($selKey);
+                $studentText = $this->formatChoiceOptionLabel($selKey, $options);
             }
             if ($corKey !== '' && $status !== 'correct') {
-                $corVal = trim((string) ($options[$corKey] ?? ''));
-                $correctText = $corVal !== '' ? $corVal : strtoupper($corKey);
+                $correctText = $this->formatChoiceOptionLabel($corKey, $options);
             }
         } elseif ($qType === 'multi_select') {
             $options = $this->decodeChoiceOptionsSafe($question);
@@ -744,14 +757,14 @@ class StudentResultsService
             $corLetters = $this->parser->parseMultiSelectLetters((string) ($question['correct_answer'] ?? ''));
 
             if ($selLetters !== []) {
-                $studentText = implode(', ', array_map(
-                    static fn (string $k): string => trim((string) ($options[$k] ?? strtoupper($k))),
+                $studentText = implode(' · ', array_map(
+                    fn (string $k): string => $this->formatChoiceOptionLabel($k, $options),
                     $selLetters
                 ));
             }
             if ($corLetters !== [] && $status !== 'correct') {
-                $correctText = implode(', ', array_map(
-                    static fn (string $k): string => trim((string) ($options[$k] ?? strtoupper($k))),
+                $correctText = implode(' · ', array_map(
+                    fn (string $k): string => $this->formatChoiceOptionLabel($k, $options),
                     $corLetters
                 ));
             }
@@ -780,77 +793,209 @@ class StudentResultsService
                 $correctText = QuestionParser::plainTextFromHtml($modelAns);
             }
         } elseif ($qType === 'phat_am') {
-            $isEssayBox = true;
             $recPath = $this->parser->decodePhatAmStudentRecording($rawSelected);
             if ($recPath !== '') {
                 $audioUrl = $this->parser->resolvePhatAmRecordingUrl($recPath);
                 $audioName = basename($recPath);
             }
+            $subQuestions = $this->parser->decodePhatAmQuestions($question);
+            $subAnswers = $this->parser->decodePhatAmStudentAnswersPayload($rawSelected);
+            if ($subQuestions !== []) {
+                foreach ($subQuestions as $subIdx => $subQ) {
+                    $subAns = is_array($subAnswers[$subIdx] ?? null) ? $subAnswers[$subIdx] : [];
+                    $answerRows[] = $this->buildCompositeSubAnswerRow($number, $subIdx, $subQ, $subAns, $isPendingTeacherGrade);
+                }
+            }
             $payload = $this->parser->decodePhatAmStudentPayload($rawSelected);
             $extraAns = trim((string) ($payload['answer'] ?? ''));
-            if ($extraAns !== '' && $audioUrl === '') {
+            if ($extraAns !== '' && $audioUrl === '' && $answerRows === []) {
+                $isEssayBox = true;
                 $essayHtml = HtmlContent::render($extraAns);
+            } elseif ($audioUrl !== '' && $answerRows === []) {
+                $isEssayBox = true;
             }
         } elseif ($qType === 'fill_blanks') {
             $decoded = json_decode($rawSelected, true);
             $blanks = is_array($decoded) && is_array($decoded['blanks'] ?? null) ? $decoded['blanks'] : [];
-            if ($blanks !== []) {
-                $studentText = implode(' · ', array_map(static fn ($v): string => trim((string) $v) ?: '___', $blanks));
-            }
             $data = $this->parser->decodeFillBlanksData($question);
             $expected = is_array($data['answers'] ?? null) ? $data['answers'] : [];
-            if ($expected !== [] && $status !== 'correct') {
-                $correctText = implode(' · ', array_map(static fn ($v): string => trim((string) $v), $expected));
+            $alternatives = is_array($data['alternatives'] ?? null) ? $data['alternatives'] : [];
+
+            if ($expected !== []) {
+                foreach ($expected as $bIdx => $expAns) {
+                    $expStr = trim((string) $expAns);
+                    $altStr = trim((string) ($alternatives[$bIdx] ?? ''));
+                    $stuStr = trim((string) ($blanks[$bIdx] ?? ''));
+                    $rowStatus = $stuStr === ''
+                        ? 'unanswered'
+                        : ($this->parser->isFillBlankAnswerCorrect($stuStr, $expStr, $altStr) ? 'correct' : 'wrong');
+                    $answerRows[] = [
+                        'label' => 'Ô '.($bIdx + 1),
+                        'student' => $stuStr !== '' ? $stuStr : 'Chưa điền',
+                        'correct' => $altStr !== '' ? ($expStr.' / '.$altStr) : $expStr,
+                        'status' => $rowStatus,
+                    ];
+                }
+            } elseif ($blanks !== []) {
+                $studentText = implode(' · ', array_map(static fn ($v): string => trim((string) $v) ?: '___', $blanks));
             }
         } elseif ($qType === 'word_translate') {
             $decoded = json_decode($rawSelected, true);
             $trans = is_array($decoded) && is_array($decoded['translations'] ?? null) ? $decoded['translations'] : [];
-            if ($trans !== []) {
-                $studentText = implode(' · ', array_filter(array_map(static fn ($v): string => trim((string) $v), $trans)));
-            }
             $wtItems = $this->parser->decodeWordTranslateData($question)['items'] ?? [];
-            if ($wtItems !== [] && $status !== 'correct') {
-                $expectedVals = array_filter(array_map(
-                    static fn ($it): string => trim((string) (is_array($it) ? ($it['answer'] ?? '') : '')),
-                    $wtItems
-                ));
-                if ($expectedVals !== []) {
-                    $correctText = implode(' · ', $expectedVals);
+            $wtReviews = $this->parser->decodeWordTranslateItemReview($rawTeacherComment);
+
+            if ($wtItems !== []) {
+                foreach ($wtItems as $wIdx => $it) {
+                    if (! is_array($it)) {
+                        continue;
+                    }
+                    $srcWord = trim((string) ($it['source'] ?? ($it['prompt'] ?? ($it['word'] ?? ''))));
+                    $expAns = trim((string) ($it['answer'] ?? ''));
+                    $stuVal = trim((string) ($trans[$wIdx] ?? ($trans[(string) $wIdx] ?? '')));
+
+                    if (array_key_exists($wIdx, $wtReviews)) {
+                        $rowStatus = $wtReviews[$wIdx] ? 'correct' : 'wrong';
+                    } elseif ($stuVal === '') {
+                        $rowStatus = 'unanswered';
+                    } elseif ($isPendingTeacherGrade) {
+                        $rowStatus = 'pending';
+                    } elseif ($expAns !== '' && mb_strtolower($stuVal, 'UTF-8') === mb_strtolower($expAns, 'UTF-8')) {
+                        $rowStatus = 'correct';
+                    } else {
+                        $rowStatus = $isCorrect ? 'correct' : 'wrong';
+                    }
+
+                    $answerRows[] = [
+                        'label' => $srcWord !== '' ? $srcWord : ('Từ '.($wIdx + 1)),
+                        'student' => $stuVal !== '' ? $stuVal : 'Chưa điền',
+                        'correct' => $expAns,
+                        'status' => $rowStatus,
+                    ];
                 }
+            } elseif ($trans !== []) {
+                $studentText = implode(' · ', array_filter(array_map(static fn ($v): string => trim((string) $v), $trans)));
             }
         } elseif ($qType === 'word_link') {
             $pairs = $this->parser->decodePlayableWordLinkPairs($question);
-            if ($hasAnswer && $pairs !== []) {
-                $summary = [];
-                foreach (array_slice($pairs, 0, 5) as $pair) {
-                    $left = trim((string) ($pair['left_text'] ?? $pair['left'] ?? ''));
-                    $right = trim((string) ($pair['right_text'] ?? $pair['right'] ?? ''));
-                    if ($left !== '' && $right !== '') {
-                        $summary[] = $left.' – '.$right;
-                    }
+            $decoded = json_decode($rawSelected, true);
+            $links = is_array($decoded) && is_array($decoded['links'] ?? null) ? $decoded['links'] : [];
+            $linkedBByA = [];
+            foreach ($links as $lnk) {
+                if (is_array($lnk) && isset($lnk['a'], $lnk['b']) && ctype_digit((string) $lnk['a']) && ctype_digit((string) $lnk['b'])) {
+                    $linkedBByA[(int) $lnk['a']] = (int) $lnk['b'];
                 }
-                $studentText = $summary !== [] ? implode(' · ', $summary) : ($isCorrect ? 'Đã nối đúng toàn bộ cặp từ' : 'Đã nộp bài nối từ');
+            }
+            if ($pairs !== []) {
+                foreach ($pairs as $pIdx => $pair) {
+                    $leftLabel = $this->wordLinkSideDisplay($pair['a_type'] ?? 'text', (string) ($pair['a_value'] ?? ''), $pIdx + 1);
+                    $rightExpected = $this->wordLinkSideDisplay($pair['b_type'] ?? 'text', (string) ($pair['b_value'] ?? ''), $pIdx + 1);
+                    if (isset($linkedBByA[$pIdx]) && isset($pairs[$linkedBByA[$pIdx]])) {
+                        $chosenIdx = $linkedBByA[$pIdx];
+                        $chosenPair = $pairs[$chosenIdx];
+                        $stuRight = $this->wordLinkSideDisplay($chosenPair['b_type'] ?? 'text', (string) ($chosenPair['b_value'] ?? ''), $chosenIdx + 1);
+                        $rowStatus = $chosenIdx === $pIdx ? 'correct' : 'wrong';
+                    } else {
+                        $stuRight = 'Chưa nối';
+                        $rowStatus = 'unanswered';
+                    }
+                    $answerRows[] = [
+                        'label' => $leftLabel,
+                        'student' => $stuRight,
+                        'correct' => $rightExpected,
+                        'status' => $rowStatus,
+                    ];
+                }
+            }
+        } elseif ($qType === 'category_sort') {
+            $csData = $this->parser->decodeCategorySortData($question);
+            $groups = is_array($csData['groups'] ?? null) ? $csData['groups'] : [];
+            $csItems = is_array($csData['items'] ?? null) ? $csData['items'] : [];
+            $decoded = json_decode($rawSelected, true);
+            $assignments = is_array($decoded) && is_array($decoded['assignments'] ?? null) ? $decoded['assignments'] : [];
+
+            $itemTextById = [];
+            $expectedByGroup = [];
+            foreach ($csItems as $it) {
+                $iid = (string) ($it['id'] ?? '');
+                $gid = (string) ($it['group_id'] ?? '');
+                $txt = trim((string) ($it['text'] ?? ''));
+                if ($iid !== '' && $txt !== '') {
+                    $itemTextById[$iid] = $txt;
+                    $expectedByGroup[$gid][] = $txt;
+                }
+            }
+            $studentByGroup = [];
+            foreach ($assignments as $asg) {
+                if (! is_array($asg)) {
+                    continue;
+                }
+                $iid = (string) ($asg['item_id'] ?? '');
+                $gid = (string) ($asg['group_id'] ?? '');
+                if ($gid !== '' && isset($itemTextById[$iid])) {
+                    $studentByGroup[$gid][] = $itemTextById[$iid];
+                }
+            }
+            foreach ($groups as $gIdx => $grp) {
+                $gid = (string) ($grp['id'] ?? '');
+                $gTitle = trim((string) ($grp['label'] ?? ($grp['title'] ?? ($grp['name'] ?? '')))) ?: ('Nhóm '.($gIdx + 1));
+                $expList = $expectedByGroup[$gid] ?? [];
+                $stuList = $studentByGroup[$gid] ?? [];
+                $expSorted = $expList;
+                $stuSorted = $stuList;
+                sort($expSorted);
+                sort($stuSorted);
+                $rowStatus = $stuList === []
+                    ? 'unanswered'
+                    : ($expSorted === $stuSorted ? 'correct' : 'wrong');
+                $answerRows[] = [
+                    'label' => $gTitle,
+                    'student' => $stuList !== [] ? implode(', ', $stuList) : 'Trống',
+                    'correct' => $expList !== [] ? implode(', ', $expList) : '—',
+                    'status' => $rowStatus,
+                ];
+            }
+        } elseif ($qType === 'word_order') {
+            $tokens = $this->parser->decodePlayableWordOrderTokens($question);
+            $tokenMap = [];
+            foreach ($tokens as $tk) {
+                $tokenMap[(string) ($tk['id'] ?? '')] = trim((string) ($tk['text'] ?? ''));
+            }
+            $decoded = json_decode($rawSelected, true);
+            $order = is_array($decoded) && is_array($decoded['order'] ?? null) ? $decoded['order'] : [];
+            if ($order !== []) {
+                $parts = array_values(array_filter(array_map(
+                    static fn ($id): string => $tokenMap[(string) $id] ?? '',
+                    $order
+                )));
+                $studentText = implode(' ', $parts);
+            }
+            $expectedSentence = trim($this->parser->formatWordOrderSentence($question));
+            if ($expectedSentence !== '' && $status !== 'correct') {
+                $correctText = $expectedSentence;
+            }
+        } elseif ($qType === 'memory_match') {
+            $pairs = $this->parser->decodePlayableMemoryPairs($question);
+            $labels = array_values(array_filter(array_map(
+                static fn (array $p): string => trim((string) ($p['label'] ?? '')),
+                $pairs
+            )));
+            if ($hasAnswer) {
+                $studentText = ($isCorrect ? 'Đã ghép đúng đủ '.count($pairs).' cặp' : 'Chưa ghép đủ cặp')
+                    .($labels !== [] ? ': '.implode(' · ', $labels) : '');
+            } elseif ($labels !== []) {
+                $correctText = implode(' · ', $labels);
             }
         } elseif ($qType === 'listening') {
-            $decoded = json_decode($rawSelected, true);
-            if ($hasAnswer) {
-                $studentText = $isCorrect ? 'Đã hoàn thành chính xác phần nghe' : 'Đã nộp phần nghe hiểu';
-                if (is_array($decoded) && ! empty($decoded['answers']) && is_array($decoded['answers'])) {
-                    $flat = [];
-                    foreach ($decoded['answers'] as $sub) {
-                        if (is_string($sub) && trim($sub) !== '') {
-                            $flat[] = trim($sub);
-                        } elseif (is_array($sub)) {
-                            $val = trim((string) ($sub['choice'] ?? $sub['text'] ?? ''));
-                            if ($val !== '') {
-                                $flat[] = isset($sub['choice']) ? strtoupper($val) : QuestionParser::plainTextFromHtml($val);
-                            }
-                        }
-                    }
-                    if ($flat !== []) {
-                        $studentText = implode(' · ', array_slice($flat, 0, 6));
-                    }
+            $subQuestions = $this->parser->decodeListeningQuestions($question);
+            $subAnswers = $this->parser->decodeListeningStudentAnswersPayload($rawSelected);
+            if ($subQuestions !== []) {
+                foreach ($subQuestions as $subIdx => $subQ) {
+                    $subAns = is_array($subAnswers[$subIdx] ?? null) ? $subAnswers[$subIdx] : [];
+                    $answerRows[] = $this->buildCompositeSubAnswerRow($number, $subIdx, $subQ, $subAns, $isPendingTeacherGrade);
                 }
+            } elseif ($hasAnswer) {
+                $studentText = $isCorrect ? 'Đã hoàn thành chính xác phần nghe' : 'Đã nộp phần nghe hiểu';
             }
         } elseif ($hasAnswer) {
             $decoded = json_decode($rawSelected, true);
@@ -861,11 +1006,13 @@ class StudentResultsService
             }
         }
 
-        $pointsDisplay = $status === 'pending'
-            ? ($maxPoints > 0 ? '— / '.$this->submissions->formatPoints($maxPoints).' điểm' : 'Chờ chấm')
-            : ($maxPoints > 0
-                ? $this->submissions->formatPoints($earned).' / '.$this->submissions->formatPoints($maxPoints).' điểm'
-                : ($status === 'correct' ? 'Đạt' : '0 điểm'));
+        $pointsDisplay = $hidePoints
+            ? ''
+            : ($status === 'pending'
+                ? ($maxPoints > 0 ? '— / '.$this->submissions->formatPoints($maxPoints).' điểm' : 'Chờ chấm')
+                : ($maxPoints > 0
+                    ? $this->submissions->formatPoints($earned).' / '.$this->submissions->formatPoints($maxPoints).' điểm'
+                    : ($status === 'correct' ? 'Đạt' : '0 điểm')));
 
         return [
             'number' => $number,
@@ -874,10 +1021,11 @@ class StudentResultsService
             'status' => $status,
             'status_label' => $statusLabel,
             'points_display' => $pointsDisplay,
-            'points_is_zero' => $earned <= 0 && $status !== 'pending',
+            'points_is_zero' => ! $hidePoints && $earned <= 0 && $status !== 'pending',
             'prompt_html' => $promptHtml,
             'student_text' => $studentText,
             'correct_text' => $correctText,
+            'answer_rows' => $answerRows,
             'is_essay_box' => $isEssayBox,
             'essay_html' => $essayHtml,
             'audio_url' => $audioUrl,
@@ -913,6 +1061,20 @@ class StudentResultsService
      */
     private function decodeChoiceOptionsSafe(array $question): array
     {
+        $out = [];
+        $list = $this->parser->decodeChoiceOptions($question);
+        foreach ($list as $idx => $val) {
+            $key = chr(97 + (int) $idx);
+            $clean = QuestionParser::plainTextFromHtml($val);
+            if ($clean !== '') {
+                $out[$key] = $clean;
+            }
+        }
+
+        if ($out !== []) {
+            return $out;
+        }
+
         $decoded = json_decode((string) ($question['options_json'] ?? ''), true);
         if (! is_array($decoded)) {
             return [];
@@ -922,14 +1084,200 @@ class StudentResultsService
             $decoded = $decoded['options'];
         }
 
-        $out = [];
-        foreach (['a', 'b', 'c', 'd', 'A', 'B', 'C', 'D'] as $key) {
+        foreach (['a', 'b', 'c', 'd', 'e', 'f', 'A', 'B', 'C', 'D', 'E', 'F'] as $key) {
             if (isset($decoded[$key]) && is_string($decoded[$key]) && trim($decoded[$key]) !== '') {
                 $out[strtolower($key)] = QuestionParser::plainTextFromHtml($decoded[$key]);
             }
         }
 
         return $out;
+    }
+
+    /**
+     * @param  array<string, string>  $options
+     */
+    private function formatChoiceOptionLabel(string $key, array $options): string
+    {
+        $k = strtolower(trim($key));
+        if ($k === '') {
+            return '';
+        }
+
+        $optVal = trim((string) ($options[$k] ?? ''));
+
+        return $optVal !== '' ? (strtoupper($k).'. '.$optVal) : strtoupper($k);
+    }
+
+    private function wordLinkSideDisplay(string $type, string $value, int $fallbackNo): string
+    {
+        if (strtolower(trim($type)) === 'image') {
+            return 'Hình ảnh #'.$fallbackNo;
+        }
+
+        $plain = QuestionParser::plainTextFromHtml($value);
+
+        return $plain !== '' ? $plain : ('Mục #'.$fallbackNo);
+    }
+
+    /**
+     * @param  array<string, mixed>  $subQ
+     * @param  array<string, mixed>  $subAns
+     * @return array{label: string, student: string, correct: string, status: string}
+     */
+    private function buildCompositeSubAnswerRow(
+        int $parentNo,
+        int $subIdx,
+        array $subQ,
+        array $subAns,
+        bool $isPending
+    ): array {
+        $letter = chr(97 + ($subIdx % 26));
+        $subPrompt = QuestionParser::plainTextFromHtml((string) ($subQ['choice_question'] ?? ($subQ['prompt'] ?? ($subQ['question'] ?? ''))));
+        $label = $parentNo.$letter.'.'.($subPrompt !== '' ? ' '.$subPrompt : '');
+        $mode = (string) ($subQ['answer_mode'] ?? 'choice');
+
+        $subOptions = [];
+        $rawOpts = is_array($subQ['options'] ?? null) ? array_values($subQ['options']) : [];
+        foreach ($rawOpts as $oIdx => $oVal) {
+            if (is_string($oVal)) {
+                $cleanOpt = QuestionParser::plainTextFromHtml($oVal);
+                if ($cleanOpt !== '') {
+                    $subOptions[chr(97 + (int) $oIdx)] = $cleanOpt;
+                }
+            }
+        }
+
+        if ($mode === 'fill') {
+            $stuVal = QuestionParser::plainTextFromHtml((string) ($subAns['text'] ?? ($subAns['answer'] ?? '')));
+            $corVal = QuestionParser::plainTextFromHtml((string) ($subQ['correct_text'] ?? ''));
+            $rowStatus = $stuVal === ''
+                ? 'unanswered'
+                : ($isPending ? 'pending' : ($this->parser->gradeListeningQuestionSubmission($subQ, $subAns) ? 'correct' : 'wrong'));
+
+            return [
+                'label' => $label,
+                'student' => $stuVal !== '' ? $stuVal : 'Chưa trả lời',
+                'correct' => $corVal,
+                'status' => $rowStatus,
+            ];
+        }
+
+        if ($mode === 'fill_blanks') {
+            $blanks = is_array($subAns['blanks'] ?? null) ? $subAns['blanks'] : [];
+            $fbData = is_array($subQ['fill_blanks'] ?? null) ? $subQ['fill_blanks'] : [];
+            $expected = is_array($fbData['answers'] ?? null) ? $fbData['answers'] : [];
+            $stuJoined = implode(' · ', array_map(static fn ($v): string => trim((string) $v) ?: '___', $blanks));
+            $corJoined = implode(' · ', array_map(static fn ($v): string => trim((string) $v), $expected));
+            $rowStatus = $blanks === []
+                ? 'unanswered'
+                : ($this->parser->gradeListeningQuestionSubmission($subQ, $subAns) ? 'correct' : 'wrong');
+
+            return [
+                'label' => $label,
+                'student' => $stuJoined !== '' ? $stuJoined : 'Chưa điền',
+                'correct' => $corJoined,
+                'status' => $rowStatus,
+            ];
+        }
+
+        if ($mode === 'true_false') {
+            $tfItems = is_array($subQ['true_false_items'] ?? null) ? $subQ['true_false_items'] : [];
+            $submitted = is_array($subAns['answers'] ?? null) ? $subAns['answers'] : [];
+            $stuParts = [];
+            $corParts = [];
+            foreach ($tfItems as $tfIdx => $tf) {
+                $sVal = strtolower(trim((string) ($submitted[$tfIdx] ?? '')));
+                $stuParts[] = ($tfIdx + 1).': '.($sVal === 'true' ? 'Đúng' : ($sVal === 'false' ? 'Sai' : '—'));
+                $corParts[] = ($tfIdx + 1).': '.(! empty($tf['answer']) ? 'Đúng' : 'Sai');
+            }
+            $rowStatus = $submitted === []
+                ? 'unanswered'
+                : ($this->parser->gradeListeningQuestionSubmission($subQ, $subAns) ? 'correct' : 'wrong');
+
+            return [
+                'label' => $label,
+                'student' => $stuParts !== [] ? implode(' · ', $stuParts) : 'Chưa trả lời',
+                'correct' => implode(' · ', $corParts),
+                'status' => $rowStatus,
+            ];
+        }
+
+        if ($mode === 'multi_choice') {
+            $mcItems = is_array($subQ['multi_choice_items'] ?? null) ? $subQ['multi_choice_items'] : [];
+            $submitted = is_array($subAns['answers'] ?? null) ? $subAns['answers'] : [];
+            $stuParts = [];
+            $corParts = [];
+            foreach ($mcItems as $mcIdx => $mc) {
+                $mcOpts = [];
+                foreach (array_values((array) ($mc['options'] ?? [])) as $oIdx => $oVal) {
+                    if (is_string($oVal)) {
+                        $mcOpts[chr(97 + (int) $oIdx)] = QuestionParser::plainTextFromHtml($oVal);
+                    }
+                }
+                $sKey = strtolower(trim((string) ($submitted[$mcIdx] ?? '')));
+                $cKey = strtolower(trim((string) ($mc['correct'] ?? '')));
+                $stuParts[] = ($mcIdx + 1).': '.($sKey !== '' ? $this->formatChoiceOptionLabel($sKey, $mcOpts) : '—');
+                $corParts[] = ($mcIdx + 1).': '.$this->formatChoiceOptionLabel($cKey, $mcOpts);
+            }
+            $rowStatus = $submitted === []
+                ? 'unanswered'
+                : ($this->parser->gradeListeningQuestionSubmission($subQ, $subAns) ? 'correct' : 'wrong');
+
+            return [
+                'label' => $label,
+                'student' => $stuParts !== [] ? implode(' · ', $stuParts) : 'Chưa trả lời',
+                'correct' => implode(' · ', $corParts),
+                'status' => $rowStatus,
+            ];
+        }
+
+        if ($mode === 'word_link') {
+            $pairs = is_array($subQ['word_link_pairs'] ?? null) ? $subQ['word_link_pairs'] : [];
+            $ok = $this->parser->gradeListeningQuestionSubmission($subQ, $subAns);
+            $corParts = [];
+            foreach ($pairs as $pIdx => $pair) {
+                $corParts[] = $this->wordLinkSideDisplay((string) ($pair['a_type'] ?? 'text'), (string) ($pair['a_value'] ?? ''), $pIdx + 1)
+                    .' – '
+                    .$this->wordLinkSideDisplay((string) ($pair['b_type'] ?? 'text'), (string) ($pair['b_value'] ?? ''), $pIdx + 1);
+            }
+            $hasLinks = is_array($subAns['links'] ?? null) && $subAns['links'] !== [];
+
+            return [
+                'label' => $label,
+                'student' => ! $hasLinks ? 'Chưa nối' : ($ok ? 'Đã nối đúng toàn bộ cặp' : 'Nối chưa chính xác'),
+                'correct' => implode(' · ', $corParts),
+                'status' => ! $hasLinks ? 'unanswered' : ($ok ? 'correct' : 'wrong'),
+            ];
+        }
+
+        if ($mode === 'multi_select') {
+            $selRaw = (string) ($subAns['choice'] ?? ($subAns['answer'] ?? ''));
+            $corRaw = (string) ($subQ['correct'] ?? '');
+            $selLetters = $this->parser->parseMultiSelectLetters($selRaw);
+            $corLetters = $this->parser->parseMultiSelectLetters($corRaw);
+            $ok = $selLetters !== [] && $this->parser->gradeMultiSelectAnswer($selRaw, $corRaw);
+
+            return [
+                'label' => $label,
+                'student' => $selLetters !== []
+                    ? implode(' · ', array_map(fn (string $k): string => $this->formatChoiceOptionLabel($k, $subOptions), $selLetters))
+                    : 'Chưa chọn',
+                'correct' => implode(' · ', array_map(fn (string $k): string => $this->formatChoiceOptionLabel($k, $subOptions), $corLetters)),
+                'status' => $selLetters === [] ? 'unanswered' : ($ok ? 'correct' : 'wrong'),
+            ];
+        }
+
+        // Mặc định: choice (một đáp án)
+        $selKey = strtolower(trim((string) ($subAns['choice'] ?? ($subAns['answer'] ?? ''))));
+        $corKey = strtolower(trim((string) ($subQ['correct'] ?? '')));
+        $ok = $selKey !== '' && $corKey !== '' && $selKey === $corKey;
+
+        return [
+            'label' => $label,
+            'student' => $selKey !== '' ? $this->formatChoiceOptionLabel($selKey, $subOptions) : 'Chưa chọn',
+            'correct' => $corKey !== '' ? $this->formatChoiceOptionLabel($corKey, $subOptions) : '',
+            'status' => $selKey === '' ? 'unanswered' : ($ok ? 'correct' : 'wrong'),
+        ];
     }
 
     private function buildOverallNote(int $correct, int $total, int $commentCount, int $scorePct): string

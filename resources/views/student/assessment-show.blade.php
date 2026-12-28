@@ -122,48 +122,32 @@
                     </div>
                 </div>
 
+                @php
+                    $prepPlainNorm = preg_replace('/\s+/u', ' ', trim(strip_tags($prepNotesRaw))) ?? '';
+                    $descPlainNorm = preg_replace('/\s+/u', ' ', trim(strip_tags($description))) ?? '';
+                    $showExtraGuide = $description !== '' && $descPlainNorm !== '' && $descPlainNorm !== $prepPlainNorm;
+                @endphp
                 <div class="sn-exam-waiting-grid">
                     <div class="sn-exam-rule-card sn-exam-rule-card--prep">
-                        <div class="sn-exam-float-pill sn-exam-float-pill--blue">Chuẩn bị trước khi bắt đầu</div>
+                        <div class="sn-exam-float-pill sn-exam-float-pill--blue">Quy định bài thi</div>
                         <ul class="sn-exam-rule-list">
                             @if ($prepNoteLines !== [])
                                 @foreach ($prepNoteLines as $noteLine)
                                     <li>{{ $noteLine }}</li>
                                 @endforeach
                             @else
-                                <li>Chuẩn bị thiết bị có kết nối Internet ổn định và tai nghe. Kiểm tra âm thanh trước khi vào bài.</li>
-                                <li>Không sử dụng từ điển hoặc công cụ dịch trong suốt thời gian làm bài.</li>
-                                <li>Câu trả lời được tự động lưu. Theo dõi trạng thái lưu và kiểm tra lại khi mất kết nối.</li>
-                                @if ($isRetake)
-                                    <li>Giáo viên cho phép làm lại. Câu đã điền ở bản nháp hoặc bài nộp trước sẽ được điền sẵn và kết quả mới sẽ thay thế bài cũ.</li>
-                                @elseif ($quizHasTimeLimit)
-                                    <li>Em có {{ $quizDurationMinutes }} phút cho {{ $kindLabelLower }} này và {{ $maxAttempts <= 0 ? 'không giới hạn số lần làm' : ($maxAttempts === 1 ? 'chỉ được làm 1 lần. Không thể làm lại sau khi nộp' : 'tối đa '.$maxAttempts.' lần làm') }}.</li>
-                                @else
-                                    <li>{{ $kindLabel }} này {{ $maxAttempts <= 0 ? 'không giới hạn số lần làm' : ($maxAttempts === 1 ? 'chỉ được làm 1 lần. Không thể chỉnh sửa hoặc làm lại sau khi nộp' : 'tối đa '.$maxAttempts.' lần làm') }}.</li>
-                                @endif
-                                @if ($isExamKind)
-                                    <li>Kiểm tra đủ {{ $totalQuestions }} câu hỏi trước khi nộp bài; hệ thống sẽ cảnh báo nếu còn câu chưa trả lời. Hết giờ hoặc vi phạm toàn màn hình sẽ tự động nộp, kể cả khi còn câu trống.</li>
-                                @else
-                                    <li>
-                                        Kiểm tra đủ {{ $totalQuestions }} câu hỏi trước khi nộp bài.
-                                        @if ($quizHasTimeLimit)
-                                            Khi hết giờ, hệ thống sẽ tự động nộp kể cả khi còn câu trống.
-                                        @endif
-                                    </li>
-                                @endif
-                                @if ($essayQCount === 0)
-                                    <li>{{ $kindLabel }} được hệ thống tự động chấm và hiển thị kết quả ngay sau khi nộp bài.</li>
-                                @else
-                                    <li>Đáp án và điểm chỉ hiển thị sau khi giáo viên chấm xong và công bố kết quả.</li>
-                                @endif
+                                <li>Chuẩn bị thiết bị có mạng ổn định và tai nghe trước khi vào bài.</li>
+                                <li>Không sử dụng từ điển hoặc công cụ dịch trong lúc làm bài.</li>
+                                <li>Bài làm tự động lưu; kiểm tra đủ {{ $totalQuestions }} câu trước khi nộp.</li>
+                                <li>{{ $essayQCount === 0 ? 'Kết quả hiển thị ngay sau khi nộp bài.' : 'Đáp án và điểm hiển thị sau khi giáo viên chấm xong.' }}</li>
                             @endif
                         </ul>
 
-                        @if ($description !== '')
+                        @if ($showExtraGuide)
                             <details class="sn-exam-guide-box">
                                 <summary>
                                     <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                                    <span>Hướng dẫn từ giáo viên</span>
+                                    <span>Hướng dẫn thêm từ giáo viên</span>
                                 </summary>
                                 <div class="course-rich-content sn-exam-guide-content">{!! \App\Support\HtmlContent::render($description) !!}</div>
                             </details>
@@ -176,15 +160,15 @@
                             <p class="sn-exam-notice-text">{!! nl2br(e($importantNotesRaw)) !!}</p>
                         @elseif ($isExamKind)
                             <p class="sn-exam-notice-text">
-                                Hệ thống sẽ chuyển sang chế độ toàn màn hình khi bắt đầu. Nếu thoát khỏi toàn màn hình quá 10 giây, bài thi sẽ tự động nộp!
+                                Bài thi chuyển sang toàn màn hình khi bắt đầu. Thoát toàn màn hình quá 10 giây hệ thống sẽ tự động nộp bài.
                             </p>
                         @elseif ($quizHasTimeLimit)
                             <p class="sn-exam-notice-text">
-                                Đồng hồ bắt đầu đếm ngay khi bạn bấm bắt đầu. Không rời khỏi hoặc tải lại trang trong khi làm bài; khi hết {{ $quizDurationMinutes }} phút, hệ thống sẽ tự động nộp bài của bạn!
+                                Đồng hồ bắt đầu đếm khi vào bài; hết {{ $quizDurationMinutes }} phút hệ thống tự động nộp bài.
                             </p>
                         @else
                             <p class="sn-exam-notice-text">
-                                Không rời khỏi hoặc tải lại trang trong khi đang làm bài để đảm bảo mọi câu trả lời của bạn được lưu đầy đủ và an toàn!
+                                Không rời khỏi hoặc tải lại trang khi đang làm bài để đảm bảo câu trả lời được lưu đầy đủ.
                             </p>
                         @endif
                     </div>

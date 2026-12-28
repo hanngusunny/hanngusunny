@@ -194,7 +194,7 @@ class TeacherGradingAndEvaluationTest extends TestCase
         ], 10.0);
         $this->assertSame(7.5, $strictAutoEarned);
 
-        // Dịch từ (Dạng 04): chấm tự động theo tỷ lệ từ đúng, hỗ trợ nhiều đáp án cách nhau bởi /
+        // Dịch từ (Dạng 04): chấm tay từng từ — chưa chấm trả 0, sau khi giáo viên tích Đúng/Sai điểm nhảy theo tỷ lệ từ đúng
         $wordTranslateQuestion = [
             'question_type' => 'word_translate',
             'options_json' => json_encode([
@@ -215,19 +215,28 @@ class TeacherGradingAndEvaluationTest extends TestCase
             'translations' => ['안녕하십니까', '감사합니다', '', '선생님'],
         ], JSON_UNESCAPED_UNICODE);
 
-        // Đúng 2/4 từ (từ 3 bỏ trống phải tính sai, từ 4 sai) -> 5.0 / 10
-        $wtEarned = $method->invoke($service, $wordTranslateQuestion, [
+        // Chưa có nhận xét chấm tay -> 0.0
+        $wtPendingEarned = $method->invoke($service, $wordTranslateQuestion, [
             'selected_answer' => $wtSelected,
             'teacher_comment' => '',
             'is_correct' => 0,
         ], 10.0);
-        $this->assertSame(5.0, $wtEarned);
-        $this->assertFalse($parser->gradeWordTranslateSubmission($wordTranslateQuestion, $wtSelected));
+        $this->assertSame(0.0, $wtPendingEarned);
 
-        $wtAllRight = json_encode([
-            'translations' => ['안녕하세요', '감사합니다', '안녕히 가세요', '학생'],
-        ], JSON_UNESCAPED_UNICODE);
-        $this->assertTrue($parser->gradeWordTranslateSubmission($wordTranslateQuestion, $wtAllRight));
+        // Giáo viên tích 3/4 từ Đúng -> 7.5 / 10
+        $wtTeacherComment = $parser->encodeWordTranslateItemReview([
+            0 => ['is_correct' => true],
+            1 => ['is_correct' => true],
+            2 => ['is_correct' => false],
+            3 => ['is_correct' => true],
+        ], 'Làm tốt 3/4 từ');
+        $wtManualEarned = $method->invoke($service, $wordTranslateQuestion, [
+            'selected_answer' => $wtSelected,
+            'teacher_comment' => $wtTeacherComment,
+            'is_correct' => 0,
+        ], 10.0);
+        $this->assertSame(7.5, $wtManualEarned);
+        $this->assertSame('Làm tốt 3/4 từ', $parser->decodeWordTranslateReviewComment($wtTeacherComment));
     }
 
     public function test_auto_types_01_to_09_auto_grade_and_only_manual_types_10_to_13_need_teacher(): void
@@ -276,7 +285,7 @@ class TeacherGradingAndEvaluationTest extends TestCase
         $this->assertFalse($parser->requiresTeacherGrading($q03));
         $this->assertFalse($submission->questionNeedsTeacherReview($q03, json_encode(['blanks' => ['한국어', '입니다']])));
 
-        // 04: word_translate
+        // 04: word_translate — chuyển sang Chấm tay (giáo viên tích Đúng/Sai từng từ)
         $q04 = [
             'id' => 4,
             'question_type' => 'word_translate',
@@ -291,10 +300,10 @@ class TeacherGradingAndEvaluationTest extends TestCase
             ], JSON_UNESCAPED_UNICODE),
         ];
         $wtPayload = json_encode(['translations' => ['물', '국']], JSON_UNESCAPED_UNICODE);
-        $this->assertFalse($parser->requiresTeacherGrading($q04));
-        $this->assertFalse($submission->questionNeedsTeacherReview($q04, $wtPayload));
+        $this->assertTrue($parser->requiresTeacherGrading($q04));
+        $this->assertTrue($submission->questionNeedsTeacherReview($q04, $wtPayload));
         $stored04 = $submission->storedAnswerFields($q04, $wtPayload);
-        $this->assertSame(5.0, $stored04['points_earned']);
+        $this->assertNull($stored04['points_earned']);
         $this->assertSame(0, $stored04['is_correct']);
 
         // 05–09: word_order, word_link, category_sort, memory_match
@@ -304,17 +313,30 @@ class TeacherGradingAndEvaluationTest extends TestCase
             $this->assertFalse($submission->questionNeedsTeacherReview($qAuto, ''), "{$autoType} must not require teacher review");
         }
 
-        // Pure auto assessment: manual_total = 0, pending_manual = 0
+        // Pure auto assessment (01 + 03): manual_total = 0, pending_manual = 0
+        $stored03 = $submission->storedAnswerFields($q03, json_encode(['blanks' => ['한국어', '입니다']], JSON_UNESCAPED_UNICODE));
         $autoResult = $submission->buildResult(
+            [$q01, $q03],
+            [
+                1 => $submission->storedAnswerFields($q01, 'e'),
+                3 => $stored03,
+            ]
+        );
+        $this->assertSame(0, $autoResult['manual_total']);
+        $this->assertSame(0, $autoResult['pending_manual']);
+        $this->assertSame(20.0, $autoResult['points_earned']);
+
+        // Assessment containing 04 (word_translate) waits for teacher manual grading
+        $wtPendingResult = $submission->buildResult(
             [$q01, $q04],
             [
                 1 => $submission->storedAnswerFields($q01, 'e'),
                 4 => $stored04,
             ]
         );
-        $this->assertSame(0, $autoResult['manual_total']);
-        $this->assertSame(0, $autoResult['pending_manual']);
-        $this->assertSame(15.0, $autoResult['points_earned']);
+        $this->assertSame(1, $wtPendingResult['manual_total']);
+        $this->assertSame(1, $wtPendingResult['pending_manual']);
+        $this->assertSame(10.0, $wtPendingResult['points_earned']);
 
         // 10–11: fill (Tự luận) — luôn cần giáo viên chấm, không tự chấm theo đáp án mẫu tham khảo
         $q10 = [

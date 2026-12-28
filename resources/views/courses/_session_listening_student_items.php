@@ -58,8 +58,7 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
         data-listening-item-index="<?= esc((string) $itemIndex) ?>"
       >
         <div class="session-phat-am-student-item-head">
-          <span class="session-phat-am-student-item-no"><?= esc((string) ((int) $itemIndex + 1)) ?></span>
-          <div class="session-phat-am-student-item-title session-quiz-item-title"><?= sessionSubItemRenderTitleHtml((int) $itemIndex + 1, $itemAnswerMode, $itemChoiceQuestion, $richTextModel) ?></div>
+          <div class="session-phat-am-student-item-title session-quiz-item-title"><?= sessionSubItemRenderTitleHtml((int) $itemIndex + 1, $itemAnswerMode, $itemChoiceQuestion, $richTextModel, (int) ($parentNo ?? 0)) ?></div>
         </div>
 
         <?php if ($itemAnswerMode === 'fill'): ?>
@@ -157,11 +156,9 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
           >
             <div class="session-word-link-columns">
               <div class="session-word-link-column session-word-link-column--left">
-                <h4 class="session-word-link-column-title"><i class="bi bi-layout-sidebar-inset"></i> Bên trái</h4>
                 <div class="session-word-link-items" data-word-link-left></div>
               </div>
               <div class="session-word-link-column session-word-link-column--right">
-                <h4 class="session-word-link-column-title"><i class="bi bi-layout-sidebar-inset-reverse"></i> Bên phải</h4>
                 <div class="session-word-link-items" data-word-link-right></div>
               </div>
             </div>
@@ -176,7 +173,6 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
                 'inputIdPrefix'        => 'listening-blank',
                 'completeInputAttrs'   => 'data-listening-fill-blanks-output' . ($savedItemJson !== '' ? ' value="' . esc($savedItemJson, 'attr') . '"' : ''),
             ]) ?>
-            <p class="session-fill-blanks-status" data-fill-blanks-status></p>
           </div>
         <?php else: ?>
           <div class="session-quiz-options session-listening-choice-answer">

@@ -8,14 +8,39 @@ use App\Models\OnlineRoom;
 
 class OnlineRoomService
 {
+    public function isExpiredQuickRoom(?OnlineRoom $room): bool
+    {
+        if ($room === null || ! $room->is_quick) {
+            return false;
+        }
+
+        return (string) $room->status === 'ended'
+            || ($room->scheduled_end !== null && $room->scheduled_end->isPast());
+    }
+
     public function ensure(Course $course): ?OnlineRoom
     {
         if ($course->online_room_id) {
             $room = OnlineRoom::query()->find($course->online_room_id);
-            if ($room) {
+            if ($room && ! $this->isExpiredQuickRoom($room)) {
                 $this->syncSchedule($course->fresh(['sessions', 'room']) ?? $course);
 
                 return $room->fresh();
+            }
+
+            if ($room && $this->isExpiredQuickRoom($room)) {
+                if ((string) $room->status !== 'ended') {
+                    $room->update(['status' => 'ended']);
+                }
+
+                $recovered = $this->findExistingRegularRoom($course);
+                if ($recovered !== null) {
+                    $course->update(['online_room_id' => $recovered->id]);
+                    $course->setRelation('room', $recovered);
+                    $this->syncSchedule($course->fresh(['sessions', 'room']) ?? $course);
+
+                    return $recovered->fresh();
+                }
             }
         }
 
@@ -38,6 +63,40 @@ class OnlineRoomService
         $this->syncSchedule($course->fresh(['sessions']) ?? $course);
 
         return $room->fresh();
+    }
+
+    private function findExistingRegularRoom(Course $course): ?OnlineRoom
+    {
+        $baseTitle = trim((string) $course->title);
+        if ($baseTitle === '') {
+            return null;
+        }
+
+        $attachedIds = Course::query()
+            ->where('id', '!=', (int) $course->id)
+            ->whereNotNull('online_room_id')
+            ->pluck('online_room_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->filter(static fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $query = OnlineRoom::query()
+            ->where('is_quick', false)
+            ->where('status', '!=', 'cancelled')
+            ->where('host_id', (int) $course->teacher_id)
+            ->where(function ($inner) use ($baseTitle): void {
+                $inner->where('title', $baseTitle)
+                    ->orWhere('title', 'like', $baseTitle.' — %');
+            })
+            ->orderByDesc('id');
+
+        if ($attachedIds !== []) {
+            $query->whereNotIn('id', $attachedIds);
+        }
+
+        return $query->first();
     }
 
     public function syncSchedule(Course $course): void

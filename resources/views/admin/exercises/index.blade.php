@@ -3,7 +3,7 @@
 @section('title', 'Nhập bài tập')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=13">
 @endpush
 
 @php
@@ -279,6 +279,7 @@
                                                 data-group-label="{{ $gMeta['label'] }}"
                                                 data-target-title="Buổi {{ $selectedSession->display_number }} · {{ $selectedSession->title }}"
                                                 data-allow-all="{{ $gMeta['allow_all_types'] ? '1' : '0' }}"
+                                                data-show-points="{{ $gKey === 'review' ? '1' : '0' }}"
                                             >
                                                 <span data-group-count="{{ $gKey }}">{{ $cnt }}</span> câu
                                             </button>
@@ -297,6 +298,7 @@
                                                 data-group-label="{{ $gMeta['label'] }}"
                                                 data-target-title="Buổi {{ $selectedSession->display_number }} · {{ $selectedSession->title }}"
                                                 data-allow-all="{{ $gMeta['allow_all_types'] ? '1' : '0' }}"
+                                                data-show-points="{{ $gKey === 'review' ? '1' : '0' }}"
                                             >
                                                 <i class="fa-solid fa-plus"></i> Thêm
                                             </button>
@@ -325,13 +327,14 @@
                                     data-group-label="{{ $activeGroupMeta['label'] }}"
                                     data-target-title="Buổi {{ $selectedSession->display_number }} · {{ $selectedSession->title }}"
                                     data-allow-all="{{ $activeGroupMeta['allow_all_types'] ? '1' : '0' }}"
+                                    data-show-points="{{ $group === 'review' ? '1' : '0' }}"
                                 >
                                     <i class="fa-solid fa-plus"></i> Thêm câu hỏi
                                 </button>
                             @endunless
                         </div>
 
-                        <div id="snExInlineList" class="sn-ex-qlist" data-inline-scope="session" data-inline-target="{{ $selectedSession->id }}" data-inline-group="{{ $group }}"></div>
+                        <div id="snExInlineList" class="sn-ex-qlist" data-inline-scope="session" data-inline-target="{{ $selectedSession->id }}" data-inline-group="{{ $group }}" data-show-points="{{ $group === 'review' ? '1' : '0' }}"></div>
                     </section>
                 @elseif ($isAssessmentMode && $selectedAssessment)
                     @php
@@ -568,7 +571,7 @@
         targetTitle: @json($activeTargetTitle),
         archived: @json($isArchived),
         allowAll: @json($mode !== 'session' || $activeGroupMeta['allow_all_types']),
-        showPoints: @json($isAssessmentMode),
+        showPoints: @json($isAssessmentMode || ($mode === 'session' && $group === 'review')),
     };
     window.SN_EXERCISE_ASSESSMENT_CONFIG = {
         programId: {{ (int) ($selectedProgram?->id ?? 0) }},
@@ -579,5 +582,5 @@
         csrf: @json(csrf_token()),
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=19"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=25"></script>
 @endpush

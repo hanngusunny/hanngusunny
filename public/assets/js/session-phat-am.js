@@ -249,8 +249,6 @@
     const valueMode = board.dataset.phatAmValueMode || "json";
     const requireSubmit = board.dataset.phatAmRequireSubmit !== "0";
     const existingUrl = board.dataset.phatAmExistingUrl || "";
-    const maxSecondsValue = Number.parseInt(board.dataset.phatAmMaxSeconds || "0", 10);
-    const maxSeconds = Number.isFinite(maxSecondsValue) && maxSecondsValue > 0 ? maxSecondsValue : 0;
 
     const idleTitle = board.dataset.phatAmIdleTitle || "Sẵn sàng ghi âm";
     const idleHint = board.dataset.phatAmIdleHint || (
@@ -517,17 +515,6 @@
         });
 
         mediaRecorder.start();
-        if (maxSeconds > 0) {
-          recordingLimitTimer = window.setTimeout(() => {
-            if (!mediaRecorder || mediaRecorder.state !== "recording") return;
-            setStatus({
-              state: "recording",
-              title: "Đã đạt thời lượng tối đa",
-              hint: "Đang lưu bản ghi của bạn...",
-            });
-            mediaRecorder.stop();
-          }, maxSeconds * 1000);
-        }
         board.classList.add("is-recording");
         recordBtn.hidden = true;
         if (stopBtn) stopBtn.hidden = false;

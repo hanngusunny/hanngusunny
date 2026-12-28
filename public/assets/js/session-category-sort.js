@@ -33,8 +33,8 @@
     btn.dataset.itemId = item.id;
     btn.draggable = false;
     btn.innerHTML =
-      `<span class="session-category-sort-chip-text">${escapeHtml(item.text)}</span>` +
-      `<span class="session-category-sort-chip-grip" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>`;
+      `<span class="session-category-sort-chip-grip" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>` +
+      `<span class="session-category-sort-chip-text">${escapeHtml(item.text)}</span>`;
     preventChipCopy(btn);
     return btn;
   };

@@ -16,12 +16,13 @@ class AdminExerciseStudioTest extends TestCase
         $auto = array_values(array_filter($types, fn ($t) => $t['group'] === 'auto'));
         $teacher = array_values(array_filter($types, fn ($t) => $t['group'] === 'teacher'));
 
-        $this->assertCount(9, $auto);
-        $this->assertCount(4, $teacher);
+        $this->assertCount(8, $auto);
+        $this->assertCount(5, $teacher);
         $this->assertSame('01', $auto[0]['code']);
-        $this->assertSame('09', $auto[8]['code']);
-        $this->assertSame('10', $teacher[0]['code']);
-        $this->assertSame('13', $teacher[3]['code']);
+        $this->assertSame('09', $auto[7]['code']);
+        $this->assertSame('04', $teacher[0]['code']);
+        $this->assertSame('10', $teacher[1]['code']);
+        $this->assertSame('13', $teacher[4]['code']);
     }
 
     public function test_fill_blanks_bracket_parser_and_alternatives_grading(): void

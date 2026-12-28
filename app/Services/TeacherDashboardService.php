@@ -520,11 +520,14 @@ class TeacherDashboardService
 
             if ($course !== null) {
                 try {
-                    $room = $course->relationLoaded('room') && $course->room !== null
+                    $room = $course->relationLoaded('room')
+                        && $course->room !== null
+                        && ! $this->rooms->isExpiredQuickRoom($course->room)
                         ? $course->room
                         : $this->rooms->ensure($course);
 
                     if ($room !== null) {
+                        $course->setRelation('room', $room);
                         $roomId = (int) $room->id;
                         $session['room_lobby_url'] = $this->classroom->lobbyUrl($roomId);
                         $session['room_id'] = $roomId;

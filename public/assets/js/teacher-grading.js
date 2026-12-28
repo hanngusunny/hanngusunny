@@ -603,6 +603,10 @@
 
   const isFormReadyForAutoSave = (form) => {
     const kind = form.dataset.gradeKind || "";
+    if (kind === "word_translate") {
+      return form.querySelectorAll("input[data-wt-verdict]:checked").length > 0;
+    }
+
     if (kind === "composite_fill") {
       const radioNames = new Set();
       form.querySelectorAll('input[type="radio"]').forEach((r) => {
@@ -665,6 +669,79 @@
 
   const isPassFailMode = workspace.dataset.passFail === "1" || workspace.dataset.source === "session";
   const totalCorrectEl = workspace.querySelector("[data-total-correct]");
+
+  const syncWordTranslateScores = (form) => {
+    if (!form || form.dataset.gradeKind !== "word_translate") return;
+    const rows = Array.from(form.querySelectorAll("[data-wt-row]"));
+    const totalItems = Math.max(rows.length, Number(form.dataset.wtTotalItems || 0));
+    const maxPts = parseDecimal(form.dataset.maxPoints);
+    const itemWeight = totalItems > 0 && Number.isFinite(maxPts)
+      ? Math.round((maxPts / totalItems) * 100) / 100
+      : 0;
+    const itemWeightDisp = formatScoreVi(itemWeight);
+
+    let gradedCount = 0;
+    let correctCount = 0;
+
+    rows.forEach((row) => {
+      const checked = row.querySelector("input[data-wt-verdict]:checked");
+      const stuEl = row.querySelector("[data-wt-student]");
+      const ptsEl = row.querySelector("[data-wt-row-pts]");
+      if (!checked) {
+        if (stuEl) {
+          stuEl.classList.remove("is-correct", "is-wrong");
+          stuEl.classList.add("is-pending");
+        }
+        if (ptsEl) {
+          ptsEl.textContent = `— / ${itemWeightDisp}`;
+          ptsEl.classList.remove("is-zero");
+          ptsEl.classList.add("is-pending");
+        }
+        return;
+      }
+
+      gradedCount += 1;
+      const isOk = checked.value === "1";
+      if (isOk) correctCount += 1;
+
+      if (stuEl) {
+        stuEl.classList.remove("is-pending", "is-correct", "is-wrong");
+        stuEl.classList.add(isOk ? "is-correct" : "is-wrong");
+      }
+      if (ptsEl) {
+        ptsEl.textContent = `${formatScoreVi(isOk ? itemWeight : 0)} / ${itemWeightDisp}`;
+        ptsEl.classList.remove("is-pending", "is-zero");
+        if (!isOk) ptsEl.classList.add("is-zero");
+      }
+    });
+
+    const progressEl = form.querySelector("[data-wt-graded-count]");
+    if (progressEl) progressEl.textContent = String(gradedCount);
+
+    const qId = form.dataset.questionId || "";
+    if (!qId) return;
+
+    if (isPassFailMode) {
+      if (gradedCount < totalItems || totalItems === 0) {
+        updateScoreBadge(qId, "Chờ chấm", "pending");
+      } else {
+        const allRight = correctCount === totalItems;
+        updateScoreBadge(qId, allRight ? "Đúng" : "Sai", allRight ? "full" : "zero");
+      }
+      return;
+    }
+
+    if (gradedCount === 0 || totalItems === 0 || !Number.isFinite(maxPts)) {
+      updateScoreBadge(qId, "—", "pending");
+      return;
+    }
+
+    const earned = Math.round(maxPts * (correctCount / totalItems) * 100) / 100;
+    const state = gradedCount < totalItems
+      ? (earned > 0.001 ? "partial" : "pending")
+      : computeScoreState(earned, maxPts);
+    updateScoreBadge(qId, formatScoreVi(earned), state);
+  };
 
   const updateSummaryUi = (data) => {
     if (totalCorrectEl && data.correct_count !== null && data.correct_count !== undefined) {
@@ -799,21 +876,22 @@
       const badgeLabel = isPassFailMode
         ? (typeof data.verdict_label === "string" && data.verdict_label !== ""
             ? data.verdict_label
-            : (scoreState === "full" ? "Đúng" : scoreState === "pending" ? "Chờ chấm" : "Sai"))
+            : (data.complete === false ? "Chờ chấm" : (scoreState === "full" ? "Đúng" : scoreState === "pending" ? "Chờ chấm" : "Sai")))
         : earnedDisplay;
 
-      updateScoreBadge(qId, badgeLabel, scoreState);
+      updateScoreBadge(qId, badgeLabel, data.complete === false && form.dataset.gradeKind === "word_translate" && data.question_earned > 0.001 ? "partial" : scoreState);
 
-      if (qId && data.complete !== false) {
+      if (qId) {
         const navPill = workspace.querySelector(`[data-qnav-btn="manual"][data-qnav-qid="${qId}"]`);
-        if (navPill) {
-          navPill.classList.add("is-graded");
-        }
         const card = workspace.querySelector(`[data-qcard="manual"][data-qcard-qid="${qId}"]`);
-        if (card) {
-          card.dataset.qcardGraded = "1";
+        if (data.complete !== false) {
+          if (navPill) navPill.classList.add("is-graded");
+          if (card) card.dataset.qcardGraded = "1";
+          clearCardError(qId);
+        } else {
+          if (navPill) navPill.classList.remove("is-graded");
+          if (card) card.dataset.qcardGraded = "0";
         }
-        clearCardError(qId);
       }
 
       updateSummaryUi(data);
@@ -882,6 +960,10 @@
   gradeForms.forEach((form) => {
     let debounceTimer = 0;
 
+    if (form.dataset.gradeKind === "word_translate") {
+      syncWordTranslateScores(form);
+    }
+
     const scheduleAutoSave = (delayMs) => {
       window.clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(() => {
@@ -927,6 +1009,9 @@
       markDirty();
 
       if (target instanceof HTMLInputElement && target.type === "radio") {
+        if (form.dataset.gradeKind === "word_translate") {
+          syncWordTranslateScores(form);
+        }
         scheduleAutoSave(160);
         return;
       }

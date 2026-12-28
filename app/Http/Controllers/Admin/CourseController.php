@@ -669,6 +669,7 @@ class CourseController extends Controller
     {
         $roomId = $course->online_room_id ? (int) $course->online_room_id : null;
         $course->delete();
+        CourseMember::clearMemberCache();
         $this->rooms->deleteIfUnused($roomId);
     }
 

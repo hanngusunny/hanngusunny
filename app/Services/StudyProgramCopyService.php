@@ -224,6 +224,7 @@ class StudyProgramCopyService
                 'options_json' => $row->options_json,
                 'correct_answer' => $row->correct_answer,
                 'answer_explanation' => $row->answer_explanation,
+                'points' => $row->question_group === 'review' ? ($row->points ?? 1) : $row->points,
                 'sort_order' => $row->sort_order,
                 'created_at' => $now,
                 'updated_at' => $now,

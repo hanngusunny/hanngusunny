@@ -16,7 +16,12 @@ class StudyProgramSessionQuestion extends Model
         'options_json',
         'correct_answer',
         'answer_explanation',
+        'points',
         'sort_order',
+    ];
+
+    protected $casts = [
+        'points' => 'float',
     ];
 
     public function session(): BelongsTo
@@ -72,6 +77,7 @@ class StudyProgramSessionQuestion extends Model
             'question_group' => $group,
             'question_text' => '',
             'question_type' => $questionType,
+            'points' => $group === 'review' ? 1 : null,
             'sort_order' => $sort + 1,
         ]);
     }
@@ -82,15 +88,56 @@ class StudyProgramSessionQuestion extends Model
     public function updateFromPost(array $item): bool
     {
         $parser = app(QuestionParser::class);
-        $parsed = $parser->resolveQuestionFromPost($item, (string) $this->question_group, $this->toArray());
+        $existing = $parser->normalizeQuestionRowForEdit($this->toArray());
+        $parsed = $parser->resolveQuestionFromPost($item, (string) $this->question_group, $existing);
 
-        return $this->update([
+        $payload = [
             'question_text' => $parsed['question_text'],
             'question_type' => $parsed['question_type'],
             'options_json' => $parsed['options_json'],
             'correct_answer' => $parsed['correct_answer'],
             'answer_explanation' => $parsed['answer_explanation'],
-        ]);
+        ];
+
+        if ((string) $this->question_group === 'review') {
+            $payload['points'] = $this->pointsFromParsed($item, $parsed);
+        }
+
+        return $this->update($payload);
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @param  array<string, mixed>  $parsed
+     */
+    public function pointsFromParsed(array $item, array $parsed): float
+    {
+        $posted = $this->normalizePoints($item['points'] ?? null);
+        $type = (string) ($parsed['question_type'] ?? '');
+
+        if (! in_array($type, ['listening', 'phat_am'], true)) {
+            return $posted;
+        }
+
+        $row = $parsed;
+        $row['points'] = $posted;
+
+        return app(QuestionParser::class)->resolveCompositeParentPoints($row, $posted);
+    }
+
+    public function normalizePoints(mixed $value): float
+    {
+        if ($value === null || $value === '') {
+            return 1.0;
+        }
+
+        $points = (float) str_replace(',', '.', (string) $value);
+
+        if ($points <= 0) {
+            return 1.0;
+        }
+
+        return round(min(1000, $points), 2);
     }
 
     /**
@@ -98,6 +145,11 @@ class StudyProgramSessionQuestion extends Model
      */
     public function toEditArray(): array
     {
-        return app(QuestionParser::class)->normalizeQuestionRowForEdit($this->toArray());
+        $row = app(QuestionParser::class)->normalizeQuestionRowForEdit($this->toArray());
+        if ((string) $this->question_group === 'review') {
+            $row['points'] = $this->points ?? 1.0;
+        }
+
+        return $row;
     }
 }

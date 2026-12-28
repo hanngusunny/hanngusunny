@@ -19,9 +19,9 @@ class AdminProgramWorkspaceService
 {
     public const MAX_EXAMS_PER_PROGRAM = 3;
 
-    public const DEFAULT_PREPARATION_NOTES = "• Chuẩn bị thiết bị có kết nối Internet ổn định và tai nghe. Kiểm tra âm thanh trước khi vào bài.\n• Không sử dụng từ điển hoặc công cụ dịch trong suốt thời gian làm bài.\n• Câu trả lời được tự động lưu. Theo dõi trạng thái lưu và kiểm tra lại khi mất kết nối.\n• Em có 60 phút cho bài thi này và chỉ được làm 1 lần. Không thể làm lại sau khi nộp.\n• Nộp bài thủ công chỉ khi đã trả lời đủ tất cả câu hỏi. Hết giờ hoặc vi phạm toàn màn hình sẽ tự động nộp, kể cả khi còn câu trống.\n• Đáp án và điểm chỉ hiển thị sau khi giáo viên chấm xong và công bố kết quả.";
+    public const DEFAULT_PREPARATION_NOTES = "• Chuẩn bị thiết bị có kết nối mạng ổn định và tai nghe trước khi vào bài.\n• Không sử dụng từ điển hoặc công cụ dịch trong suốt thời gian làm bài.\n• Câu trả lời được tự động lưu; kiểm tra đủ các câu hỏi trước khi nộp bài.\n• Hết giờ hệ thống tự động nộp bài; đáp án và điểm hiển thị sau khi chấm xong.";
 
-    public const DEFAULT_IMPORTANT_NOTES = 'Hệ thống sẽ chuyển sang chế độ toàn màn hình khi bắt đầu. Nếu thoát khỏi toàn màn hình quá 10 giây, bài thi sẽ tự động nộp!';
+    public const DEFAULT_IMPORTANT_NOTES = 'Bài thi chuyển sang chế độ toàn màn hình khi bắt đầu. Thoát toàn màn hình quá 10 giây hệ thống sẽ tự động nộp bài.';
 
     public function __construct(
         private ProgramCourseSyncService $sync,
@@ -289,8 +289,7 @@ class AdminProgramWorkspaceService
      */
     public function savePreSessionVideos(StudyProgram $program, StudyProgramSession $session, array $rawVideos): array
     {
-        $vocab = [];
-        $grammar = [];
+        $ordered = [];
 
         foreach ($rawVideos as $item) {
             if (! is_array($item)) {
@@ -300,17 +299,16 @@ class AdminProgramWorkspaceService
             if ($url === '') {
                 continue;
             }
-            $category = (($item['category'] ?? 'vocab') === 'grammar') ? 'grammar' : 'vocab';
             $sourceType = $this->detectVideoSourceType($url, (string) ($item['source_type'] ?? ''));
             $title = trim((string) ($item['title'] ?? ''));
             if ($title === '') {
                 $title = $this->fallbackVideoTitle($url, $sourceType);
             }
 
-            $entry = [
+            $ordered[] = [
                 'id' => trim((string) ($item['id'] ?? '')) ?: ('v_' . Str::lower(Str::random(10))),
-                'category' => $category,
-                'order_label' => '',
+                'category' => 'video',
+                'order_label' => (string) (count($ordered) + 1),
                 'title' => Str::limit($title, 220, ''),
                 'video_url' => $url,
                 'source_type' => $sourceType,
@@ -318,22 +316,6 @@ class AdminProgramWorkspaceService
                 'file_size' => Str::limit(trim((string) ($item['file_size'] ?? '')), 30, ''),
                 'visible' => array_key_exists('visible', $item) ? (bool) $item['visible'] : true,
             ];
-
-            if ($category === 'grammar') {
-                $grammar[] = $entry;
-            } else {
-                $vocab[] = $entry;
-            }
-        }
-
-        $ordered = [];
-        foreach ($vocab as $idx => $v) {
-            $v['order_label'] = '1.' . ($idx + 1);
-            $ordered[] = $v;
-        }
-        foreach ($grammar as $idx => $v) {
-            $v['order_label'] = '2.' . ($idx + 1);
-            $ordered[] = $v;
         }
 
         $session->update([
@@ -1023,8 +1005,14 @@ class AdminProgramWorkspaceService
             'important_notes' => $importantNotes !== '' ? $importantNotes : null,
         ];
 
-        if ($prepNotes !== '' && ($isNew || $hasPrepInput)) {
-            $payload['description'] = nl2br(e($prepNotes));
+        if ($isNew) {
+            $payload['description'] = null;
+        } elseif ($hasPrepInput) {
+            $oldPrepPlain = preg_replace('/\s+/u', ' ', trim(strip_tags((string) ($existingAssessment->preparation_notes ?? ''))));
+            $oldDescPlain = preg_replace('/\s+/u', ' ', trim(strip_tags((string) ($existingAssessment->description ?? ''))));
+            if ($oldDescPlain !== '' && $oldDescPlain === $oldPrepPlain) {
+                $payload['description'] = null;
+            }
         }
 
         if ($isNew) {
@@ -1143,22 +1131,13 @@ class AdminProgramWorkspaceService
     private function normalizePreSessionVideosForView(array $items): array
     {
         $out = [];
-        $vocabIdx = 0;
-        $grammarIdx = 0;
 
         foreach ($items as $item) {
             $url = trim((string) ($item['video_url'] ?? $item['url'] ?? ''));
             if ($url === '') {
                 continue;
             }
-            $category = (($item['category'] ?? 'vocab') === 'grammar') ? 'grammar' : 'vocab';
-            if ($category === 'grammar') {
-                $grammarIdx++;
-                $defaultOrder = '2.' . $grammarIdx;
-            } else {
-                $vocabIdx++;
-                $defaultOrder = '1.' . $vocabIdx;
-            }
+            $orderLabel = (string) (count($out) + 1);
 
             $sourceType = $this->detectVideoSourceType($url, (string) ($item['source_type'] ?? ''));
             $visible = array_key_exists('visible', $item) ? (bool) $item['visible'] : true;
@@ -1185,9 +1164,9 @@ class AdminProgramWorkspaceService
 
             $out[] = [
                 'id' => trim((string) ($item['id'] ?? ('v_' . count($out)))),
-                'category' => $category,
-                'category_label' => $category === 'grammar' ? 'Ngữ pháp' : 'Từ vựng',
-                'order_label' => trim((string) ($item['order_label'] ?? '')) ?: $defaultOrder,
+                'category' => 'video',
+                'category_label' => 'Video bài giảng',
+                'order_label' => $orderLabel,
                 'title' => trim((string) ($item['title'] ?? '')) ?: $this->fallbackVideoTitle($url, $sourceType),
                 'video_url' => $url,
                 'play_url' => str_starts_with($url, 'http://') || str_starts_with($url, 'https://')

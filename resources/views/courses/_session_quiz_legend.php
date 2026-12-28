@@ -14,17 +14,22 @@ $questionType = (string) ($questionType ?? 'choice');
 $showPoints   = ! empty($showPoints);
 $figmaQuestionFields = is_array($figmaQuestionFields ?? null) ? $figmaQuestionFields : ['prompt' => '', 'content' => ''];
 $figmaQuestionPrompt = trim((string) ($figmaQuestionFields['prompt'] ?? ''));
-$questionTitle = $figmaQuestionPrompt !== '' ? $figmaQuestionPrompt : (string) ($question['question_text'] ?? '');
+$rawQuestionText = trim((string) ($question['question_text'] ?? ''));
+$questionTitle = $figmaQuestionPrompt !== '' ? $figmaQuestionPrompt : $rawQuestionText;
+if ($questionType === 'fill_blanks' && $figmaQuestionPrompt === '' && preg_match('/_{3,}|\[[^\[\]\r\n]*\]/', $questionTitle) === 1) {
+    $questionTitle = '';
+}
+$showLegendContent = $figmaQuestionPrompt !== ''
+    && $questionType !== 'fill_blanks'
+    && $rawQuestionText !== ''
+    && $rawQuestionText !== $figmaQuestionPrompt;
 ?>
 <div class="session-quiz-legend">
   <div class="session-quiz-item-title"><?= sessionQuizRenderTitleHtml($qNo, $questionType, $questionTitle, $richTextModel) ?></div>
-  <?php if ($figmaQuestionPrompt !== ''): ?>
+  <?php if ($showLegendContent): ?>
     <div class="session-quiz-question-content course-rich-content"><?= $richTextModel->renderComment(sessionQuizPrepareRichContent((string) ($question['question_text'] ?? ''))) ?></div>
   <?php endif ?>
   <?php if ($showPoints && $answerModel !== null): ?>
     <span class="session-quiz-points-badge"><?= esc($answerModel->formatPoints($answerModel->questionPoints($question))) ?> đ</span>
   <?php endif ?>
-  <span class="session-quiz-autosave-badge" data-question-autosave-badge<?= ! empty($hasSavedDraft) ? '' : ' hidden' ?>>
-    <i class="bi bi-cloud-check" aria-hidden="true"></i> Đã lưu
-  </span>
 </div>

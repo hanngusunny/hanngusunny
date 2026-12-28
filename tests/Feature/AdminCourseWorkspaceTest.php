@@ -92,7 +92,7 @@ class AdminCourseWorkspaceTest extends TestCase
         $this->assertDatabaseMissing('courses', ['id' => $course->id]);
     }
 
-    public function test_student_can_be_added_and_transferred_but_source_cannot_be_deleted(): void
+    public function test_student_can_be_added_transferred_and_old_course_can_then_be_deleted(): void
     {
         [$admin, $teacher, $program, $course] = $this->makeCourse();
         $student = User::factory()->create(['role' => 'student']);
@@ -108,11 +108,28 @@ class AdminCourseWorkspaceTest extends TestCase
             ->assertOk()->assertJsonFragment(['id' => $student->id]);
         $this->post(route('admin.courses.members.store', $course->id), ['student_id' => $student->id])
             ->assertRedirect();
+        // While student is still active in source course, source cannot be deleted
         $this->post(route('admin.courses.destroy', $course->id))->assertRedirect()->assertSessionHas('error');
         $this->assertDatabaseHas('courses', ['id' => $course->id]);
+
+        // Transfer all active students out to target course
         $this->post(route('admin.courses.members.transfer', [$course->id, $student->id]), [
             'target_course_id' => $target->id,
         ])->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('course_members', [
+            'course_id' => $target->id, 'user_id' => $student->id, 'status' => 'active',
+        ]);
+
+        // Course index now renders acDeleteModal (not acCannotDeleteModal) and old course can be deleted cleanly
+        $this->assertTrue($course->fresh()->canBeDeleted());
+        $this->get(route('admin.courses.index', ['q' => $course->title]))
+            ->assertOk()
+            ->assertSee('data-ac-modal-open="acDeleteModal"', false);
+        $this->post(route('admin.courses.destroy', $course->id))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+        $this->assertDatabaseMissing('courses', ['id' => $course->id]);
+        // Transferred student stays active in the new target course
         $this->assertDatabaseHas('course_members', [
             'course_id' => $target->id, 'user_id' => $student->id, 'status' => 'active',
         ]);

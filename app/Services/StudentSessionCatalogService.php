@@ -195,6 +195,21 @@ class StudentSessionCatalogService
         $display = $session->studentDisplay();
         $course = $session->course;
         $room = $course?->room;
+        if ($course !== null && $room !== null) {
+            $roomService = app(OnlineRoomService::class);
+            if ($roomService->isExpiredQuickRoom($room)) {
+                try {
+                    $recovered = $roomService->ensure($course);
+                    if ($recovered !== null) {
+                        $course->online_room_id = $recovered->id;
+                        $course->setRelation('room', $recovered);
+                        $room = $recovered;
+                    }
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
+        }
         $teacherInRoom = $this->teacherIsPresent($room, (int) ($course?->teacher_id ?? 0));
         $inTimeWindow = $session->isJoinable();
 

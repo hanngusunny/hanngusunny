@@ -121,19 +121,26 @@ class CourseKnowledgeReviewAnswer extends Model
     }
 
     /**
-     * @param  list<array{is_correct: bool, comment?: string}>  $itemGrades
+     * @param  array<int, array{is_correct: bool, comment?: string}>  $itemGrades
      */
-    public function saveTeacherWordTranslateReview(array $itemGrades, int $itemCount): bool
+    public function saveTeacherWordTranslateReview(array $itemGrades, int $itemCount, string $comment = ''): bool
     {
         $parser = app(QuestionParser::class);
 
-        if ($itemCount <= 0 || ! $parser->isWordTranslateItemReviewComplete($itemGrades, $itemCount)) {
+        if ($itemCount <= 0) {
             return false;
         }
 
-        $this->is_correct = $parser->computeWordTranslateOverallCorrect($itemGrades) ? 1 : 0;
-        $this->teacher_comment = $parser->encodeWordTranslateItemReview($itemGrades);
-        $this->teacher_graded_at = now();
+        $complete = $parser->isWordTranslateItemReviewComplete($itemGrades, $itemCount);
+        $this->teacher_comment = $parser->encodeWordTranslateItemReview($itemGrades, $comment);
+
+        if ($complete) {
+            $this->is_correct = $parser->computeWordTranslateOverallCorrect($itemGrades) ? 1 : 0;
+            $this->teacher_graded_at = now();
+        } else {
+            $this->is_correct = 0;
+            $this->teacher_graded_at = null;
+        }
 
         return $this->save();
     }

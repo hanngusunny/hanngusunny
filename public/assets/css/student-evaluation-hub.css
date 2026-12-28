@@ -1374,6 +1374,96 @@ body.os-body .os-main .sn-res-ans-val--partial {
   color: #8A5A00;
 }
 
+body.os-body .os-main .sn-res-row-score.is-hidden-score {
+  min-width: 0;
+}
+
+body.os-body .os-main .sn-res-score-val.is-count-only {
+  font-size: 26px;
+  line-height: 34px;
+}
+
+/* Bảng xem lại đáp án chi tiết (Dịch từ, Điền chỗ trống, Nối từ, Phân loại, Đọc hiểu, Nghe) */
+body.os-body .os-main .sn-res-answer-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #E4E8ED;
+  border-radius: 12px;
+  background: #FFFFFF;
+}
+
+body.os-body .os-main .sn-res-answer-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+body.os-body .os-main .sn-res-answer-table th {
+  padding: 9px 12px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  color: #62758D;
+  background: #F8FAFC;
+  border-bottom: 1px solid #E4E8ED;
+  white-space: nowrap;
+}
+
+body.os-body .os-main .sn-res-answer-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid #EEF2F7;
+  vertical-align: top;
+  color: #313B47;
+  overflow-wrap: anywhere;
+}
+
+body.os-body .os-main .sn-res-answer-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+body.os-body .os-main .sn-res-answer-col-label {
+  font-weight: 600;
+  color: #171C22;
+  min-width: 120px;
+}
+
+body.os-body .os-main .sn-res-answer-col-student {
+  font-weight: 600;
+}
+
+body.os-body .os-main .sn-res-answer-val--correct {
+  color: #10B266;
+}
+
+body.os-body .os-main .sn-res-answer-val--wrong {
+  color: #E03A1F;
+}
+
+body.os-body .os-main .sn-res-answer-val--pending {
+  color: #B45309;
+}
+
+body.os-body .os-main .sn-res-answer-val--unanswered {
+  color: #8092A8;
+  font-weight: 500;
+}
+
+body.os-body .os-main .sn-res-answer-col-correct {
+  font-weight: 600;
+  color: #1A7F42;
+}
+
+body.os-body .os-main .sn-res-essay-model {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #E4E8ED;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13.5px;
+}
+
 /* Hộp Bài làm của em (#841:20978) */
 body.os-body .os-main .sn-res-essay-box {
   background: #F8FAFC;

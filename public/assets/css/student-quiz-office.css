@@ -306,7 +306,7 @@
         padding: 14px !important;
     }
 
-    .os-main .sw-quiz-sunny .session-fill-blank-input,
+    .os-main .sw-quiz-sunny .session-fill-blanks-input,
     .os-main .sw-quiz-sunny .session-word-translate-input {
         max-width: 100%;
         font-size: 16px !important;
@@ -431,4 +431,795 @@
 
 .pwa-body .network-offline-banner {
     bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ==========================================================================
+   SUNNY — Unified Figma Question Types UI (#479:43765)
+   Applies identically to Student Exercises AND Student Exams (.sw-quiz-sunny)
+   ========================================================================== */
+.os-main .sw-quiz-sunny {
+    font-family: "Nunito", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-autosave-badge {
+    display: none !important;
+}
+
+/* Outer Question Card */
+.os-main .sw-quiz-sunny fieldset.session-quiz-item,
+.os-main .sw-quiz-sunny .session-quiz-item {
+    border: 1px solid #E4E8ED !important;
+    border-radius: 20px !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 2px 0 0 #F2F2F2 !important;
+    padding: 20px !important;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-legend {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 16px !important;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-item-title {
+    flex: 1 1 240px;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    line-height: 1.45 !important;
+    color: #313B47 !important;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-legend-prefix {
+    font-weight: 700 !important;
+    color: #171C22 !important;
+    margin-right: 4px;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-legend-rich,
+.os-main .sw-quiz-sunny .session-quiz-legend-rich p {
+    font-size: 16px !important;
+    font-weight: 500 !important;
+    line-height: 1.55 !important;
+    color: #313B47 !important;
+    margin: 4px 0 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-question-content {
+    flex: 1 0 100%;
+    font-size: 16px !important;
+    font-weight: 500 !important;
+    line-height: 1.55 !important;
+    color: #313B47 !important;
+}
+
+/* 01 & 02 · Choice / Multi-Select Options (Figma 1991:10036) */
+.os-main .sw-quiz-sunny .session-quiz-options {
+    gap: 12px !important;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-option {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 12px !important;
+    border-radius: 12px !important;
+    border: 2px solid #E4E8ED !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 4px 0 0 #E4E8ED !important;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-option:hover {
+    border-color: #93C5FD !important;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-option:has(input:checked),
+.os-main .sw-quiz-sunny .session-quiz-option.is-selected {
+    background: #E9F3FF !important;
+    border-color: #0D99FF !important;
+    box-shadow: 0 4px 0 0 #BFE0FF !important;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-option-key {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 9999px !important;
+    background: #F4F5F7 !important;
+    color: #313B47 !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-option:has(input:checked) .session-quiz-option-key,
+.os-main .sw-quiz-sunny .session-quiz-option.is-selected .session-quiz-option-key {
+    background: #0D99FF !important;
+    color: #FFFFFF !important;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-option-text {
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    line-height: 24px !important;
+    color: #313B47 !important;
+}
+
+/* 03 · Fill Blanks (Figma 1991:10301 — normal readable font size, tactile inputs) */
+.os-main .sw-quiz-sunny .session-fill-blanks-board {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-fill-blanks-sentence,
+.os-main .sw-quiz-sunny .session-fill-blanks-sentence--lined {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 4px 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    font-size: 17px !important;
+    font-weight: 500 !important;
+    line-height: 1.75 !important;
+    color: #313B47 !important;
+}
+
+.os-main .sw-quiz-sunny .session-fill-blanks-line {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px 6px !important;
+    font-size: 17px !important;
+    line-height: 1.7 !important;
+}
+
+.os-main .sw-quiz-sunny .session-fill-blanks-text {
+    font-size: 17px !important;
+    font-weight: 500 !important;
+    line-height: 1.6 !important;
+    color: #313B47 !important;
+}
+
+.os-main .sw-quiz-sunny .session-fill-blanks-input {
+    height: 44px !important;
+    min-width: 96px !important;
+    padding: 0 14px !important;
+    border-radius: 12px !important;
+    border: 2px solid #E4E8ED !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 4px 0 0 #E4E8ED !important;
+    font-family: inherit !important;
+    font-size: 16px !important;
+    font-weight: 500 !important;
+    color: #313B47 !important;
+    text-align: center !important;
+}
+
+.os-main .sw-quiz-sunny .session-fill-blanks-input::placeholder {
+    color: #8092A8 !important;
+}
+
+.os-main .sw-quiz-sunny .session-fill-blanks-input:focus {
+    outline: none !important;
+    border-color: #0D99FF !important;
+    background: #E9F3FF !important;
+    box-shadow: 0 4px 0 0 #BFE0FF !important;
+}
+
+/* 04 · Word Translate Table (Figma 1991:10331 + 4-column mode) */
+.os-main .sw-quiz-sunny .session-word-translate-board {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-table-wrap {
+    border: 1px solid #E4E8ED !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    background: #FFFFFF !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+    margin: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-table thead th {
+    background: #F4F5F7 !important;
+    color: #313B47 !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    line-height: 22px !important;
+    text-align: left !important;
+    padding: 13px 16px !important;
+    border: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-table:not(.is-four-cols) thead th:first-child {
+    width: 38%;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-table.is-four-cols thead th:nth-child(1),
+.os-main .sw-quiz-sunny .session-word-translate-table.is-four-cols thead th:nth-child(3) {
+    width: 22%;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-table.is-four-cols thead th:nth-child(2),
+.os-main .sw-quiz-sunny .session-word-translate-table.is-four-cols thead th:nth-child(4) {
+    width: 28%;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-table tbody td {
+    padding: 12px 14px !important;
+    border: 0 !important;
+    border-top: 1px solid #E4E8ED !important;
+    vertical-align: middle !important;
+    background: #FFFFFF !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-table .wt-col-split {
+    border-left: 1px solid #E4E8ED !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-table .session-word-translate-source {
+    font-size: 16px !important;
+    font-weight: 500 !important;
+    line-height: 1.5 !important;
+    color: #313B47 !important;
+    word-break: break-word;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-table .session-word-translate-input {
+    width: 100% !important;
+    height: 44px !important;
+    padding: 0 12px !important;
+    border-radius: 12px !important;
+    border: 2px solid #E4E8ED !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 4px 0 0 #E4E8ED !important;
+    font-family: inherit !important;
+    font-size: 15px !important;
+    font-weight: 500 !important;
+    color: #313B47 !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-table .session-word-translate-input::placeholder {
+    color: #8092A8 !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-table .session-word-translate-input:focus {
+    outline: none !important;
+    border-color: #0D99FF !important;
+    background: #E9F3FF !important;
+    box-shadow: 0 4px 0 0 #BFE0FF !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-translate-status {
+    margin: 10px 0 0 !important;
+    font-size: 13px !important;
+    color: #63758D !important;
+}
+
+@media (max-width: 767px) {
+    .os-main .sw-quiz-sunny .session-word-translate-table.is-four-cols {
+        table-layout: auto !important;
+    }
+
+    .os-main .sw-quiz-sunny .session-word-translate-table-wrap {
+        overflow-x: auto !important;
+    }
+}
+
+/* 06 & 07 · Word Link / Image Link (Figma 1991:10111 & 1991:10545) */
+.os-main .sw-quiz-sunny .session-word-link-board {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-link-columns {
+    position: relative !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    column-gap: 56px !important;
+    row-gap: 16px !important;
+    align-items: start !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-link-column {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-link-column-title {
+    display: none !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-link-items {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+}
+
+.os-main .sw-quiz-sunny button.session-word-link-item {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    width: 100% !important;
+    min-height: 62px !important;
+    padding: 12px !important;
+    border-radius: 12px !important;
+    border: 1.5px solid #E4E8ED !important;
+    background: #FFFFFF !important;
+    box-shadow: none !important;
+    text-align: left !important;
+    cursor: pointer !important;
+    transition: border-color 0.15s ease, background-color 0.15s ease !important;
+}
+
+.os-main .sw-quiz-sunny button.session-word-link-item[data-content-type="image"] {
+    height: 112px !important;
+    min-height: 112px !important;
+}
+
+.os-main .sw-quiz-sunny button.session-word-link-item:hover {
+    border-color: #93C5FD !important;
+    background: #F8FBFF !important;
+}
+
+.os-main .sw-quiz-sunny button.session-word-link-item.is-selected {
+    border: 2px solid #0D99FF !important;
+    background: #E9F3FF !important;
+}
+
+.os-main .sw-quiz-sunny button.session-word-link-item.is-linked {
+    border: 1.5px solid #0D99FF !important;
+    background: #F4F9FF !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-link-item-body {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-link-item-body--image {
+    height: 88px !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-link-item-body--image img {
+    width: 100% !important;
+    height: 88px !important;
+    object-fit: cover !important;
+    border-radius: 10px !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-link-item-text-inner {
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    line-height: 24px !important;
+    color: #313B47 !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-link-column--right .session-word-link-item-text-inner {
+    font-weight: 500 !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-link-dot {
+    width: 12px !important;
+    height: 12px !important;
+    border-radius: 9999px !important;
+    background: #0D99FF !important;
+    flex-shrink: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-link-connection {
+    stroke: #0D99FF !important;
+    stroke-width: 2.5 !important;
+}
+
+.os-main .sw-quiz-sunny .session-word-link-status {
+    margin: 10px 0 0 !important;
+    font-size: 13px !important;
+    color: #63758D !important;
+}
+
+/* 08 · Category Sort (Figma 1991:10220) */
+.os-main .sw-quiz-sunny .session-category-sort-board {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 16px !important;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-bank-wrap {
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-bank {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+    min-height: 44px !important;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-bank.is-empty {
+    min-height: 0 !important;
+}
+
+.os-main .sw-quiz-sunny button.session-category-sort-chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 12px 16px !important;
+    border-radius: 12px !important;
+    border: 1.5px solid #E4E8ED !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 4px 0 0 #E4E8ED !important;
+    font-size: 16px !important;
+    font-weight: 500 !important;
+    line-height: 24px !important;
+    color: #313B47 !important;
+    cursor: grab !important;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-chip-grip {
+    color: #B1BDCA !important;
+    font-size: 14px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-columns {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 16px !important;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-column {
+    background: #EFF5FD !important;
+    border: 0 !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
+    padding: 16px !important;
+    min-height: 196px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 14px !important;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-column::before {
+    display: none !important;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-column-title {
+    display: inline-flex !important;
+    align-items: center !important;
+    margin: 0 !important;
+    padding: 8px 14px !important;
+    border-radius: 12px !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 4px 0 0 #088AE9 !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    line-height: 24px !important;
+    color: #313B47 !important;
+    border: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-dropzone {
+    width: 100% !important;
+    flex: 1 1 auto !important;
+    min-height: 112px !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-content: flex-start !important;
+    gap: 10px !important;
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-dropzone:empty::before {
+    content: attr(data-empty-text);
+    font-size: 15px;
+    font-weight: 500;
+    color: #8092A8;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-dropzone.is-drop-target {
+    outline: 2px dashed #0D99FF !important;
+    outline-offset: 4px;
+    border-radius: 10px !important;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-toolbar {
+    display: flex !important;
+    justify-content: flex-end !important;
+    margin-top: 0 !important;
+}
+
+.os-main .sw-quiz-sunny button.session-category-sort-reset {
+    background: #FFFFFF !important;
+    color: #313B47 !important;
+    border: 1.5px solid #E4E8ED !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 0 0 #E4E8ED !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    padding: 7px 14px !important;
+}
+
+.os-main .sw-quiz-sunny .session-category-sort-status {
+    margin: 0 !important;
+    font-size: 13px !important;
+    color: #63758D !important;
+}
+
+/* 09 · Memory Match Flip Cards (Figma 1991:10472) */
+.os-main .sw-quiz-sunny .session-memory-board {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-memory-progress {
+    margin: 0 0 14px !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    line-height: 24px !important;
+    color: #313B47 !important;
+}
+
+.os-main .sw-quiz-sunny .session-memory-grid {
+    gap: 16px !important;
+}
+
+.os-main .sw-quiz-sunny button.session-memory-card {
+    height: 158px !important;
+    min-height: 158px !important;
+    aspect-ratio: auto !important;
+    border-radius: 12px !important;
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-memory-card-face {
+    border-radius: 12px !important;
+    box-shadow: 0 4px 0 0 #E4E8ED !important;
+}
+
+.os-main .sw-quiz-sunny .session-memory-card-back {
+    background: #EFF5FD !important;
+    border: 1.5px solid #E4E8ED !important;
+    color: #0D99FF !important;
+}
+
+.os-main .sw-quiz-sunny .session-memory-back-brand {
+    font-family: "Nunito", ui-sans-serif, system-ui, sans-serif;
+    font-size: 24px;
+    font-weight: 800;
+    color: #0D99FF;
+    letter-spacing: 0.02em;
+}
+
+.os-main .sw-quiz-sunny .session-memory-card-front {
+    background: #FFFFFF !important;
+    border: 2px solid #0D99FF !important;
+    padding: 12px !important;
+}
+
+.os-main .sw-quiz-sunny .session-memory-card.is-matched .session-memory-card-front {
+    background: #FFFFFF !important;
+    border: 2px solid #10B266 !important;
+}
+
+.os-main .sw-quiz-sunny .session-memory-card-text {
+    font-size: 20px !important;
+    font-weight: 600 !important;
+    color: #171C22 !important;
+}
+
+.os-main .sw-quiz-sunny .session-memory-card-front--image img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    border-radius: 8px !important;
+}
+
+.os-main .sw-quiz-sunny .session-memory-pair-number {
+    display: none !important;
+}
+
+/* 12 · Reading / Phat Am & 13 · Listening (Figma 1991:10372 & 1991:10422) */
+.os-main .sw-quiz-sunny .session-phat-am-sample-box {
+    background: #FFFFFF !important;
+    border: 1px solid #E4E8ED !important;
+    border-radius: 12px !important;
+    padding: 14px 16px !important;
+    margin-bottom: 16px !important;
+    box-shadow: none !important;
+}
+
+.os-main .sw-quiz-sunny .session-phat-am-sample-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: #63758D;
+    margin-bottom: 6px;
+}
+
+.os-main .sw-quiz-sunny .session-phat-am-sample-text,
+.os-main .sw-quiz-sunny .session-phat-am-sample-text p {
+    font-size: 16.5px !important;
+    font-weight: 500 !important;
+    line-height: 1.65 !important;
+    color: #313B47 !important;
+    margin: 0 !important;
+}
+
+.os-main .sw-quiz-sunny .session-phat-am-record-section {
+    background: #F4F5F7 !important;
+    border: 0 !important;
+    border-radius: 20px !important;
+    padding: 16px !important;
+    margin-bottom: 18px !important;
+    box-shadow: none !important;
+}
+
+.os-main .sw-quiz-sunny .session-phat-am-record-intro {
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    color: #313B47 !important;
+    margin: 0 0 12px !important;
+}
+
+.os-main .sw-quiz-sunny .session-phat-am-btn--record {
+    background: #FF7614 !important;
+    color: #FFFFFF !important;
+    border: 0 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 4px 0 0 #E95308 !important;
+}
+
+.os-main .sw-quiz-sunny .session-listening-board {
+    background: #F4F5F7 !important;
+    border: 0 !important;
+    border-radius: 20px !important;
+    padding: 16px !important;
+    margin-bottom: 18px !important;
+    box-shadow: none !important;
+}
+
+.os-main .sw-quiz-sunny .session-listening-audio-bar {
+    background: #FFFFFF !important;
+    border: 1px solid #E4E8ED !important;
+    border-radius: 16px !important;
+    padding: 14px 16px !important;
+    box-shadow: none !important;
+}
+
+.os-main .sw-quiz-sunny .session-listening-bar-play {
+    background: #FF7614 !important;
+    color: #FFFFFF !important;
+    border: 0 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 4px 0 0 #E95308 !important;
+}
+
+.os-main .sw-quiz-sunny .session-listening-waveform-bar {
+    background: #B1BDCA !important;
+}
+
+.os-main .sw-quiz-sunny .session-listening-waveform-bar.is-active,
+.os-main .sw-quiz-sunny .session-listening-bar-fill {
+    background: #0D99FF !important;
+}
+
+.os-main .sw-quiz-sunny .session-phat-am-student-items,
+.os-main .sw-quiz-sunny .session-listening-student-items {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 20px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    list-style: none !important;
+}
+
+.os-main .sw-quiz-sunny .session-phat-am-student-item,
+.os-main .sw-quiz-sunny .session-listening-student-item {
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.os-main .sw-quiz-sunny .session-phat-am-student-item-head {
+    display: flex !important;
+    align-items: baseline !important;
+    gap: 6px !important;
+    margin-bottom: 10px !important;
+}
+
+.os-main .sw-quiz-sunny .session-phat-am-student-item-no {
+    display: none !important;
+}
+
+.os-main .sw-quiz-sunny .session-phat-am-student-item-title {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: baseline !important;
+    gap: 6px !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    line-height: 1.4 !important;
+    color: #171C22 !important;
+}
+
+.os-main .sw-quiz-sunny .session-sub-item-code {
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    color: #171C22 !important;
+}
+
+.os-main .sw-quiz-sunny .session-sub-item-rich,
+.os-main .sw-quiz-sunny .session-sub-item-rich p {
+    display: inline !important;
+    margin: 0 !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    color: #171C22 !important;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-essay-input {
+    background: #FAFAFA !important;
+    border: 2px solid #E4E8ED !important;
+    border-radius: 12px !important;
+    padding: 12px 16px !important;
+    font-size: 16px !important;
+    color: #313B47 !important;
+}
+
+.os-main .sw-quiz-sunny .session-quiz-essay-input:focus {
+    outline: none !important;
+    border-color: #0D99FF !important;
+    background: #FFFFFF !important;
 }

@@ -29,8 +29,8 @@
     {{-- Khối tổng hợp: Tổng điểm + Nhận xét giáo viên --}}
     <div class="sn-res-summary-grid">
         <div class="sn-res-score-card">
-            <span class="sn-res-score-label">Tổng điểm</span>
-            <strong class="sn-res-score-val{{ $isPending ? ' is-pending' : '' }}">
+            <span class="sn-res-score-label">{{ $detail['score_label'] ?? 'Tổng điểm' }}</span>
+            <strong class="sn-res-score-val{{ $isPending ? ' is-pending' : '' }}{{ ! empty($detail['hide_score']) ? ' is-count-only' : '' }}">
                 {{ $detail['score_display'] ?? '— / 100' }}
             </strong>
             @if (! empty($detail['score_sub']))
@@ -104,16 +104,71 @@
                             @endif
                         </div>
 
-                        <span class="sn-res-q-pts{{ ! empty($q['points_is_zero']) ? ' is-zero' : '' }}">
-                            {{ $q['points_display'] }}
-                        </span>
+                        @if (empty($detail['hide_score']) && ($q['points_display'] ?? '') !== '')
+                            <span class="sn-res-q-pts{{ ! empty($q['points_is_zero']) ? ' is-zero' : '' }}">
+                                {{ $q['points_display'] }}
+                            </span>
+                        @endif
                     </div>
 
                     @if (($q['prompt_html'] ?? '') !== '')
                         <div class="sn-res-q-prompt course-rich-content">{!! $q['prompt_html'] !!}</div>
                     @endif
 
-                    @if (! empty($q['is_essay_box']))
+                    @if (($q['audio_url'] ?? '') !== '' && ! empty($q['answer_rows']))
+                        <div class="sn-res-essay-box">
+                            <span class="sn-res-essay-label">Bản ghi âm của em</span>
+                            <div class="sn-res-audio-player" data-sn-audio-player>
+                                <button type="button" class="sn-res-audio-play" data-audio-toggle aria-label="Phát bản ghi âm">
+                                    <svg class="ico-play" width="18" height="18" viewBox="0 0 18 18" fill="none">
+                                        <path d="M4.5 2.25L15 9L4.5 15.75V2.25Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                    <svg class="ico-pause" width="18" height="18" viewBox="0 0 18 18" fill="none" hidden>
+                                        <rect x="4.5" y="3.5" width="3.2" height="11" rx="1" fill="#FFFFFF"/>
+                                        <rect x="10.3" y="3.5" width="3.2" height="11" rx="1" fill="#FFFFFF"/>
+                                    </svg>
+                                </button>
+                                <div class="sn-res-audio-body">
+                                    <span class="sn-res-audio-title">Bản ghi âm · {{ $q['audio_name'] }}</span>
+                                    <div class="sn-res-audio-track" data-audio-track>
+                                        <span class="sn-res-audio-fill" data-audio-fill style="width: 0%"></span>
+                                    </div>
+                                </div>
+                                <span class="sn-res-audio-time" data-audio-time>00:00</span>
+                                <audio preload="metadata" src="{{ $q['audio_url'] }}" data-audio-el></audio>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if (! empty($q['answer_rows']))
+                        <div class="sn-res-answer-table-wrap">
+                            <table class="sn-res-answer-table">
+                                <thead>
+                                    <tr>
+                                        <th>Nội dung</th>
+                                        <th>Bài làm của em</th>
+                                        <th>Đáp án đúng</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($q['answer_rows'] as $aRow)
+                                        @php
+                                            $rowStatus = (string) ($aRow['status'] ?? 'wrong');
+                                        @endphp
+                                        <tr>
+                                            <td class="sn-res-answer-col-label">{{ $aRow['label'] ?? '' }}</td>
+                                            <td class="sn-res-answer-col-student sn-res-answer-val--{{ $rowStatus }}">
+                                                {{ $aRow['student'] ?? 'Chưa trả lời' }}
+                                            </td>
+                                            <td class="sn-res-answer-col-correct">
+                                                {{ ($aRow['correct'] ?? '') !== '' ? $aRow['correct'] : '—' }}
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @elseif (! empty($q['is_essay_box']))
                         <div class="sn-res-essay-box">
                             <span class="sn-res-essay-label">Bài làm của em</span>
 
@@ -143,6 +198,13 @@
                                 <div class="sn-res-essay-content course-rich-content">{!! $q['essay_html'] !!}</div>
                             @elseif (($q['audio_url'] ?? '') === '')
                                 <p class="sn-res-essay-empty">Chưa trả lời câu hỏi này.</p>
+                            @endif
+
+                            @if (($q['correct_text'] ?? '') !== '')
+                                <div class="sn-res-essay-model">
+                                    <span class="sn-res-ans-prefix">Đáp án tham khảo:</span>
+                                    <strong class="sn-res-ans-val sn-res-ans-val--correct">{{ $q['correct_text'] }}</strong>
+                                </div>
                             @endif
                         </div>
                     @else

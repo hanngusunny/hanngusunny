@@ -40,6 +40,8 @@
     $plainComment = '';
     if ($rawComment !== '' && ! str_starts_with(ltrim($rawComment), '{')) {
         $plainComment = \App\Support\HtmlContent::plain($rawComment);
+    } elseif ($qType === 'word_translate') {
+        $plainComment = $parser->decodeWordTranslateReviewComment($rawComment);
     } elseif ($qType === 'phat_am') {
         $paReview = $parser->decodePhatAmTeacherReview($rawComment);
         $plainComment = \App\Support\HtmlContent::plain((string) ($paReview['text'] ?? ''));
@@ -166,13 +168,66 @@
         $wtTranslations = is_array($decodedJson) && is_array($decodedJson['translations'] ?? null)
             ? $decodedJson['translations']
             : [];
-        $wtScore = $parser->scoreWordTranslateSubmission($question, $selected, $maxPoints);
-        $wtCorrectMap = is_array($wtScore['correct_map'] ?? null) ? $wtScore['correct_map'] : [];
+        $wtReviews = $parser->decodeWordTranslateItemReview($rawComment);
+        $wtGradedCount = 0;
+        $wtCorrectCount = 0;
+        foreach ($wtItems as $wIdx => $_wRow) {
+            if (isset($wtReviews[(int) $wIdx]) && array_key_exists('is_correct', $wtReviews[(int) $wIdx])) {
+                $wtGradedCount++;
+                if (! empty($wtReviews[(int) $wIdx]['is_correct'])) {
+                    $wtCorrectCount++;
+                }
+            }
+        }
+        $hasLegacyAutoOnly = $wtReviews === [] && ! $interactive && $isGraded && ($earnedPoints !== null || ! empty($answerRow['is_correct']));
+        $wtAutoFallbackMap = $hasLegacyAutoOnly
+            ? (is_array($parser->scoreWordTranslateSubmission($question, $selected, $maxPoints)['correct_map'] ?? null)
+                ? $parser->scoreWordTranslateSubmission($question, $selected, $maxPoints)['correct_map']
+                : [])
+            : [];
         $itemWeight = $wtTotal > 0 ? round($maxPoints / $wtTotal, 2) : 0.0;
+        $canGradeWt = $interactive && $wtTotal > 0 && ($isAssessment || ! empty($entry['has_answer']));
     @endphp
     @if ($hasPrompt)
         <div class="sn-tg-section-label">Đề bài</div>
         <div class="sn-tg-prompt course-rich-content">{!! \App\Support\HtmlContent::render($questionHtml) !!}</div>
+    @endif
+
+    @if ($canGradeWt)
+        <form
+            id="sn-tg-qform-{{ $qId }}"
+            method="post"
+            action="{{ $saveUrl }}"
+            class="sn-tg-grade-form"
+            data-unified-grade-form
+            data-question-id="{{ $qId }}"
+            data-max-points="{{ $scoring->formatPoints($maxPoints) }}"
+            data-grade-kind="word_translate"
+            data-wt-total-items="{{ $wtTotal }}"
+        >
+            @csrf
+            <input type="hidden" name="course_id" value="{{ $courseId }}">
+            <input type="hidden" name="grade_mode" value="word_translate">
+            @if ($isAssessment)
+                <input type="hidden" name="assessment_id" value="{{ $assessmentId }}">
+                <input type="hidden" name="user_id" value="{{ $studentId }}">
+                <input type="hidden" name="question_id" value="{{ $qId }}">
+                <input type="hidden" name="muc" value="{{ $activeTab }}">
+            @else
+                <input type="hidden" name="muc" value="{{ $activeTab }}">
+                <input type="hidden" name="submission_key" value="{{ $submissionKey }}">
+                <input type="hidden" name="answer_key" value="{{ $answerKey }}">
+                <input type="hidden" name="bai" value="{{ $answerKey }}">
+            @endif
+
+            <div class="sn-tg-wt-headbar">
+                <span class="sn-tg-wt-progress">
+                    Đã chấm <strong data-wt-graded-count>{{ $wtGradedCount }}</strong>/{{ $wtTotal }} từ
+                </span>
+                <span class="sn-tg-wt-hint">
+                    {{ $isPassFailOnly ? 'Tích Đúng hoặc Sai cho từng từ.' : 'Tích Đúng hoặc Sai cho từng từ — điểm mỗi từ và tổng câu tự động nhảy theo.' }}
+                </span>
+            </div>
     @endif
 
     <div class="sn-tg-wt-table-wrap">
@@ -181,7 +236,7 @@
                 <tr>
                     <th>Từ cho sẵn</th>
                     <th>Học sinh điền</th>
-                    <th>Kết quả tự động</th>
+                    <th>Chấm điểm</th>
                     @if (! $isPassFailOnly)
                         <th class="is-right">Điểm</th>
                     @endif
@@ -196,10 +251,17 @@
                         $srcImg = ($srcType === 'image' && $srcVal !== '') ? $parser->resolveWordLinkMediaUrl($srcVal) : '';
                         $modelVal = trim((string) ($norm['answer'] ?? ''));
                         $stuVal = trim((string) ($wtTranslations[(int) $idx] ?? ''));
-                        $isOk = ! empty($wtCorrectMap[(int) $idx]);
-                        $rowPts = $isOk ? $itemWeight : 0.0;
+
+                        $savedRowRev = $wtReviews[(int) $idx] ?? null;
+                        $hasRowVerdict = is_array($savedRowRev) && array_key_exists('is_correct', $savedRowRev);
+                        $isOk = $hasRowVerdict
+                            ? ! empty($savedRowRev['is_correct'])
+                            : ($hasLegacyAutoOnly ? ! empty($wtAutoFallbackMap[(int) $idx]) : null);
+                        $rowPts = $isOk === true ? $itemWeight : ($isOk === false ? 0.0 : null);
+                        $stuTone = $isOk === true ? 'is-correct' : ($isOk === false ? 'is-wrong' : 'is-pending');
+                        $ptsTone = $isOk === true ? '' : ($isOk === false ? ' is-zero' : ' is-pending');
                     @endphp
-                    <tr data-wt-row @if ((int) $idx >= 10) data-wt-extra hidden @endif>
+                    <tr data-wt-row data-wt-idx="{{ (int) $idx }}" @if (! $canGradeWt && (int) $idx >= 10) data-wt-extra hidden @endif>
                         <td>
                             <div class="sn-tg-wt-src">
                                 @if ($srcImg !== '')
@@ -213,20 +275,45 @@
                             </div>
                         </td>
                         <td>
-                            <span class="sn-tg-wt-student {{ $isOk ? 'is-correct' : 'is-wrong' }}">
+                            <span class="sn-tg-wt-student {{ $stuTone }}" data-wt-student>
                                 {{ $stuVal !== '' ? $stuVal : '—' }}
                             </span>
                         </td>
                         <td>
-                            <div class="sn-tg-verdict-static">
-                                <span class="sn-tg-verdict-chip{{ $isOk ? ' is-ok' : '' }}">Đúng</span>
-                                <span class="sn-tg-verdict-chip{{ ! $isOk ? ' is-no' : '' }}">Sai</span>
-                            </div>
+                            @if ($canGradeWt)
+                                <div class="sn-tg-verdict-group" role="radiogroup" aria-label="Chấm từ {{ (int) $idx + 1 }}">
+                                    <label class="sn-tg-verdict-opt is-ok">
+                                        <input
+                                            type="radio"
+                                            name="item_grades[{{ (int) $idx }}][is_correct]"
+                                            value="1"
+                                            data-wt-verdict="{{ (int) $idx }}"
+                                            @checked($isOk === true)
+                                        >
+                                        <span>Đúng</span>
+                                    </label>
+                                    <label class="sn-tg-verdict-opt is-no">
+                                        <input
+                                            type="radio"
+                                            name="item_grades[{{ (int) $idx }}][is_correct]"
+                                            value="0"
+                                            data-wt-verdict="{{ (int) $idx }}"
+                                            @checked($isOk === false)
+                                        >
+                                        <span>Sai</span>
+                                    </label>
+                                </div>
+                            @else
+                                <div class="sn-tg-verdict-static">
+                                    <span class="sn-tg-verdict-chip{{ $isOk === true ? ' is-ok' : '' }}">Đúng</span>
+                                    <span class="sn-tg-verdict-chip{{ $isOk === false ? ' is-no' : '' }}">Sai</span>
+                                </div>
+                            @endif
                         </td>
                         @if (! $isPassFailOnly)
                             <td class="is-right">
-                                <span class="sn-tg-wt-pts{{ ! $isOk ? ' is-zero' : '' }}">
-                                    {{ $gradingService->formatScoreVi($rowPts) }} / {{ $gradingService->formatScoreVi($itemWeight) }}
+                                <span class="sn-tg-wt-pts{{ $ptsTone }}" data-wt-row-pts="{{ (int) $idx }}">
+                                    {{ $rowPts !== null ? $gradingService->formatScoreVi($rowPts) : '—' }} / {{ $gradingService->formatScoreVi($itemWeight) }}
                                 </span>
                             </td>
                         @endif
@@ -234,13 +321,33 @@
                 @endforeach
             </tbody>
         </table>
-        @if ($wtTotal > 10)
+        @if (! $canGradeWt && $wtTotal > 10)
             <div class="sn-tg-wt-more-bar" data-wt-more-bar data-wt-total="{{ $wtTotal }}">
                 <span data-wt-count-label>Hiển thị 10/{{ $wtTotal }} từ</span>
                 <button type="button" class="sn-tg-wt-more-btn" data-wt-expand>Xem thêm {{ $wtTotal - 10 }} từ</button>
             </div>
         @endif
     </div>
+
+    @if ($canGradeWt)
+            <div class="sn-tg-comment-box">
+                <textarea
+                    class="sn-tg-comment-input sn-tg-comment-input--compact"
+                    name="teacher_comment"
+                    rows="1"
+                    data-autogrow-comment
+                    placeholder="Nhận xét cho học sinh…"
+                >{{ $plainComment }}</textarea>
+            </div>
+
+            <div class="sn-tg-inline-form-foot">
+                <span class="sn-tg-autosave-hint" data-form-status></span>
+                <button type="submit" class="sn-tg-mini-save-btn">Lưu câu này</button>
+            </div>
+        </form>
+    @elseif ($plainComment !== '')
+        <div class="sn-tg-comment-readonly">{{ $plainComment }}</div>
+    @endif
 
 @elseif ($qType === 'word_link' || $qType === 'memory_match')
     @php

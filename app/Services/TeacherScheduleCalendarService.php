@@ -114,7 +114,7 @@ class TeacherScheduleCalendarService
             $roomLobbyUrl = null;
             $roomId = 0;
             $room = $course->room;
-            if ($room === null && $needsRoomReady) {
+            if (($room === null && $needsRoomReady) || $this->rooms->isExpiredQuickRoom($room)) {
                 try {
                     $room = $this->rooms->ensure($course);
                     if ($room !== null) {

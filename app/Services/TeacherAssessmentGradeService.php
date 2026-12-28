@@ -142,10 +142,39 @@ class TeacherAssessmentGradeService
     ): array {
         $questionId = max(0, $questionId);
 
-        if (in_array($gradeMode, ['word_translate', 'fill_blanks'], true)) {
+        if ($gradeMode === 'fill_blanks') {
             $autoMsg = 'Câu hỏi này thuộc nhóm hệ thống tự động chấm, giáo viên không cần chấm.';
 
             return $this->gradeOutcome(false, $autoMsg, $autoMsg, $questionId);
+        }
+
+        if ($gradeMode === 'word_translate') {
+            $wtRes = $this->gradeStudentWordTranslate(
+                $courseId,
+                $assessmentId,
+                $userId,
+                $questionId,
+                $itemGrades,
+                $comment
+            );
+
+            if (! empty($wtRes['error'])) {
+                return $this->gradeOutcome(false, $wtRes['error'], $wtRes['error'], $questionId);
+            }
+
+            $snapshot = $this->gradeSnapshot($courseId, $assessmentId, $userId, $questionId);
+            if (! $wtRes['complete'] && isset($wtRes['preview_earned'])) {
+                $snapshot['question_earned'] = $wtRes['preview_earned'];
+                $snapshot['complete'] = false;
+            }
+
+            return $this->gradeOutcome(
+                true,
+                null,
+                $wtRes['message'],
+                $questionId,
+                $snapshot
+            );
         }
 
         if ($gradeMode === 'composite_items') {
@@ -264,6 +293,66 @@ class TeacherAssessmentGradeService
         }
 
         return null;
+    }
+
+    /**
+     * @return array{error: ?string, complete: bool, message: string, preview_earned?: float}
+     */
+    private function gradeStudentWordTranslate(
+        int $courseId,
+        int $assessmentId,
+        int $userId,
+        int $questionId,
+        mixed $rawItemGrades,
+        string $comment
+    ): array {
+        $gate = $this->gradeGate($courseId, $assessmentId, $userId, $questionId);
+
+        if (is_string($gate)) {
+            return ['error' => $gate, 'complete' => false, 'message' => $gate];
+        }
+
+        [$question, $answer] = $gate;
+        if ((string) ($question['question_type'] ?? '') !== 'word_translate') {
+            $msg = 'Câu hỏi này không phải dạng dịch từ.';
+
+            return ['error' => $msg, 'complete' => false, 'message' => $msg];
+        }
+
+        $items = $this->parser->decodeWordTranslateData($question)['items'] ?? [];
+        $itemCount = count($items);
+        if ($itemCount <= 0) {
+            $msg = 'Câu hỏi chưa có từ để chấm.';
+
+            return ['error' => $msg, 'complete' => false, 'message' => $msg];
+        }
+
+        $parsed = $this->grading->parseWordTranslateItemGrades($rawItemGrades, $itemCount, true);
+        if ($parsed === null) {
+            $msg = 'Vui lòng chọn Đúng hoặc Sai cho từng từ.';
+
+            return ['error' => $msg, 'complete' => false, 'message' => $msg];
+        }
+
+        $maxPoints = $this->scoring->questionPoints($question);
+        if (! $answer->saveTeacherWordTranslateReview($parsed, $itemCount, $maxPoints, $comment)) {
+            $msg = 'Không thể lưu chấm bài dịch từ.';
+
+            return ['error' => $msg, 'complete' => false, 'message' => $msg];
+        }
+
+        $complete = $this->parser->isWordTranslateItemReviewComplete($parsed, $itemCount);
+        $correctCount = $this->parser->countWordTranslateCorrectItems($parsed);
+        $previewEarned = $this->scoring->wordTranslateEarnedPoints($maxPoints, $itemCount, $correctCount);
+
+        return [
+            'error' => null,
+            'complete' => $complete,
+            'preview_earned' => $previewEarned,
+            'message' => $complete
+                ? 'Đã lưu chấm bài dịch từ.'
+                : 'Đã lưu tạm ('.count($parsed).'/'.$itemCount.' từ).',
+        ];
     }
 
     private function gradeStudentCompositeItems(

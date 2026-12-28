@@ -3260,19 +3260,17 @@
 }
 
 .sunny-app.page-session-show .session-fill-blanks-board {
-  margin-top: 10px;
+  margin-top: 8px;
   padding: 0;
-  border-radius: 16px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
-  overflow: hidden;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
 }
 
 .sunny-app.page-session-show .session-fill-blanks-head {
-  padding: 14px 16px 10px;
-  background: #fff;
-  border-bottom: 1px solid #f1f5f9;
+  display: none;
 }
 
 .sunny-app.page-session-show .session-fill-blanks-title {
@@ -3310,14 +3308,14 @@
 
 .sunny-app.page-session-show .session-fill-blanks-sentence {
   margin: 0;
-  padding: 18px 16px;
-  font-size: clamp(1.06rem, 2.4vw, 1.22rem);
-  line-height: 2.15;
+  padding: 4px 0 2px;
+  font-size: 1rem;
+  line-height: 2.4;
   color: #1e293b;
   display: block;
   white-space: pre-wrap;
   word-wrap: break-word;
-  background: linear-gradient(180deg, #fafafa 0%, #fff 100%);
+  background: transparent;
 }
 
 .sunny-app.page-session-show .session-fill-blanks-sentence--lined {
@@ -3326,16 +3324,16 @@
 
 .sunny-app.page-session-show .session-fill-blanks-line {
   display: block;
-  min-height: 2.15em;
-  line-height: 2.15;
+  min-height: 2.35em;
+  line-height: 2.4;
 }
 
 .sunny-app.page-session-show .session-fill-blanks-line + .session-fill-blanks-line {
-  margin-top: 0.12em;
+  margin-top: 0.25em;
 }
 
 .sunny-app.page-session-show .session-fill-blanks-line--empty {
-  min-height: 1.35em;
+  min-height: 1.1em;
 }
 
 .sunny-app.page-session-show .session-fill-blanks-line-spacer {
@@ -3344,10 +3342,10 @@
 }
 
 .sunny-app.page-session-show .session-listening-student-item .session-fill-blanks-sentence--lined {
-  min-height: 7rem;
-  padding: 14px 16px;
-  border-top: 1px solid #f1f5f9;
-  background: #fcfcfd;
+  min-height: 0;
+  padding: 6px 0 2px;
+  border-top: none;
+  background: transparent;
   font-family: inherit;
 }
 
@@ -3359,37 +3357,38 @@
   display: inline-flex;
   vertical-align: middle;
   position: relative;
+  margin: 0 4px;
   max-width: 100%;
 }
 
 .sunny-app.page-session-show .session-fill-blanks-input {
   width: auto;
-  min-width: 4.5rem;
+  min-width: 78px;
+  height: 40px;
   max-width: min(100%, 40rem);
   field-sizing: content;
-  padding: 7px 10px 6px;
-  border: none;
-  border-bottom: 2px solid #cbd5e1;
-  border-radius: 8px 8px 0 0;
-  background: #fff;
-  font-size: inherit;
+  padding: 0 14px;
+  border: 1.5px solid #e4e8ed;
+  border-radius: 12px;
+  background: #ffffff;
+  font-size: 15px;
   font-weight: 600;
-  color: #0f766e;
+  color: #171c22;
   text-align: center;
-  box-shadow: 0 1px 0 rgba(15, 118, 110, 0.06);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
   transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
 .sunny-app.page-session-show .session-fill-blanks-input:hover {
-  border-bottom-color: #94a3b8;
-  background: #fafafa;
+  border-color: #cbd5e1;
+  background: #ffffff;
 }
 
 .sunny-app.page-session-show .session-fill-blanks-input:focus {
   outline: none;
-  border-bottom-color: #0d9488;
-  background: #fff;
-  box-shadow: 0 3px 0 rgba(13, 148, 136, 0.12);
+  border-color: #0d99ff;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(13, 153, 255, 0.14);
 }
 
 .sunny-app.page-session-show .session-fill-blanks-input::placeholder {
@@ -3398,18 +3397,7 @@
 }
 
 .sunny-app.page-session-show .session-fill-blanks-status {
-  margin: 0;
-  padding: 10px 16px 14px;
-  font-size: 0.84rem;
-  color: #64748b;
-  background: #fff;
-  border-top: 1px solid #f1f5f9;
-}
-
-.sunny-app.page-session-show .session-fill-blanks-status.is-complete {
-  color: #0f766e;
-  font-weight: 600;
-  background: #f0fdfa;
+  display: none;
 }
 
 .sunny-app.page-session-show .session-fill-blanks-result-block {
@@ -6342,31 +6330,28 @@
   }
 
   /* Nhiều chỗ trống */
-  .sunny-app.page-session-show .session-fill-blanks-head {
-    padding: 12px;
-  }
-
   .sunny-app.page-session-show .session-fill-blanks-sentence {
-    padding: 14px 12px;
-    font-size: 1rem;
-    line-height: 2;
+    padding: 4px 0 2px;
+    font-size: 0.98rem;
+    line-height: 2.3;
   }
 
   .sunny-app.page-session-show .session-fill-blanks-line {
-    min-height: 2em;
-    line-height: 2;
+    min-height: 2.25em;
+    line-height: 2.3;
   }
 
   .sunny-app.page-session-show .session-listening-student-item .session-fill-blanks-sentence--lined {
-    min-height: 6rem;
-    padding: 12px;
+    min-height: 0;
+    padding: 4px 0 2px;
   }
 
   .sunny-app.page-session-show .session-fill-blanks-input {
-    min-width: 3.75rem;
+    min-width: 68px;
+    height: 38px;
     max-width: 100%;
-    padding: 6px 8px 5px;
-    font-size: 0.95rem;
+    padding: 0 10px;
+    font-size: 16px;
   }
 
   /* Dịch từ */

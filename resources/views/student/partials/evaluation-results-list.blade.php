@@ -96,8 +96,10 @@
                     <span class="sn-res-status-sub">{{ $item['status_sub'] }}</span>
                 </div>
 
-                <div class="sn-res-row-score">
-                    <strong class="{{ ! empty($item['is_pending']) ? 'is-pending' : '' }}">{{ $item['score_display'] }}</strong>
+                <div class="sn-res-row-score{{ ! empty($item['hide_score']) ? ' is-hidden-score' : '' }}">
+                    @if (empty($item['hide_score']) && ($item['score_display'] ?? '') !== '')
+                        <strong class="{{ ! empty($item['is_pending']) ? 'is-pending' : '' }}">{{ $item['score_display'] }}</strong>
+                    @endif
                 </div>
 
                 <span class="sn-res-row-view">Xem</span>

@@ -19,7 +19,7 @@ class SaveProgramSessionVideosRequest extends FormRequest
         return [
             'videos' => ['present', 'array', 'max:50'],
             'videos.*.id' => ['nullable', 'string', 'max:64'],
-            'videos.*.category' => ['nullable', 'string', 'in:vocab,grammar'],
+            'videos.*.category' => ['nullable', 'string', 'in:video,vocab,grammar'],
             'videos.*.title' => ['nullable', 'string', 'max:255'],
             'videos.*.video_url' => ['required', 'string', 'max:1000'],
             'videos.*.source_type' => ['nullable', 'string', 'max:32'],

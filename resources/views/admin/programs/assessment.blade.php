@@ -3,11 +3,13 @@
 @php
     $isArchived = (bool) ($program->isArchived() ?? false);
     $anyClassTaken = (bool) ($anyClassTaken ?? false);
-    $lockQuestions = $isArchived || $anyClassTaken;
+    $lockQuestions = $isArchived;
     $returnUrl = route('admin.programs.show', $program->id);
     $examClassOptions = is_array($examClassOptions ?? null) ? $examClassOptions : [];
     $selectedClassOptions = array_values(array_filter($examClassOptions, static fn (array $o): bool => ! empty($o['is_selected'])));
     $selectedCodes = array_values(array_filter(array_map(static fn (array $o): string => (string) ($o['code'] ?? ''), $selectedClassOptions)));
+    $prepNotesValue = (string) ($assessment->preparation_notes ?? '');
+    $importantNotesValue = (string) ($assessment->important_notes ?? '');
 
     $subtitleParts = [
         (string) $program->title,
@@ -15,7 +17,7 @@
         count($selectedClassOptions).' lớp',
     ];
     if ($anyClassTaken) {
-        $subtitleParts[] = 'Đã thi ở ít nhất 1 lớp (khóa câu hỏi)';
+        $subtitleParts[] = 'Đã thi ở ít nhất 1 lớp';
     }
     $subtitleText = implode(' · ', $subtitleParts);
 @endphp
@@ -23,8 +25,8 @@
 @section('title', $assessment->title)
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=8">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=11">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=17">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=13">
     <style>
         .sn-edit-picker-wrap{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 10px 0 14px;border:2px solid #E4E8ED;border-radius:12px;background:#FAFAFA;transition:border-color .15s ease,background-color .15s ease,box-shadow .15s ease}
         .sn-edit-picker-wrap:focus-within,.sn-edit-picker-wrap.is-open{border-color:#0D99FF;background:#fff;box-shadow:0 0 0 3px rgba(13,153,255,.12)}
@@ -33,9 +35,15 @@
         .sn-edit-picker-toggle:hover{background:#EFF5FD;color:#0D99FF}
         .sn-edit-picker-toggle svg{transition:transform .15s ease}
         .sn-edit-picker-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
-        .sn-exam-info-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:10px!important}
-        .sn-exam-info-grid label{min-width:0}
-        html:not(#_) body .sn-exam-info-grid input[type="datetime-local"]{width:100%!important;min-width:0!important;max-width:100%!important;padding:8px 10px!important;min-height:44px!important;font-size:13px!important;line-height:20px!important}
+        .sn-exam-info-stack{display:flex;flex-direction:column;gap:8px}
+        .sn-exam-info-drawer .sn-dt24-group{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px;margin-top:4px}
+        .sn-exam-info-drawer .sn-dt24-time-wrap{position:relative;display:flex;align-items:center;min-width:0}
+        .sn-exam-info-drawer .sn-dt24-date,.sn-exam-info-drawer .sn-dt24-time{width:100%!important;min-width:0!important;min-height:42px!important;padding:8px 10px!important;border:1px solid #DCE4EE!important;border-radius:10px!important;font-size:13.5px!important;font-variant-numeric:tabular-nums;background:#fff}
+        .sn-exam-info-drawer .sn-dt24-time{padding-right:44px!important}
+        .sn-exam-info-drawer .sn-dt24-date:disabled,.sn-exam-info-drawer .sn-dt24-time:disabled{background:#F4F5F7;color:#8092A8;cursor:not-allowed}
+        .sn-exam-info-drawer textarea{width:100%;min-height:76px;padding:10px 12px;border:1.5px solid #E4E8ED;border-radius:10px;background:#FAFAFA;color:#171C22;font:inherit;font-size:13.5px;line-height:1.5;resize:vertical}
+        .sn-exam-info-drawer textarea:focus{outline:none;border-color:#0D99FF;background:#fff;box-shadow:0 0 0 3px rgba(13,153,255,.12)}
+        .sn-exam-rules-sep{display:flex;flex-direction:column;gap:10px;padding-top:10px;border-top:1px solid #EEF1F5;margin-top:4px}
     </style>
 @endpush
 
@@ -72,8 +80,8 @@
         </header>
 
         @if ($anyClassTaken)
-            <div style="margin:0 0 14px;padding:12px 16px;border-radius:12px;background:#FFF7ED;border:1px solid #FDBA74;color:#9A3412;font-size:13.5px;font-weight:600;">
-                Bài thi đã tổ chức ở ít nhất 1 lớp — câu hỏi và thời gian làm bài bị khóa. Bạn vẫn có thể bấm <strong>Sửa thông tin</strong> để sửa giờ cho lớp chưa thi hoặc thêm lớp mới.
+            <div style="margin:0 0 14px;padding:12px 16px;border-radius:12px;background:#EFF5FD;border:1px solid #BFDBFE;color:#1D4ED8;font-size:13.5px;font-weight:600;">
+                Bài thi đã tổ chức ở ít nhất 1 lớp — bạn vẫn có thể chỉnh sửa nội dung câu hỏi. Bấm <strong>Sửa thông tin</strong> để sửa quy định, cập nhật giờ cho lớp chưa thi hoặc thêm lớp mới.
             </div>
         @endif
 
@@ -109,20 +117,6 @@
             </div>
         </div>
     </div>
-
-    <div id="snExLeaveModal" class="sn-ex-modal-overlay" hidden aria-hidden="true">
-        <div class="sn-ex-modal-backdrop" data-ex-leave-dismiss></div>
-        <div class="sn-ex-modal sn-ex-leave-modal" role="dialog" aria-modal="true" aria-labelledby="snExLeaveTitle">
-            <div class="sn-ex-leave-body">
-                <h2 id="snExLeaveTitle" class="sn-ex-leave-title">Câu hỏi chưa được lưu?</h2>
-                <p class="sn-ex-leave-desc">Bạn chưa lưu các thay đổi của câu hỏi này.</p>
-            </div>
-            <div class="sn-ex-modal-actions">
-                <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-cancel" data-ex-leave-discard>Hủy</button>
-                <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-primary" data-ex-leave-save>Lưu câu hỏi</button>
-            </div>
-        </div>
-    </div>
 </main>
 
 <div class="sn-exam-info-overlay" id="snExamInfoDrawer" hidden>
@@ -139,7 +133,7 @@
             <label>Thời gian làm bài (phút) *{{ $anyClassTaken ? ' (đã khóa)' : '' }}<input name="duration_minutes" type="number" min="1" max="600" required value="{{ $assessment->duration_minutes }}" @if ($anyClassTaken) readonly style="background:#F4F5F7;color:#8092A8;" @endif></label>
 
             <div>
-                <strong style="display:block;margin-bottom:6px;font-size:13.5px;color:#313B47;">Gắn với lớp *</strong>
+                <strong style="display:block;margin-bottom:6px;font-size:13.5px;color:#313B47;">Gắn với lớp <span style="font-weight:500;color:#8092A8;">(tùy chọn)</span></strong>
                 <div style="position:relative;" id="snEditClassPicker">
                     <div class="sn-edit-picker-wrap" id="snEditClassWrap">
                         <input type="text" id="snEditClassSearch" class="sn-edit-picker-input" placeholder="{{ $anyClassTaken ? 'Tìm và chọn thêm lớp' : 'Tìm và chọn lớp (chọn được nhiều lớp)' }}" autocomplete="off" aria-expanded="false">
@@ -152,8 +146,26 @@
                 <div id="snEditClassChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
             </div>
 
-            <strong style="margin-top:4px;">Lịch thi từng lớp</strong>
+            <strong style="margin-top:4px;">Lịch thi từng lớp (định dạng 24 giờ)</strong>
             <div id="snEditSchedList" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+            <div class="sn-exam-rules-sep">
+                <strong style="font-size:14px;color:#171C22;">Quy định bài thi</strong>
+                <label>Chuẩn bị trước khi bắt đầu
+                    <textarea name="preparation_notes" rows="4" maxlength="2000" placeholder="Mỗi dòng là một quy định ngắn gọn cho học viên...">{{ $prepNotesValue }}</textarea>
+                </label>
+                <label>Lưu ý quan trọng
+                    <textarea name="important_notes" rows="2" maxlength="500" placeholder="VD: Thoát toàn màn hình quá 10 giây hệ thống sẽ tự động nộp bài.">{{ $importantNotesValue }}</textarea>
+                </label>
+            </div>
+
+            <datalist id="sn-exam-time-24h-list">
+                @for ($h = 0; $h < 24; $h++)
+                    <option value="{{ sprintf('%02d:00', $h) }}"></option>
+                    <option value="{{ sprintf('%02d:30', $h) }}"></option>
+                @endfor
+                <option value="23:59"></option>
+            </datalist>
 
             <p class="sn-exam-info-hint">Lớp đã thi bị khóa giờ; lớp chưa thi sửa giờ và thêm lớp mới bình thường · đồng bộ về Khóa học › Thi.</p>
             <p class="sn-exam-info-error" id="snExamInfoError" hidden></p>
@@ -215,7 +227,7 @@
         showPoints: true,
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=19"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=25"></script>
 <script>
 (function () {
     const infoDrawer = document.getElementById('snExamInfoDrawer');
@@ -236,12 +248,24 @@
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
-    const joinDt = (d, t) => (d && t ? `${d}T${String(t).slice(0, 5)}` : '');
-    const splitDt = (dt) => {
-        const s = String(dt || '').trim();
-        if (!s.includes('T')) return { date: '', time: '' };
-        const [d, t] = s.split('T');
-        return { date: d || '', time: (t || '').slice(0, 5) };
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const normTime24 = (raw) => {
+        const clean = String(raw || '').trim().replace(/[^\d:]/g, '');
+        let h;
+        let m;
+        if (/^\d{1,2}:\d{1,2}$/.test(clean)) {
+            [h, m] = clean.split(':').map(Number);
+        } else if (/^\d{3,4}$/.test(clean)) {
+            h = Number(clean.slice(0, clean.length - 2));
+            m = Number(clean.slice(-2));
+        } else if (/^\d{1,2}$/.test(clean)) {
+            h = Number(clean);
+            m = 0;
+        } else {
+            return null;
+        }
+        if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+        return `${pad2(h)}:${pad2(m)}`;
     };
     const setPanelOpen = (open) => {
         if (!panel) return;
@@ -253,8 +277,10 @@
 
     const stateMap = new Map(classOptions.map((c) => [String(c.course_id), {
         ...c,
-        open_at: joinDt(c.open_date, c.open_time),
-        close_at: joinDt(c.close_date, c.close_time),
+        open_date: String(c.open_date || ''),
+        open_time: String(c.open_time || '').slice(0, 5),
+        close_date: String(c.close_date || ''),
+        close_time: String(c.close_time || '').slice(0, 5),
     }]));
 
     const renderPanel = () => {
@@ -280,15 +306,37 @@
             </span>`).join('');
         }
         if (schedList) {
+            if (selected.length === 0) {
+                schedList.innerHTML = '<p style="margin:0;font-size:13px;color:#8092A8;">Chưa gắn lớp nào — bạn có thể chọn lớp ở trên để đặt lịch thi.</p>';
+                return;
+            }
             schedList.innerHTML = selected.map((c) => `
                 <div data-edit-cid="${esc(c.course_id)}" style="border:1px solid #E4E8ED;border-radius:12px;padding:12px;background:${c.is_taken ? '#F8FAFC' : '#fff'};display:flex;flex-direction:column;gap:8px;">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                         <strong style="font-size:13.5px;color:#171C22;">${esc(c.label)}</strong>
                         ${c.is_taken ? '<span style="padding:2px 8px;border-radius:999px;background:#E2E8F0;color:#475569;font-size:11.5px;font-weight:700;">Đã thi</span>' : ''}
                     </div>
-                    <div class="sn-exam-info-grid">
-                        <label>Mở bài *<input type="datetime-local" data-ef="open_at" value="${esc(c.open_at)}" ${c.is_taken ? 'disabled' : 'required'}></label>
-                        <label>Đóng bài *<input type="datetime-local" data-ef="close_at" value="${esc(c.close_at)}" ${c.is_taken ? 'disabled' : 'required'}></label>
+                    <div class="sn-exam-info-stack">
+                        <div>
+                            <span style="font-size:12.5px;font-weight:600;color:#62758D;">Mở bài *</span>
+                            <div class="sn-dt24-group">
+                                <input type="date" class="sn-dt24-date" data-ef="open_date" value="${esc(c.open_date)}" aria-label="Ngày mở bài" ${c.is_taken ? 'disabled' : 'required'}>
+                                <div class="sn-dt24-time-wrap">
+                                    <input type="text" class="sn-dt24-time" inputmode="numeric" maxlength="5" autocomplete="off" list="sn-exam-time-24h-list" placeholder="08:00" data-ef="open_time" value="${esc(c.open_time)}" aria-label="Giờ mở bài (24h)" ${c.is_taken ? 'disabled' : 'required'}>
+                                    <span class="sn-dt24-badge" aria-hidden="true">24h</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <span style="font-size:12.5px;font-weight:600;color:#62758D;">Đóng bài *</span>
+                            <div class="sn-dt24-group">
+                                <input type="date" class="sn-dt24-date" data-ef="close_date" value="${esc(c.close_date)}" aria-label="Ngày đóng bài" ${c.is_taken ? 'disabled' : 'required'}>
+                                <div class="sn-dt24-time-wrap">
+                                    <input type="text" class="sn-dt24-time" inputmode="numeric" maxlength="5" autocomplete="off" list="sn-exam-time-24h-list" placeholder="23:59" data-ef="close_time" value="${esc(c.close_time)}" aria-label="Giờ đóng bài (24h)" ${c.is_taken ? 'disabled' : 'required'}>
+                                    <span class="sn-dt24-badge" aria-hidden="true">24h</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             `).join('');
@@ -313,19 +361,34 @@
         const st = stateMap.get(String(btn.dataset.rmCid));
         if (st && !st.is_taken) { st.is_selected = false; renderSelected(); renderPanel(); }
     });
-    schedList?.addEventListener('input', (e) => {
+    const onSchedUpdate = (e) => {
         const inp = e.target.closest('[data-ef]');
         const card = inp?.closest('[data-edit-cid]');
         if (!inp || !card) return;
         const st = stateMap.get(String(card.dataset.editCid));
         if (st && !st.is_taken) {
-            st[inp.dataset.ef] = inp.value;
-            const o = splitDt(st.open_at);
-            const c = splitDt(st.close_at);
-            st.open_date = o.date;
-            st.open_time = o.time;
-            st.close_date = c.date;
-            st.close_time = c.time;
+            if (inp.dataset.ef === 'open_time' || inp.dataset.ef === 'close_time') {
+                inp.value = inp.value.replace(/[^\d:]/g, '').slice(0, 5);
+            }
+            st[inp.dataset.ef] = inp.value.trim();
+            if (inp.dataset.ef === 'open_date' && inp.value && !st.close_date) {
+                st.close_date = inp.value;
+                const cd = card.querySelector('[data-ef="close_date"]');
+                if (cd) cd.value = inp.value;
+            }
+        }
+    };
+    schedList?.addEventListener('input', onSchedUpdate);
+    schedList?.addEventListener('change', onSchedUpdate);
+    schedList?.addEventListener('focusout', (e) => {
+        const inp = e.target.closest('[data-ef="open_time"], [data-ef="close_time"]');
+        const card = inp?.closest('[data-edit-cid]');
+        if (!inp || !card) return;
+        const st = stateMap.get(String(card.dataset.editCid));
+        const n = normTime24(inp.value);
+        if (n) {
+            inp.value = n;
+            if (st && !st.is_taken) st[inp.dataset.ef] = n;
         }
     });
 
@@ -345,41 +408,49 @@
     infoForm?.addEventListener('submit', (event) => {
         event.preventDefault();
         if (infoError) infoError.hidden = true;
-        const selected = Array.from(stateMap.values()).filter((c) => c.is_selected);
-        if (selected.length === 0) {
-            if (infoError) { infoError.textContent = 'Vui lòng chọn ít nhất 1 lớp học.'; infoError.hidden = false; }
+        const titleVal = (infoForm.elements.title?.value || '').trim();
+        const durVal = Number(infoForm.elements.duration_minutes?.value || 0);
+        if (titleVal.length < 3) {
+            if (infoError) { infoError.textContent = 'Vui lòng nhập tên bài thi (tối thiểu 3 ký tự).'; infoError.hidden = false; }
             return;
         }
+        if (durVal < 1 || durVal > 600) {
+            if (infoError) { infoError.textContent = 'Thời gian làm bài từ 1 đến 600 phút.'; infoError.hidden = false; }
+            return;
+        }
+        const selected = Array.from(stateMap.values()).filter((c) => c.is_selected);
         for (const c of selected) {
             if (c.is_taken) continue;
-            const o = splitDt(c.open_at);
-            const cl = splitDt(c.close_at);
-            if (!o.date || !o.time || !cl.date || !cl.time) {
-                if (infoError) { infoError.textContent = `Thiếu thời gian mở bài/đóng bài cho lớp ${c.code}.`; infoError.hidden = false; }
+            const ot = normTime24(c.open_time);
+            const ct = normTime24(c.close_time);
+            if (!c.open_date || !ot || !c.close_date || !ct) {
+                if (infoError) { infoError.textContent = `Thiếu hoặc sai định dạng ngày/giờ (24h, VD: 08:00) cho lớp ${c.code}.`; infoError.hidden = false; }
                 return;
             }
-            if (`${cl.date} ${cl.time}` <= `${o.date} ${o.time}`) {
+            c.open_time = ot;
+            c.close_time = ct;
+            if (`${c.close_date} ${c.close_time}` <= `${c.open_date} ${c.open_time}`) {
                 if (infoError) { infoError.textContent = `Thời gian đóng bài phải sau mở bài (${c.code}).`; infoError.hidden = false; }
                 return;
             }
         }
         pendingPayload = {
-            title: (infoForm.elements.title?.value || '').trim(),
-            duration_minutes: Number(infoForm.elements.duration_minutes?.value || 0),
-            schedules: selected.map((c) => {
-                const o = splitDt(c.open_at);
-                const cl = splitDt(c.close_at);
-                return {
-                    course_id: Number(c.course_id),
-                    open_date: o.date || c.open_date || '2026-01-01',
-                    open_time: o.time || c.open_time || '00:00',
-                    close_date: cl.date || c.close_date || '2026-01-01',
-                    close_time: cl.time || c.close_time || '23:59',
-                };
-            }),
+            title: titleVal,
+            duration_minutes: durVal,
+            preparation_notes: String(infoForm.elements.preparation_notes?.value ?? ''),
+            important_notes: String(infoForm.elements.important_notes?.value ?? ''),
+            schedules: selected.map((c) => ({
+                course_id: Number(c.course_id),
+                open_date: c.open_date || '2026-01-01',
+                open_time: normTime24(c.open_time) || '00:00',
+                close_date: c.close_date || '2026-01-01',
+                close_time: normTime24(c.close_time) || '23:59',
+            })),
         };
         if (confirmDesc) {
-            confirmDesc.textContent = `Áp dụng cho ${selected.length} lớp (${selected.map((c) => c.code).join(', ')}). Học viên các lớp sẽ nhận thông báo lịch thi; lịch ở Khóa học → lớp → Thi cũng cập nhật theo.`;
+            confirmDesc.textContent = selected.length > 0
+                ? `Áp dụng cho ${selected.length} lớp (${selected.map((c) => c.code).join(', ')}). Lịch thi và quy định bài thi sẽ được cập nhật đồng bộ.`
+                : 'Lưu thay đổi tên, thời gian và quy định cho bài thi này (chưa gắn lớp nào).';
         }
         if (confirmModal) confirmModal.hidden = false;
     });

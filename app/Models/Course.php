@@ -121,11 +121,11 @@ class Course extends Model
 
     public function hasNoMembers(): bool
     {
-        if (array_key_exists('members_count', $this->getAttributes())) {
-            return (int) $this->getAttribute('members_count') === 0;
+        if (array_key_exists('active_members_count', $this->getAttributes())) {
+            return (int) $this->getAttribute('active_members_count') === 0;
         }
 
-        return ! $this->members()->exists();
+        return ! $this->activeMembers()->exists();
     }
 
     public function canBeDeleted(): bool
@@ -135,7 +135,7 @@ class Course extends Model
 
     public function scopeWithoutMembers(Builder $query): Builder
     {
-        return $query->whereDoesntHave('members');
+        return $query->whereDoesntHave('activeMembers');
     }
 
     public function publicCode(): string

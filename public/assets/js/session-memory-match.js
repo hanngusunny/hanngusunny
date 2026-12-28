@@ -94,14 +94,6 @@
 
   const assignPairNumber = (first, second, pairNumber) => {
     [first, second].forEach((card) => {
-      if (card.querySelector(".session-memory-pair-number")) return;
-
-      const badge = document.createElement("span");
-      badge.className = "session-memory-pair-number";
-      badge.textContent = String(pairNumber);
-      badge.setAttribute("aria-label", `Cặp ${pairNumber}`);
-      badge.dataset.pairTone = String((pairNumber - 1) % 6);
-      card.appendChild(badge);
       card.dataset.matchedPairNo = String(pairNumber);
     });
   };
@@ -132,6 +124,7 @@
   boards.forEach((board) => {
     const grid = board.querySelector("[data-session-memory-grid]");
     const status = board.querySelector("[data-session-memory-status]");
+    const progressEl = board.querySelector("[data-session-memory-progress]");
     const completeInput = board.querySelector("[data-memory-complete-input]");
     const pairsRaw = board.dataset.memoryPairs || "[]";
     let pairs = [];
@@ -173,7 +166,7 @@
       button.dataset.cardKind = card.kind;
       button.innerHTML =
         '<span class="session-memory-card-inner">' +
-        '<span class="session-memory-card-face session-memory-card-back"><i class="bi bi-question-lg" aria-hidden="true"></i></span>' +
+        '<span class="session-memory-card-face session-memory-card-back"><span class="session-memory-back-brand">SUNNY</span></span>' +
         buildCardFront(card) +
         "</span>";
       grid.appendChild(button);
@@ -202,7 +195,14 @@
         ),
       ];
 
+    const updateProgressText = () => {
+      if (progressEl) {
+        progressEl.textContent = `Đã ghép: ${matchedCount}/${totalPairs} cặp`;
+      }
+    };
+
     const syncProgress = () => {
+      updateProgressText();
       if (!completeInput) return;
 
       const pairIds = matchedPairIds();
@@ -223,6 +223,7 @@
     };
 
     const setComplete = () => {
+      updateProgressText();
       if (!completeInput) return;
 
       completeInput.value = JSON.stringify({
@@ -347,6 +348,7 @@
       /* ignore invalid draft */
     }
 
-    if (status && matchedCount === 0) status.textContent = "Lật 2 thẻ: ghép ảnh với chữ giải thích đúng cặp";
+    updateProgressText();
+    if (status && matchedCount === 0) status.textContent = "";
   });
 })();

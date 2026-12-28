@@ -237,12 +237,28 @@ class TeacherCourseStudentService
         $isPhatAm = $questionType === 'phat_am';
         $allowPhatAm = $isPhatAm && ! $isCompositeFill;
 
-        if (! $this->parser->requiresTeacherGrading($target) || in_array($gradeMode, ['word_translate', 'fill_blanks'], true)) {
+        if (! $this->parser->requiresTeacherGrading($target) || $gradeMode === 'fill_blanks') {
             return ['ok' => false, 'message' => 'Câu hỏi này thuộc nhóm hệ thống tự động chấm, giáo viên không cần chấm.'];
         }
 
         $isReview = $tab === self::TAB_REVIEW;
         $courseKrId = (int) ($payload['courseKnowledgeReviewId'] ?? 0);
+
+        if ($questionType === 'word_translate' || $gradeMode === 'word_translate') {
+            $wtItems = $this->parser->decodeWordTranslateData($target)['items'] ?? [];
+            $itemGrades = $this->grading->parseWordTranslateItemGrades($input['item_grades'] ?? null, count($wtItems), false);
+            if ($itemGrades === null) {
+                return ['ok' => false, 'message' => 'Vui lòng chấm Đúng/Sai cho từng từ.'];
+            }
+            $row = $isReview
+                ? CourseKnowledgeReviewAnswer::findForTeacherReview($courseKrId, $userId, $questionId)
+                : CourseSessionQuizAnswer::findForTeacherReview($sessionId, $userId, $questionId);
+            if ($row === null || ! $row->saveTeacherWordTranslateReview($itemGrades, count($wtItems), $comment)) {
+                return ['ok' => false, 'message' => 'Không thể lưu chấm bài. Học viên có thể chưa nộp câu này.'];
+            }
+
+            return ['ok' => true, 'message' => 'Đã lưu chấm bài dịch từ.'];
+        }
 
         if ($isCompositeFill) {
             $targetIndexes = $reviewIndexes !== [] ? $reviewIndexes : $this->parser->compositeFillItemIndexes($target);

@@ -20,7 +20,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('assets/css/session-quiz.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('assets/css/teacher-grading.css') }}?v=11">
+    <link rel="stylesheet" href="{{ asset('assets/css/teacher-grading.css') }}?v=12">
     <link rel="stylesheet" href="{{ asset('assets/css/teacher-assessments.css') }}?v=3">
 @endpush
 
@@ -89,7 +89,7 @@
     <script src="{{ asset('assets/js/assessment-comment-editor.js') }}?v=2"></script>
     <script src="{{ asset('assets/js/session-phat-am.js') }}?v=5"></script>
     <script src="{{ asset('assets/js/teacher-assessments.js') }}?v=5"></script>
-    <script src="{{ asset('assets/js/teacher-grading.js') }}?v=2"></script>
+    <script src="{{ asset('assets/js/teacher-grading.js') }}?v=3"></script>
     <script>
         (function () {
             const active = document.querySelector('.teacher-assessment-student-item.is-active');

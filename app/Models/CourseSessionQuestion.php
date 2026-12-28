@@ -15,7 +15,12 @@ class CourseSessionQuestion extends Model
         'options_json',
         'correct_answer',
         'answer_explanation',
+        'points',
         'sort_order',
+    ];
+
+    protected $casts = [
+        'points' => 'float',
     ];
 
     public function courseSession(): BelongsTo

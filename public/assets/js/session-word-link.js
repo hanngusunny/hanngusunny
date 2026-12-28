@@ -45,9 +45,11 @@
     return base ? `${base}/${path}` : path;
   };
 
-  const renderItemHtml = (type, value, baseUrl = "") => {
+  const renderItemHtml = (type, value, baseUrl = "", slot = "a") => {
     const trimmed = String(value || "").trim();
     const isImage = type === "image";
+    const dotHtml = '<span class="session-word-link-dot" aria-hidden="true"></span>';
+    let body = "";
 
     if (isImage) {
       const src = resolveMediaUrl(trimmed, baseUrl);
@@ -55,15 +57,17 @@
         ? `<img src="${escapeHtml(src)}" alt="" loading="lazy">`
         : '<span class="session-word-link-item-placeholder"><i class="bi bi-image" aria-hidden="true"></i></span>';
 
-      return `<span class="session-word-link-item-body session-word-link-item-body--single session-word-link-item-body--image">${bodyHtml}</span>`;
+      body = `<span class="session-word-link-item-body session-word-link-item-body--single session-word-link-item-body--image">${bodyHtml}</span>`;
+    } else {
+      const textHtml =
+        trimmed !== ""
+          ? `<span class="session-word-link-item-text-inner">${escapeHtml(trimmed)}</span>`
+          : '<span class="session-word-link-item-placeholder session-word-link-item-placeholder--text"><i class="bi bi-fonts" aria-hidden="true"></i></span>';
+
+      body = `<span class="session-word-link-item-body session-word-link-item-body--single session-word-link-item-body--text">${textHtml}</span>`;
     }
 
-    const textHtml =
-      trimmed !== ""
-        ? `<span class="session-word-link-item-text-inner">${escapeHtml(trimmed)}</span>`
-        : '<span class="session-word-link-item-placeholder session-word-link-item-placeholder--text"><i class="bi bi-fonts" aria-hidden="true"></i></span>';
-
-    return `<span class="session-word-link-item-body session-word-link-item-body--single session-word-link-item-body--text">${textHtml}</span>`;
+    return slot === "b" ? `${dotHtml}${body}` : `${body}${dotHtml}`;
   };
 
   const normalizePair = (pair) => {
@@ -119,12 +123,14 @@
 
       if (!leftEl || !rightEl) return;
 
-      const leftRect = leftEl.getBoundingClientRect();
-      const rightRect = rightEl.getBoundingClientRect();
+      const leftDot = leftEl.querySelector(".session-word-link-dot");
+      const rightDot = rightEl.querySelector(".session-word-link-dot");
+      const leftRect = (leftDot || leftEl).getBoundingClientRect();
+      const rightRect = (rightDot || rightEl).getBoundingClientRect();
 
-      const x1 = leftRect.right - boardRect.left;
+      const x1 = (leftDot ? leftRect.left + leftRect.width / 2 : leftRect.right) - boardRect.left;
       const y1 = leftRect.top + leftRect.height / 2 - boardRect.top;
-      const x2 = rightRect.left - boardRect.left;
+      const x2 = (rightDot ? rightRect.left + rightRect.width / 2 : rightRect.left) - boardRect.left;
       const y2 = rightRect.top + rightRect.height / 2 - boardRect.top;
       const span = Math.abs(x2 - x1);
       const cpOffset = Math.max(24, Math.min(span * 0.38, 140));
@@ -191,7 +197,7 @@
       leftBtn.dataset.pairId = String(pairIndex);
       leftBtn.dataset.itemSlot = "a";
       leftBtn.dataset.contentType = pair.a_type;
-      leftBtn.innerHTML = renderItemHtml(pair.a_type, pair.a_value, appBaseUrl);
+      leftBtn.innerHTML = renderItemHtml(pair.a_type, pair.a_value, appBaseUrl, "a");
       leftItems.push(leftBtn);
 
       const rightBtn = document.createElement("button");
@@ -201,7 +207,7 @@
       rightBtn.dataset.pairId = String(pairIndex);
       rightBtn.dataset.itemSlot = "b";
       rightBtn.dataset.contentType = pair.b_type;
-      rightBtn.innerHTML = renderItemHtml(pair.b_type, pair.b_value, appBaseUrl);
+      rightBtn.innerHTML = renderItemHtml(pair.b_type, pair.b_value, appBaseUrl, "b");
       rightItems.push(rightBtn);
     });
 

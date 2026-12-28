@@ -3,7 +3,7 @@
 @section('title', 'Bài thi · '.$program->title)
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=17">
     <style>
         .sn-ex-multi-list{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;background:#F4F5F7}
         .sn-ex-multi-card{border:1px solid #E4E8ED;border-radius:14px;padding:16px 18px;background:#fff;display:flex;flex-direction:column;gap:12px}
@@ -39,7 +39,6 @@
         .sn-ex-sched-card-head strong{font-size:14px;font-weight:700;color:#171C22}
         .sn-ex-sched-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
         .sn-ex-sched-grid .sn-pg-field{min-width:0}
-        html:not(#_) body .sn-ex-sched-grid input[type="datetime-local"]{width:100%!important;min-width:0!important;max-width:100%!important;padding:8px 10px!important;min-height:44px!important;font-size:13px!important;line-height:20px!important}
         .sn-ex-sched-err{margin:0;font-size:12.5px;font-weight:600;color:#DC2626}
     </style>
 @endpush
@@ -113,12 +112,31 @@
                                         <svg class="sn-pg-exam-row-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="2.5" width="14" height="15" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="m7 10 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                         <div>
                                             <strong>{{ $exam['title'] }}</strong>
-                                            <small>{{ $exam['questions_count'] }} câu · {{ $exam['duration_minutes'] }} phút · {{ count($exam['classes']) }} lớp áp dụng{{ $exam['any_taken'] ? ' · Đã khóa đề' : '' }}</small>
+                                            <small>{{ $exam['questions_count'] }} câu · {{ $exam['duration_minutes'] }} phút · {{ count($exam['classes']) }} lớp áp dụng</small>
                                         </div>
                                     </div>
-                                    <a href="{{ route('admin.programs.assessments.show', [$program->id, $exam['id']]) }}" class="sn-pg-btn sn-pg-btn--white" style="height:38px;padding:0 14px;font-size:14px;">
-                                        <span>Sửa bài thi</span>
-                                    </a>
+                                    <div style="display:flex;align-items:center;gap:8px;">
+                                        <a href="{{ route('admin.programs.assessments.show', [$program->id, $exam['id']]) }}" class="sn-pg-btn sn-pg-btn--white" style="height:38px;padding:0 14px;font-size:14px;">
+                                            <span>Sửa bài thi</span>
+                                        </a>
+                                        @unless ($isArchived)
+                                            <button
+                                                type="button"
+                                                class="sn-pg-ex-del-btn"
+                                                style="width:38px;height:38px;border:1px solid #FECACA;border-radius:10px;background:#FFF5F5;"
+                                                data-pg-page-del-exam="{{ $exam['id'] }}"
+                                                data-pg-page-del-title="{{ $exam['title'] }}"
+                                                data-pg-page-del-url="{{ route('admin.programs.exams.destroy', [$program->id, $exam['id']]) }}"
+                                                title="Xóa bài thi {{ $exam['title'] }}"
+                                                aria-label="Xóa bài thi {{ $exam['title'] }}"
+                                            >
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                                    <path d="M4 7H20M9 7V4.75C9 4.34 9.34 4 9.75 4H14.25C14.66 4 15 4.34 15 4.75V7M6.5 7L7.35 19.15C7.42 20.19 8.29 21 9.34 21H14.66C15.71 21 16.58 20.19 16.65 19.15L17.5 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                                    <path d="M10 11.5V16.5M14 11.5V16.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                                </svg>
+                                            </button>
+                                        @endunless
+                                    </div>
                                 </div>
 
                                 @if ($exam['classes'] !== [])
@@ -168,33 +186,24 @@
             </button>
         </header>
 
-        @if (! $hasCourses)
-            <div class="sn-pg-drawer-body" style="justify-content:center;align-items:center;text-align:center;gap:12px;">
-                <p style="font-size:16px;font-weight:700;color:#171C22;margin:0;">Chương trình chưa có lớp nào</p>
-                <p style="font-size:14px;color:#62758D;margin:0;max-width:340px;">Tạo ít nhất 1 lớp áp dụng chương trình {{ $program->title }} trong mục Khóa học trước khi tạo bài thi.</p>
-                <a href="{{ route('admin.courses.create') }}" class="sn-pg-btn sn-pg-btn--orange" style="margin-top:8px;">Đi tới tạo khóa học</a>
-            </div>
-            <footer class="sn-pg-drawer-foot">
-                <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-course-exam>Đóng</button>
-            </footer>
-        @else
-            <form id="snPgCourseExamForm" method="post" action="{{ route('admin.programs.exams.page.store', $program->id) }}" class="sn-pg-drawer-form" novalidate>
-                @csrf
-                <div class="sn-pg-drawer-body">
-                    <div class="sn-pg-field">
-                        <label for="snPgCourseExamName" class="sn-pg-label">Tên bài thi *</label>
-                        <input id="snPgCourseExamName" name="title" type="text" required maxlength="255" placeholder="VD: Thi cuối kỳ {{ $program->title }}" value="{{ old('title') }}" class="sn-pg-input @error('title') is-error @enderror">
-                        <p id="snExErrTitle" class="sn-pg-error-msg" @unless($errors->has('title')) hidden @endunless>{{ $errors->first('title') }}</p>
-                    </div>
+        <form id="snPgCourseExamForm" method="post" action="{{ route('admin.programs.exams.page.store', $program->id) }}" class="sn-pg-drawer-form" novalidate>
+            @csrf
+            <div class="sn-pg-drawer-body">
+                <div class="sn-pg-field">
+                    <label for="snPgCourseExamName" class="sn-pg-label">Tên bài thi *</label>
+                    <input id="snPgCourseExamName" name="title" type="text" required maxlength="255" placeholder="VD: Thi cuối kỳ {{ $program->title }}" value="{{ old('title') }}" class="sn-pg-input @error('title') is-error @enderror">
+                    <p id="snExErrTitle" class="sn-pg-error-msg" @unless($errors->has('title')) hidden @endunless>{{ $errors->first('title') }}</p>
+                </div>
 
-                    <div class="sn-pg-field">
-                        <label for="snPgCourseExamDuration" class="sn-pg-label">Thời gian làm bài (phút) *</label>
-                        <input id="snPgCourseExamDuration" name="duration_minutes" type="number" min="1" max="600" required placeholder="VD: 90" value="{{ old('duration_minutes') }}" class="sn-pg-input @error('duration_minutes') is-error @enderror">
-                        <p id="snExErrDuration" class="sn-pg-error-msg" @unless($errors->has('duration_minutes')) hidden @endunless>{{ $errors->first('duration_minutes') }}</p>
-                    </div>
+                <div class="sn-pg-field">
+                    <label for="snPgCourseExamDuration" class="sn-pg-label">Thời gian làm bài (phút) *</label>
+                    <input id="snPgCourseExamDuration" name="duration_minutes" type="number" min="1" max="600" required placeholder="VD: 90" value="{{ old('duration_minutes') }}" class="sn-pg-input @error('duration_minutes') is-error @enderror">
+                    <p id="snExErrDuration" class="sn-pg-error-msg" @unless($errors->has('duration_minutes')) hidden @endunless>{{ $errors->first('duration_minutes') }}</p>
+                </div>
 
-                    <div class="sn-pg-field">
-                        <label for="snExClassSearch" class="sn-pg-label">Gắn với lớp *</label>
+                <div class="sn-pg-field">
+                    <label for="snExClassSearch" class="sn-pg-label">Gắn với lớp <span style="font-weight:500;color:#8092A8;">(tùy chọn — có thể gắn sau)</span></label>
+                    @if ($hasCourses)
                         <div class="sn-ex-picker" id="snExClassPicker">
                             <div class="sn-ex-picker-wrap" id="snExClassWrap">
                                 <input type="text" id="snExClassSearch" class="sn-ex-picker-input" placeholder="Tìm và chọn lớp (chọn được nhiều lớp)" autocomplete="off" aria-expanded="false">
@@ -212,22 +221,46 @@
                             </div>
                             <div id="snExClassChips" class="sn-ex-chips" hidden></div>
                         </div>
-                        <p id="snExErrClasses" class="sn-pg-error-msg" @unless($errors->has('schedules')) hidden @endunless>{{ $errors->first('schedules') }}</p>
-                    </div>
-
-                    <div id="snExSchedSection" hidden>
-                        <p class="sn-pg-exam-section-label">Lịch thi từng lớp</p>
-                        <div id="snExSchedList" class="sn-ex-sched-list"></div>
-                    </div>
-
-                    <p class="sn-pg-exam-drawer-note">Mỗi lớp có khung giờ mở – đóng riêng (tối đa 30 ngày) · sửa lại được ở Khóa học › Thi.</p>
+                    @else
+                        <div class="sn-pg-info-banner" style="justify-content:space-between;align-items:center;gap:10px;">
+                            <span>Chương trình chưa có lớp nào. Bạn vẫn có thể soạn câu hỏi trước rồi gắn lớp sau.</span>
+                        </div>
+                    @endif
+                    <p id="snExErrClasses" class="sn-pg-error-msg" @unless($errors->has('schedules')) hidden @endunless>{{ $errors->first('schedules') }}</p>
                 </div>
-                <footer class="sn-pg-drawer-foot">
-                    <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-course-exam>Hủy</button>
-                    <button type="submit" id="snPgCourseExamSubmit" class="sn-pg-btn sn-pg-btn--orange">Tiếp tục soạn câu hỏi</button>
-                </footer>
-            </form>
-        @endif
+
+                <div id="snExSchedSection" hidden>
+                    <p class="sn-pg-exam-section-label">Lịch thi từng lớp (định dạng 24 giờ)</p>
+                    <div id="snExSchedList" class="sn-ex-sched-list"></div>
+                </div>
+
+                <div class="sn-pg-ce-rules-box">
+                    <p class="sn-pg-exam-section-label">Quy định bài thi</p>
+                    <div class="sn-pg-field sn-pg-field--textarea">
+                        <label for="snPgCourseExamPrep" class="sn-pg-label">Chuẩn bị trước khi bắt đầu</label>
+                        <textarea id="snPgCourseExamPrep" name="preparation_notes" rows="4" maxlength="2000" class="sn-pg-textarea" placeholder="Mỗi dòng là một quy định ngắn gọn cho học viên...">{{ old('preparation_notes', \App\Services\AdminProgramWorkspaceService::DEFAULT_PREPARATION_NOTES) }}</textarea>
+                    </div>
+                    <div class="sn-pg-field sn-pg-field--textarea">
+                        <label for="snPgCourseExamImp" class="sn-pg-label">Lưu ý quan trọng</label>
+                        <textarea id="snPgCourseExamImp" name="important_notes" rows="2" maxlength="500" class="sn-pg-textarea" placeholder="VD: Thoát toàn màn hình quá 10 giây hệ thống sẽ tự động nộp bài.">{{ old('important_notes', \App\Services\AdminProgramWorkspaceService::DEFAULT_IMPORTANT_NOTES) }}</textarea>
+                    </div>
+                </div>
+
+                <datalist id="sn-exam-time-24h-list">
+                    @for ($h = 0; $h < 24; $h++)
+                        <option value="{{ sprintf('%02d:00', $h) }}"></option>
+                        <option value="{{ sprintf('%02d:30', $h) }}"></option>
+                    @endfor
+                    <option value="23:59"></option>
+                </datalist>
+
+                <p class="sn-pg-exam-drawer-note">Mỗi lớp có khung giờ mở – đóng riêng (định dạng 24 giờ, tối đa 30 ngày) · sửa lại được ở Sửa thông tin hoặc Khóa học › Thi.</p>
+            </div>
+            <footer class="sn-pg-drawer-foot">
+                <button type="button" class="sn-pg-btn sn-pg-btn--white" data-pg-close-course-exam>Hủy</button>
+                <button type="submit" id="snPgCourseExamSubmit" class="sn-pg-btn sn-pg-btn--orange">Tiếp tục soạn câu hỏi</button>
+            </footer>
+        </form>
     </aside>
 </div>
 @endsection
@@ -265,15 +298,50 @@
 
     const oldSchedules = @json($oldSchedules);
     const scheduleState = new Map();
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const joinDt = (d, t) => (d && t ? `${d}T${String(t).slice(0, 5)}` : '');
-    const splitDt = (dt) => {
-        const s = String(dt || '').trim();
-        if (!s.includes('T')) return { date: '', time: '' };
-        const [d, t] = s.split('T');
-        return { date: d || '', time: (t || '').slice(0, 5) };
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const normTime24 = (raw) => {
+        const clean = String(raw || '').trim().replace(/[^\d:]/g, '');
+        let h;
+        let m;
+        if (/^\d{1,2}:\d{1,2}$/.test(clean)) {
+            [h, m] = clean.split(':').map(Number);
+        } else if (/^\d{3,4}$/.test(clean)) {
+            h = Number(clean.slice(0, clean.length - 2));
+            m = Number(clean.slice(-2));
+        } else if (/^\d{1,2}$/.test(clean)) {
+            h = Number(clean);
+            m = 0;
+        } else {
+            return null;
+        }
+        if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+        return `${pad2(h)}:${pad2(m)}`;
     };
+
+    document.querySelectorAll('[data-pg-page-del-exam]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const title = btn.dataset.pgPageDelTitle || 'bài thi này';
+            const url = btn.dataset.pgPageDelUrl || '';
+            if (!url || !window.confirm(`Xóa bài thi “${title}”? Bài làm học viên đã nộp vẫn được giữ lại.`)) return;
+            btn.disabled = true;
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok || !json.ok) throw new Error(json.message || 'Không thể xóa bài thi.');
+                window.location.reload();
+            } catch (err) {
+                btn.disabled = false;
+                window.alert(err.message || 'Không thể xóa bài thi.');
+            }
+        });
+    });
+
     const setFieldErr = (id, msg) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -305,22 +373,38 @@
         if (schedList) {
             schedList.innerHTML = checked.map((cb, idx) => {
                 const cid = String(cb.value);
-                const st = scheduleState.get(cid) || { open_at: '', close_at: '', error: '' };
+                const st = scheduleState.get(cid) || { open_date: '', open_time: '', close_date: '', close_time: '', error: '' };
                 scheduleState.set(cid, st);
-                const o = splitDt(st.open_at);
-                const c = splitDt(st.close_at);
                 return `<div class="sn-ex-sched-card${st.error ? ' is-error' : ''}" data-sched-cid="${esc(cid)}">
                     <div class="sn-ex-sched-card-head">
                         <strong>${esc(cb.dataset.label)}</strong>
                     </div>
                     <input type="hidden" name="schedules[${idx}][course_id]" value="${esc(cid)}">
-                    <input type="hidden" name="schedules[${idx}][open_date]" data-sh="open_date" value="${esc(o.date)}">
-                    <input type="hidden" name="schedules[${idx}][open_time]" data-sh="open_time" value="${esc(o.time)}">
-                    <input type="hidden" name="schedules[${idx}][close_date]" data-sh="close_date" value="${esc(c.date)}">
-                    <input type="hidden" name="schedules[${idx}][close_time]" data-sh="close_time" value="${esc(c.time)}">
-                    <div class="sn-ex-sched-grid">
-                        <div class="sn-pg-field"><label class="sn-pg-label">Mở bài *</label><input class="sn-pg-input" type="datetime-local" data-sf="open_at" value="${esc(st.open_at)}" required></div>
-                        <div class="sn-pg-field"><label class="sn-pg-label">Đóng bài *</label><input class="sn-pg-input" type="datetime-local" data-sf="close_at" value="${esc(st.close_at)}" required></div>
+                    <input type="hidden" name="schedules[${idx}][open_date]" data-sh="open_date" value="${esc(st.open_date)}">
+                    <input type="hidden" name="schedules[${idx}][open_time]" data-sh="open_time" value="${esc(st.open_time)}">
+                    <input type="hidden" name="schedules[${idx}][close_date]" data-sh="close_date" value="${esc(st.close_date)}">
+                    <input type="hidden" name="schedules[${idx}][close_time]" data-sh="close_time" value="${esc(st.close_time)}">
+                    <div class="sn-pg-ce-sched-stack">
+                        <div class="sn-pg-field">
+                            <label class="sn-pg-label">Mở bài *</label>
+                            <div class="sn-dt24-group">
+                                <input class="sn-pg-input sn-dt24-date" type="date" data-sf="open_date" value="${esc(st.open_date)}" required>
+                                <div class="sn-dt24-time-wrap">
+                                    <input class="sn-pg-input sn-dt24-time" type="text" inputmode="numeric" maxlength="5" autocomplete="off" list="sn-exam-time-24h-list" placeholder="08:00" data-sf="open_time" value="${esc(st.open_time)}" required>
+                                    <span class="sn-dt24-badge" aria-hidden="true">24h</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sn-pg-field">
+                            <label class="sn-pg-label">Đóng bài *</label>
+                            <div class="sn-dt24-group">
+                                <input class="sn-pg-input sn-dt24-date" type="date" data-sf="close_date" value="${esc(st.close_date)}" required>
+                                <div class="sn-dt24-time-wrap">
+                                    <input class="sn-pg-input sn-dt24-time" type="text" inputmode="numeric" maxlength="5" autocomplete="off" list="sn-exam-time-24h-list" placeholder="23:59" data-sf="close_time" value="${esc(st.close_time)}" required>
+                                    <span class="sn-dt24-badge" aria-hidden="true">24h</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     ${st.error ? `<p class="sn-ex-sched-err">${esc(st.error)}</p>` : ''}
                 </div>`;
@@ -341,29 +425,44 @@
         const cb = panel?.querySelector(`input[type="checkbox"][value="${CSS.escape(btn.dataset.uncheck)}"]`);
         if (cb) { cb.checked = false; renderSelected(); }
     });
-    const syncCardFromDom = (card) => {
+    const syncCardFromDom = (card, normalizeDisplay = false) => {
         if (!card) return;
         const cid = card.dataset.schedCid;
-        const st = scheduleState.get(cid) || { open_at: '', close_at: '', error: '' };
-        const openInp = card.querySelector('[data-sf="open_at"]');
-        const closeInp = card.querySelector('[data-sf="close_at"]');
-        if (openInp) st.open_at = openInp.value;
-        if (closeInp) st.close_at = closeInp.value;
+        const st = scheduleState.get(cid) || { open_date: '', open_time: '', close_date: '', close_time: '', error: '' };
+        const od = card.querySelector('[data-sf="open_date"]');
+        const ot = card.querySelector('[data-sf="open_time"]');
+        const cd = card.querySelector('[data-sf="close_date"]');
+        const ct = card.querySelector('[data-sf="close_time"]');
+        if (od) st.open_date = od.value.trim();
+        if (ot) {
+            const n = normalizeDisplay ? normTime24(ot.value) : null;
+            if (n) { ot.value = n; st.open_time = n; } else { st.open_time = ot.value.trim(); }
+        }
+        if (cd) st.close_date = cd.value.trim();
+        if (ct) {
+            const n = normalizeDisplay ? normTime24(ct.value) : null;
+            if (n) { ct.value = n; st.close_time = n; } else { st.close_time = ct.value.trim(); }
+        }
         scheduleState.set(cid, st);
-        const o = splitDt(st.open_at);
-        const c = splitDt(st.close_at);
         const setH = (k, v) => { const el = card.querySelector(`[data-sh="${k}"]`); if (el) el.value = v; };
-        setH('open_date', o.date);
-        setH('open_time', o.time);
-        setH('close_date', c.date);
-        setH('close_time', c.time);
+        setH('open_date', st.open_date);
+        setH('open_time', normTime24(st.open_time) || st.open_time);
+        setH('close_date', st.close_date);
+        setH('close_time', normTime24(st.close_time) || st.close_time);
     };
 
     const onSchedInput = (e) => {
         const inp = e.target.closest('[data-sf]');
         const card = inp?.closest('[data-sched-cid]');
         if (!inp || !card) return;
-        syncCardFromDom(card);
+        if (inp.dataset.sf === 'open_time' || inp.dataset.sf === 'close_time') {
+            inp.value = inp.value.replace(/[^\d:]/g, '').slice(0, 5);
+        }
+        if (inp.dataset.sf === 'open_date' && inp.value) {
+            const cd = card.querySelector('[data-sf="close_date"]');
+            if (cd && !cd.value) cd.value = inp.value;
+        }
+        syncCardFromDom(card, false);
         const st = scheduleState.get(card.dataset.schedCid);
         if (st) st.error = '';
         card.classList.remove('is-error');
@@ -371,6 +470,11 @@
     };
     schedList?.addEventListener('input', onSchedInput);
     schedList?.addEventListener('change', onSchedInput);
+    schedList?.addEventListener('focusout', (e) => {
+        const inp = e.target.closest('[data-sf="open_time"], [data-sf="close_time"]');
+        const card = inp?.closest('[data-sched-cid]');
+        if (inp && card) syncCardFromDom(card, true);
+    });
 
     document.getElementById('snPgCourseExamName')?.addEventListener('input', () => setFieldErr('snExErrTitle', ''));
     document.getElementById('snPgCourseExamDuration')?.addEventListener('input', () => setFieldErr('snExErrDuration', ''));
@@ -384,8 +488,10 @@
             const cb = panel.querySelector(`input[type="checkbox"][value="${CSS.escape(cid)}"]`);
             if (cb) cb.checked = true;
             scheduleState.set(cid, {
-                open_at: joinDt(row.open_date, row.open_time),
-                close_at: joinDt(row.close_date, row.close_time),
+                open_date: String(row.open_date || ''),
+                open_time: String(row.open_time || '').slice(0, 5),
+                close_date: String(row.close_date || ''),
+                close_time: String(row.close_time || '').slice(0, 5),
                 error: '',
             });
         });
@@ -393,7 +499,7 @@
     }
 
     form.addEventListener('submit', (e) => {
-        schedList?.querySelectorAll('[data-sched-cid]').forEach(syncCardFromDom);
+        schedList?.querySelectorAll('[data-sched-cid]').forEach((card) => syncCardFromDom(card, true));
 
         const title = (document.getElementById('snPgCourseExamName')?.value || '').trim();
         const dur = Number(document.getElementById('snPgCourseExamDuration')?.value || 0);
@@ -412,29 +518,29 @@
             setFieldErr('snExErrDuration', 'Thời gian làm bài từ 1 đến 600 phút.');
             hasError = true;
         }
-        if (checked.length === 0) {
-            setFieldErr('snExErrClasses', 'Vui lòng chọn ít nhất 1 lớp học.');
-            hasError = true;
-        }
 
         checked.forEach((cb) => {
             const cid = String(cb.value);
             const st = scheduleState.get(cid) || {};
-            const o = splitDt(st.open_at);
-            const c = splitDt(st.close_at);
-            if (!o.date || !o.time || !c.date || !c.time) {
-                st.error = 'Vui lòng chọn đủ thời gian mở bài và đóng bài cho lớp này.';
-                hasError = true;
-            } else if (`${c.date} ${c.time}` <= `${o.date} ${o.time}`) {
-                st.error = 'Thời gian đóng bài phải sau thời gian mở bài.';
+            const ot = normTime24(st.open_time);
+            const ct = normTime24(st.close_time);
+            if (!st.open_date || !ot || !st.close_date || !ct) {
+                st.error = 'Vui lòng chọn đủ ngày và giờ (24h, VD: 08:00) cho lớp này.';
                 hasError = true;
             } else {
-                const diffDays = (new Date(`${c.date}T00:00:00`) - new Date(`${o.date}T00:00:00`)) / 86400000;
-                if (diffDays > 30) {
-                    st.error = 'Khung giờ mở bài thi tối đa 30 ngày.';
+                st.open_time = ot;
+                st.close_time = ct;
+                if (`${st.close_date} ${st.close_time}` <= `${st.open_date} ${st.open_time}`) {
+                    st.error = 'Thời gian đóng bài phải sau thời gian mở bài.';
                     hasError = true;
                 } else {
-                    st.error = '';
+                    const diffDays = (new Date(`${st.close_date}T00:00:00`) - new Date(`${st.open_date}T00:00:00`)) / 86400000;
+                    if (diffDays > 30) {
+                        st.error = 'Khung giờ mở bài thi tối đa 30 ngày.';
+                        hasError = true;
+                    } else {
+                        st.error = '';
+                    }
                 }
             }
             scheduleState.set(cid, st);

@@ -10,8 +10,10 @@
     $isPendingApproval = ! empty($requiresApproval) && $joinStatus === 'pending';
     $wasRejected = ! empty($requiresApproval) && $joinStatus === 'rejected';
     $authUser = auth()->user();
-    $backUrl = $authUser?->isGuest() ? route('login') : route('classroom.index');
-    $backLabel = $authUser?->isGuest() ? 'Thoát' : 'Quay lại danh sách';
+    $backUrl = $authUser?->isGuest()
+        ? route('login')
+        : ($authUser?->isAdmin() ? route('admin.classrooms.index') : ($authUser?->homePath() ?? route('dashboard')));
+    $backLabel = $authUser?->isGuest() ? 'Thoát' : ($authUser?->isAdmin() ? 'Quay lại danh sách' : 'Quay lại');
     $enterLabel = ! empty($isHost) ? 'Bắt đầu lớp học' : (! empty($requiresApproval) ? 'Xin vào lớp' : 'Tham gia lớp học');
 @endphp
 

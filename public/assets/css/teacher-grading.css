@@ -2960,14 +2960,48 @@ body.os-body .os-main .sn-tg-wt-student.is-wrong {
     color: #D92D20;
 }
 
+body.os-body .os-main .sn-tg-wt-student.is-pending {
+    color: #313B47;
+}
+
 body.os-body .os-main .sn-tg-wt-pts {
     font-size: 13px;
     font-weight: 700;
     color: #1A7F42;
+    font-variant-numeric: tabular-nums;
 }
 
 body.os-body .os-main .sn-tg-wt-pts.is-zero {
     color: #D92D20;
+}
+
+body.os-body .os-main .sn-tg-wt-pts.is-pending {
+    color: #8092A8;
+}
+
+body.os-body .os-main .sn-tg-wt-headbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    background: #F4F8FF;
+    border: 1px solid #DCEAFF;
+    font-size: 13px;
+    color: #313B47;
+}
+
+body.os-body .os-main .sn-tg-wt-progress {
+    font-weight: 600;
+    color: #0D63B8;
+}
+
+body.os-body .os-main .sn-tg-wt-hint {
+    color: #62758D;
+    font-size: 12.5px;
 }
 
 /* Nút Đúng / Sai chấm tay */

@@ -135,6 +135,7 @@
                       data-session-memory-board
                       data-memory-pairs="<?= esc(json_encode($memoryPairs, JSON_UNESCAPED_UNICODE)) ?>"
                     >
+                      <p class="session-memory-progress" data-session-memory-progress>Đã ghép: 0/<?= esc((string) count($memoryPairs)) ?> cặp</p>
                       <div class="session-memory-grid" data-session-memory-grid></div>
                       <input
                         type="hidden"
@@ -153,11 +154,9 @@
                     >
                       <div class="session-word-link-columns">
                         <div class="session-word-link-column session-word-link-column--left">
-                          <h4 class="session-word-link-column-title"><i class="bi bi-layout-sidebar-inset"></i> Bên trái</h4>
                           <div class="session-word-link-items" data-word-link-left></div>
                         </div>
                         <div class="session-word-link-column session-word-link-column--right">
-                          <h4 class="session-word-link-column-title"><i class="bi bi-layout-sidebar-inset-reverse"></i> Bên phải</h4>
                           <div class="session-word-link-items" data-word-link-right></div>
                         </div>
                       </div>
@@ -259,6 +258,7 @@
                     <?= view('courses/_session_listening_student_items', [
                         'question'           => $question,
                         'questionId'         => $questionId,
+                        'parentNo'           => (int) $qIndex + 1,
                         'questionPairModel'  => $questionPairModel,
                         'listeningQuestions' => $listeningQuestions,
                         'answerLabels'       => $answerLabels,
@@ -272,16 +272,7 @@
                       data-category-sort-groups="<?= esc(json_encode($categorySortPlayable['groups'], JSON_UNESCAPED_UNICODE)) ?>"
                       data-category-sort-items="<?= esc(json_encode($categorySortPlayable['items'], JSON_UNESCAPED_UNICODE)) ?>"
                     >
-                      <div class="session-category-sort-head session-category-sort-head--compact">
-                        <div class="session-category-sort-progress-wrap">
-                          <span class="session-category-sort-progress" data-category-sort-progress>0/<?= esc((string) count($categorySortPlayable['items'])) ?> thẻ</span>
-                          <div class="session-category-sort-progress-bar">
-                            <span class="session-category-sort-progress-fill" data-category-sort-progress-fill></span>
-                          </div>
-                        </div>
-                      </div>
                       <div class="session-category-sort-bank-wrap">
-                        <p class="session-category-sort-zone-label"><i class="bi bi-stack"></i> Thẻ chưa phân loại</p>
                         <div class="session-category-sort-bank is-empty" data-category-sort-bank></div>
                       </div>
                       <div class="session-category-sort-columns">
@@ -292,7 +283,7 @@
                             data-category-sort-group-id="<?= esc((string) ($group['id'] ?? '')) ?>"
                           >
                             <h4 class="session-category-sort-column-title"><?= esc((string) ($group['label'] ?? 'Nhóm')) ?></h4>
-                            <div class="session-category-sort-dropzone" data-category-sort-dropzone></div>
+                            <div class="session-category-sort-dropzone" data-category-sort-dropzone data-empty-text="Thả từ vào đây"></div>
                           </div>
                         <?php endforeach ?>
                       </div>
@@ -315,74 +306,138 @@
                       $fillBlanksLineGroups = $questionPairModel->parseFillBlanksLineGroups((string) ($fillBlanksData['template'] ?? ''));
                     ?>
                     <div class="session-fill-blanks-board" data-session-fill-blanks-board>
-                      <div class="session-fill-blanks-head">
-                        <p class="session-fill-blanks-hint">Gõ từ vào từng ô — dùng <kbd>Tab</kbd> hoặc <kbd>Enter</kbd> để chuyển ô nhanh.</p>
-                      </div>
                       <?= view('courses/_session_fill_blanks_student_sentence', [
                           'fillBlanksLineGroups' => $fillBlanksLineGroups,
                           'questionId'           => $questionId,
                           'inputIdPrefix'        => 'fill-blank',
                           'completeInputAttrs'   => 'name="answers[' . esc((string) $questionId) . ']" value="' . esc($savedRaw, 'attr') . '"',
                       ]) ?>
-                      <p class="session-fill-blanks-status" data-fill-blanks-status></p>
                     </div>
                   <?php elseif ($questionType === 'word_translate'): ?>
                     <?php
                       $wordTranslateData = $questionPairModel->decodeWordTranslateData($question);
-                      $wordTranslateItems = $wordTranslateData['items'] ?? [];
-                      $wordTranslateColumns = (int) ($wordTranslateData['columns'] ?? 1);
-                      $wordTranslateLayout = (string) ($wordTranslateData['layout'] ?? 'vertical');
-                      $wordTranslateGridClass = 'session-word-translate-grid';
-                      $wordTranslateGridClass .= $wordTranslateColumns === 2 ? ' session-word-translate-grid--cols-2' : '';
-                      $wordTranslateGridClass .= $wordTranslateLayout === 'horizontal'
-                          ? ' session-word-translate-grid--horizontal'
-                          : ' session-word-translate-grid--vertical';
+                      $wordTranslateItems = array_values($wordTranslateData['items'] ?? []);
+                      $wordTranslateColumns = (int) ($wordTranslateData['columns'] ?? 1) === 2 ? 2 : 1;
                     ?>
-                    <div class="session-word-translate-board" data-session-word-translate-board>
-                      <div class="session-word-translate-head">
-                        <p class="session-word-translate-hint">Gõ bản dịch vào ô bên cạnh (hoặc bên dưới) từng mục — dùng <kbd>Tab</kbd> hoặc <kbd>Enter</kbd> để chuyển nhanh.</p>
-                      </div>
+                    <div class="session-word-translate-board<?= $wordTranslateColumns === 2 ? ' is-four-cols' : '' ?>" data-session-word-translate-board>
                       <?php if ($wordTranslateItems === []): ?>
                         <p class="muted session-word-translate-empty">Chưa có từ nào trong câu hỏi.</p>
                       <?php else: ?>
-                        <div class="<?= esc($wordTranslateGridClass) ?>">
-                          <?php foreach ($wordTranslateItems as $itemIndex => $itemRow): ?>
-                            <?php
-                              $itemNo = (int) $itemIndex + 1;
-                              $normalizedItem = $questionPairModel->normalizeWordTranslateItem(is_array($itemRow) ? $itemRow : []);
-                              $sourceType = (string) ($normalizedItem['source_type'] ?? 'text');
-                              $sourceText = trim((string) ($normalizedItem['source'] ?? ''));
-                              $sourceImageUrl = $sourceType === 'image' && $sourceText !== ''
-                                  ? $questionPairModel->resolveWordLinkMediaUrl($sourceText)
-                                  : '';
-                            ?>
-                            <div class="session-word-translate-item session-word-translate-item--<?= esc($wordTranslateLayout) ?>">
-                              <div class="session-word-translate-source-wrap">
-                                <span class="session-word-translate-item-no"><?= esc((string) $itemNo) ?></span>
-                                <?php if ($sourceType === 'image' && $sourceImageUrl !== ''): ?>
-                                  <img
-                                    class="session-word-translate-source-image"
-                                    src="<?= esc($sourceImageUrl) ?>"
-                                    alt="Từ gốc <?= esc((string) $itemNo) ?>"
-                                  >
-                                <?php else: ?>
-                                  <span class="session-word-translate-source"><?= esc($sourceText !== '' ? $sourceText : '…') ?></span>
+                        <div class="session-word-translate-table-wrap">
+                          <table class="session-word-translate-table<?= $wordTranslateColumns === 2 ? ' is-four-cols' : '' ?>">
+                            <thead>
+                              <tr>
+                                <th>Từ</th>
+                                <th>Nghĩa</th>
+                                <?php if ($wordTranslateColumns === 2): ?>
+                                  <th class="wt-col-split">Từ</th>
+                                  <th>Nghĩa</th>
                                 <?php endif ?>
-                              </div>
-                              <label class="visually-hidden" for="word-translate-<?= esc((string) $questionId) ?>-<?= esc((string) $itemIndex) ?>">Dịch từ <?= esc((string) $itemNo) ?></label>
-                              <input
-                                type="text"
-                                class="session-word-translate-input"
-                                id="word-translate-<?= esc((string) $questionId) ?>-<?= esc((string) $itemIndex) ?>"
-                                data-word-translate-input
-                                data-item-index="<?= esc((string) $itemIndex) ?>"
-                                autocomplete="off"
-                                spellcheck="false"
-                                placeholder="Nhập bản dịch…"
-                                aria-label="Dịch từ <?= esc((string) $itemNo) ?>"
-                              >
-                            </div>
-                          <?php endforeach ?>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <?php if ($wordTranslateColumns === 2): ?>
+                                <?php for ($rowIdx = 0; $rowIdx < count($wordTranslateItems); $rowIdx += 2): ?>
+                                  <?php
+                                    $leftIdx = $rowIdx;
+                                    $rightIdx = $rowIdx + 1;
+                                    $leftNorm = $questionPairModel->normalizeWordTranslateItem(is_array($wordTranslateItems[$leftIdx] ?? null) ? $wordTranslateItems[$leftIdx] : []);
+                                    $leftSourceType = (string) ($leftNorm['source_type'] ?? 'text');
+                                    $leftSourceText = trim((string) ($leftNorm['source'] ?? ''));
+                                    $leftImgUrl = $leftSourceType === 'image' && $leftSourceText !== '' ? $questionPairModel->resolveWordLinkMediaUrl($leftSourceText) : '';
+                                    $hasRight = isset($wordTranslateItems[$rightIdx]);
+                                    $rightNorm = $hasRight ? $questionPairModel->normalizeWordTranslateItem(is_array($wordTranslateItems[$rightIdx]) ? $wordTranslateItems[$rightIdx] : []) : null;
+                                    $rightSourceType = (string) ($rightNorm['source_type'] ?? 'text');
+                                    $rightSourceText = trim((string) ($rightNorm['source'] ?? ''));
+                                    $rightImgUrl = $hasRight && $rightSourceType === 'image' && $rightSourceText !== '' ? $questionPairModel->resolveWordLinkMediaUrl($rightSourceText) : '';
+                                  ?>
+                                  <tr>
+                                    <td class="wt-word-cell">
+                                      <?php if ($leftSourceType === 'image' && $leftImgUrl !== ''): ?>
+                                        <img class="session-word-translate-source-image" src="<?= esc($leftImgUrl) ?>" alt="Từ gốc <?= esc((string) ($leftIdx + 1)) ?>">
+                                      <?php else: ?>
+                                        <span class="session-word-translate-source"><?= esc($leftSourceText !== '' ? $leftSourceText : '…') ?></span>
+                                      <?php endif ?>
+                                    </td>
+                                    <td class="wt-input-cell">
+                                      <label class="visually-hidden" for="word-translate-<?= esc((string) $questionId) ?>-<?= esc((string) $leftIdx) ?>">Dịch từ <?= esc((string) ($leftIdx + 1)) ?></label>
+                                      <input
+                                        type="text"
+                                        class="session-word-translate-input"
+                                        id="word-translate-<?= esc((string) $questionId) ?>-<?= esc((string) $leftIdx) ?>"
+                                        data-word-translate-input
+                                        data-item-index="<?= esc((string) $leftIdx) ?>"
+                                        autocomplete="off"
+                                        spellcheck="false"
+                                        placeholder="Nhập bản dịch..."
+                                        aria-label="Dịch từ <?= esc((string) ($leftIdx + 1)) ?>"
+                                      >
+                                    </td>
+                                    <td class="wt-word-cell wt-col-split">
+                                      <?php if ($hasRight): ?>
+                                        <?php if ($rightSourceType === 'image' && $rightImgUrl !== ''): ?>
+                                          <img class="session-word-translate-source-image" src="<?= esc($rightImgUrl) ?>" alt="Từ gốc <?= esc((string) ($rightIdx + 1)) ?>">
+                                        <?php else: ?>
+                                          <span class="session-word-translate-source"><?= esc($rightSourceText !== '' ? $rightSourceText : '…') ?></span>
+                                        <?php endif ?>
+                                      <?php endif ?>
+                                    </td>
+                                    <td class="wt-input-cell">
+                                      <?php if ($hasRight): ?>
+                                        <label class="visually-hidden" for="word-translate-<?= esc((string) $questionId) ?>-<?= esc((string) $rightIdx) ?>">Dịch từ <?= esc((string) ($rightIdx + 1)) ?></label>
+                                        <input
+                                          type="text"
+                                          class="session-word-translate-input"
+                                          id="word-translate-<?= esc((string) $questionId) ?>-<?= esc((string) $rightIdx) ?>"
+                                          data-word-translate-input
+                                          data-item-index="<?= esc((string) $rightIdx) ?>"
+                                          autocomplete="off"
+                                          spellcheck="false"
+                                          placeholder="Nhập bản dịch..."
+                                          aria-label="Dịch từ <?= esc((string) ($rightIdx + 1)) ?>"
+                                        >
+                                      <?php endif ?>
+                                    </td>
+                                  </tr>
+                                <?php endfor ?>
+                              <?php else: ?>
+                                <?php foreach ($wordTranslateItems as $itemIndex => $itemRow): ?>
+                                  <?php
+                                    $itemNo = (int) $itemIndex + 1;
+                                    $normalizedItem = $questionPairModel->normalizeWordTranslateItem(is_array($itemRow) ? $itemRow : []);
+                                    $sourceType = (string) ($normalizedItem['source_type'] ?? 'text');
+                                    $sourceText = trim((string) ($normalizedItem['source'] ?? ''));
+                                    $sourceImageUrl = $sourceType === 'image' && $sourceText !== ''
+                                        ? $questionPairModel->resolveWordLinkMediaUrl($sourceText)
+                                        : '';
+                                  ?>
+                                  <tr>
+                                    <td class="wt-word-cell">
+                                      <?php if ($sourceType === 'image' && $sourceImageUrl !== ''): ?>
+                                        <img class="session-word-translate-source-image" src="<?= esc($sourceImageUrl) ?>" alt="Từ gốc <?= esc((string) $itemNo) ?>">
+                                      <?php else: ?>
+                                        <span class="session-word-translate-source"><?= esc($sourceText !== '' ? $sourceText : '…') ?></span>
+                                      <?php endif ?>
+                                    </td>
+                                    <td class="wt-input-cell">
+                                      <label class="visually-hidden" for="word-translate-<?= esc((string) $questionId) ?>-<?= esc((string) $itemIndex) ?>">Dịch từ <?= esc((string) $itemNo) ?></label>
+                                      <input
+                                        type="text"
+                                        class="session-word-translate-input"
+                                        id="word-translate-<?= esc((string) $questionId) ?>-<?= esc((string) $itemIndex) ?>"
+                                        data-word-translate-input
+                                        data-item-index="<?= esc((string) $itemIndex) ?>"
+                                        autocomplete="off"
+                                        spellcheck="false"
+                                        placeholder="Nhập bản dịch..."
+                                        aria-label="Dịch từ <?= esc((string) $itemNo) ?>"
+                                      >
+                                    </td>
+                                  </tr>
+                                <?php endforeach ?>
+                              <?php endif ?>
+                            </tbody>
+                          </table>
                         </div>
                       <?php endif ?>
                       <input
@@ -397,6 +452,7 @@
                     <?= view('courses/_session_phat_am_student_items', [
                         'question'               => $question,
                         'questionId'             => $questionId,
+                        'parentNo'               => (int) $qIndex + 1,
                         'questionPairModel'      => $questionPairModel,
                         'phatAmPrompt'           => $phatAmPrompt,
                         'phatAmQuestions'        => $phatAmQuestions,

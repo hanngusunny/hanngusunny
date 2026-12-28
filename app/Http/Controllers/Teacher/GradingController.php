@@ -103,11 +103,11 @@ class GradingController extends Controller
         $selectedAnswer = (string) ($item['selected_answer'] ?? '');
         $itemType = strtolower(trim((string) ($item['question_type'] ?? '')));
 
-        // Nhóm 01–09 (bao gồm Điền chỗ trống, Dịch từ, Trắc nghiệm...) do hệ thống tự động chấm;
-        // giáo viên chỉ chấm tay các câu thuộc nhóm 10–13.
+        // Nhóm tự động (trắc nghiệm, điền chỗ trống, nối từ...) do hệ thống tự động chấm;
+        // giáo viên chấm tay Dịch từ (04) và nhóm 10–13.
         if (
-            in_array($gradeMode, ['fill_blanks', 'word_translate'], true)
-            || in_array($itemType, ['fill_blanks', 'word_translate'], true)
+            $gradeMode === 'fill_blanks'
+            || $itemType === 'fill_blanks'
             || ! $grading->isManualQuestionRow($question, $selectedAnswer)
         ) {
             $autoError = 'Câu hỏi này thuộc nhóm hệ thống tự động chấm, giáo viên không cần chấm.';
@@ -117,15 +117,31 @@ class GradingController extends Controller
                 : redirect()->to($redirectUrl)->with('error', $autoError);
         }
 
-        $reviewIndexes = $parser->compositeReviewItemIndexes($question);
-        $isCompositeFill = $reviewIndexes !== [] || ($gradeMode === 'composite_fill' && $parser->hasCompositeFillItems($question));
-        $isPhatAm = ! $isCompositeFill && $itemType === 'phat_am';
+        $isWordTranslate = $itemType === 'word_translate' || $gradeMode === 'word_translate';
+        $reviewIndexes = $isWordTranslate ? [] : $parser->compositeReviewItemIndexes($question);
+        $isCompositeFill = ! $isWordTranslate && ($reviewIndexes !== [] || ($gradeMode === 'composite_fill' && $parser->hasCompositeFillItems($question)));
+        $isPhatAm = ! $isWordTranslate && ! $isCompositeFill && $itemType === 'phat_am';
         $recordingPath = trim((string) $request->input('teacher_recording', ''));
 
         $errorMessage = null;
         $saved = false;
+        $isComplete = true;
+        $wtGradedCount = 0;
+        $wtTotalCount = 0;
+        $wtPreviewEarned = null;
 
-        if ($isCompositeFill) {
+        if ($isWordTranslate) {
+            $wtTotalCount = $grading->wordTranslateItemCount($item);
+            $itemGrades = $grading->parseWordTranslateItemGrades($request->input('item_grades'), $wtTotalCount, $wantsJson);
+
+            if ($itemGrades === null) {
+                $errorMessage = 'Vui lòng chấm Đúng/Sai cho từng từ.';
+            } else {
+                $saved = $grading->saveWordTranslateGrade($item, $itemGrades, $comment);
+                $wtGradedCount = count($itemGrades);
+                $isComplete = $parser->isWordTranslateItemReviewComplete($itemGrades, $wtTotalCount);
+            }
+        } elseif ($isCompositeFill) {
             $targetIndexes = $reviewIndexes !== [] ? $reviewIndexes : $parser->compositeFillItemIndexes($question);
             $itemGrades = $grading->parseCompositeFillItemGrades($request->input('item_grades'), $targetIndexes);
 
@@ -160,9 +176,13 @@ class GradingController extends Controller
                 : redirect()->to($redirectUrl)->with('error', 'Không thể lưu chấm bài.');
         }
 
-        $message = $wasGraded
-            ? ($isCompositeFill ? 'Đã cập nhật chấm từng câu hỏi nhỏ.' : ($isPhatAm ? 'Đã cập nhật chấm bài phát âm.' : ($itemType === 'listening' ? 'Đã cập nhật chấm bài nghe hiểu.' : 'Đã cập nhật chấm bài tự luận.')))
-            : ($isCompositeFill ? 'Đã lưu chấm từng câu hỏi nhỏ.' : ($isPhatAm ? 'Đã lưu chấm bài phát âm.' : ($itemType === 'listening' ? 'Đã lưu chấm bài nghe hiểu.' : 'Đã lưu chấm bài tự luận.')));
+        $message = $isWordTranslate
+            ? ($isComplete
+                ? ($wasGraded ? 'Đã cập nhật chấm bài dịch từ.' : 'Đã lưu chấm bài dịch từ.')
+                : "Đã lưu tạm ({$wtGradedCount}/{$wtTotalCount} từ).")
+            : ($wasGraded
+                ? ($isCompositeFill ? 'Đã cập nhật chấm từng câu hỏi nhỏ.' : ($isPhatAm ? 'Đã cập nhật chấm bài phát âm.' : ($itemType === 'listening' ? 'Đã cập nhật chấm bài nghe hiểu.' : 'Đã cập nhật chấm bài tự luận.')))
+                : ($isCompositeFill ? 'Đã lưu chấm từng câu hỏi nhỏ.' : ($isPhatAm ? 'Đã lưu chấm bài phát âm.' : ($itemType === 'listening' ? 'Đã lưu chấm bài nghe hiểu.' : 'Đã lưu chấm bài tự luận.'))));
 
         if ($wantsJson) {
             $detail = $grading->buildSubmissionDetail(
@@ -186,6 +206,10 @@ class GradingController extends Controller
                         $questionMax = $qEntry['max_points'] ?? null;
                         $scoreState = (string) ($qEntry['score_state'] ?? 'full');
                         $verdictLabel = (string) ($qEntry['verdict_label'] ?? ($scoreState === 'full' ? 'Đúng' : ($scoreState === 'pending' ? 'Chờ chấm' : 'Sai')));
+                        if ($isWordTranslate && ! $isComplete && $wtTotalCount > 0 && isset($itemGrades) && is_array($itemGrades) && $questionMax !== null) {
+                            $wtPreviewEarned = round((float) $questionMax * ($parser->countWordTranslateCorrectItems($itemGrades) / $wtTotalCount), 2);
+                            $questionEarned = $wtPreviewEarned;
+                        }
                         break;
                     }
                 }
@@ -195,15 +219,15 @@ class GradingController extends Controller
                 'ok' => true,
                 'message' => $message,
                 'answer_key' => $answerKey,
-                'complete' => true,
+                'complete' => $isComplete,
                 'is_pass_fail_only' => ! empty($detail['is_pass_fail_only']),
-                'verdict_label' => $verdictLabel,
+                'verdict_label' => $isComplete ? $verdictLabel : 'Chờ chấm',
                 'correct_count' => (int) ($detail['correct_count'] ?? 0),
                 'total_count' => (int) ($detail['total_count'] ?? 0),
                 'question_earned' => $questionEarned,
                 'question_earned_display' => $questionEarned !== null ? $grading->formatScoreVi((float) $questionEarned) : '—',
                 'question_max' => $questionMax,
-                'score_state' => $scoreState,
+                'score_state' => $isComplete ? $scoreState : 'pending',
                 'points_earned' => $detail['total_earned'] ?? 0,
                 'points_earned_display' => $detail['total_earned_display'] ?? '0',
                 'points_possible_display' => $detail['total_possible_display'] ?? '100',

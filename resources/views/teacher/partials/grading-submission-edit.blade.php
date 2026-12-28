@@ -187,7 +187,7 @@
                     $mqMaxPoints = (float) ($mq['max_points'] ?? 0);
                     $mqEarned = $mq['earned_points'] ?? null;
                     $mqScoreState = (string) ($mq['score_state'] ?? 'pending');
-                    $mqUseHeaderInput = $isAssessment && ! $isPassFailOnly && $mqGradeMode !== 'composite_items';
+                    $mqUseHeaderInput = $isAssessment && ! $isPassFailOnly && ! in_array($mqGradeMode, ['composite_items', 'word_translate'], true);
                     $mqIsCompositeScore = $isAssessment && ! $isPassFailOnly && $mqGradeMode === 'composite_items';
                 @endphp
                 <article

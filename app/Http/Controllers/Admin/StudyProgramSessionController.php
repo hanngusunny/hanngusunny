@@ -184,7 +184,7 @@ class StudyProgramSessionController extends Controller
             'questionTotal' => $siblings->count(),
             'prevQuestionId' => $index !== false && $index > 0 ? $siblings[$index - 1]->id : null,
             'nextQuestionId' => $index !== false && $index < $siblings->count() - 1 ? $siblings[$index + 1]->id : null,
-            'showPointsField' => false,
+            'showPointsField' => $question->question_group === 'review',
             'saveUrl' => route('admin.programs.sessions.questions.update', [$program->id, $session->id, $question->id]),
             'autosaveUrl' => route('admin.programs.sessions.questions.autosave', [$program->id, $session->id, $question->id]),
             'deleteUrl' => route('admin.programs.sessions.questions.destroy', [$program->id, $session->id, $question->id]),

@@ -288,7 +288,6 @@
         ctxSessionId: null,
         pendingDeleteAction: null,
         // Video Drawer state
-        videoTab: 'vocab', // 'vocab' | 'grammar'
         videoDraft: [],
         videoSaving: false,
         // Inline video link validation timers
@@ -309,6 +308,7 @@
         attachExpanded: false,
         // Create Exam Drawer state
         ceSchedules: new Map(),
+        reopenCreateExamAfterAttach: false,
     };
 
     const $ = (id) => document.getElementById(id);
@@ -767,7 +767,7 @@
                         </svg>
                     </span>
                     <div class="sn-pg-mat-info" style="cursor:pointer;" data-pg-preview-video="${esc(v.id)}" title="Nhấn để xem trước video">
-                        <span class="sn-pg-mat-name">${esc(v.order_label)} ${esc(v.title)}</span>
+                        <span class="sn-pg-mat-name">${esc(v.order_label)}. ${esc(v.title)}</span>
                         <span class="sn-pg-mat-meta">${esc(v.meta_label)}</span>
                     </div>
                     <div class="sn-pg-mat-actions">
@@ -939,7 +939,7 @@
 
                     return `
                     <div class="sn-pg-ex-row">
-                        <span class="sn-pg-ex-label">${esc(ex.title)}</span>
+                        <a href="${esc(editUrl)}" class="sn-pg-ex-label sn-pg-ex-label--link" title="Mở và soạn câu hỏi bài thi ${esc(ex.title)}">${esc(ex.title)}</a>
                         <div class="sn-pg-ex-right">
                             <span class="sn-pg-pill sn-pg-pill--gray">${classesCount} lớp</span>
                             <a href="${esc(editUrl)}" class="sn-pg-ex-edit-btn" title="Sửa bài thi ${esc(ex.title)}" aria-label="Sửa bài thi ${esc(ex.title)}">
@@ -948,6 +948,21 @@
                                     <path d="M11.89 5.05C12.32 7.81 14.56 9.92 17.34 10.2M3 22H21" stroke="#0D99FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                                 </svg>
                             </a>
+                            ${st.archived ? '' : `
+                                <button
+                                    type="button"
+                                    class="sn-pg-ex-del-btn"
+                                    data-pg-delete-exam="${esc(ex.id)}"
+                                    data-pg-delete-exam-title="${esc(ex.title)}"
+                                    title="Xóa bài thi ${esc(ex.title)}"
+                                    aria-label="Xóa bài thi ${esc(ex.title)}"
+                                >
+                                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                        <path d="M4 7H20M9 7V4.75C9 4.34 9.34 4 9.75 4H14.25C14.66 4 15 4.34 15 4.75V7M6.5 7L7.35 19.15C7.42 20.19 8.29 21 9.34 21H14.66C15.71 21 16.58 20.19 16.65 19.15L17.5 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M10 11.5V16.5M14 11.5V16.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                    </svg>
+                                </button>
+                            `}
                         </div>
                     </div>
                 `;
@@ -1123,14 +1138,13 @@
     });
 
     /* ------------------------------------------------------------------------
-       Flow 4: Drawer Thêm video · Trước buổi học (#1060:99460..#1081:56266)
+       Flow 4: Drawer Thêm video · Trước buổi học (thống nhất 1 danh sách)
        ------------------------------------------------------------------------ */
     const openVideoDrawer = () => {
         if (!st.detail || st.archived) return;
-        st.videoTab = 'vocab';
         st.videoDraft = (st.detail.videos || []).map((v) => ({
             id: v.id || uid('v'),
-            category: v.category === 'grammar' ? 'grammar' : 'vocab',
+            category: 'video',
             title: v.title || '',
             video_url: v.video_url || '',
             source_type: v.source_type || 'link',
@@ -1145,17 +1159,8 @@
         }));
         const subEl = $('snPgVideoDrawerSub');
         if (subEl) subEl.textContent = `Buổi ${st.detail.number} · ${st.detail.title}`;
-        syncVideoTabUi();
         renderVideoDraftList();
         openDrawer('video');
-    };
-
-    const syncVideoTabUi = () => {
-        document.querySelectorAll('[data-pg-video-cat]').forEach((btn) => {
-            const on = btn.dataset.pgVideoCat === st.videoTab;
-            btn.classList.toggle('is-active', on);
-            btn.setAttribute('aria-selected', on ? 'true' : 'false');
-        });
     };
 
     const renderVideoDraftList = () => {
@@ -1164,17 +1169,17 @@
         const saveBtn = $('snPgVideoSaveBtn');
         if (!container) return;
 
-        const filtered = st.videoDraft.filter((v) => v.category === st.videoTab);
-        const prefix = st.videoTab === 'grammar' ? '2' : '1';
-        const totalAll = st.videoDraft.length;
-        if (countEl) countEl.textContent = filtered.length + ' video';
+        const items = st.videoDraft;
+        const totalAll = items.length;
+        const hadExisting = (st.detail?.videos || []).length > 0;
+        if (countEl) countEl.textContent = totalAll + ' video';
         if (saveBtn) {
-            saveBtn.disabled = st.videoSaving || totalAll === 0;
+            saveBtn.disabled = st.videoSaving || (totalAll === 0 && !hadExisting);
             saveBtn.textContent = st.videoSaving ? 'Đang lưu...' : (totalAll ? 'Lưu ' + totalAll + ' video' : 'Lưu video');
         }
 
-        container.innerHTML = filtered.map((item, idx) => {
-            const badge = prefix + '.' + (idx + 1);
+        container.innerHTML = items.map((item, idx) => {
+            const badge = String(idx + 1);
             const status = item.linkStatus || (item.video_url ? 'valid' : 'idle');
             const statusMarkup = status === 'checking'
                 ? '<span class="sn-pg-vlink-status is-checking"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang kiểm tra</span>'
@@ -1182,15 +1187,15 @@
                     ? '<span class="sn-pg-vlink-status is-valid"><i class="fa-regular fa-circle-check" aria-hidden="true"></i> Hợp lệ</span>'
                     : '';
             const error = item.error ? '<p class="sn-pg-error-msg" role="alert">' + esc(item.error) + '</p>' : '';
-            return '<div class="sn-pg-vitem' + (item.error ? ' is-error' : '') + '" data-v-id="' + esc(item.id) + '">' +
+            return '<div class="sn-pg-vitem' + (item.error ? ' is-error' : '') + '" data-v-id="' + esc(item.id) + '" draggable="true">' +
                 '<div class="sn-pg-vitem-top">' +
-                    '<span class="sn-pg-vitem-badge">' + badge + '</span>' +
+                    '<span class="sn-pg-vitem-badge" title="Kéo để đổi thứ tự">' + badge + '</span>' +
                     '<label class="sn-pg-vlink-field"><span>Liên kết video</span>' +
                         '<span class="sn-pg-vlink-input-wrap"><input type="url" class="sn-pg-input' + (item.error ? ' is-error' : '') + '" data-v-url="' + esc(item.id) + '" value="' + esc(item.video_url) + '" placeholder="Dán liên kết video..." aria-label="Liên kết video ' + badge + '" aria-invalid="' + (item.error ? 'true' : 'false') + '" autocomplete="url">' + statusMarkup + '</span>' +
                     '</label>' +
                     '<button type="button" class="sn-pg-sq-btn sn-pg-sq-btn--danger" data-v-remove="' + esc(item.id) + '" title="Xóa liên kết" aria-label="Xóa liên kết ' + badge + '"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>' +
                 '</div>' +
-                '<label class="sn-pg-vlink-title"><span>Tiêu đề video</span><input type="text" class="sn-pg-input" data-v-title="' + esc(item.id) + '" value="' + esc(item.title) + '" placeholder="Tiêu đề tự lấy từ liên kết" aria-label="Tiêu đề video ' + badge + '"></label>' +
+                '<label class="sn-pg-vlink-title"><span>Tiêu đề video</span><input type="text" class="sn-pg-input" data-v-title="' + esc(item.id) + '" value="' + esc(item.title) + '" placeholder="Nhập hoặc chỉnh sửa tiêu đề video..." aria-label="Tiêu đề video ' + badge + '"></label>' +
                 error +
             '</div>';
         }).join('');
@@ -1238,7 +1243,7 @@
     };
 
     $('snPgVideoAddLink')?.addEventListener('click', () => {
-        const item = { id: uid('v'), category: st.videoTab, title: '', video_url: '', source_type: 'link', duration: '', file_size: '', visible: true, uploading: false, progress: 100, error: '', linkStatus: 'idle', autoTitle: true };
+        const item = { id: uid('v'), category: 'video', title: '', video_url: '', source_type: 'link', duration: '', file_size: '', visible: true, uploading: false, progress: 100, error: '', linkStatus: 'idle', autoTitle: true };
         st.videoDraft.push(item);
         renderVideoDraftList();
         const inputs = $('snPgVideoListContainer')?.querySelectorAll('[data-v-url]');
@@ -1280,7 +1285,12 @@
         });
         container.querySelectorAll('[data-v-remove]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                const idx = arr.findIndex((x) => x.id === btn.dataset.vRemove);
+                const removeId = btn.dataset.vRemove;
+                if (mode === 'pre') {
+                    window.clearTimeout(st.videoLinkTimers.get(removeId));
+                    st.videoLinkTimers.delete(removeId);
+                }
+                const idx = arr.findIndex((x) => x.id === removeId);
                 if (idx !== -1) {
                     arr.splice(idx, 1);
                     rerender();
@@ -1288,17 +1298,28 @@
             });
         });
 
-        // Drag reorder
+        // Drag reorder (preserve text selection inside inputs)
         const cards = container.querySelectorAll('.sn-pg-vitem[draggable="true"]');
         let draggedId = null;
         cards.forEach((card) => {
-            card.addEventListener('dragstart', () => {
+            card.addEventListener('mousedown', (e) => {
+                card.setAttribute('draggable', e.target.closest('input, textarea, button') ? 'false' : 'true');
+            });
+            card.addEventListener('mouseup', () => {
+                card.setAttribute('draggable', 'true');
+            });
+            card.addEventListener('dragstart', (e) => {
+                if (e.target && e.target.closest && e.target.closest('input, textarea, button')) {
+                    e.preventDefault();
+                    return;
+                }
                 draggedId = card.dataset.vId;
                 card.classList.add('is-dragging');
             });
             card.addEventListener('dragend', () => {
                 draggedId = null;
                 card.classList.remove('is-dragging');
+                card.setAttribute('draggable', 'true');
             });
             card.addEventListener('dragover', (e) => e.preventDefault());
             card.addEventListener('drop', (e) => {
@@ -1315,16 +1336,16 @@
         });
     };
 
-    document.querySelectorAll('[data-pg-video-cat]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            st.videoTab = btn.dataset.pgVideoCat;
-            syncVideoTabUi();
-            renderVideoDraftList();
-        });
-    });
-
     $('snPgVideoSaveBtn')?.addEventListener('click', async () => {
         if (!st.detail || st.videoSaving) return;
+
+        // Inspect any newly pasted links that have not finished debounced validation yet.
+        for (const v of st.videoDraft) {
+            if (v.video_url && v.video_url.trim() && v.linkStatus === 'idle') {
+                window.clearTimeout(st.videoLinkTimers.get(v.id));
+                await validateDraftVideoLink(v);
+            }
+        }
 
         // Require every link to pass inspection before saving.
         let missingCount = 0;
@@ -2096,6 +2117,31 @@
             openAttachCoursesDrawer();
             return;
         }
+        const delExamBtn = e.target.closest('[data-pg-delete-exam]');
+        if (delExamBtn && !st.archived) {
+            const examId = Number(delExamBtn.dataset.pgDeleteExam || 0);
+            const examTitle = delExamBtn.dataset.pgDeleteExamTitle || 'bài thi này';
+            if (examId > 0) {
+                openDeleteConfirm({
+                    title: `Xóa bài thi “${examTitle}”?`,
+                    desc: 'Bài thi sẽ bị xóa khỏi chương trình (bài làm học viên đã nộp vẫn được lưu giữ). Không thể hoàn tác.',
+                    confirmLabel: 'Xóa bài thi',
+                    onConfirm: async () => {
+                        try {
+                            const url = buildUrl(st.endpoints.examsDelete, { exam: examId });
+                            const res = await apiJson(url, { method: 'POST' });
+                            st.exams = res.exams || [];
+                            renderExamsCard();
+                            updateHeaderMeta();
+                            showToast('success', res.message || `Đã xóa bài thi ${examTitle}.`);
+                        } catch (err) {
+                            showToast('error', err.message || 'Không thể xóa bài thi.');
+                        }
+                    },
+                });
+            }
+            return;
+        }
         if (e.target.closest('[data-pg-open-create-exam]')) {
             openCreateExamDrawer();
             return;
@@ -2143,7 +2189,7 @@
         const prevVid = e.target.closest('[data-pg-preview-video]');
         if (prevVid && st.detail) {
             const vid = (st.detail.videos || []).find((v) => v.id === prevVid.dataset.pgPreviewVideo);
-            if (vid) openVideoPreview(`${vid.order_label} ${vid.title}`, [vid]);
+            if (vid) openVideoPreview(`${vid.order_label}. ${vid.title}`, [vid]);
             return;
         }
 
@@ -2550,6 +2596,10 @@
             renderCreateExamClassOptions();
             closeDrawer('attachCourses');
             showToast('success', res.message || 'Đã cập nhật khóa học.');
+            if (st.reopenCreateExamAfterAttach) {
+                st.reopenCreateExamAfterAttach = false;
+                openCreateExamDrawer();
+            }
         } catch (err) {
             showToast('error', err.message || 'Không thể gắn khóa học.');
         } finally {
@@ -2559,11 +2609,13 @@
     });
 
     /* ------------------------------------------------------------------------
-       CREATE EXAM DRAWER INSIDE WORKSPACE (Figma BT-A 02..03a)
+       CREATE EXAM DRAWER INSIDE WORKSPACE (Figma BT-A 02..03a · 24H + Draft)
        ------------------------------------------------------------------------ */
     const ceForm = $('snPgCreateExamForm');
     const ceTitle = $('snPgCeTitle');
     const ceDuration = $('snPgCeDuration');
+    const cePrepNotes = $('snPgCePrepNotes');
+    const ceImpNotes = $('snPgCeImportantNotes');
     const ceWrap = $('snPgCeClassWrap');
     const ceSearch = $('snPgCeClassSearch');
     const ceToggle = $('snPgCeClassToggle');
@@ -2573,14 +2625,89 @@
     const ceSchedSection = $('snPgCeSchedSection');
     const ceSchedList = $('snPgCeSchedList');
     const ceSubmit = $('snPgCeSubmit');
+    const ceDraftKey = `sn_pg_create_exam_draft_${st.program.id}`;
 
-    const ceJoinDt = (d, t) => (d && t ? `${d}T${String(t).slice(0, 5)}` : '');
-    const ceSplitDt = (dt) => {
-        const s = String(dt || '').trim();
-        if (!s.includes('T')) return { date: '', time: '' };
-        const [d, t] = s.split('T');
-        return { date: d || '', time: (t || '').slice(0, 5) };
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const normTime24 = (raw) => {
+        const clean = String(raw || '').trim().replace(/[^\d:]/g, '');
+        let h;
+        let m;
+        if (/^\d{1,2}:\d{1,2}$/.test(clean)) {
+            [h, m] = clean.split(':').map(Number);
+        } else if (/^\d{3,4}$/.test(clean)) {
+            h = Number(clean.slice(0, clean.length - 2));
+            m = Number(clean.slice(-2));
+        } else if (/^\d{1,2}$/.test(clean)) {
+            h = Number(clean);
+            m = 0;
+        } else {
+            return null;
+        }
+        if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+        return `${pad2(h)}:${pad2(m)}`;
     };
+
+    const ceSaveDraft = () => {
+        try {
+            const schedulesObj = {};
+            const checkedIds = Array.from(cePanel?.querySelectorAll('input[type="checkbox"]:checked') || []).map((cb) => String(cb.value));
+            checkedIds.forEach((cid) => {
+                const s = st.ceSchedules.get(cid);
+                if (s) {
+                    schedulesObj[cid] = {
+                        open_date: s.open_date || '',
+                        open_time: s.open_time || '',
+                        close_date: s.close_date || '',
+                        close_time: s.close_time || '',
+                    };
+                }
+            });
+            window.sessionStorage.setItem(ceDraftKey, JSON.stringify({
+                title: ceTitle?.value || '',
+                duration_minutes: ceDuration?.value || '',
+                preparation_notes: cePrepNotes?.value ?? '',
+                important_notes: ceImpNotes?.value ?? '',
+                checkedIds,
+                schedules: schedulesObj,
+            }));
+        } catch (_) {}
+    };
+
+    const ceClearDraft = () => {
+        try { window.sessionStorage.removeItem(ceDraftKey); } catch (_) {}
+    };
+
+    const ceRestoreDraftIfEmpty = () => {
+        if ((ceTitle?.value || '').trim() !== '' || (ceDuration?.value || '').trim() !== '') return;
+        try {
+            const raw = window.sessionStorage.getItem(ceDraftKey);
+            if (!raw) return;
+            const d = JSON.parse(raw);
+            if (!d || typeof d !== 'object') return;
+            if (ceTitle && d.title) ceTitle.value = d.title;
+            if (ceDuration && d.duration_minutes) ceDuration.value = d.duration_minutes;
+            if (cePrepNotes && typeof d.preparation_notes === 'string' && d.preparation_notes !== '') cePrepNotes.value = d.preparation_notes;
+            if (ceImpNotes && typeof d.important_notes === 'string' && d.important_notes !== '') ceImpNotes.value = d.important_notes;
+            if (Array.isArray(d.checkedIds) && cePanel) {
+                d.checkedIds.forEach((cid) => {
+                    const cb = cePanel.querySelector(`input[type="checkbox"][value="${CSS.escape(String(cid))}"]`);
+                    if (cb) cb.checked = true;
+                    const sc = d.schedules?.[String(cid)];
+                    if (sc) {
+                        st.ceSchedules.set(String(cid), {
+                            open_date: sc.open_date || '',
+                            open_time: sc.open_time || '',
+                            close_date: sc.close_date || '',
+                            close_time: sc.close_time || '',
+                            open_err: '',
+                            close_err: '',
+                        });
+                    }
+                });
+            }
+        } catch (_) {}
+    };
+
     const ceSetErr = (id, msg) => {
         const el = $(id);
         if (!el) return;
@@ -2598,8 +2725,7 @@
         if (!ceSubmit) return;
         const hasTitle = (ceTitle?.value || '').trim().length > 0;
         const hasDur = Number(ceDuration?.value || 0) > 0;
-        const checkedCount = (cePanel?.querySelectorAll('input[type="checkbox"]:checked') || []).length;
-        ceSubmit.disabled = !(hasTitle && hasDur && checkedCount > 0);
+        ceSubmit.disabled = !(hasTitle && hasDur);
     };
     const ceFilterOpts = () => {
         const q = normSearch(ceSearch?.value || '');
@@ -2629,10 +2755,15 @@
         if (ceSchedList) {
             ceSchedList.innerHTML = checked.map((cb, idx) => {
                 const cid = String(cb.value);
-                const rowSt = st.ceSchedules.get(cid) || { open_at: '', close_at: '', open_err: '', close_err: '' };
+                const rowSt = st.ceSchedules.get(cid) || {
+                    open_date: '',
+                    open_time: '',
+                    close_date: '',
+                    close_time: '',
+                    open_err: '',
+                    close_err: '',
+                };
                 st.ceSchedules.set(cid, rowSt);
-                const o = ceSplitDt(rowSt.open_at);
-                const c = ceSplitDt(rowSt.close_at);
                 const codeTitle = cb.dataset.code || cb.dataset.label;
                 return `
                     <div class="sn-pg-ce-sched-card" data-ce-sched-cid="${esc(cid)}">
@@ -2640,19 +2771,31 @@
                             <strong title="${esc(cb.dataset.label)}">${esc(codeTitle)}</strong>
                         </div>
                         <input type="hidden" name="schedules[${idx}][course_id]" value="${esc(cid)}">
-                        <input type="hidden" name="schedules[${idx}][open_date]" data-ce-sh="open_date" value="${esc(o.date)}">
-                        <input type="hidden" name="schedules[${idx}][open_time]" data-ce-sh="open_time" value="${esc(o.time)}">
-                        <input type="hidden" name="schedules[${idx}][close_date]" data-ce-sh="close_date" value="${esc(c.date)}">
-                        <input type="hidden" name="schedules[${idx}][close_time]" data-ce-sh="close_time" value="${esc(c.time)}">
-                        <div class="sn-pg-ce-sched-grid">
+                        <input type="hidden" name="schedules[${idx}][open_date]" data-ce-sh="open_date" value="${esc(rowSt.open_date)}">
+                        <input type="hidden" name="schedules[${idx}][open_time]" data-ce-sh="open_time" value="${esc(rowSt.open_time)}">
+                        <input type="hidden" name="schedules[${idx}][close_date]" data-ce-sh="close_date" value="${esc(rowSt.close_date)}">
+                        <input type="hidden" name="schedules[${idx}][close_time]" data-ce-sh="close_time" value="${esc(rowSt.close_time)}">
+                        <div class="sn-pg-ce-sched-stack">
                             <div class="sn-pg-field">
                                 <label class="sn-pg-label">Mở bài *</label>
-                                <input class="sn-pg-input${rowSt.open_err ? ' is-error' : ''}" type="datetime-local" data-ce-sf="open_at" value="${esc(rowSt.open_at)}" required>
+                                <div class="sn-dt24-group${rowSt.open_err ? ' is-error' : ''}">
+                                    <input class="sn-pg-input sn-dt24-date" type="date" data-ce-sf="open_date" value="${esc(rowSt.open_date)}" aria-label="Ngày mở bài" required>
+                                    <div class="sn-dt24-time-wrap">
+                                        <input class="sn-pg-input sn-dt24-time" type="text" inputmode="numeric" maxlength="5" autocomplete="off" list="sn-exam-time-24h-list" placeholder="08:00" data-ce-sf="open_time" value="${esc(rowSt.open_time)}" aria-label="Giờ mở bài (24h)" required>
+                                        <span class="sn-dt24-badge" aria-hidden="true">24h</span>
+                                    </div>
+                                </div>
                                 ${rowSt.open_err ? `<p class="sn-pg-ce-field-err">${esc(rowSt.open_err)}</p>` : ''}
                             </div>
                             <div class="sn-pg-field">
                                 <label class="sn-pg-label">Đóng bài *</label>
-                                <input class="sn-pg-input${rowSt.close_err ? ' is-error' : ''}" type="datetime-local" data-ce-sf="close_at" value="${esc(rowSt.close_at)}" required>
+                                <div class="sn-dt24-group${rowSt.close_err ? ' is-error' : ''}">
+                                    <input class="sn-pg-input sn-dt24-date" type="date" data-ce-sf="close_date" value="${esc(rowSt.close_date)}" aria-label="Ngày đóng bài" required>
+                                    <div class="sn-dt24-time-wrap">
+                                        <input class="sn-pg-input sn-dt24-time" type="text" inputmode="numeric" maxlength="5" autocomplete="off" list="sn-exam-time-24h-list" placeholder="23:59" data-ce-sf="close_time" value="${esc(rowSt.close_time)}" aria-label="Giờ đóng bài (24h)" required>
+                                        <span class="sn-dt24-badge" aria-hidden="true">24h</span>
+                                    </div>
+                                </div>
                                 ${rowSt.close_err ? `<p class="sn-pg-ce-field-err">${esc(rowSt.close_err)}</p>` : ''}
                             </div>
                         </div>
@@ -2700,11 +2843,15 @@
     const openCreateExamDrawer = () => {
         if (st.archived) return;
         renderCreateExamClassOptions();
+        ceRestoreDraftIfEmpty();
+        renderCreateExamSelected();
         openDrawer('createExam');
         window.setTimeout(() => ceTitle?.focus(), 40);
     };
 
     $('snPgCeQuickAttach')?.addEventListener('click', () => {
+        ceSaveDraft();
+        st.reopenCreateExamAfterAttach = true;
         closeDrawer('createExam');
         openAttachCoursesDrawer();
     });
@@ -2725,50 +2872,79 @@
     cePanel?.addEventListener('change', () => {
         ceSetErr('snPgCeErrClasses', '');
         renderCreateExamSelected();
+        ceSaveDraft();
     });
     ceChips?.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-ce-uncheck]');
         if (!btn) return;
         const cb = cePanel?.querySelector(`input[type="checkbox"][value="${CSS.escape(btn.dataset.ceUncheck)}"]`);
-        if (cb) { cb.checked = false; renderCreateExamSelected(); }
+        if (cb) { cb.checked = false; renderCreateExamSelected(); ceSaveDraft(); }
     });
-    const ceSyncCardFromDom = (card) => {
+    const ceSyncCardFromDom = (card, normalizeDisplay = false) => {
         if (!card) return;
         const cid = card.dataset.ceSchedCid;
-        const rowSt = st.ceSchedules.get(cid) || { open_at: '', close_at: '', error: '' };
-        const openInp = card.querySelector('[data-ce-sf="open_at"]');
-        const closeInp = card.querySelector('[data-ce-sf="close_at"]');
-        if (openInp) rowSt.open_at = openInp.value;
-        if (closeInp) rowSt.close_at = closeInp.value;
+        const rowSt = st.ceSchedules.get(cid) || { open_date: '', open_time: '', close_date: '', close_time: '', open_err: '', close_err: '' };
+        const od = card.querySelector('[data-ce-sf="open_date"]');
+        const ot = card.querySelector('[data-ce-sf="open_time"]');
+        const cd = card.querySelector('[data-ce-sf="close_date"]');
+        const ct = card.querySelector('[data-ce-sf="close_time"]');
+        if (od) rowSt.open_date = od.value.trim();
+        if (ot) {
+            const raw = ot.value.trim();
+            const n = normalizeDisplay ? normTime24(raw) : null;
+            if (n) { ot.value = n; rowSt.open_time = n; } else { rowSt.open_time = raw; }
+        }
+        if (cd) rowSt.close_date = cd.value.trim();
+        if (ct) {
+            const raw = ct.value.trim();
+            const n = normalizeDisplay ? normTime24(raw) : null;
+            if (n) { ct.value = n; rowSt.close_time = n; } else { rowSt.close_time = raw; }
+        }
         st.ceSchedules.set(cid, rowSt);
-        const o = ceSplitDt(rowSt.open_at);
-        const c = ceSplitDt(rowSt.close_at);
         const setH = (k, v) => { const el = card.querySelector(`[data-ce-sh="${k}"]`); if (el) el.value = v; };
-        setH('open_date', o.date);
-        setH('open_time', o.time);
-        setH('close_date', c.date);
-        setH('close_time', c.time);
+        setH('open_date', rowSt.open_date);
+        setH('open_time', normTime24(rowSt.open_time) || rowSt.open_time);
+        setH('close_date', rowSt.close_date);
+        setH('close_time', normTime24(rowSt.close_time) || rowSt.close_time);
     };
     const ceOnSchedChange = (e) => {
         const inp = e.target.closest('[data-ce-sf]');
         const card = inp?.closest('[data-ce-sched-cid]');
         if (!inp || !card) return;
-        ceSyncCardFromDom(card);
+        if (inp.dataset.ceSf === 'open_time' || inp.dataset.ceSf === 'close_time') {
+            inp.value = inp.value.replace(/[^\d:]/g, '').slice(0, 5);
+        }
+        if (inp.dataset.ceSf === 'open_date' && inp.value) {
+            const closeDateEl = card.querySelector('[data-ce-sf="close_date"]');
+            if (closeDateEl && !closeDateEl.value) closeDateEl.value = inp.value;
+        }
+        ceSyncCardFromDom(card, false);
         const rowSt = st.ceSchedules.get(card.dataset.ceSchedCid);
         if (rowSt) {
-            if (inp.dataset.ceSf === 'open_at') rowSt.open_err = '';
-            if (inp.dataset.ceSf === 'close_at') rowSt.close_err = '';
+            if (inp.dataset.ceSf.startsWith('open_')) rowSt.open_err = '';
+            if (inp.dataset.ceSf.startsWith('close_')) rowSt.close_err = '';
         }
-        inp.classList.remove('is-error');
+        inp.closest('.sn-dt24-group')?.classList.remove('is-error');
         inp.closest('.sn-pg-field')?.querySelector('.sn-pg-ce-field-err')?.remove();
+        ceSaveDraft();
     };
     ceSchedList?.addEventListener('input', ceOnSchedChange);
     ceSchedList?.addEventListener('change', ceOnSchedChange);
-    ceTitle?.addEventListener('input', () => { ceSetErr('snPgCeErrTitle', ''); ceSyncSubmitBtn(); });
-    ceDuration?.addEventListener('input', () => { ceSetErr('snPgCeErrDuration', ''); ceSyncSubmitBtn(); });
+    ceSchedList?.addEventListener('focusout', (e) => {
+        const inp = e.target.closest('[data-ce-sf="open_time"], [data-ce-sf="close_time"]');
+        const card = inp?.closest('[data-ce-sched-cid]');
+        if (inp && card) {
+            ceSyncCardFromDom(card, true);
+            ceSaveDraft();
+        }
+    });
+    ceTitle?.addEventListener('input', () => { ceSetErr('snPgCeErrTitle', ''); ceSyncSubmitBtn(); ceSaveDraft(); });
+    ceDuration?.addEventListener('input', () => { ceSetErr('snPgCeErrDuration', ''); ceSyncSubmitBtn(); ceSaveDraft(); });
+    cePrepNotes?.addEventListener('input', ceSaveDraft);
+    ceImpNotes?.addEventListener('input', ceSaveDraft);
 
     ceForm?.addEventListener('submit', (e) => {
-        ceSchedList?.querySelectorAll('[data-ce-sched-cid]').forEach(ceSyncCardFromDom);
+        ceSchedList?.querySelectorAll('[data-ce-sched-cid]').forEach((card) => ceSyncCardFromDom(card, true));
 
         const title = (ceTitle?.value || '').trim();
         const dur = Number(ceDuration?.value || 0);
@@ -2787,33 +2963,33 @@
             ceSetErr('snPgCeErrDuration', 'Thời gian làm bài từ 1 đến 600 phút.');
             hasError = true;
         }
-        if (checked.length === 0) {
-            ceSetErr('snPgCeErrClasses', 'Vui lòng chọn ít nhất 1 lớp học.');
-            hasError = true;
-        }
 
         checked.forEach((cb) => {
             const cid = String(cb.value);
-            const rowSt = st.ceSchedules.get(cid) || { open_at: '', close_at: '', open_err: '', close_err: '' };
-            const o = ceSplitDt(rowSt.open_at);
-            const c = ceSplitDt(rowSt.close_at);
+            const rowSt = st.ceSchedules.get(cid) || { open_date: '', open_time: '', close_date: '', close_time: '', open_err: '', close_err: '' };
+            const otNorm = normTime24(rowSt.open_time);
+            const ctNorm = normTime24(rowSt.close_time);
             rowSt.open_err = '';
             rowSt.close_err = '';
 
-            if (!o.date || !o.time) {
-                rowSt.open_err = 'Chọn giờ mở bài';
+            if (!rowSt.open_date || !otNorm) {
+                rowSt.open_err = 'Nhập đủ ngày và giờ mở (24h, VD: 08:00)';
                 hasError = true;
+            } else {
+                rowSt.open_time = otNorm;
             }
-            if (!c.date || !c.time) {
-                rowSt.close_err = 'Chọn giờ đóng bài';
+            if (!rowSt.close_date || !ctNorm) {
+                rowSt.close_err = 'Nhập đủ ngày và giờ đóng (24h, VD: 23:59)';
                 hasError = true;
+            } else {
+                rowSt.close_time = ctNorm;
             }
             if (!rowSt.open_err && !rowSt.close_err) {
-                if (`${c.date} ${c.time}` <= `${o.date} ${o.time}`) {
+                if (`${rowSt.close_date} ${rowSt.close_time}` <= `${rowSt.open_date} ${rowSt.open_time}`) {
                     rowSt.close_err = 'Giờ đóng phải sau giờ mở';
                     hasError = true;
                 } else {
-                    const diffDays = (new Date(`${c.date}T00:00:00`) - new Date(`${o.date}T00:00:00`)) / 86400000;
+                    const diffDays = (new Date(`${rowSt.close_date}T00:00:00`) - new Date(`${rowSt.open_date}T00:00:00`)) / 86400000;
                     if (diffDays > 30) {
                         rowSt.close_err = 'Khung giờ tối đa 30 ngày';
                         hasError = true;
@@ -2826,7 +3002,9 @@
         if (hasError) {
             e.preventDefault();
             renderCreateExamSelected();
+            return;
         }
+        ceClearDraft();
     });
 
     /* ------------------------------------------------------------------------
@@ -2844,9 +3022,12 @@
             const cb = cePanel?.querySelector(`input[type="checkbox"][value="${CSS.escape(cid)}"]`);
             if (cb) cb.checked = true;
             st.ceSchedules.set(cid, {
-                open_at: ceJoinDt(row.open_date, row.open_time),
-                close_at: ceJoinDt(row.close_date, row.close_time),
-                error: '',
+                open_date: String(row.open_date || ''),
+                open_time: String(row.open_time || '').slice(0, 5),
+                close_date: String(row.close_date || ''),
+                close_time: String(row.close_time || '').slice(0, 5),
+                open_err: '',
+                close_err: '',
             });
         });
         renderCreateExamSelected();

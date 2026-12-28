@@ -113,9 +113,9 @@ class CourseAssessmentAnswer extends Model
     }
 
     /**
-     * @param  list<array{is_correct: bool, comment?: string}>  $itemGrades
+     * @param  array<int, array{is_correct: bool, comment?: string}>  $itemGrades
      */
-    public function saveTeacherWordTranslateReview(array $itemGrades, int $itemCount, float $maxPoints): bool
+    public function saveTeacherWordTranslateReview(array $itemGrades, int $itemCount, float $maxPoints, string $comment = ''): bool
     {
         $parser = app(\App\Support\Questions\QuestionParser::class);
         $scoring = app(\App\Services\AssessmentSubmissionService::class);
@@ -125,13 +125,17 @@ class CourseAssessmentAnswer extends Model
         }
 
         $complete = $parser->isWordTranslateItemReviewComplete($itemGrades, $itemCount);
-        $this->teacher_comment = $parser->encodeWordTranslateItemReview($itemGrades);
+        $this->teacher_comment = $parser->encodeWordTranslateItemReview($itemGrades, $comment);
 
         if ($complete) {
             $correctCount = $parser->countWordTranslateCorrectItems($itemGrades);
             $this->is_correct = $parser->computeWordTranslateOverallCorrect($itemGrades) ? 1 : 0;
             $this->points_earned = $scoring->wordTranslateEarnedPoints($maxPoints, $itemCount, $correctCount);
             $this->teacher_graded_at = now();
+        } else {
+            $this->is_correct = 0;
+            $this->points_earned = null;
+            $this->teacher_graded_at = null;
         }
 
         return $this->save();

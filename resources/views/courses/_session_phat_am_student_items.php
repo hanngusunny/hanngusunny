@@ -11,7 +11,7 @@
 $phatAmPrompt = trim((string) ($phatAmPrompt ?? ''));
 $phatAmQuestions = $phatAmQuestions ?? [];
 $phatAmRequireRecording = ($phatAmRequireRecording ?? true) !== false;
-$phatAmMaxDurationSeconds = max(15, (int) ($phatAmMaxDurationSeconds ?? 60));
+$phatAmMaxDurationSeconds = 0;
 $questionCount = count($phatAmQuestions);
 $richTextModel = $richTextModel ?? model(\App\Models\CourseMonthlyEvaluationModel::class);
 $savedRecording = $questionPairModel->decodePhatAmStudentRecording((string) ($savedRaw ?? ''));
@@ -45,6 +45,7 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
 
   <?php if ($phatAmPrompt !== ''): ?>
     <div class="session-phat-am-sample session-phat-am-sample--shared session-phat-am-sample-box">
+      <span class="session-phat-am-sample-label">Đoạn văn</span>
       <div class="session-phat-am-sample-text course-rich-content"><?= sessionQuizRenderRichHtml($phatAmPrompt, $richTextModel) ?></div>
     </div>
   <?php endif ?>
@@ -99,8 +100,7 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
         data-phat-am-item-index="<?= esc((string) $itemIndex) ?>"
       >
         <div class="session-phat-am-student-item-head">
-          <span class="session-phat-am-student-item-no"><?= esc((string) ((int) $itemIndex + 1)) ?></span>
-          <div class="session-phat-am-student-item-title session-quiz-item-title"><?= sessionSubItemRenderTitleHtml((int) $itemIndex + 1, $itemAnswerMode, $itemChoiceQuestion, $richTextModel) ?></div>
+          <div class="session-phat-am-student-item-title session-quiz-item-title"><?= sessionSubItemRenderTitleHtml((int) $itemIndex + 1, $itemAnswerMode, $itemChoiceQuestion, $richTextModel, (int) ($parentNo ?? 0)) ?></div>
         </div>
 
         <?php if ($itemAnswerMode === 'fill'): ?>
@@ -198,11 +198,9 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
           >
             <div class="session-word-link-columns">
               <div class="session-word-link-column session-word-link-column--left">
-                <h4 class="session-word-link-column-title"><i class="bi bi-layout-sidebar-inset"></i> Bên trái</h4>
                 <div class="session-word-link-items" data-word-link-left></div>
               </div>
               <div class="session-word-link-column session-word-link-column--right">
-                <h4 class="session-word-link-column-title"><i class="bi bi-layout-sidebar-inset-reverse"></i> Bên phải</h4>
                 <div class="session-word-link-items" data-word-link-right></div>
               </div>
             </div>
@@ -217,7 +215,6 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
                 'inputIdPrefix'        => 'phat-am-blank',
                 'completeInputAttrs'   => 'data-phat-am-fill-blanks-output' . ($savedItemJson !== '' ? ' value="' . esc($savedItemJson, 'attr') . '"' : ''),
             ]) ?>
-            <p class="session-fill-blanks-status" data-fill-blanks-status></p>
           </div>
         <?php else: ?>
           <div class="session-quiz-options session-phat-am-choice-answer">

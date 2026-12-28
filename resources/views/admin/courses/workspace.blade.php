@@ -123,7 +123,7 @@
             <form class="ac-modal" method="post" action="{{ route('admin.courses.destroy', $course->id) }}">
                 @csrf
                 <h3 class="ac-modal-title">Xóa lớp {{ $code }}?</h3>
-                <p class="ac-modal-desc">Lớp chưa có học viên. Sau khi xóa, lịch học, bài thi đã đặt lịch và phòng học online của lớp bị xóa vĩnh viễn, không khôi phục được.</p>
+                <p class="ac-modal-desc">Lớp hiện không có học viên đang học. Sau khi xóa, lịch học, bài thi đã đặt lịch và phòng học online của lớp bị xóa vĩnh viễn, không khôi phục được.</p>
                 <div class="ac-modal-actions">
                     <button type="button" class="ac-btn ac-btn-outline" data-ac-close>Hủy</button>
                     <button type="submit" class="ac-btn ac-btn-danger">Xóa lớp</button>

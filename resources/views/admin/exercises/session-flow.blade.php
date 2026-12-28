@@ -16,7 +16,7 @@
 @section('title', $pageTitle)
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=13">
 @endpush
 
 @section('content')
@@ -28,6 +28,7 @@
     data-group="{{ $group }}"
     data-group-label="{{ $flowGroup['label'] }}"
     data-allow-all="{{ !empty($flowGroup['allow_all_types']) ? '1' : '0' }}"
+    data-show-points="{{ $group === 'review' ? '1' : '0' }}"
     data-target-title="Buổi {{ $selectedSession->display_number ?? 1 }} · {{ $selectedSession->title }}"
     data-archived="{{ $isArchived ? '1' : '0' }}"
     data-back-url="{{ $returnUrl }}"
@@ -79,20 +80,6 @@
             </div>
         </div>
     </div>
-
-    <div id="snExLeaveModal" class="sn-ex-modal-overlay" hidden aria-hidden="true">
-        <div class="sn-ex-modal-backdrop" data-ex-leave-dismiss></div>
-        <div class="sn-ex-modal sn-ex-leave-modal" role="dialog" aria-modal="true" aria-labelledby="snExLeaveTitle">
-            <div class="sn-ex-leave-body">
-                <h2 id="snExLeaveTitle" class="sn-ex-leave-title">Câu hỏi chưa được lưu?</h2>
-                <p class="sn-ex-leave-desc">Bạn chưa lưu các thay đổi của câu hỏi này.</p>
-            </div>
-            <div class="sn-ex-modal-actions">
-                <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-cancel" data-ex-leave-discard>Hủy</button>
-                <button type="button" class="sn-ex-flow-btn sn-ex-flow-btn-primary" data-ex-leave-save>Lưu câu hỏi</button>
-            </div>
-        </div>
-    </div>
 </main>
 @include('admin.exercises.partials.studio-drawer')
 @endsection
@@ -108,8 +95,8 @@
         targetTitle: @json('Buổi '.($selectedSession->display_number ?? 1).' · '.$selectedSession->title),
         archived: @json($isArchived),
         allowAll: @json($flowGroup['allow_all_types']),
-        showPoints: false,
+        showPoints: @json($group === 'review'),
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=19"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=25"></script>
 @endpush

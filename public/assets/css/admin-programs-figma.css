@@ -1154,6 +1154,34 @@
     background: #DCEEFF;
 }
 
+.sn-pg-ex-del-btn {
+    border: 0;
+    background: transparent;
+    color: #DC2626;
+    padding: 4px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sn-pg-ex-del-btn:hover {
+    background: #FEE2E2;
+    color: #B91C1C;
+}
+
+.sn-pg-ex-label--link {
+    text-decoration: none;
+    color: inherit;
+    transition: color 0.15s ease;
+}
+
+.sn-pg-ex-label--link:hover {
+    color: #0D99FF;
+}
+
 /* Card 5: Exam Rows (#1451:81441 & #1457:85818) */
 .sn-pg-exam-row {
     background: #F8FAFC;
@@ -2951,6 +2979,73 @@
 
 .sn-pg-ce-sched-grid .sn-pg-field {
     min-width: 0;
+}
+
+.sn-pg-ce-sched-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.sn-pg-ce-rules-box {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 8px;
+    border-top: 1px solid #EEF1F5;
+}
+
+.sn-dt24-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: stretch;
+    min-width: 0;
+}
+
+.sn-dt24-time-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+html:not(#_) body .sn-dt24-date,
+html:not(#_) body .sn-dt24-time {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 44px !important;
+    padding: 8px 10px !important;
+    font-size: 13.5px !important;
+    line-height: 20px !important;
+    border-radius: 12px !important;
+    font-variant-numeric: tabular-nums;
+}
+
+html:not(#_) body .sn-dt24-time {
+    padding-right: 46px !important;
+}
+
+.sn-dt24-badge {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #E6EBF1;
+    color: #63758D;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 14px;
+    pointer-events: none;
+}
+
+.sn-dt24-group.is-error .sn-dt24-date,
+.sn-dt24-group.is-error .sn-dt24-time {
+    border-color: #FA553C !important;
+    background: #FFF7F6 !important;
 }
 
 html:not(#_) body .sn-pg-ce-sched-grid input[type="datetime-local"] {
