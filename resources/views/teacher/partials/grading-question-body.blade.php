@@ -697,33 +697,141 @@
         @foreach ($subQuestions as $subIdx => $subQ)
             @php
                 $subMode = (string) ($subQ['answer_mode'] ?? 'choice');
+                $subModeLabel = match ($subMode) {
+                    'fill' => 'Tự luận',
+                    'true_false' => 'Đúng / Sai',
+                    'multi_select' => 'Chọn nhiều',
+                    'multi_choice' => 'Trắc nghiệm',
+                    'fill_blanks' => 'Điền chỗ trống',
+                    'word_link' => 'Nối từ',
+                    default => 'Trắc nghiệm',
+                };
                 $subPrompt = trim((string) ($subQ['choice_question'] ?? ''));
                 $subAns = is_array($submittedSub[$subIdx] ?? null) ? $submittedSub[$subIdx] : [];
                 $subTfItems = ($subMode === 'true_false' && is_array($subQ['true_false_items'] ?? null)) ? $subQ['true_false_items'] : [];
                 $subTfAnswers = ($subMode === 'true_false' && is_array($subAns['answers'] ?? null)) ? $subAns['answers'] : [];
+                $rawSubChoice = trim((string) ($subAns['choice'] ?? $subAns['selected'] ?? $subAns['answer'] ?? ''));
                 $subVal = trim((string) ($subAns['text'] ?? $subAns['answer'] ?? $subAns['selected'] ?? $subAns['choice'] ?? ''));
-                if ($subVal === '' && is_array($subAns['blanks'] ?? null) && $subAns['blanks'] !== []) {
-                    $subVal = implode(' · ', array_map(static fn ($v) => trim((string) $v) !== '' ? trim((string) $v) : '—', $subAns['blanks']));
-                } elseif ($subVal === '' && is_array($subAns['links'] ?? null) && $subAns['links'] !== []) {
-                    $subVal = 'Đã nối '.count($subAns['links']).' cặp';
-                }
-                if ($subVal !== '' && in_array($subMode, ['choice', 'multi_select'], true)) {
-                    $subOpts = is_array($subQ['options'] ?? null) ? array_values($subQ['options']) : [];
-                    $chosenKeys = $subMode === 'multi_select'
-                        ? $parser->parseMultiSelectLetters($subVal)
-                        : [strtolower($subVal)];
-                    $chosenParts = [];
-                    foreach ($chosenKeys as $cKey) {
-                        $cIdx = ord($cKey) - 97;
-                        $optLabel = isset($subOpts[$cIdx]) && trim((string) $subOpts[$cIdx]) !== ''
-                            ? strtoupper($cKey).'. '.trim((string) $subOpts[$cIdx])
-                            : strtoupper($cKey);
-                        $chosenParts[] = $optLabel;
+                $subOpts = is_array($subQ['options'] ?? null) ? array_values($subQ['options']) : [];
+                $subAutoCorrect = null;
+                $subExpectedText = '';
+                $chosenKeys = [];
+                $expectedKeys = [];
+
+                $formatChoiceKey = static function (string $key) use ($subOpts): string {
+                    $cIdx = ord($key) - 97;
+                    return isset($subOpts[$cIdx]) && trim((string) $subOpts[$cIdx]) !== ''
+                        ? strtoupper($key).'. '.trim((string) $subOpts[$cIdx])
+                        : strtoupper($key);
+                };
+
+                if (in_array($subMode, ['choice', 'multi_select'], true)) {
+                    $chosenKeys = $rawSubChoice !== ''
+                        ? ($subMode === 'multi_select'
+                            ? $parser->parseMultiSelectLetters($rawSubChoice)
+                            : [strtolower($rawSubChoice)])
+                        : [];
+                    $expectedRaw = trim((string) ($subQ['correct'] ?? ''));
+                    $expectedKeys = $expectedRaw !== ''
+                        ? ($subMode === 'multi_select'
+                            ? $parser->parseMultiSelectLetters($expectedRaw)
+                            : [strtolower($expectedRaw)])
+                        : [];
+
+                    if ($chosenKeys !== []) {
+                        $subVal = implode(' · ', array_map($formatChoiceKey, $chosenKeys));
                     }
-                    if ($chosenParts !== []) {
-                        $subVal = implode(' · ', $chosenParts);
+                    if ($expectedKeys !== []) {
+                        $subExpectedText = implode(' · ', array_map($formatChoiceKey, $expectedKeys));
+                        $sChosen = $chosenKeys;
+                        $sExpected = $expectedKeys;
+                        sort($sChosen);
+                        sort($sExpected);
+                        $subAutoCorrect = $sChosen !== [] && $sChosen === $sExpected;
                     }
+                } elseif ($subMode === 'fill_blanks') {
+                    $fbExpected = $parser->normalizeFillBlanksData(is_array($subQ['fill_blanks'] ?? null) ? $subQ['fill_blanks'] : [])['answers'] ?? [];
+                    $fbStudent = is_array($subAns['blanks'] ?? null) ? $subAns['blanks'] : [];
+                    if ($fbStudent !== []) {
+                        $subVal = implode(' · ', array_map(static fn ($v) => trim((string) $v) !== '' ? trim((string) $v) : '—', $fbStudent));
+                    }
+                    if ($fbExpected !== []) {
+                        $subExpectedText = implode(' · ', array_map(static fn ($v) => trim((string) $v), $fbExpected));
+                        $allMatch = count($fbExpected) > 0;
+                        foreach ($fbExpected as $bI => $expB) {
+                            $stB = mb_strtolower(trim((string) ($fbStudent[$bI] ?? '')), 'UTF-8');
+                            $exB = mb_strtolower(trim((string) $expB), 'UTF-8');
+                            if ($stB === '' || $stB !== $exB) {
+                                $allMatch = false;
+                                break;
+                            }
+                        }
+                        $subAutoCorrect = $allMatch;
+                    }
+                } elseif ($subMode === 'true_false') {
+                    $tfItems = is_array($subQ['true_false_items'] ?? null) ? $subQ['true_false_items'] : [];
+                    $tfStudent = is_array($subAns['answers'] ?? null) ? $subAns['answers'] : [];
+                    if ($tfItems !== []) {
+                        $stParts = [];
+                        $exParts = [];
+                        $allMatch = true;
+                        foreach ($tfItems as $tfI => $tfRow) {
+                            $expBool = ! empty($tfRow['answer']);
+                            $stRaw = strtolower(trim((string) ($tfStudent[$tfI] ?? '')));
+                            $stParts[] = ($tfI + 1).'. '.($stRaw === 'true' ? 'Đúng' : ($stRaw === 'false' ? 'Sai' : '—'));
+                            $exParts[] = ($tfI + 1).'. '.($expBool ? 'Đúng' : 'Sai');
+                            if ($stRaw !== ($expBool ? 'true' : 'false')) {
+                                $allMatch = false;
+                            }
+                        }
+                        $subVal = implode(' · ', $stParts);
+                        $subExpectedText = implode(' · ', $exParts);
+                        $subAutoCorrect = $allMatch;
+                    }
+                } elseif ($subMode === 'multi_choice') {
+                    $mcItems = is_array($subQ['multi_choice_items'] ?? null) ? $subQ['multi_choice_items'] : [];
+                    $mcStudent = is_array($subAns['answers'] ?? null) ? $subAns['answers'] : [];
+                    if ($mcItems !== []) {
+                        $stParts = [];
+                        $exParts = [];
+                        $allMatch = true;
+                        foreach ($mcItems as $mcI => $mcRow) {
+                            $mcOpts = is_array($mcRow['options'] ?? null) ? array_values($mcRow['options']) : [];
+                            $expK = strtolower(trim((string) ($mcRow['correct'] ?? 'a')));
+                            $stK = strtolower(trim((string) ($mcStudent[$mcI] ?? '')));
+                            $fmtMc = static function (string $k) use ($mcOpts): string {
+                                if ($k === '') return '—';
+                                $idx = ord($k) - 97;
+                                return isset($mcOpts[$idx]) && trim((string) $mcOpts[$idx]) !== ''
+                                    ? strtoupper($k).'. '.trim((string) $mcOpts[$idx])
+                                    : strtoupper($k);
+                            };
+                            $stParts[] = ($mcI + 1).') '.$fmtMc($stK);
+                            $exParts[] = ($mcI + 1).') '.$fmtMc($expK);
+                            if ($stK === '' || $stK !== $expK) {
+                                $allMatch = false;
+                            }
+                        }
+                        $subVal = implode(' · ', $stParts);
+                        $subExpectedText = implode(' · ', $exParts);
+                        $subAutoCorrect = $allMatch;
+                    }
+                } elseif ($subMode === 'word_link') {
+                    $wlPairs = $parser->normalizeWordLinkPairRows(is_array($subQ['word_link_pairs'] ?? null) ? $subQ['word_link_pairs'] : []);
+                    if (is_array($subAns['links'] ?? null) && $subAns['links'] !== []) {
+                        $subVal = 'Đã nối '.count($subAns['links']).' cặp';
+                    } elseif (($subAns['status'] ?? '') === 'completed') {
+                        $subVal = 'Đã nối đủ '.count($wlPairs).' cặp';
+                        $subAutoCorrect = true;
+                    }
+                    if ($wlPairs !== []) {
+                        $pairLabels = array_map(static fn (array $p): string => trim((string) ($p['a_value'] ?? '')).' ↔ '.trim((string) ($p['b_value'] ?? '')), $wlPairs);
+                        $subExpectedText = implode(' · ', array_filter($pairLabels, static fn (string $t): bool => $t !== '↔'));
+                    }
+                } else {
+                    $subExpectedText = trim((string) ($subQ['sample_answer'] ?? $subQ['model_answer'] ?? $subQ['correct_answer'] ?? ''));
                 }
+
                 $subWeight = (float) ($compState['weights'][$subIdx] ?? 0);
                 $subEarned = $compState['earned'][$subIdx] ?? null;
                 $isSubFill = $subMode === 'fill';
@@ -741,11 +849,17 @@
                 $subStateTone = ($subEarned === null)
                     ? 'pending'
                     : (($subWeight > 0 && $subEarned >= $subWeight - 0.01) ? 'full' : ($subEarned > 0.001 ? 'partial' : 'zero'));
+                $answerStateClass = $subAutoCorrect === true ? ' is-correct' : ($subAutoCorrect === false ? ' is-wrong' : '');
             @endphp
             <div class="sn-tg-sub-card">
                 <div class="sn-tg-sub-head">
                     <span class="sn-tg-sub-badge {{ $isSubFill ? 'is-orange' : 'is-blue' }}">{{ $subCode }}</span>
                     <strong>{{ $subTypeLabel }}</strong>
+                    @if ($subAutoCorrect !== null)
+                        <span class="sn-tg-sub-verdict {{ $subAutoCorrect ? 'is-ok' : 'is-no' }}">
+                            {{ $subAutoCorrect ? 'Đúng' : 'Sai' }}
+                        </span>
+                    @endif
                     @if ($isPassFailOnly)
                         @if ($subEarned !== null)
                             <div class="sn-tg-sub-score">
@@ -821,12 +935,50 @@
                         @endforeach
                     </div>
                 @else
-                    <div class="sn-tg-sub-answer">
-                        @if ($subVal !== '')
-                            {!! \App\Support\HtmlContent::render($subVal) !!}
-                        @else
-                            <span class="sn-tg-muted">Học sinh chưa trả lời câu này</span>
+                    <div class="sn-tg-sub-compare{{ $subExpectedText !== '' ? ' has-model' : '' }}">
+                        <div class="sn-tg-sub-answer{{ $answerStateClass }}">
+                            <span class="sn-tg-sub-answer-label">Bài làm học sinh</span>
+                            <div class="sn-tg-sub-answer-val">
+                                @if ($subVal !== '')
+                                    {!! \App\Support\HtmlContent::render($subVal) !!}
+                                @else
+                                    <span class="sn-tg-muted">Học sinh chưa trả lời câu này</span>
+                                @endif
+                            </div>
+                        </div>
+
+                        @if ($subExpectedText !== '')
+                            <div class="sn-tg-sub-model">
+                                <span class="sn-tg-sub-answer-label">Đáp án mẫu</span>
+                                <div class="sn-tg-sub-answer-val">{!! \App\Support\HtmlContent::render($subExpectedText) !!}</div>
+                            </div>
                         @endif
+                    </div>
+                @endif
+
+                @if (in_array($subMode, ['choice', 'multi_select'], true) && $subOpts !== [])
+                    <div class="sn-tg-sub-opts">
+                        @foreach ($subOpts as $oIdx => $oText)
+                            @php
+                                $oTextTrim = trim((string) $oText);
+                                if ($oTextTrim === '') continue;
+                                $oKey = chr(97 + (int) $oIdx);
+                                $oIsChosen = in_array($oKey, $chosenKeys, true);
+                                $oIsExpected = in_array($oKey, $expectedKeys, true);
+                                $oState = $oIsExpected ? ' is-ok' : ($oIsChosen ? ' is-bad' : '');
+                            @endphp
+                            <div class="sn-tg-sub-opt{{ $oState }}">
+                                <b>{{ strtoupper($oKey) }}.</b>
+                                <span>{{ $oTextTrim }}</span>
+                                @if ($oIsChosen && $oIsExpected)
+                                    <em class="is-ok">Học sinh chọn · Đúng</em>
+                                @elseif ($oIsChosen)
+                                    <em class="is-bad">Học sinh chọn</em>
+                                @elseif ($oIsExpected)
+                                    <em class="is-ok">Đáp án đúng</em>
+                                @endif
+                            </div>
+                        @endforeach
                     </div>
                 @endif
 

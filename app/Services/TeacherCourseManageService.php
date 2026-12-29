@@ -117,7 +117,6 @@ class TeacherCourseManageService
             }
 
             $tag = $this->resolveProgramTag($course, $levelTitle);
-            $levelTabs[$tag['key']] = $tag['label'];
 
             $progressPct = $totalSessions > 0
                 ? min(100, (int) round(($endedCount / $totalSessions) * 100))
@@ -148,12 +147,8 @@ class TeacherCourseManageService
             ];
         }
 
-        $levelTabs = $this->orderOptionMap($levelTabs);
-
-        $levelFilter = trim($levelFilter);
-        if ($levelFilter === '' || ! isset($levelTabs[$levelFilter])) {
-            $levelFilter = 'all';
-        }
+        $levelTabs = ['all' => 'Tất cả'];
+        $levelFilter = 'all';
 
         $search = trim($search);
         $needle = mb_strtolower($search, 'UTF-8');

@@ -68,10 +68,10 @@
             <div class="sn-tc-suggest-panel" id="snTcCourseSuggest" role="listbox" hidden></div>
         </div>
 
-        {{-- Bộ lọc trình độ dạng pill ở giữa (#602:57584) --}}
-        @if (count($levelTabs) > 1)
+        {{-- Thống nhất 1 tab duy nhất: Tất cả --}}
+        @if ($levelTabs !== [])
             <div class="sn-tc-tabs-center">
-                <nav class="sn-tc-pill-tabs" role="tablist" aria-label="Lọc theo trình độ khóa học">
+                <nav class="sn-tc-pill-tabs" role="tablist" aria-label="Danh mục khóa học">
                     @foreach ($levelTabs as $lvKey => $lvLabel)
                         @php
                             $isOn = $activeLevel === $lvKey;

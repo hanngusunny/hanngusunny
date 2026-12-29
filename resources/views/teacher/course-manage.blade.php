@@ -298,7 +298,7 @@
                                     </svg>
                                 </span>
                                 <span class="sn-tc-tile-copy">
-                                    <strong>Bài kiểm tra đang chờ chấm</strong>
+                                    <strong>Bài đang chờ chấm</strong>
                                     <small>{{ $kpis['pending_grading_subtitle'] ?? 'Mở Chấm điểm để xử lý' }}</small>
                                 </span>
                                 <span class="sn-tc-action-badge">{{ (int) ($kpis['pending_grading_count'] ?? 0) }} bài</span>

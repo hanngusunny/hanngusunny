@@ -10,6 +10,17 @@ class CourseAssessmentSubmission extends Model
 {
     private static ?bool $hasAttemptsCountColumn = null;
 
+    private static ?bool $hasGeneralCommentCol = null;
+
+    public static function hasGeneralCommentColumn(): bool
+    {
+        if (self::$hasGeneralCommentCol === null) {
+            self::$hasGeneralCommentCol = Schema::hasTable('course_assessment_submissions')
+                && Schema::hasColumn('course_assessment_submissions', 'general_comment');
+        }
+
+        return self::$hasGeneralCommentCol;
+    }
     protected $fillable = [
         'course_assessment_id',
         'user_id',
@@ -122,13 +133,15 @@ class CourseAssessmentSubmission extends Model
                 'submitted_at' => $now,
                 'graded_at' => null,
                 'graded_by' => null,
-                'general_comment' => null,
             ];
+
+            if (self::hasGeneralCommentColumn()) {
+                $payload['general_comment'] = null;
+            }
 
             if ($hasAttemptsCol && $incrementAttempt) {
                 $payload['attempts_count'] = max(1, (int) ($row->attempts_count ?? 1)) + 1;
             }
-
             $row->fill($payload)->save();
 
             return;

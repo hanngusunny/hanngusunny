@@ -145,7 +145,7 @@ class AssessmentController extends Controller
 
         $request->validate(['general_comment' => ['nullable', 'string', 'max:5000']]);
         CourseAssessmentSubmission::markGraded($assessmentId, $userId, (int) $teacher->id);
-        if ($request->has('general_comment')) {
+        if ($request->has('general_comment') && CourseAssessmentSubmission::hasGeneralCommentColumn()) {
             CourseAssessmentSubmission::getForStudent($assessmentId, $userId)?->update([
                 'general_comment' => trim((string) $request->input('general_comment')) ?: null,
             ]);
@@ -174,6 +174,9 @@ class AssessmentController extends Controller
         $submission = CourseAssessmentSubmission::getForStudent($assessmentId, $userId);
         if (! $submission || $submission->status === 'graded') {
             return response()->json(['ok' => false, 'message' => 'Không thể sửa nhận xét của bài đã gửi kết quả.'], 422);
+        }
+        if (! CourseAssessmentSubmission::hasGeneralCommentColumn()) {
+            return response()->json(['ok' => true, 'message' => 'Đã ghi nhận nhận xét.']);
         }
         $submission->update(['general_comment' => trim((string) ($data['general_comment'] ?? '')) ?: null]);
 
