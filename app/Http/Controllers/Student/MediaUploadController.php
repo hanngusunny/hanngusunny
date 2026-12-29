@@ -23,7 +23,7 @@ class MediaUploadController extends Controller
         if ($path === null) {
             return response()->json([
                 'ok' => false,
-                'message' => 'Không tải được ảnh. Chỉ hỗ trợ JPG, PNG, GIF, WEBP tối đa 5MB.',
+                'message' => 'Không tải được ảnh. Chỉ hỗ trợ JPG, PNG, GIF, WEBP tối đa 10MB.',
             ], 422);
         }
 

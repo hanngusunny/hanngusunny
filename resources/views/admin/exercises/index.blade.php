@@ -3,7 +3,7 @@
 @section('title', 'Nhập bài tập')
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=13">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=15">
 @endpush
 
 @php
@@ -582,5 +582,5 @@
         csrf: @json(csrf_token()),
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=25"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=27"></script>
 @endpush

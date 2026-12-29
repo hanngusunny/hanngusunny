@@ -26,6 +26,13 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
 
+  const GRIP_DOTS_SVG =
+    '<svg width="10" height="18" viewBox="0 0 10 18" fill="none" aria-hidden="true">' +
+    '<circle cx="2" cy="2" r="2" fill="#B1BDCA"/><circle cx="8" cy="2" r="2" fill="#B1BDCA"/>' +
+    '<circle cx="2" cy="9" r="2" fill="#B1BDCA"/><circle cx="8" cy="9" r="2" fill="#B1BDCA"/>' +
+    '<circle cx="2" cy="16" r="2" fill="#B1BDCA"/><circle cx="8" cy="16" r="2" fill="#B1BDCA"/>' +
+    "</svg>";
+
   const createChip = (item) => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -33,7 +40,7 @@
     btn.dataset.itemId = item.id;
     btn.draggable = false;
     btn.innerHTML =
-      `<span class="session-category-sort-chip-grip" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>` +
+      `<span class="session-category-sort-chip-grip" aria-hidden="true">${GRIP_DOTS_SVG}</span>` +
       `<span class="session-category-sort-chip-text">${escapeHtml(item.text)}</span>`;
     preventChipCopy(btn);
     return btn;

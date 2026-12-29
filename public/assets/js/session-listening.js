@@ -5,12 +5,13 @@
 
   const langPrefixOf = (lang) => (lang || "ko-KR").split("-")[0].toLowerCase();
 
-  const formatTime = (seconds) => {
-    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const formatTime = (seconds, zeroPadMins = false) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return zeroPadMins ? "00:00" : "0:00";
     const total = Math.floor(seconds);
     const mins = Math.floor(total / 60);
     const secs = total % 60;
-    return `${mins}:${String(secs).padStart(2, "0")}`;
+    const minStr = zeroPadMins ? String(mins).padStart(2, "0") : String(mins);
+    return `${minStr}:${String(secs).padStart(2, "0")}`;
   };
 
   const resolveVoice = (voiceUri, lang) => {
@@ -74,10 +75,15 @@
     applyVoice();
   };
 
-  const buildWaveform = (container) => {
+  const buildWaveform = (container, isFigma = false) => {
     if (!container || container.childElementCount > 0) return;
 
-    const heights = [38, 52, 44, 68, 56, 72, 48, 64, 42, 58, 76, 50, 62, 40, 70, 54, 66, 46, 60, 74, 52, 68, 44, 58, 72, 48, 64, 56];
+    const heights = isFigma
+      ? [
+          18, 54, 92, 50, 88, 46, 84, 42, 78, 38, 74, 34, 70, 28, 66, 24,
+          62, 20, 56, 94, 52, 90, 48, 86, 44, 80, 40, 76, 36, 72, 30, 68,
+        ]
+      : [38, 52, 44, 68, 56, 72, 48, 64, 42, 58, 76, 50, 62, 40, 70, 54, 66, 46, 60, 74, 52, 68, 44, 58, 72, 48, 64, 56];
 
     heights.forEach((height, index) => {
       const bar = document.createElement("span");
@@ -89,6 +95,7 @@
   };
 
   boards.forEach((board) => {
+    const isFigma = board.dataset.listeningFigma === "1";
     const mode = board.dataset.listeningMode || (board.dataset.listeningAudioUrl ? "audio" : "tts");
     const text = (board.dataset.listeningText || "").trim();
     const lang = board.dataset.listeningLang || "ko-KR";
@@ -97,6 +104,7 @@
     const maxPlaysValue = Number.parseInt(board.dataset.listeningMaxPlays || "0", 10);
     const maxPlays = Number.isFinite(maxPlaysValue) && maxPlaysValue > 0 ? maxPlaysValue : 0;
     const playBtn = board.querySelector("[data-listening-play]");
+    const isFigmaPlayBtn = Boolean(playBtn && playBtn.hasAttribute("data-listening-figma-play"));
     const replayBtn = board.querySelector("[data-listening-replay]");
     const status = board.querySelector("[data-listening-status]");
     const waveform = board.querySelector("[data-listening-waveform]");
@@ -106,7 +114,7 @@
     const durationEl = board.querySelector("[data-listening-duration]");
     const audioEl = board.querySelector("[data-listening-audio]");
 
-    buildWaveform(waveform);
+    buildWaveform(waveform, isFigma);
 
     const canPlay =
       (mode === "audio" && audioUrl !== "") || (mode === "tts" && text !== "" && supportsTts());
@@ -165,8 +173,15 @@
 
       if (progressFill) progressFill.style.width = `${pct}%`;
       if (seekInput) seekInput.value = String(pct);
-      if (currentEl) currentEl.textContent = formatTime(safeCurrent);
-      if (durationEl) durationEl.textContent = safeTotal > 0 ? formatTime(safeTotal) : "0:00";
+      if (currentEl) currentEl.textContent = formatTime(safeCurrent, isFigma);
+      if (durationEl) durationEl.textContent = safeTotal > 0 ? formatTime(safeTotal, isFigma) : (isFigma ? "00:00" : "0:00");
+      if (waveform) {
+        const bars = waveform.children;
+        const activeBars = Math.round((pct / 100) * bars.length);
+        for (let i = 0; i < bars.length; i += 1) {
+          bars[i].classList.toggle("is-active", i < activeBars);
+        }
+      }
     };
 
     const clearTtsTimer = () => {
@@ -210,10 +225,14 @@
       if (!playBtn) return;
 
       playBtn.disabled = playLimitReached() && state === "idle";
-      playBtn.innerHTML =
-        state === "playing"
-          ? '<i class="bi bi-pause-fill" aria-hidden="true"></i>'
-          : '<i class="bi bi-play-fill" aria-hidden="true"></i>';
+      if (isFigmaPlayBtn) {
+        playBtn.textContent = state === "playing" ? "Dừng" : "Phát";
+      } else {
+        playBtn.innerHTML =
+          state === "playing"
+            ? '<i class="bi bi-pause-fill" aria-hidden="true"></i>'
+            : '<i class="bi bi-play-fill" aria-hidden="true"></i>';
+      }
     };
 
     const onDone = () => {

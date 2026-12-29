@@ -94,7 +94,7 @@
                             ?>
                             <div class="session-essay-translate-item">
                               <div class="session-essay-translate-prompt">
-                                <span class="session-essay-translate-no"><?= esc((string) $etNo) ?></span>
+                                <span class="session-essay-translate-no">(<?= esc((string) $etNo) ?>)</span>
                                 <span class="session-essay-translate-text"><?= esc($etPrompt !== '' ? $etPrompt : 'Câu ' . $etNo) ?></span>
                               </div>
                               <label class="visually-hidden" for="essay-translate-<?= esc((string) $questionId) ?>-<?= esc((string) $etIdx) ?>">Dịch câu <?= esc((string) $etNo) ?></label>
@@ -104,7 +104,7 @@
                                 rows="2"
                                 data-essay-translate-input
                                 data-sentence-index="<?= esc((string) $etIdx) ?>"
-                                placeholder="Nhập câu dịch tiếng Hàn của bạn…"
+                                placeholder="Nhập câu tiếng Hàn"
                               ><?= esc($etVal) ?></textarea>
                             </div>
                           <?php endforeach ?>
@@ -118,14 +118,32 @@
                         <p class="session-essay-translate-status" data-essay-translate-status></p>
                       </div>
                     <?php else: ?>
-                      <div class="session-quiz-essay">
-                        <label class="visually-hidden" for="quiz-answer-<?= esc((string) $questionId) ?>">Câu trả lời của bạn</label>
+                      <div class="session-quiz-essay session-quiz-essay--figma" data-figma-essay-wrap="full">
+                        <p class="session-quiz-essay-helper">Nhập câu trả lời hoặc tải ảnh bài viết lên.</p>
+                        <label class="visually-hidden" for="quiz-answer-visible-<?= esc((string) $questionId) ?>">Câu trả lời của bạn</label>
+                        <textarea
+                          class="form-control session-quiz-essay-textarea"
+                          id="quiz-answer-visible-<?= esc((string) $questionId) ?>"
+                          rows="4"
+                          data-figma-essay-text
+                          placeholder="Nhập câu trả lời của bạn..."
+                        ></textarea>
+                        <div class="session-quiz-essay-upload" data-figma-essay-dropzone>
+                          <p class="session-quiz-essay-upload-title">Kéo ảnh vào đây hoặc chọn từ máy tính</p>
+                          <p class="session-quiz-essay-upload-hint">JPG, PNG · Tối đa 10 MB mỗi ảnh</p>
+                          <div class="session-quiz-essay-upload-actions">
+                            <button type="button" class="session-quiz-essay-upload-btn" data-figma-essay-pick>Tải ảnh lên</button>
+                            <span class="session-quiz-essay-upload-status" data-figma-essay-status role="status" aria-live="polite"></span>
+                          </div>
+                          <div class="session-quiz-essay-thumbs" data-figma-essay-thumbs hidden></div>
+                          <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple data-figma-essay-file hidden>
+                        </div>
                         <textarea
                           class="form-control session-quiz-essay-input"
                           id="quiz-answer-<?= esc((string) $questionId) ?>"
                           name="answers[<?= esc((string) $questionId) ?>]"
-                          rows="5"
-                          placeholder="Viết câu trả lời của bạn..."
+                          data-figma-essay-value
+                          hidden
                         ><?= esc($savedRaw) ?></textarea>
                       </div>
                     <?php endif ?>
@@ -183,6 +201,7 @@
                           </div>
                         </div>
                       </div>
+                      <p class="session-word-order-helper">Kéo thả từ vào vùng nét đứt để sắp xếp câu</p>
                       <p class="session-word-order-zone-label"><i class="bi bi-chat-square-quote"></i> Câu của bạn</p>
                       <div class="session-word-order-sentence is-empty" data-word-order-sentence></div>
                       <p class="session-word-order-zone-label"><i class="bi bi-grid-3x3-gap"></i> Ngân hàng từ</p>
@@ -206,52 +225,64 @@
                     </div>
                   <?php elseif ($questionType === 'listening' && is_array($listeningConfig)): ?>
                     <?php if ($showListeningBoard): ?>
+                    <?php
+                      $listeningAudioTitle = trim((string) ($listeningConfig['audio_name'] ?? ''));
+                      if ($listeningAudioTitle === '' && ! empty($listeningConfig['audio'])) {
+                          $listeningAudioTitle = basename(str_replace('\\', '/', (string) $listeningConfig['audio']));
+                      }
+                      if ($listeningAudioTitle === '') {
+                          $listeningAudioTitle = $listeningBoardMode === 'audio' ? 'File nghe' : 'Bài nghe';
+                      }
+                      $listeningMaxPlays = (int) ($listeningConfig['max_plays'] ?? 0);
+                    ?>
                     <div
-                      class="session-listening-board"
+                      class="session-listening-board session-listening-board--figma"
                       data-session-listening-board
+                      data-listening-figma="1"
                       data-listening-mode="<?= esc($listeningBoardMode, 'attr') ?>"
                       data-listening-text="<?= esc($listeningLegacyText, 'attr') ?>"
                       data-listening-lang="<?= esc((string) ($listeningConfig['lang'] ?? 'ko-KR'), 'attr') ?>"
                       data-listening-audio-url="<?= esc($listeningAudioUrl, 'attr') ?>"
-                      data-listening-max-plays="<?= esc((string) ($listeningConfig['max_plays'] ?? 0), 'attr') ?>"
+                      data-listening-max-plays="<?= esc((string) $listeningMaxPlays, 'attr') ?>"
                       data-listening-question-id="<?= esc((string) $questionId, 'attr') ?>"
                     >
-                      <div class="session-listening-player">
-                        <div class="session-listening-audio-bar" data-listening-audio-bar>
-                          <button type="button" class="session-listening-bar-play" data-listening-play aria-label="Phát / Tạm dừng">
-                            <i class="bi bi-play-fill" aria-hidden="true"></i>
-                          </button>
-                          <div class="session-listening-bar-body">
-                            <div class="session-listening-waveform" data-listening-waveform aria-hidden="true"></div>
-                            <div class="session-listening-bar-progress">
-                              <div class="session-listening-bar-track" data-listening-track>
-                                <span class="session-listening-bar-fill" data-listening-progress-fill style="width: 0%"></span>
-                              </div>
-                              <input
-                                type="range"
-                                class="session-listening-bar-seek"
-                                data-listening-seek
-                                min="0"
-                                max="100"
-                                value="0"
-                                step="0.01"
-                                aria-label="Tiến độ phát"
-                              >
-                            </div>
-                            <div class="session-listening-bar-meta">
-                              <span class="session-listening-bar-time session-listening-bar-time--current" data-listening-current>0:00</span>
-                              <span class="session-listening-bar-time-sep" aria-hidden="true">/</span>
-                              <span class="session-listening-bar-time session-listening-bar-time--duration" data-listening-duration>0:00</span>
-                            </div>
+                      <div class="session-listening-player session-listening-player--figma">
+                        <div class="session-listening-figma-head">
+                          <strong class="session-listening-figma-title"><?= esc($listeningAudioTitle) ?></strong>
+                          <span class="session-listening-bar-meta session-listening-figma-time">
+                            <span class="session-listening-bar-time session-listening-bar-time--current" data-listening-current>00:00</span>
+                            <span class="session-listening-bar-time-sep" aria-hidden="true">/</span>
+                            <span class="session-listening-bar-time session-listening-bar-time--duration" data-listening-duration>00:00</span>
+                          </span>
+                        </div>
+                        <div class="session-listening-waveform session-listening-figma-wave" data-listening-waveform aria-hidden="true"></div>
+                        <div class="session-listening-bar-progress session-listening-figma-progress">
+                          <div class="session-listening-bar-track" data-listening-track>
+                            <span class="session-listening-bar-fill" data-listening-progress-fill style="width: 0%"></span>
                           </div>
-                          <button type="button" class="session-listening-bar-replay" data-listening-replay aria-label="Nghe lại">
-                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                          <input
+                            type="range"
+                            class="session-listening-bar-seek"
+                            data-listening-seek
+                            min="0"
+                            max="100"
+                            value="0"
+                            step="0.01"
+                            aria-label="Tiến độ phát"
+                          >
+                        </div>
+                        <div class="session-listening-figma-actions">
+                          <button type="button" class="session-listening-bar-play session-listening-figma-play" data-listening-play data-listening-figma-play aria-label="Phát / Tạm dừng">
+                            Phát
                           </button>
+                          <button type="button" class="session-listening-bar-replay session-listening-figma-replay" data-listening-replay aria-label="Nghe lại">
+                            Nghe lại
+                          </button>
+                          <span class="session-listening-status session-listening-figma-status" data-listening-status><?= $listeningMaxPlays > 0 ? 'Tối đa ' . esc((string) $listeningMaxPlays) . ' lượt nghe' : '' ?></span>
                         </div>
                         <?php if ($listeningAudioUrl !== ''): ?>
                           <audio class="session-listening-audio-element" data-listening-audio preload="metadata" src="<?= esc($listeningAudioUrl, 'attr') ?>" hidden></audio>
                         <?php endif ?>
-                        <p class="session-listening-status" data-listening-status>Bấm phát để nghe file MP3 đính kèm.</p>
                       </div>
                     </div>
                     <?php endif ?>
@@ -369,7 +400,7 @@
                                         data-item-index="<?= esc((string) $leftIdx) ?>"
                                         autocomplete="off"
                                         spellcheck="false"
-                                        placeholder="Nhập bản dịch..."
+                                        placeholder="Nhập từ tiếng Hàn"
                                         aria-label="Dịch từ <?= esc((string) ($leftIdx + 1)) ?>"
                                       >
                                     </td>
@@ -393,7 +424,7 @@
                                           data-item-index="<?= esc((string) $rightIdx) ?>"
                                           autocomplete="off"
                                           spellcheck="false"
-                                          placeholder="Nhập bản dịch..."
+                                          placeholder="Nhập từ tiếng Hàn"
                                           aria-label="Dịch từ <?= esc((string) ($rightIdx + 1)) ?>"
                                         >
                                       <?php endif ?>
@@ -429,7 +460,7 @@
                                         data-item-index="<?= esc((string) $itemIndex) ?>"
                                         autocomplete="off"
                                         spellcheck="false"
-                                        placeholder="Nhập bản dịch..."
+                                        placeholder="Nhập từ tiếng Hàn"
                                         aria-label="Dịch từ <?= esc((string) $itemNo) ?>"
                                       >
                                     </td>
@@ -475,7 +506,7 @@
                         ?>
                         <label class="session-quiz-option session-quiz-option--multi">
                           <input type="checkbox" value="<?= esc($key) ?>" data-multi-select-choice>
-                          <span class="session-quiz-option-key"><?= esc($label) ?></span>
+                          <span class="session-quiz-option-key session-quiz-option-key--checkbox" aria-hidden="true"><span class="session-quiz-checkbox-box"></span></span>
                           <span class="session-quiz-option-text course-rich-content"><?= app(\App\Support\Questions\QuestionBankItemModel::class)->renderOptionContent($optText, $label) ?></span>
                         </label>
                       <?php endfor ?>

@@ -54,10 +54,15 @@
 @if ($qType === 'choice')
     @php
         $options = $parser->decodeChoiceOptions($question);
+        $figmaFields = $parser->decodeFigmaQuestionFields($question);
+        $choiceInstruction = trim((string) ($figmaFields['prompt'] ?? ''));
         $selectedLetter = strtolower(trim($selected));
         $correctLetter = strtolower(trim((string) ($question['correct_answer'] ?? '')));
     @endphp
     <div class="sn-tg-answer-box">
+        @if ($choiceInstruction !== '' && $choiceInstruction !== $plainPrompt)
+            <div class="sn-tg-prompt" style="font-weight:700;margin-bottom:4px;">{{ $choiceInstruction }}</div>
+        @endif
         @if ($hasPrompt)
             <div class="sn-tg-prompt course-rich-content">{!! \App\Support\HtmlContent::render($questionHtml) !!}</div>
         @endif

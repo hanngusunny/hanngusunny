@@ -333,6 +333,20 @@ class AdminExerciseStudioService
         $explanation = QuestionParser::plainTextFromHtml((string) ($row['answer_explanation'] ?? ''));
         $letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
+        if ($figmaCode === 'ox') {
+            $figmaFields = $this->parser->decodeFigmaQuestionFields($row);
+            $correctLetter = strtolower(trim((string) ($row['correct_answer'] ?? '')));
+            $correctIdx = $correctLetter === 'a' ? 0 : ($correctLetter === 'b' ? 1 : null);
+
+            return [
+                'prompt' => $figmaFields['prompt'] !== '' ? $figmaFields['prompt'] : 'Chọn O nếu nhận định đúng, X nếu nhận định sai.',
+                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : $promptPlain,
+                'options' => ['O', 'X'],
+                'correct_index' => $correctIdx,
+                'explanation' => $explanation,
+            ];
+        }
+
         if ($figmaCode === '01') {
             $figmaFields = $this->parser->decodeFigmaQuestionFields($row);
             $options = $this->parser->decodeChoiceOptions($row);
@@ -640,6 +654,21 @@ class AdminExerciseStudioService
         };
 
         switch ($figmaCode) {
+            case 'ox':
+                $prompt = trim((string) ($data['prompt'] ?? ''));
+                $content = trim((string) ($data['content'] ?? ''));
+                if (! $isSubQuestion && $prompt === '') {
+                    $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+                }
+                if ($content === '') {
+                    $fail('content', 'Nhập nhận định để học viên chọn O (đúng) hoặc X (sai).', 'Chưa lưu được: thiếu nội dung câu hỏi.');
+                }
+                $correctIdx = $data['correct_index'] ?? null;
+                if ($correctIdx === null || $correctIdx === '' || ! is_numeric($correctIdx) || ! in_array((int) $correctIdx, [0, 1], true)) {
+                    $fail('correct', 'Chưa chọn O hoặc X. Bấm nút tròn bên trái lựa chọn đúng.', 'Chưa lưu được: chưa chọn O hoặc X.');
+                }
+                break;
+
             case '01':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
                 $content = trim((string) ($data['content'] ?? ''));
@@ -977,6 +1006,27 @@ class AdminExerciseStudioService
         }
 
         switch ($figmaCode) {
+            case 'ox':
+                $promptOx = trim((string) ($data['prompt'] ?? ''));
+                $contentOx = trim((string) ($data['content'] ?? ''));
+                $origIdxOx = $data['correct_index'] ?? null;
+                $correctLetterOx = ($origIdxOx !== null && $origIdxOx !== '' && is_numeric($origIdxOx))
+                    ? ((int) $origIdxOx === 1 ? 'b' : ((int) $origIdxOx === 0 ? 'a' : ''))
+                    : '';
+                $item += [
+                    'question_type' => 'choice',
+                    'question_text' => $contentOx !== '' ? $contentOx : $promptOx,
+                    'options' => ['O', 'X'],
+                    'correct_answer' => $correctLetterOx,
+                    'answer_explanation' => trim((string) ($data['explanation'] ?? '')),
+                    'figma_question_json' => json_encode([
+                        'type' => 'ox',
+                        'prompt' => $promptOx,
+                        'content' => $contentOx,
+                    ], JSON_UNESCAPED_UNICODE),
+                ];
+                break;
+
             case '01':
                 $options = array_values(array_filter(
                     array_map(static fn ($v) => trim((string) $v), (array) ($data['options'] ?? [])),
@@ -1343,7 +1393,7 @@ class AdminExerciseStudioService
     private function extractSubQuestions(array $rawQuestions): array
     {
         $letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-        $validCodes = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'];
+        $validCodes = ['01', '02', '03', '04', '05', '06', '07', '08', '09', 'ox', '10', '11'];
         $out = [];
 
         foreach ($rawQuestions as $q) {
@@ -1512,7 +1562,7 @@ class AdminExerciseStudioService
     private function buildCompositeSubQuestions(array $subQuestions): array
     {
         $letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-        $validCodes = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'];
+        $validCodes = ['01', '02', '03', '04', '05', '06', '07', '08', '09', 'ox', '10', '11'];
         $out = [];
 
         foreach ($subQuestions as $sq) {
@@ -1537,6 +1587,28 @@ class AdminExerciseStudioService
                     'correct_text' => '',
                     'true_false_items' => $legacyMode === 'true_false' ? (array) ($legacyPayload['true_false_items'] ?? []) : [],
                     'multi_choice_items' => $legacyMode === 'multi_choice' ? (array) ($legacyPayload['multi_choice_items'] ?? []) : [],
+                    'points' => $this->parser->normalizeOptionalItemPoints($sq['points'] ?? null),
+                ];
+                continue;
+            }
+
+            if ($figmaCode === 'ox' && $subData !== null) {
+                $subPrompt = trim((string) ($subData['prompt'] ?? ''));
+                $subContent = trim((string) ($subData['content'] ?? ''));
+                $prompt = $this->formatCompositeSubQuestionTitle($subPrompt, $subContent !== '' ? $subContent : ($subPrompt === '' ? trim((string) ($sq['prompt'] ?? '')) : ''));
+                $origIdx = $subData['correct_index'] ?? $sq['correct_index'] ?? 0;
+                $correctLetter = (int) $origIdx === 1 ? 'b' : 'a';
+                if ($prompt === '') {
+                    continue;
+                }
+                $out[] = [
+                    'answer_mode' => 'choice',
+                    'figma_code' => 'ox',
+                    'sub_data' => $subData,
+                    'choice_question' => $prompt,
+                    'options' => ['O', 'X'],
+                    'correct' => $correctLetter,
+                    'correct_text' => '',
                     'points' => $this->parser->normalizeOptionalItemPoints($sq['points'] ?? null),
                 ];
                 continue;
@@ -1867,7 +1939,7 @@ class AdminExerciseStudioService
     private function validateSubQuestions(array $subQuestions, callable $fail, string $labelPrefix): void
     {
         $letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-        $validCodes = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'];
+        $validCodes = ['01', '02', '03', '04', '05', '06', '07', '08', '09', 'ox', '10', '11'];
 
         foreach (array_values($subQuestions) as $idx => $sq) {
             if (! is_array($sq)) {

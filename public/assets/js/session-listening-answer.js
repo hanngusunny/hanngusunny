@@ -196,6 +196,11 @@
 
     input.value = text;
 
+    if (typeof input._syncFigmaEssayFromValue === "function") {
+      input._syncFigmaEssayFromValue();
+      return;
+    }
+
     if (input.id && typeof tinymce !== "undefined") {
       const editor = tinymce.get(input.id);
 

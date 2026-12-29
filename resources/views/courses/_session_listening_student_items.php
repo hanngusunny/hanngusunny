@@ -62,14 +62,30 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
         </div>
 
         <?php if ($itemAnswerMode === 'fill'): ?>
-          <div class="session-quiz-essay session-listening-answer">
-            <label class="visually-hidden" for="listening-fill-<?= esc($itemUid) ?>">Câu trả lời của bạn</label>
+          <div class="session-quiz-essay session-quiz-essay--figma session-quiz-essay--compact session-listening-answer" data-figma-essay-wrap="compact">
+            <label class="visually-hidden" for="listening-fill-visible-<?= esc($itemUid) ?>">Câu trả lời của bạn</label>
+            <textarea
+              class="form-control session-quiz-essay-textarea"
+              id="listening-fill-visible-<?= esc($itemUid) ?>"
+              rows="4"
+              data-figma-essay-text
+              placeholder="Nhập câu trả lời hoặc tải ảnh lên."
+            ></textarea>
+            <div class="session-quiz-essay-compact-bar" data-figma-essay-dropzone>
+              <button type="button" class="session-quiz-essay-compact-pick" data-figma-essay-pick>
+                <i class="bi bi-image" aria-hidden="true"></i>
+                <span>Tải ảnh lên</span>
+              </button>
+              <span class="session-quiz-essay-upload-status" data-figma-essay-status role="status" aria-live="polite"></span>
+              <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple data-figma-essay-file hidden>
+            </div>
+            <div class="session-quiz-essay-thumbs" data-figma-essay-thumbs hidden></div>
             <textarea
               class="form-control session-quiz-essay-input"
               id="listening-fill-<?= esc($itemUid) ?>"
-              rows="4"
               data-listening-fill-input
-              placeholder="Viết lại / trả lời theo nội dung bạn nghe được..."
+              data-figma-essay-value
+              hidden
             ><?= esc((string) ($savedItemAnswer['text'] ?? '')) ?></textarea>
           </div>
         <?php elseif ($itemAnswerMode === 'true_false'): ?>
@@ -141,7 +157,7 @@ require_once __DIR__ . '/_session_quiz_title_helpers.php';
               ?>
               <label class="session-quiz-option session-quiz-option--multi">
                 <input type="checkbox" value="<?= esc($key) ?>" data-listening-multi-select-choice<?= in_array($key, $savedMultiChoiceKeys, true) ? ' checked' : '' ?>>
-                <span class="session-quiz-option-key"><?= esc($label) ?></span>
+                <span class="session-quiz-option-key session-quiz-option-key--checkbox" aria-hidden="true"><span class="session-quiz-checkbox-box"></span></span>
                 <span class="session-quiz-option-text course-rich-content"><?= app(\App\Support\Questions\QuestionBankItemModel::class)->renderOptionContent($optText, $label) ?></span>
               </label>
             <?php endforeach ?>

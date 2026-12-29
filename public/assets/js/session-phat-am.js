@@ -19,12 +19,13 @@
     return meta?.getAttribute("content") || fallbackHash || "";
   };
 
-  const formatTime = (seconds) => {
-    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const formatTime = (seconds, zeroPadMins = false) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return zeroPadMins ? "00:00" : "0:00";
     const total = Math.floor(seconds);
     const mins = Math.floor(total / 60);
     const secs = total % 60;
-    return `${mins}:${String(secs).padStart(2, "0")}`;
+    const minStr = zeroPadMins ? String(mins).padStart(2, "0") : String(mins);
+    return `${minStr}:${String(secs).padStart(2, "0")}`;
   };
 
   const buildWaveform = (container) => {
@@ -41,11 +42,12 @@
     });
   };
 
-  const initPhatAmPlayer = (root) => {
+  const initPhatAmPlayer = (root, figmaHooks = null) => {
     if (!root || root.dataset.phatAmPlayerReady === "1") return null;
 
     const playback = root.querySelector("[data-phat-am-playback]");
     const playBtn = root.querySelector("[data-phat-am-play]");
+    const isFigmaPlay = Boolean(playBtn && playBtn.hasAttribute("data-phat-am-figma-play"));
     const waveform = root.querySelector("[data-phat-am-waveform]");
     const progressFill = root.querySelector("[data-phat-am-progress-fill]");
     const seekInput = root.querySelector("[data-phat-am-seek]");
@@ -67,8 +69,11 @@
 
       if (progressFill) progressFill.style.width = `${pct}%`;
       if (seekInput) seekInput.value = String(pct);
-      if (currentEl) currentEl.textContent = formatTime(safeCurrent);
-      if (durationEl) durationEl.textContent = safeTotal > 0 ? formatTime(safeTotal) : "0:00";
+      if (currentEl) currentEl.textContent = formatTime(safeCurrent, isFigmaPlay);
+      if (durationEl) durationEl.textContent = safeTotal > 0 ? formatTime(safeTotal, isFigmaPlay) : (isFigmaPlay ? "00:00" : "0:00");
+      if (figmaHooks && typeof figmaHooks.onProgress === "function") {
+        figmaHooks.onProgress(safeCurrent, safeTotal, pct);
+      }
     };
 
     const readableDuration = () => {
@@ -110,6 +115,10 @@
       root.classList.toggle("is-playing", state === "playing");
       root.classList.toggle("is-paused", state === "paused");
       root.classList.toggle("is-error", state === "error");
+      if (isFigmaPlay) {
+        playBtn.textContent = state === "playing" ? "Dừng" : "Nghe lại";
+        return;
+      }
       const iconClass = root.closest(".tg-page") ? "fa-solid" : "bi";
       if (state === "playing") {
         playBtn.innerHTML =
@@ -259,7 +268,44 @@
 
     if (!completeInput || !recordBtn || !playerWrap) return;
 
-    const player = initPhatAmPlayer(playerWrap);
+    const isFigmaBoard = board.dataset.phatAmFigma === "1";
+    const figmaMetaEl = board.querySelector("[data-phat-am-figma-meta]");
+    const figmaWaveEl = board.querySelector("[data-phat-am-figma-wave]");
+    const figmaIdleDivider = board.querySelector("[data-phat-am-idle-divider]");
+    let recordClockTimer = null;
+    let recordStartedAt = 0;
+
+    const setFigmaWaveProgress = (pct) => {
+      if (!figmaWaveEl) return;
+      const segs = figmaWaveEl.children;
+      const filled = Math.round((Math.min(100, Math.max(0, pct)) / 100) * segs.length);
+      for (let i = 0; i < segs.length; i += 1) {
+        segs[i].classList.toggle("is-filled", i < filled);
+      }
+    };
+
+    const stopRecordClock = () => {
+      if (recordClockTimer) {
+        window.clearInterval(recordClockTimer);
+        recordClockTimer = null;
+      }
+    };
+
+    const player = initPhatAmPlayer(
+      playerWrap,
+      isFigmaBoard
+        ? {
+            onProgress(cur, total, pct) {
+              if (!playerWrap.hidden) {
+                if (figmaMetaEl && total > 0) {
+                  figmaMetaEl.textContent = `${formatTime(cur, true)} / ${formatTime(total, true)}`;
+                }
+                setFigmaWaveProgress(pct > 0 ? pct : 44);
+              }
+            },
+          }
+        : null
+    );
 
     let mediaRecorder = null;
     let chunks = [];
@@ -301,6 +347,18 @@
         `<strong class="session-phat-am-status-title">${escapeHtml(title)}</strong>` +
         (hint ? `<small class="session-phat-am-status-hint">${escapeHtml(hint)}</small>` : "") +
         `</span>`;
+
+      if (isFigmaBoard && figmaMetaEl) {
+        if (state === "idle") {
+          figmaMetaEl.textContent = "Chưa có bản ghi";
+        } else if (state === "uploading") {
+          figmaMetaEl.textContent = "Đang tải lên...";
+        } else if (state === "error") {
+          figmaMetaEl.textContent = title || "Lỗi ghi âm";
+        } else if (state === "complete" && (!figmaMetaEl.textContent || figmaMetaEl.textContent === "Chưa có bản ghi" || figmaMetaEl.textContent === "Đang tải lên...")) {
+          figmaMetaEl.textContent = "Đã ghi âm";
+        }
+      }
     };
 
     const readStoredPath = () => {
@@ -354,8 +412,10 @@
     };
 
     const showPlayback = (url) => {
+      stopRecordClock();
       board.classList.remove("is-recording");
       playerWrap.hidden = false;
+      if (figmaIdleDivider) figmaIdleDivider.hidden = true;
       player?.setSource(url);
       if (rerecordBtn) rerecordBtn.hidden = false;
       if (stopBtn) stopBtn.hidden = true;
@@ -364,6 +424,7 @@
 
     const resetRecordingUi = () => {
       clearRecordingLimitTimer();
+      stopRecordClock();
       board.classList.remove("is-recording");
       player?.pause();
       player?.reset();
@@ -375,6 +436,8 @@
 
       uploadedPath = "";
       playerWrap.hidden = true;
+      if (figmaIdleDivider) figmaIdleDivider.hidden = false;
+      setFigmaWaveProgress(44);
       if (rerecordBtn) rerecordBtn.hidden = true;
       recordBtn.hidden = false;
       if (stopBtn) stopBtn.hidden = true;
@@ -520,6 +583,16 @@
         if (stopBtn) stopBtn.hidden = false;
         if (rerecordBtn) rerecordBtn.hidden = true;
         playerWrap.hidden = true;
+        if (figmaIdleDivider) figmaIdleDivider.hidden = false;
+        if (isFigmaBoard && figmaMetaEl) {
+          stopRecordClock();
+          recordStartedAt = Date.now();
+          figmaMetaEl.textContent = "Đang ghi · 00:00";
+          recordClockTimer = window.setInterval(() => {
+            const elapsed = (Date.now() - recordStartedAt) / 1000;
+            figmaMetaEl.textContent = `Đang ghi · ${formatTime(elapsed, true)}`;
+          }, 300);
+        }
         setStatus({
           state: "recording",
           title: "Đang ghi âm",

@@ -8,21 +8,69 @@ use Tests\TestCase;
 
 class AdminExerciseStudioTest extends TestCase
 {
-    public function test_figma_question_types_contains_all_13_types_split_into_auto_and_teacher(): void
+    public function test_figma_question_types_contains_all_14_types_split_into_auto_and_teacher(): void
     {
         $types = QuestionParser::figmaQuestionTypes();
 
-        $this->assertCount(13, $types);
+        $this->assertCount(14, $types);
         $auto = array_values(array_filter($types, fn ($t) => $t['group'] === 'auto'));
         $teacher = array_values(array_filter($types, fn ($t) => $t['group'] === 'teacher'));
 
-        $this->assertCount(8, $auto);
+        $this->assertCount(9, $auto);
         $this->assertCount(5, $teacher);
         $this->assertSame('01', $auto[0]['code']);
         $this->assertSame('09', $auto[7]['code']);
+        $this->assertSame('ox', $auto[8]['code']);
+        $this->assertSame('10', $auto[8]['number']);
         $this->assertSame('04', $teacher[0]['code']);
         $this->assertSame('10', $teacher[1]['code']);
+        $this->assertSame('11', $teacher[1]['number']);
         $this->assertSame('13', $teacher[4]['code']);
+        $this->assertSame('14', $teacher[4]['number']);
+    }
+
+    public function test_ox_question_validates_round_trips_and_auto_grades(): void
+    {
+        $parser = new QuestionParser();
+        $studio = new AdminExerciseStudioService($parser);
+
+        $invalid = $studio->validateStudioPayload('ox', [
+            'prompt' => 'Chọn O nếu nhận định đúng, X nếu nhận định sai.',
+            'content' => '민수 씨는 매일 버스로 학교에 가요.',
+            'correct_index' => null,
+        ]);
+        $this->assertFalse($invalid['valid']);
+        $this->assertSame('Chưa lưu được: chưa chọn O hoặc X.', $invalid['toast']);
+        $this->assertSame('Chưa chọn O hoặc X. Bấm nút tròn bên trái lựa chọn đúng.', $invalid['errors']['correct'] ?? null);
+
+        $postItem = $studio->toQuestionParserPostItem('ox', [
+            'prompt' => 'Chọn O nếu nhận định đúng, X nếu nhận định sai.',
+            'content' => '민수 씨는 매일 버스로 학교에 가요.',
+            'correct_index' => 0,
+            'explanation' => 'Minsu đi học bằng xe buýt mỗi ngày nên đáp án là O.',
+        ]);
+        $resolved = $parser->resolveQuestionFromPost($postItem, 'post_practice');
+        $this->assertSame('choice', $resolved['question_type']);
+        $this->assertSame('a', $resolved['correct_answer']);
+        $this->assertSame(['O', 'X'], $parser->decodeChoiceOptions($resolved));
+        $this->assertSame('ox', $parser->resolveFigmaTypeCode($resolved));
+        $this->assertSame('X – O', $parser->resolveFigmaTypeLabel($resolved));
+
+        $extracted = $studio->extractStudioDataFromRow($resolved, 'ox');
+        $this->assertSame('Chọn O nếu nhận định đúng, X nếu nhận định sai.', $extracted['prompt']);
+        $this->assertSame('민수 씨는 매일 버스로 학교에 가요.', $extracted['content']);
+        $this->assertSame(['O', 'X'], $extracted['options']);
+        $this->assertSame(0, $extracted['correct_index']);
+        $this->assertSame('Minsu đi học bằng xe buýt mỗi ngày nên đáp án là O.', $extracted['explanation']);
+
+        $grader = new \App\Support\StudentQuizGrader($parser);
+        $qWithId = array_merge($resolved, ['id' => 101]);
+        $evalOk = $grader->evaluate([101 => 'a'], [$qWithId]);
+        $evalBad = $grader->evaluate([101 => 'b'], [$qWithId]);
+        $this->assertSame(1, $evalOk['correct']);
+        $this->assertSame(100, $evalOk['score']);
+        $this->assertSame(0, $evalBad['correct']);
+        $this->assertSame(0, $evalBad['score']);
     }
 
     public function test_fill_blanks_bracket_parser_and_alternatives_grading(): void

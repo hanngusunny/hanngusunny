@@ -113,10 +113,11 @@ class QuestionParser
             ['code' => '07', 'number' => '07', 'group' => 'auto', 'label' => 'Nối ảnh – từ', 'short_label' => 'Nối ảnh – từ', 'desc' => 'Nối ảnh với từ tương ứng', 'db_type' => 'word_link'],
             ['code' => '08', 'number' => '08', 'group' => 'auto', 'label' => 'Phân loại từ', 'short_label' => 'Phân loại từ', 'desc' => 'Kéo từ vào đúng nhóm', 'db_type' => 'category_sort'],
             ['code' => '09', 'number' => '09', 'group' => 'auto', 'label' => 'Lật thẻ ghép từ – ảnh', 'short_label' => 'Lật thẻ ghép từ – ảnh', 'desc' => 'Lật thẻ tìm cặp từ – ảnh', 'db_type' => 'memory_match'],
-            ['code' => '10', 'number' => '10', 'group' => 'teacher', 'label' => 'Tự luận', 'short_label' => 'Tự luận', 'desc' => 'Viết câu trả lời ngắn / đoạn văn', 'db_type' => 'fill'],
-            ['code' => '11', 'number' => '11', 'group' => 'teacher', 'label' => 'Tự luận · Dịch nhiều câu', 'short_label' => 'Tự luận · Dịch nhiều câu', 'desc' => 'Dịch từng câu Việt → Hàn', 'db_type' => 'fill'],
-            ['code' => '12', 'number' => '12', 'group' => 'teacher', 'label' => 'Đọc hiểu', 'short_label' => 'Đọc hiểu', 'desc' => 'Đọc đoạn văn và trả lời câu hỏi', 'db_type' => 'phat_am'],
-            ['code' => '13', 'number' => '13', 'group' => 'teacher', 'label' => 'Nghe và trả lời', 'short_label' => 'Nghe và trả lời', 'desc' => 'Nghe audio rồi trả lời', 'db_type' => 'listening'],
+            ['code' => 'ox', 'number' => '10', 'group' => 'auto', 'label' => 'X – O', 'short_label' => 'X – O', 'desc' => 'Chọn O (đúng) hoặc X (sai)', 'db_type' => 'choice'],
+            ['code' => '10', 'number' => '11', 'group' => 'teacher', 'label' => 'Tự luận', 'short_label' => 'Tự luận', 'desc' => 'Viết câu trả lời ngắn / đoạn văn', 'db_type' => 'fill'],
+            ['code' => '11', 'number' => '12', 'group' => 'teacher', 'label' => 'Tự luận · Dịch nhiều câu', 'short_label' => 'Tự luận · Dịch nhiều câu', 'desc' => 'Dịch từng câu Việt → Hàn', 'db_type' => 'fill'],
+            ['code' => '12', 'number' => '13', 'group' => 'teacher', 'label' => 'Đọc hiểu', 'short_label' => 'Đọc hiểu', 'desc' => 'Đọc đoạn văn, trả lời câu hỏi', 'db_type' => 'phat_am'],
+            ['code' => '13', 'number' => '14', 'group' => 'teacher', 'label' => 'Nghe và trả lời', 'short_label' => 'Nghe và trả lời', 'desc' => 'Nghe audio rồi trả lời', 'db_type' => 'listening'],
         ];
     }
 
@@ -167,8 +168,16 @@ class QuestionParser
             return '10';
         }
 
+        if ($type === 'choice') {
+            $figmaFields = $this->decodeFigmaQuestionFields($row);
+            if (($figmaFields['type'] ?? '') === 'ox') {
+                return 'ox';
+            }
+
+            return '01';
+        }
+
         return match ($type) {
-            'choice' => '01',
             'multi_select' => '02',
             'fill_blanks' => '03',
             'word_translate' => '04',
@@ -842,7 +851,7 @@ private function hasListeningDraftContent(array $pairBundle, array $options): bo
 private function resolveOptionsJson(string $type, array $options, array $pairBundle, ?array $existingRow = null): ?string
     {
         $figmaQuestion = $this->normalizeFigmaQuestionFields($pairBundle['figma_question'] ?? []);
-        $hasFigmaQuestion = $figmaQuestion['prompt'] !== '' || $figmaQuestion['content'] !== '';
+        $hasFigmaQuestion = $figmaQuestion['prompt'] !== '' || $figmaQuestion['content'] !== '' || ($figmaQuestion['type'] ?? '') !== '';
 
         if ($this->isWordTranslateType($type)) {
             $normalized = $this->normalizeWordTranslateData($pairBundle['word_translate']);
@@ -1422,6 +1431,11 @@ public function normalizeFigmaQuestionFields(array $data): array
         $sep = trim((string) ($data['separator'] ?? ''));
         if (in_array($sep, ['space', 'slash', 'comma'], true)) {
             $out['separator'] = $sep;
+        }
+
+        $subType = trim((string) ($data['type'] ?? ''));
+        if ($subType === 'ox') {
+            $out['type'] = 'ox';
         }
 
         return $out;

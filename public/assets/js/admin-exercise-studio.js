@@ -245,6 +245,8 @@
 
     const defaultDataForType = (code) => {
         switch (code) {
+            case 'ox':
+                return { prompt: '', content: '', options: ['O', 'X'], correct_index: null, explanation: '' };
             case '01':
                 return { prompt: '', content: '', options: ['', '', '', ''], correct_index: null, explanation: '' };
             case '02':
@@ -325,6 +327,8 @@
     const hasAnyInput = (code, d) => {
         if (!d) return false;
         switch (code) {
+            case 'ox':
+                return Boolean((d.prompt || '').trim() || (d.content || '').trim() || (d.explanation || '').trim() || d.correct_index === 0 || d.correct_index === 1);
             case '01':
             case '02':
                 return Boolean((d.prompt || '').trim() || (d.content || '').trim() || (d.options || []).some((o) => String(o).trim()));
@@ -370,7 +374,7 @@
             (items || []).forEach((sq, idx) => {
                 const tag = `${prefix}${LOWER_LETTERS[idx] || idx + 1}`;
                 const subCode = sq?.figma_code || (sq?.mode === 'fill' ? '10' : '01');
-                if (sq?.sub_data && ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'].includes(subCode)) {
+                if (sq?.sub_data && ['01', '02', '03', '04', '05', '06', '07', '08', '09', 'ox', '10', '11'].includes(subCode)) {
                     const subCheck = validateCurrent(subCode, sq.sub_data, true);
                     if (!subCheck.valid) {
                         fail(
@@ -404,7 +408,18 @@
             });
         };
 
-        if (code === '01') {
+        if (code === 'ox') {
+            if (!isSubQuestion && !(d.prompt || '').trim()) {
+                fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            }
+            if (!(d.content || '').trim()) {
+                fail('content', 'Nhập nhận định để học viên chọn O (đúng) hoặc X (sai).', 'Chưa lưu được: thiếu nội dung câu hỏi.');
+            }
+            const idx = d.correct_index;
+            if (idx !== 0 && idx !== 1 && idx !== '0' && idx !== '1') {
+                fail('correct', 'Chưa chọn O hoặc X. Bấm nút tròn bên trái lựa chọn đúng.', 'Chưa lưu được: chưa chọn O hoặc X.');
+            }
+        } else if (code === '01') {
             if (!(d.prompt || '').trim() && !(d.content || '').trim()) {
                 fail('prompt', 'Nhập đề bài hoặc nội dung câu hỏi.', 'Chưa lưu được: thiếu đề bài hoặc nội dung câu hỏi.');
             }
@@ -1381,7 +1396,47 @@
             ? '<span class="sn-ex-label-hint">Không bắt buộc</span>'
             : '<span class="req">*</span>';
 
-        if (code === '01' || code === '02') {
+        if (code === 'ox') {
+            const oxOptions = ['O', 'X'];
+            const selectedOx = (d.correct_index === 0 || d.correct_index === '0')
+                ? 0
+                : ((d.correct_index === 1 || d.correct_index === '1') ? 1 : null);
+
+            inner += `
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Đề bài ${promptMark}</label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="Nhập yêu cầu cho học viên, ví dụ: Chọn O nếu nhận định đúng, X nếu nhận định sai.">${esc(d.prompt || '')}</textarea>
+                    ${errHtml('prompt')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Nội dung <span class="req">*</span></label>
+                    <textarea class="sn-ex-textarea${errCls('content')}" data-field="content" placeholder="Nhập nhận định để học viên chọn O (đúng) hoặc X (sai)">${esc(d.content || '')}</textarea>
+                    ${errHtml('content')}
+                </div>
+                <div class="sn-ex-field">
+                    <div class="sn-ex-opt-list">
+                        ${oxOptions
+                            .map((optLabel, idx) => {
+                                const isCorrect = selectedOx === idx;
+                                return `
+                                    <div class="sn-ex-opt-row sn-ex-opt-row--ox${isCorrect ? ' is-correct' : ''}${state.errors?.correct ? ' is-error' : ''}" data-opt-select="${idx}">
+                                        <button type="button" class="sn-ex-radio-btn" aria-label="Chọn đáp án ${LETTERS[idx]} (${optLabel})"></button>
+                                        <span class="sn-ex-opt-letter">${LETTERS[idx]}</span>
+                                        <input type="text" class="sn-ex-opt-input sn-ex-opt-input--fixed" value="${optLabel}" readonly tabindex="-1" aria-label="Lựa chọn ${optLabel}">
+                                        ${isCorrect ? '<span class="sn-ex-correct-tag">Đúng</span>' : ''}
+                                    </div>
+                                `;
+                            })
+                            .join('')}
+                    </div>
+                    ${errHtml('correct')}
+                </div>
+                <div class="sn-ex-field">
+                    <label class="sn-ex-label">Giải thích</label>
+                    <textarea class="sn-ex-textarea" style="min-height:70px;" data-field="explanation" placeholder="Minsu đi học bằng xe buýt mỗi ngày nên đáp án là O.">${esc(d.explanation || '')}</textarea>
+                </div>
+            `;
+        } else if (code === '01' || code === '02') {
             const isMulti = code === '02';
             const options = Array.isArray(d.options) ? d.options : ['', '', '', ''];
             const correctSet = new Set(
@@ -1985,9 +2040,9 @@
         const pTxt = String(d.prompt || '').trim();
         const cTxt = String(d.content || '').trim();
         sq.prompt = pTxt && cTxt && pTxt !== cTxt ? `${pTxt} · ${cTxt}` : (pTxt || cTxt);
-        if (code === '01') {
+        if (code === '01' || code === 'ox') {
             sq.mode = 'choice';
-            sq.options = Array.isArray(d.options) ? d.options : ['', '', '', ''];
+            sq.options = code === 'ox' ? ['O', 'X'] : (Array.isArray(d.options) ? d.options : ['', '', '', '']);
             sq.correct_index = d.correct_index ?? null;
         } else if (code === '10') {
             sq.mode = 'fill';
@@ -2095,44 +2150,103 @@
         }
     };
 
-    const renderStudentPreviewHtml = (previewKey = 'editor') => {
+    const FIGMA_AUDIO_WAVE_HEIGHTS = [
+        8, 25, 42, 23, 40, 21, 38, 19, 36, 17, 34, 15, 32, 13, 30, 11,
+        28, 9, 26, 43, 24, 41, 22, 39, 20, 37, 18, 35, 16, 33, 14, 31,
+    ];
+
+    const FIGMA_GRIP_SVG = `<span class="sn-ex-prev-grip" aria-hidden="true"><svg width="10" height="18" viewBox="0 0 10 18" fill="none"><circle cx="2" cy="2" r="2" fill="#B1BDCA"/><circle cx="8" cy="2" r="2" fill="#B1BDCA"/><circle cx="2" cy="9" r="2" fill="#B1BDCA"/><circle cx="8" cy="9" r="2" fill="#B1BDCA"/><circle cx="2" cy="16" r="2" fill="#B1BDCA"/><circle cx="8" cy="16" r="2" fill="#B1BDCA"/></svg></span>`;
+
+    const FIGMA_CHECKBOX_UNCHECKED_SVG = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="15" height="15" rx="4" stroke="#98A2B3" stroke-width="1.8" fill="#FFFFFF"/></svg>`;
+    const FIGMA_CHECKBOX_CHECKED_SVG = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="4" fill="#0D99FF"/><path d="M6.2 10.2L8.8 12.8L13.8 7.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+    const formatPreviewClock = (sec) => {
+        if (!Number.isFinite(sec) || sec < 0) return '00:00';
+        const total = Math.floor(sec);
+        const mins = Math.floor(total / 60);
+        const secs = total % 60;
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    };
+
+    const renderStudentPreviewHtml = (previewKey = 'editor', options = {}) => {
+        const asSub = Boolean(options && options.asSubQuestion);
         const code = state.figmaCode;
         const d = state.data || {};
         const qNo = state.questionNumber || state.questions.length + 1;
         const prevBucket = getPreviewBucket(previewKey);
         const keyAttr = ` data-prev-key="${esc(previewKey)}"`;
+        const renderHeading = (titleText, fallbackTitle = '') => {
+            const finalTitle = (titleText || '').trim() || fallbackTitle;
+            if (asSub) {
+                return `<div class="sn-ex-prev-sub-title"><strong>${esc(qNo)}.</strong>${finalTitle ? ` ${esc(finalTitle)}` : ''}</div>`;
+            }
+            return `<h4 class="sn-ex-prev-title">Câu hỏi ${esc(qNo)}${finalTitle ? `: ${esc(finalTitle)}` : ''}</h4>`;
+        };
         let cardInner = '';
 
-        if (code === '01' || code === '02') {
+        if (code === 'ox') {
+            const picked = new Set(prevBucket.picked || []);
+            const pTxt = (d.prompt || '').trim();
+            const cTxt = (d.content || '').trim();
+            const headingTxt = asSub ? (cTxt || pTxt) : (pTxt || 'Chọn O nếu nhận định đúng, X nếu nhận định sai.');
+            const bodyTxt = asSub ? '' : (cTxt && cTxt !== pTxt ? cTxt : '');
+            cardInner = `
+                ${renderHeading(headingTxt)}
+                ${bodyTxt ? `<p class="sn-ex-prev-prompt">${esc(bodyTxt)}</p>` : (!headingTxt ? '<p class="sn-ex-prev-prompt">(Chưa nhập đề bài hoặc nội dung)</p>' : '')}
+                <div class="sn-ex-prev-choices">
+                    ${['O', 'X']
+                        .map(
+                            (o, idx) => `
+                            <button type="button" class="sn-ex-prev-opt${picked.has(idx) ? ' is-picked' : ''}" data-prev-choice="${idx}" data-prev-multi="0"${keyAttr}>
+                                <span class="sn-ex-prev-opt-badge">${LETTERS[idx]}</span>
+                                <span>${o}</span>
+                            </button>
+                        `
+                        )
+                        .join('')}
+                </div>
+            `;
+        } else if (code === '01' || code === '02') {
             const isMulti = code === '02';
             const opts = (d.options || []).map((o) => String(o ?? '').trim()).filter(Boolean);
             const picked = new Set(prevBucket.picked || []);
             const pTxt = (d.prompt || '').trim();
             const cTxt = (d.content || '').trim();
+            const headingTxt = asSub ? (cTxt || pTxt) : (pTxt || cTxt);
+            const bodyTxt = asSub
+                ? (pTxt && cTxt && cTxt !== pTxt && headingTxt === pTxt ? cTxt : '')
+                : (pTxt && cTxt && cTxt !== pTxt ? cTxt : '');
             cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}</h4>
-                ${pTxt ? `<p class="sn-ex-prev-prompt">${esc(pTxt)}</p>` : ''}
-                ${cTxt && cTxt !== pTxt ? `<p class="sn-ex-prev-prompt">${esc(cTxt)}</p>` : ''}
+                ${renderHeading(headingTxt)}
+                ${bodyTxt ? `<p class="sn-ex-prev-prompt">${esc(bodyTxt)}</p>` : ''}
                 ${!pTxt && !cTxt ? '<p class="sn-ex-prev-prompt">(Chưa nhập đề bài hoặc nội dung)</p>' : ''}
                 <div class="sn-ex-prev-choices">
                     ${opts
-                        .map(
-                            (o, idx) => `
-                            <button type="button" class="sn-ex-prev-opt${picked.has(idx) ? ' is-picked' : ''}" data-prev-choice="${idx}" data-prev-multi="${isMulti ? '1' : '0'}"${keyAttr}>
-                                <span class="sn-ex-prev-opt-badge">${LETTERS[idx] || idx + 1}</span>
-                                <span>${esc(o)}</span>
-                            </button>
-                        `
-                        )
+                        .map((o, idx) => {
+                            const isPicked = picked.has(idx);
+                            const badgeHtml = isMulti
+                                ? `<span class="sn-ex-prev-opt-badge sn-ex-prev-opt-badge--check">${isPicked ? FIGMA_CHECKBOX_CHECKED_SVG : FIGMA_CHECKBOX_UNCHECKED_SVG}</span>`
+                                : `<span class="sn-ex-prev-opt-badge">${LETTERS[idx] || idx + 1}</span>`;
+                            return `
+                                <button type="button" class="sn-ex-prev-opt${isMulti ? ' is-multi' : ''}${isPicked ? ' is-picked' : ''}" data-prev-choice="${idx}" data-prev-multi="${isMulti ? '1' : '0'}"${keyAttr}>
+                                    ${badgeHtml}
+                                    <span>${esc(o)}</span>
+                                </button>
+                            `;
+                        })
                         .join('') || '<span class="sn-ex-helper">Chưa có đáp án nào.</span>'}
                 </div>
             `;
         } else if (code === '03') {
             const raw = (d.content || '').trim();
             const pTxt = (d.prompt || '').trim();
-            const rendered = esc(raw).replace(/\[[^\[\]\r\n]*\]|_{3,}/g, () => `<input type="text" class="sn-ex-prev-inline-input" placeholder="...">`);
+            let blankNo = 0;
+            const rendered = esc(raw).replace(/\[[^\[\]\r\n]*\]|_{3,}/g, () => {
+                blankNo += 1;
+                return `<input type="text" class="sn-ex-prev-inline-input" placeholder="(${blankNo})" aria-label="Ô trống ${blankNo}">`;
+            });
             cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}${pTxt ? `: ${esc(pTxt)}` : ': Điền từ hoặc tiểu từ vào chỗ trống.'}</h4>
+                ${renderHeading(pTxt, 'Điền từ hoặc tiểu từ vào chỗ trống.')}
                 <div class="sn-ex-prev-fill-sentence">${rendered || '<span class="sn-ex-helper">Chưa nhập nội dung có ô trống [đáp án].</span>'}</div>
             `;
         } else if (code === '04') {
@@ -2148,9 +2262,9 @@
                     tbodyHtml += `
                         <tr>
                             <td class="sn-ex-prev-wt-word">${esc(left.source || '—')}</td>
-                            <td class="sn-ex-prev-wt-cell"><input type="text" class="sn-ex-prev-wt-input" placeholder="Nhập từ..."></td>
+                            <td class="sn-ex-prev-wt-cell"><input type="text" class="sn-ex-prev-wt-input" placeholder="Nhập từ tiếng Hàn"></td>
                             <td class="sn-ex-prev-wt-word sn-ex-prev-wt-split">${right ? esc(right.source || '—') : ''}</td>
-                            <td class="sn-ex-prev-wt-cell">${right ? '<input type="text" class="sn-ex-prev-wt-input" placeholder="Nhập từ...">' : ''}</td>
+                            <td class="sn-ex-prev-wt-cell">${right ? '<input type="text" class="sn-ex-prev-wt-input" placeholder="Nhập từ tiếng Hàn">' : ''}</td>
                         </tr>
                     `;
                 }
@@ -2167,7 +2281,7 @@
                     .join('');
             }
             cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Dịch các từ sau sang tiếng Hàn.')}</h4>
+                ${renderHeading((d.prompt || '').trim(), 'Dịch các từ sau sang tiếng Hàn.')}
                 <div class="sn-ex-prev-wt-wrap">
                     <table class="sn-ex-prev-wt-table${isFourCols ? ' is-four-cols' : ''}">
                         <thead>
@@ -2186,20 +2300,22 @@
             const chosen = prevBucket.wordOrder || [];
             const shuffled = [...tokens].reverse();
             cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Sắp xếp thành câu hoàn chỉnh.')}</h4>
+                ${renderHeading((d.prompt || '').trim(), 'Sắp xếp thành câu hoàn chỉnh.')}
                 ${(d.content || '').trim() ? `<p class="sn-ex-prev-prompt">${esc((d.content || '').trim())}</p>` : ''}
-                <div class="sn-ex-prev-dropzone">
-                    ${
-                        chosen.length
-                            ? chosen.map((idx, pos) => `<button type="button" class="sn-ex-prev-word-btn is-placed" data-prev-wo-remove="${pos}"${keyAttr}>${esc(shuffled[idx] || '')} ×</button>`).join('')
-                            : '<span class="sn-ex-helper">Bấm các mảnh từ bên dưới để ghép câu...</span>'
-                    }
+                <p class="sn-ex-prev-helper-line">Kéo thả từ vào vùng nét đứt để sắp xếp câu</p>
+                <div class="sn-ex-prev-dropzone sn-ex-prev-wo-dropzone">
+                    ${chosen
+                        .map(
+                            (idx, pos) =>
+                                `<button type="button" class="sn-ex-prev-word-btn is-placed" data-prev-wo-remove="${pos}"${keyAttr}>${FIGMA_GRIP_SVG}<span>${esc(shuffled[idx] || '')}</span></button>`
+                        )
+                        .join('')}
                 </div>
-                <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                <div class="sn-ex-prev-word-bank">
                     ${shuffled
                         .map(
                             (tk, idx) => `
-                            <button type="button" class="sn-ex-prev-word-btn${chosen.includes(idx) ? ' is-used' : ''}" data-prev-wo-pick="${idx}"${keyAttr}>${esc(tk)}</button>
+                            <button type="button" class="sn-ex-prev-word-btn${chosen.includes(idx) ? ' is-used' : ''}" data-prev-wo-pick="${idx}"${keyAttr}>${FIGMA_GRIP_SVG}<span>${esc(tk)}</span></button>
                         `
                         )
                         .join('')}
@@ -2208,48 +2324,93 @@
         } else if (code === '06' || code === '07') {
             const isImg = code === '07';
             const pairs = (d.pairs || []).filter((p) => (isImg ? p.image : p.left) || p.right);
-            const rightCol = [...pairs].reverse();
+            const rightOrder = pairs.map((_, idx) => idx).reverse();
+            const links = Array.isArray(prevBucket.matchLinks) ? prevBucket.matchLinks : [];
+            const activeSide = prevBucket.matchActiveSide || '';
+            const activeIdx = Number.isInteger(prevBucket.matchActiveIdx) ? prevBucket.matchActiveIdx : -1;
+            const linkedLeftSet = new Set(links.map((l) => l.left));
+            const linkedRightSet = new Set(links.map((l) => l.right));
             cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || (isImg ? 'Nối mỗi ảnh với từ tiếng Hàn tương ứng.' : 'Nối mỗi từ tiếng Hàn với nghĩa tương ứng.'))}</h4>
-                <div class="sn-ex-prev-match-grid">
+                ${renderHeading((d.prompt || '').trim(), isImg ? 'Nối mỗi ảnh với từ tiếng Hàn tương ứng.' : 'Nối mỗi từ tiếng Hàn với nghĩa tương ứng.')}
+                <div class="sn-ex-prev-match-grid" data-prev-match-grid${keyAttr} data-prev-match-links="${esc(JSON.stringify(links))}">
                     <div class="sn-ex-prev-match-col">
                         ${pairs
-                            .map((p) =>
-                                isImg
-                                    ? `<div class="sn-ex-prev-match-item is-image">
-                                           ${p.image ? `<img src="${esc(p.image_url || p.image)}" alt="" class="sn-ex-prev-match-img">` : '<span class="sn-ex-helper">Chưa có ảnh</span>'}
-                                           <span class="sn-ex-prev-dot"></span>
-                                       </div>`
-                                    : `<div class="sn-ex-prev-match-item"><span class="sn-ex-prev-match-left-text">${esc(p.left || '—')}</span><span class="sn-ex-prev-dot"></span></div>`
-                            )
+                            .map((p, lIdx) => {
+                                const isSel = activeSide === 'left' && activeIdx === lIdx;
+                                const isLinked = linkedLeftSet.has(lIdx);
+                                return `
+                                    <button type="button" class="sn-ex-prev-match-item${isImg ? ' is-image' : ''}${isSel ? ' is-selected' : ''}${isLinked ? ' is-linked' : ''}" data-prev-match-side="left" data-prev-match-idx="${lIdx}"${keyAttr}>
+                                        ${
+                                            isImg
+                                                ? (p.image ? `<img src="${esc(p.image_url || p.image)}" alt="" class="sn-ex-prev-match-img">` : '<span class="sn-ex-helper">Chưa có ảnh</span>')
+                                                : `<span class="sn-ex-prev-match-left-text">${esc(p.left || '—')}</span>`
+                                        }
+                                        <span class="sn-ex-prev-dot"></span>
+                                    </button>
+                                `;
+                            })
                             .join('')}
                     </div>
                     <div class="sn-ex-prev-match-col">
-                        ${rightCol
-                            .map((p) => `<div class="sn-ex-prev-match-item${isImg ? ' is-image' : ''}"><span class="sn-ex-prev-dot"></span><span class="sn-ex-prev-match-right-text">${esc(p.right || '—')}</span></div>`)
+                        ${rightOrder
+                            .map((rIdx) => {
+                                const p = pairs[rIdx];
+                                const isSel = activeSide === 'right' && activeIdx === rIdx;
+                                const isLinked = linkedRightSet.has(rIdx);
+                                return `
+                                    <button type="button" class="sn-ex-prev-match-item${isImg ? ' is-image' : ''}${isSel ? ' is-selected' : ''}${isLinked ? ' is-linked' : ''}" data-prev-match-side="right" data-prev-match-idx="${rIdx}"${keyAttr}>
+                                        <span class="sn-ex-prev-dot"></span>
+                                        <span class="sn-ex-prev-match-right-text">${esc(p?.right || '—')}</span>
+                                    </button>
+                                `;
+                            })
                             .join('')}
                     </div>
+                    <svg class="sn-ex-prev-match-svg" aria-hidden="true"></svg>
                 </div>
             `;
         } else if (code === '08') {
             const groups = (d.groups || []).filter((g) => (g.label || '').trim() || (g.words || []).length);
             const allWords = groups.flatMap((g) => g.words || []);
-            const gripIcon = '<span class="sn-ex-prev-grip" aria-hidden="true"><i class="fa-solid fa-grip-vertical"></i></span>';
+            const placedMap = prevBucket.catPlaced && typeof prevBucket.catPlaced === 'object' ? prevBucket.catPlaced : {};
+            const selectedWordIdx = Number.isInteger(prevBucket.catSelectedWord) ? prevBucket.catSelectedWord : -1;
+            const bankWords = allWords
+                .map((w, idx) => ({ w, idx }))
+                .filter(({ idx }) => placedMap[idx] === undefined);
             cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Phân loại từ vào nhóm phù hợp.')}</h4>
+                ${renderHeading((d.prompt || '').trim(), 'Phân loại từ vào nhóm phù hợp.')}
                 <div class="sn-ex-prev-cat-bank">
-                    ${allWords.map((w) => `<span class="sn-ex-prev-cat-chip">${gripIcon}<span>${esc(w)}</span></span>`).join('') || '<span class="sn-ex-helper">Chưa có từ nào.</span>'}
+                    ${bankWords
+                        .map(
+                            ({ w, idx }) =>
+                                `<button type="button" class="sn-ex-prev-cat-chip${selectedWordIdx === idx ? ' is-selected' : ''}" data-prev-cat-word="${idx}"${keyAttr}>${FIGMA_GRIP_SVG}<span>${esc(w)}</span></button>`
+                        )
+                        .join('') || (allWords.length === 0 ? '<span class="sn-ex-helper">Chưa có từ nào.</span>' : '')}
                 </div>
                 <div class="sn-ex-prev-cat-groups">
                     ${groups
-                        .map(
-                            (g) => `
-                            <div class="sn-ex-prev-cat-bucket">
-                                <span class="sn-ex-prev-cat-pill">${esc(g.label || 'Nhóm')}</span>
-                                <span class="sn-ex-prev-cat-hint">Thả từ vào đây</span>
-                            </div>
-                        `
-                        )
+                        .map((g, gIdx) => {
+                            const itemsInGroup = allWords
+                                .map((w, idx) => ({ w, idx }))
+                                .filter(({ idx }) => placedMap[idx] === gIdx);
+                            return `
+                                <div class="sn-ex-prev-cat-bucket${selectedWordIdx >= 0 ? ' is-ready-target' : ''}" data-prev-cat-bucket="${gIdx}"${keyAttr}>
+                                    <span class="sn-ex-prev-cat-pill">${esc(g.label || 'Nhóm')}</span>
+                                    ${
+                                        itemsInGroup.length
+                                            ? `<div class="sn-ex-prev-cat-placed">
+                                                ${itemsInGroup
+                                                    .map(
+                                                        ({ w, idx }) =>
+                                                            `<button type="button" class="sn-ex-prev-cat-chip" data-prev-cat-return="${idx}"${keyAttr}>${FIGMA_GRIP_SVG}<span>${esc(w)}</span></button>`
+                                                    )
+                                                    .join('')}
+                                               </div>`
+                                            : '<span class="sn-ex-prev-cat-hint">Thả từ vào đây</span>'
+                                    }
+                                </div>
+                            `;
+                        })
                         .join('')}
                 </div>
             `;
@@ -2268,7 +2429,7 @@
             const open = prevBucket.memOpen || [];
             const matched = prevBucket.memMatched || [];
             cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Lật hai thẻ để ghép từ với ảnh.')}</h4>
+                ${renderHeading((d.prompt || '').trim(), 'Lật hai thẻ để ghép từ với ảnh.')}
                 <p class="sn-ex-prev-mem-progress">Đã ghép: ${matched.length}/${pairs.length} cặp</p>
                 <div class="sn-ex-prev-mem-grid">
                     ${prevBucket.memDeck
@@ -2293,26 +2454,37 @@
         } else if (code === '10') {
             const pTxt = (d.prompt || '').trim();
             const cTxt = (d.content || '').trim();
-            cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}${pTxt ? `: ${esc(pTxt)}` : ''}</h4>
-                ${cTxt && cTxt !== pTxt ? `<p class="sn-ex-prev-prompt">${esc(cTxt)}</p>` : ''}
-                <textarea class="sn-ex-textarea sn-ex-prev-essay-input" placeholder="Nhập câu trả lời của bạn..."></textarea>
-                <div class="sn-ex-prev-dropzone" style="justify-content:center;color:#64748b;font-size:13px;">
-                    <i class="fa-regular fa-image"></i> Hoặc tải ảnh bài viết tay (JPG, PNG · Tối đa 10 MB mỗi ảnh)
-                </div>
-            `;
+            if (asSub) {
+                const headingTxt = cTxt || pTxt;
+                cardInner = `
+                    ${renderHeading(headingTxt)}
+                    <textarea class="sn-ex-textarea sn-ex-prev-essay-input" placeholder="Nhập câu trả lời hoặc tải ảnh lên."></textarea>
+                `;
+            } else {
+                cardInner = `
+                    ${renderHeading(pTxt)}
+                    ${cTxt && cTxt !== pTxt ? `<p class="sn-ex-prev-essay-content">${esc(cTxt)}</p>` : ''}
+                    <p class="sn-ex-prev-helper-line">Nhập câu trả lời hoặc tải ảnh bài viết lên.</p>
+                    <textarea class="sn-ex-textarea sn-ex-prev-essay-input" placeholder="Nhập câu trả lời của bạn..."></textarea>
+                    <div class="sn-ex-prev-upload-box">
+                        <p class="sn-ex-prev-upload-title">Kéo ảnh vào đây hoặc chọn từ máy tính</p>
+                        <p class="sn-ex-prev-upload-hint">JPG, PNG · Tối đa 10 MB mỗi ảnh</p>
+                        <button type="button" class="sn-ex-prev-upload-btn" tabindex="-1">Tải ảnh lên</button>
+                    </div>
+                `;
+            }
         } else if (code === '11') {
             const sentences = (d.sentences || []).filter((s) => (s.prompt || '').trim());
             const pTxt = (d.prompt || '').trim();
             cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}${pTxt ? `: ${esc(pTxt)}` : ''}</h4>
-                <div class="sn-ex-opt-list">
+                ${renderHeading(pTxt, 'Dịch những câu sau sang tiếng Hàn.')}
+                <div class="sn-ex-prev-et-list">
                     ${sentences
                         .map(
                             (s, idx) => `
-                            <div class="sn-ex-field" style="gap:6px;">
-                                <label style="font-size:15px;font-weight:600;color:#313b47;">(${idx + 1}) ${esc(s.prompt)}</label>
-                                <input type="text" class="sn-ex-prev-wt-input" placeholder="Nhập câu dịch tiếng Hàn...">
+                            <div class="sn-ex-prev-et-item">
+                                <label class="sn-ex-prev-et-label">(${idx + 1}) ${esc(s.prompt)}</label>
+                                <textarea class="sn-ex-prev-et-input" rows="2" placeholder="Nhập câu tiếng Hàn"></textarea>
                             </div>
                         `
                         )
@@ -2326,8 +2498,8 @@
             const rTxt = (d.reading_text || '').trim();
             const waveSegs = Array.from({ length: 32 }, (_, idx) => `<span class="sn-ex-prev-record-seg${idx < 14 ? ' is-filled' : ''}"></span>`).join('');
             cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}${pTxt ? `: ${esc(pTxt)}` : ''}</h4>
-                ${rTxt ? `<div class="sn-ex-prev-reading-box"><span class="sn-ex-prev-reading-label">Đoạn văn</span><div class="sn-ex-prev-reading-text">${esc(rTxt)}</div></div>` : ''}
+                ${renderHeading(pTxt, 'Đọc đoạn văn và trả lời.')}
+                ${rTxt ? `<div class="sn-ex-prev-reading-passage">${esc(rTxt)}</div>` : ''}
                 ${recording ? `<div class="sn-ex-prev-record-box">
                     <div class="sn-ex-prev-record-head">
                         <strong>Bản ghi của bạn</strong>
@@ -2342,24 +2514,35 @@
         } else if (code === '13') {
             const subs = (d.sub_questions || []).filter(hasSubQuestionPreviewContent);
             const maxPlays = Number(d.max_plays ?? 0);
-            const playsLabel = maxPlays === 0 ? '00:00 / 00:42' : maxPlays === 2 ? 'Nghe 2 lần' : `Tối đa ${maxPlays} lần`;
-            const waveSegs = Array.from({ length: 32 }, (_, idx) => `<span class="sn-ex-prev-record-seg${idx < 14 ? ' is-filled' : ''}"></span>`).join('');
-            const audioTitle = (d.audio_name || '').trim() || ((d.tts_text || '').trim() ? 'Bài nghe · Giọng đọc tự động' : 'Bài nghe');
+            const playsHint = maxPlays === 0 ? '' : maxPlays === 2 ? ' · Nghe 2 lần' : ` · Tối đa ${maxPlays} lần`;
+            const waveBars = FIGMA_AUDIO_WAVE_HEIGHTS.map(
+                (h, idx) => `<span class="sn-ex-prev-audio-bar${idx < 14 ? ' is-filled' : ''}" style="height:${h}px"></span>`
+            ).join('');
+            const audioTitle = (d.audio_name || '').trim() || ((d.tts_text || '').trim() ? 'Bài nghe · Giọng đọc tự động' : 'Track audio');
+            const audioSrc = (d.audio_url || '').trim();
             cardInner = `
-                <h4 class="sn-ex-prev-title">Câu hỏi ${qNo}: ${esc((d.prompt || '').trim() || 'Nghe đoạn hội thoại và trả lời.')}</h4>
-                <div class="sn-ex-prev-record-box">
+                ${renderHeading((d.prompt || '').trim(), 'Nghe đoạn hội thoại và trả lời.')}
+                <div class="sn-ex-prev-record-box sn-ex-prev-audio-box" data-prev-audio-box${keyAttr}>
                     <div class="sn-ex-prev-record-head">
                         <strong>${esc(audioTitle)}</strong>
-                        <span>${esc(playsLabel)}</span>
+                        <span data-prev-audio-time>00:00 / 00:00${esc(playsHint)}</span>
                     </div>
-                    <div class="sn-ex-prev-record-wave" aria-hidden="true">${waveSegs}</div>
-                    <div class="sn-ex-prev-record-divider" aria-hidden="true"></div>
-                    ${d.audio_url ? `<audio controls src="${esc(d.audio_url)}" style="height:34px;width:100%;"></audio>` : '<button type="button" class="sn-ex-prev-record-btn">Phát audio</button>'}
+                    <div class="sn-ex-prev-audio-wave" data-prev-audio-wave aria-hidden="true">${waveBars}</div>
+                    <div class="sn-ex-prev-audio-track" aria-hidden="true">
+                        <span class="sn-ex-prev-audio-fill" data-prev-audio-fill style="width:0%"></span>
+                    </div>
+                    <div class="sn-ex-prev-audio-controls">
+                        <button type="button" class="sn-ex-prev-record-btn" data-prev-audio-toggle${audioSrc ? '' : ' disabled'}>Phát</button>
+                    </div>
+                    ${audioSrc ? `<audio preload="metadata" src="${esc(audioSrc)}" data-prev-audio-el hidden></audio>` : ''}
                 </div>
                 ${renderSubQuestionsPreviewHtml(subs, String(qNo), previewKey)}
             `;
         }
 
+        if (asSub) {
+            return `<div class="sn-ex-prev-subitem">${cardInner}</div>`;
+        }
         return `<div class="sn-ex-prev-card">${cardInner}</div>`;
     };
 
@@ -2391,17 +2574,16 @@
                 .map((sq, idx) => {
                     const tag = `${prefix}${LOWER_LETTERS[idx] || idx + 1}`;
                     const subCode = sq.figma_code || (sq.mode === 'fill' ? '10' : '01');
-                    if (sq.sub_data && ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'].includes(subCode)) {
+                    if (sq.sub_data && ['01', '02', '03', '04', '05', '06', '07', '08', '09', 'ox', '10', '11'].includes(subCode)) {
                         state.figmaCode = subCode;
                         state.data = sq.sub_data;
                         state.questionNumber = tag;
-                        const rendered = renderStudentPreviewHtml(`${parentKey}-sub-${idx}`);
-                        return `<div style="padding-top:10px;border-top:1px solid #eef2f7;">${rendered}</div>`;
+                        return renderStudentPreviewHtml(`${parentKey}-sub-${idx}`, { asSubQuestion: true });
                     }
                     const opts = (sq.options || []).map((o) => String(o).trim()).filter(Boolean);
                     return `
-                        <div style="padding-top:10px;border-top:1px solid #eef2f7;display:flex;flex-direction:column;gap:8px;">
-                            <strong style="font-size:13.5px;color:#0f172a;">${esc(tag)}. ${esc(sq.prompt)}</strong>
+                        <div class="sn-ex-prev-subitem">
+                            <div class="sn-ex-prev-sub-title"><strong>${esc(tag)}.</strong> ${esc(sq.prompt || '')}</div>
                             ${
                                 sq.mode === 'choice' && opts.length
                                     ? `<div class="sn-ex-prev-choices">
@@ -2416,7 +2598,7 @@
                                                )
                                                .join('')}
                                        </div>`
-                                    : `<input type="text" class="sn-ex-input" style="height:36px;" placeholder="Nhập câu trả lời...">`
+                                    : `<textarea class="sn-ex-textarea sn-ex-prev-essay-input" placeholder="Nhập câu trả lời hoặc tải ảnh lên."></textarea>`
                             }
                         </div>
                     `;
@@ -2427,7 +2609,7 @@
             state.data = prevSnapshot.data;
             state.questionNumber = prevSnapshot.questionNumber;
         }
-        return html;
+        return `<div class="sn-ex-prev-sublist">${html}</div>`;
     };
 
     /* ------------------------------------------------------------------
@@ -3260,6 +3442,160 @@
                 }
                 rerenderPreview();
             });
+        });
+
+        // Interactive 06 / 07 Word & Image Link preview
+        const drawPreviewMatchLines = (grid) => {
+            const svg = grid.querySelector('.sn-ex-prev-match-svg');
+            if (!svg) return;
+            let links = [];
+            try {
+                links = JSON.parse(grid.dataset.prevMatchLinks || '[]');
+            } catch {
+                links = [];
+            }
+            const rect = grid.getBoundingClientRect();
+            svg.setAttribute('width', String(rect.width));
+            svg.setAttribute('height', String(rect.height));
+            svg.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
+            svg.innerHTML = '';
+            links.forEach((link) => {
+                const lBtn = grid.querySelector(`[data-prev-match-side="left"][data-prev-match-idx="${link.left}"]`);
+                const rBtn = grid.querySelector(`[data-prev-match-side="right"][data-prev-match-idx="${link.right}"]`);
+                if (!lBtn || !rBtn) return;
+                const lDot = lBtn.querySelector('.sn-ex-prev-dot') || lBtn;
+                const rDot = rBtn.querySelector('.sn-ex-prev-dot') || rBtn;
+                const lr = lDot.getBoundingClientRect();
+                const rr = rDot.getBoundingClientRect();
+                const x1 = lr.left + lr.width / 2 - rect.left;
+                const y1 = lr.top + lr.height / 2 - rect.top;
+                const x2 = rr.left + rr.width / 2 - rect.left;
+                const y2 = rr.top + rr.height / 2 - rect.top;
+                const cp = Math.max(20, Math.min(Math.abs(x2 - x1) * 0.38, 120));
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', `M ${x1} ${y1} C ${x1 + cp} ${y1}, ${x2 - cp} ${y2}, ${x2} ${y2}`);
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke', '#0D99FF');
+                path.setAttribute('stroke-width', '2.5');
+                path.setAttribute('stroke-linecap', 'round');
+                svg.appendChild(path);
+            });
+        };
+
+        bodyEl.querySelectorAll('[data-prev-match-grid]').forEach((grid) => {
+            window.requestAnimationFrame(() => drawPreviewMatchLines(grid));
+        });
+
+        bodyEl.querySelectorAll('[data-prev-match-side]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const side = btn.dataset.prevMatchSide;
+                const idx = Number(btn.dataset.prevMatchIdx);
+                const bucket = getPreviewBucket(btn.dataset.prevKey || 'editor');
+                const links = Array.isArray(bucket.matchLinks) ? [...bucket.matchLinks] : [];
+
+                if (!bucket.matchActiveSide) {
+                    bucket.matchActiveSide = side;
+                    bucket.matchActiveIdx = idx;
+                    rerenderPreview();
+                    return;
+                }
+                if (bucket.matchActiveSide === side) {
+                    if (bucket.matchActiveIdx === idx) {
+                        bucket.matchActiveSide = '';
+                        bucket.matchActiveIdx = -1;
+                    } else {
+                        bucket.matchActiveIdx = idx;
+                    }
+                    rerenderPreview();
+                    return;
+                }
+                const left = side === 'left' ? idx : bucket.matchActiveIdx;
+                const right = side === 'right' ? idx : bucket.matchActiveIdx;
+                const filtered = links.filter((l) => l.left !== left && l.right !== right);
+                filtered.push({ left, right });
+                bucket.matchLinks = filtered;
+                bucket.matchActiveSide = '';
+                bucket.matchActiveIdx = -1;
+                rerenderPreview();
+            });
+        });
+
+        // Interactive 08 Category Sort preview
+        bodyEl.querySelectorAll('[data-prev-cat-word]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.prevCatWord);
+                const bucket = getPreviewBucket(btn.dataset.prevKey || 'editor');
+                bucket.catSelectedWord = bucket.catSelectedWord === idx ? -1 : idx;
+                rerenderPreview();
+            });
+        });
+
+        bodyEl.querySelectorAll('[data-prev-cat-bucket]').forEach((bucketEl) => {
+            bucketEl.addEventListener('click', (e) => {
+                if (e.target.closest('[data-prev-cat-return]')) return;
+                const gIdx = Number(bucketEl.dataset.prevCatBucket);
+                const bucket = getPreviewBucket(bucketEl.dataset.prevKey || 'editor');
+                if (!Number.isInteger(bucket.catSelectedWord) || bucket.catSelectedWord < 0) return;
+                if (!bucket.catPlaced || typeof bucket.catPlaced !== 'object') bucket.catPlaced = {};
+                bucket.catPlaced[bucket.catSelectedWord] = gIdx;
+                bucket.catSelectedWord = -1;
+                rerenderPreview();
+            });
+        });
+
+        bodyEl.querySelectorAll('[data-prev-cat-return]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const idx = Number(btn.dataset.prevCatReturn);
+                const bucket = getPreviewBucket(btn.dataset.prevKey || 'editor');
+                if (bucket.catPlaced && typeof bucket.catPlaced === 'object') {
+                    delete bucket.catPlaced[idx];
+                }
+                rerenderPreview();
+            });
+        });
+
+        // Interactive 14 Audio Player preview (Figma 479:45352)
+        bodyEl.querySelectorAll('[data-prev-audio-box]').forEach((box) => {
+            const audioEl = box.querySelector('[data-prev-audio-el]');
+            const toggleBtn = box.querySelector('[data-prev-audio-toggle]');
+            const timeEl = box.querySelector('[data-prev-audio-time]');
+            const fillEl = box.querySelector('[data-prev-audio-fill]');
+            const bars = [...box.querySelectorAll('.sn-ex-prev-audio-bar')];
+            if (!audioEl || !toggleBtn) return;
+
+            const syncAudioUi = () => {
+                const dur = Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : 0;
+                const cur = Number.isFinite(audioEl.currentTime) ? audioEl.currentTime : 0;
+                const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
+                if (timeEl) {
+                    const suffix = (timeEl.textContent || '').includes('·')
+                        ? ` · ${(timeEl.textContent || '').split('·').slice(1).join('·').trim()}`
+                        : '';
+                    timeEl.textContent = `${formatPreviewClock(cur)} / ${formatPreviewClock(dur)}${suffix}`;
+                }
+                if (fillEl) fillEl.style.width = `${pct}%`;
+                const activeCount = Math.round((pct / 100) * bars.length);
+                bars.forEach((bar, i) => bar.classList.toggle('is-filled', i < activeCount));
+                toggleBtn.textContent = audioEl.paused ? 'Phát' : 'Dừng';
+            };
+
+            audioEl.addEventListener('loadedmetadata', syncAudioUi);
+            audioEl.addEventListener('timeupdate', syncAudioUi);
+            audioEl.addEventListener('ended', () => {
+                audioEl.currentTime = 0;
+                syncAudioUi();
+            });
+            audioEl.addEventListener('pause', syncAudioUi);
+            audioEl.addEventListener('play', syncAudioUi);
+            toggleBtn.addEventListener('click', () => {
+                if (audioEl.paused) {
+                    audioEl.play().catch(() => {});
+                } else {
+                    audioEl.pause();
+                }
+            });
+            syncAudioUi();
         });
     };
 

@@ -8,7 +8,7 @@ class QuestionUploader
 {
     public function storeAnswerImage(UploadedFile $file): ?string
     {
-        if (! $file->isValid() || $file->getSize() > 5 * 1024 * 1024) {
+        if (! $file->isValid() || $file->getSize() > 10 * 1024 * 1024) {
             return null;
         }
 
