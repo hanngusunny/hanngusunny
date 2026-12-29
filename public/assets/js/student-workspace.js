@@ -565,56 +565,7 @@
         if (mirrorSession && sessionTitle) mirrorSession.textContent = sessionTitle;
         if (mirrorSub) mirrorSub.textContent = courseSubline;
 
-        function setQuizView(viewName) {
-            views.forEach(function (v) {
-                v.hidden = v.getAttribute('data-quiz-view') !== viewName;
-            });
-            const isTaking = viewName === 'taking' && Boolean(takingView);
-            document.body.style.overflow = isTaking ? 'hidden' : '';
-            if (isTaking) {
-                if (takingView) takingView.scrollTop = 0;
-                refreshProgress();
-            }
-        }
-
-        // Khởi tạo trạng thái ban đầu (hỗ trợ trường hợp hash redirect sau nộp bài)
-        const initialView = flow.getAttribute('data-initial-view') || 'lobby';
-        const isSubmitted = flow.getAttribute('data-submitted') === '1';
-        if (isSubmitted && window.location.hash === '#' + flow.id) {
-            setQuizView('result');
-        } else {
-            setQuizView(initialView);
-        }
-
-        flow.querySelectorAll('[data-quiz-open]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                const target = btn.getAttribute('data-quiz-open');
-                if (target) {
-                    setQuizView(target);
-                }
-            });
-        });
-
-        const closeBtn = flow.querySelector('[data-quiz-close]');
-        if (closeBtn) {
-            closeBtn.addEventListener('click', function () {
-                openQuizModal({
-                    title: 'Bạn muốn dừng làm bài?',
-                    desc: 'Tiến độ làm bài sẽ được lưu để bạn có thể tiếp tục vào lần sau.',
-                    img: modalBackdrop ? modalBackdrop.getAttribute('data-img-pause') : '',
-                    primaryLabel: 'Tiếp tục làm',
-                    primaryIcon: ICON_ARROW_CIRCLE,
-                    secondaryLabel: 'Lưu & thoát',
-                    secondaryIcon: ICON_EXIT_BOX,
-                    onPrimary: function () {},
-                    onSecondary: function () {
-                        setQuizView('lobby');
-                    },
-                });
-            });
-        }
-
-        // Realtime Navigator 1..N & Progress Bar
+        // Realtime Navigator 1..N & Progress Bar (khai báo trước setQuizView để tránh lỗi TDZ khi initialView === 'taking')
         const navButtons = Array.from(flow.querySelectorAll('[data-quiz-jump]'));
         const progressText = flow.querySelector('[data-quiz-progress-text]');
         const progressFill = flow.querySelector('[data-quiz-progress-fill]');
@@ -653,6 +604,58 @@
                 progressFill.style.width = pct + '%';
             }
         }
+
+        function setQuizView(viewName) {
+            views.forEach(function (v) {
+                v.hidden = v.getAttribute('data-quiz-view') !== viewName;
+            });
+            const isTaking = viewName === 'taking' && Boolean(takingView);
+            document.body.style.overflow = isTaking ? 'hidden' : '';
+            if (isTaking) {
+                if (takingView) takingView.scrollTop = 0;
+                refreshProgress();
+            }
+        }
+
+        // Khởi tạo trạng thái ban đầu (hỗ trợ trường hợp hash redirect sau nộp bài)
+        const initialView = flow.getAttribute('data-initial-view') || 'lobby';
+        const isSubmitted = flow.getAttribute('data-submitted') === '1';
+        if (isSubmitted && window.location.hash === '#' + flow.id) {
+            setQuizView('result');
+        } else {
+            setQuizView(initialView);
+        }
+
+        flow.querySelectorAll('[data-quiz-open]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const target = btn.getAttribute('data-quiz-open');
+                if (target) {
+                    setQuizView(target);
+                }
+            });
+        });
+
+        flow.querySelectorAll('[data-quiz-close]').forEach(function (closeBtn) {
+            closeBtn.addEventListener('click', function () {
+                if (modalBackdrop) {
+                    openQuizModal({
+                        title: 'Bạn muốn dừng làm bài?',
+                        desc: 'Tiến độ làm bài sẽ được lưu để bạn có thể tiếp tục vào lần sau.',
+                        img: modalBackdrop.getAttribute('data-img-pause') || '',
+                        primaryLabel: 'Tiếp tục làm',
+                        primaryIcon: ICON_ARROW_CIRCLE,
+                        secondaryLabel: 'Lưu & thoát',
+                        secondaryIcon: ICON_EXIT_BOX,
+                        onPrimary: function () {},
+                        onSecondary: function () {
+                            setQuizView('lobby');
+                        },
+                    });
+                } else {
+                    setQuizView('lobby');
+                }
+            });
+        });
 
         navButtons.forEach(function (btn) {
             btn.addEventListener('click', function () {

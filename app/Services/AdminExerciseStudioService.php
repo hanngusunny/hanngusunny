@@ -340,7 +340,7 @@ class AdminExerciseStudioService
 
             return [
                 'prompt' => $figmaFields['prompt'] !== '' ? $figmaFields['prompt'] : 'Chọn O nếu nhận định đúng, X nếu nhận định sai.',
-                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : $promptPlain,
+                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : ($figmaFields['prompt'] !== '' ? '' : $promptPlain),
                 'options' => ['O', 'X'],
                 'correct_index' => $correctIdx,
                 'explanation' => $explanation,
@@ -358,7 +358,7 @@ class AdminExerciseStudioService
 
             return [
                 'prompt' => $figmaFields['prompt'] !== '' ? $figmaFields['prompt'] : 'Chọn một đáp án đúng.',
-                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : $promptPlain,
+                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : ($figmaFields['prompt'] !== '' ? '' : $promptPlain),
                 'options' => array_values($options),
                 'correct_index' => $correctIdx === false ? null : (int) $correctIdx,
                 'explanation' => $explanation,
@@ -382,7 +382,7 @@ class AdminExerciseStudioService
 
             return [
                 'prompt' => $figmaFields['prompt'] !== '' ? $figmaFields['prompt'] : 'Chọn tất cả đáp án đúng.',
-                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : $promptPlain,
+                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : ($figmaFields['prompt'] !== '' ? '' : $promptPlain),
                 'options' => array_values($options),
                 'correct_indices' => $indices,
                 'explanation' => $explanation,
@@ -459,7 +459,7 @@ class AdminExerciseStudioService
 
             return [
                 'prompt' => $figmaFields['prompt'] !== '' ? $figmaFields['prompt'] : 'Sắp xếp thành câu hoàn chỉnh.',
-                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : $promptPlain,
+                'content' => $figmaFields['content'] !== '' ? $figmaFields['content'] : ($figmaFields['prompt'] !== '' ? '' : $promptPlain),
                 'sentence' => implode($glue, $tokens),
                 'separator' => $separator,
                 'tokens' => array_values($tokens),
@@ -657,11 +657,8 @@ class AdminExerciseStudioService
             case 'ox':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
                 $content = trim((string) ($data['content'] ?? ''));
-                if (! $isSubQuestion && $prompt === '') {
-                    $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
-                }
-                if ($content === '') {
-                    $fail('content', 'Nhập nhận định để học viên chọn O (đúng) hoặc X (sai).', 'Chưa lưu được: thiếu nội dung câu hỏi.');
+                if ($prompt === '' && $content === '') {
+                    $fail('prompt', 'Nhập đề bài hoặc nội dung câu hỏi.', 'Chưa lưu được: thiếu đề bài hoặc nội dung câu hỏi.');
                 }
                 $correctIdx = $data['correct_index'] ?? null;
                 if ($correctIdx === null || $correctIdx === '' || ! is_numeric($correctIdx) || ! in_array((int) $correctIdx, [0, 1], true)) {
@@ -1400,7 +1397,8 @@ class AdminExerciseStudioService
             if (! is_array($q)) {
                 continue;
             }
-            $prompt = trim((string) ($q['choice_question'] ?? ''));
+            $rawChoiceQuestion = trim((string) ($q['choice_question'] ?? ''));
+            $prompt = trim(QuestionParser::plainTextFromHtml($rawChoiceQuestion));
             $rawAnswerMode = trim((string) ($q['answer_mode'] ?? 'choice'));
             $mode = $rawAnswerMode === 'fill' ? 'fill' : 'choice';
             $rawCode = trim((string) ($q['figma_code'] ?? ''));
@@ -1517,6 +1515,14 @@ class AdminExerciseStudioService
                         'prompt' => $prompt !== '' ? $prompt : ($figmaCode === '07' ? 'Nối ảnh với từ tương ứng.' : 'Nối từ với nghĩa đúng.'),
                         'pairs' => $pairs,
                     ];
+                } elseif ($figmaCode === 'ox') {
+                    $subData = [
+                        'prompt' => 'Chọn O nếu nhận định đúng, X nếu nhận định sai.',
+                        'content' => $prompt,
+                        'options' => ['O', 'X'],
+                        'correct_index' => $correctIdx === false ? null : (int) $correctIdx,
+                        'explanation' => '',
+                    ];
                 } elseif ($figmaCode === '01') {
                     $subData = [
                         'prompt' => 'Chọn một đáp án đúng.',
@@ -1536,8 +1542,19 @@ class AdminExerciseStudioService
                 }
             }
 
+            $displayPrompt = $prompt;
+            if (is_array($subData)) {
+                $sdPrompt = trim(QuestionParser::plainTextFromHtml((string) ($subData['prompt'] ?? '')));
+                $sdContent = trim(QuestionParser::plainTextFromHtml((string) ($subData['content'] ?? '')));
+                if ($sdPrompt !== '' && $sdContent !== '' && $sdPrompt !== $sdContent) {
+                    $displayPrompt = $sdPrompt.' · '.$sdContent;
+                } elseif ($sdPrompt !== '' || $sdContent !== '') {
+                    $displayPrompt = $sdPrompt !== '' ? $sdPrompt : $sdContent;
+                }
+            }
+
             $entry = [
-                'prompt' => $prompt,
+                'prompt' => $displayPrompt,
                 'mode' => $mode,
                 'figma_code' => $figmaCode,
                 'sub_data' => $subData,

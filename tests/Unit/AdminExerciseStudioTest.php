@@ -306,4 +306,92 @@ class AdminExerciseStudioTest extends TestCase
         $this->assertSame('https://example.com/audio.mp3', $dto13['audio']);
         $this->assertCount(1, $dto13['sub_questions']);
     }
+
+    public function test_composite_ox_sub_question_preserves_figma_code_and_options(): void
+    {
+        $parser = new QuestionParser();
+        $studio = new AdminExerciseStudioService($parser);
+
+        $item12 = $studio->toQuestionParserPostItem('12', [
+            'prompt' => 'Đọc đoạn văn.',
+            'reading_text' => '민수 씨는 도서관에서 책을 읽어요.',
+            'require_recording' => false,
+            'sub_questions' => [
+                [
+                    'figma_code' => 'ox',
+                    'sub_data' => [
+                        'prompt' => 'Chọn O hoặc X.',
+                        'content' => '민수 씨는 도서관에서 책을 읽어요.',
+                        'correct_index' => 0,
+                    ],
+                ],
+            ],
+        ]);
+
+        $resolved = $parser->resolveQuestionFromPost($item12, 'post_practice');
+        $dto = $studio->extractStudioDataFromRow($resolved, '12');
+
+        $this->assertCount(1, $dto['sub_questions']);
+        $this->assertSame('ox', $dto['sub_questions'][0]['figma_code']);
+        $this->assertSame(['O', 'X'], $dto['sub_questions'][0]['options']);
+        $this->assertSame(0, $dto['sub_questions'][0]['correct_index']);
+    }
+
+    public function test_ox_allows_optional_content_and_composite_sub_questions_strip_raw_html(): void
+    {
+        $parser = new QuestionParser();
+        $studio = new AdminExerciseStudioService($parser);
+
+        // 1. OX allows saving with only prompt (empty content) and does not duplicate prompt into content on re-edit
+        $oxPayload = [
+            'prompt' => '민수 씨는 매일 버스로 학교에 가요.',
+            'content' => '',
+            'correct_index' => 0,
+            'explanation' => '',
+        ];
+        $oxValidation = $studio->validateStudioPayload('ox', $oxPayload);
+        $this->assertTrue($oxValidation['valid']);
+
+        $oxResolved = $parser->resolveQuestionFromPost($studio->toQuestionParserPostItem('ox', $oxPayload), 'post_practice');
+        $oxExtracted = $studio->extractStudioDataFromRow($oxResolved, 'ox');
+        $this->assertSame('민수 씨는 매일 버스로 학교에 가요.', $oxExtracted['prompt']);
+        $this->assertSame('', $oxExtracted['content']);
+
+        // 2. Composite sub-questions with HTML choice_question (01 with prompt+content, 08 category sort) extract clean plain text
+        $item12 = $studio->toQuestionParserPostItem('12', [
+            'prompt' => 'Đọc đoạn văn.',
+            'reading_text' => 'Đoạn văn mẫu.',
+            'require_recording' => false,
+            'sub_questions' => [
+                [
+                    'figma_code' => '01',
+                    'sub_data' => [
+                        'prompt' => 'HHJHJ',
+                        'content' => 'CD SVD',
+                        'options' => ['A1', 'B1'],
+                        'correct_index' => 0,
+                    ],
+                ],
+                [
+                    'figma_code' => '08',
+                    'sub_data' => [
+                        'prompt' => 'DFVC',
+                        'groups' => [
+                            ['label' => 'VREVRE', 'words' => ['VÉV', 'RF']],
+                            ['label' => 'RẾKM', 'words' => ['EWR']],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $resolved12 = $parser->resolveQuestionFromPost($item12, 'post_practice');
+        $dto12 = $studio->extractStudioDataFromRow($resolved12, '12');
+
+        $this->assertCount(2, $dto12['sub_questions']);
+        $this->assertSame('HHJHJ · CD SVD', $dto12['sub_questions'][0]['prompt']);
+        $this->assertSame('DFVC', $dto12['sub_questions'][1]['prompt']);
+        $this->assertStringNotContainsString('<p>', $dto12['sub_questions'][0]['prompt']);
+        $this->assertStringNotContainsString('<p>', $dto12['sub_questions'][1]['prompt']);
+    }
 }

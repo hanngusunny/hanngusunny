@@ -715,7 +715,7 @@ body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-quiz-item-titl
 }
 
 body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-quiz-item-title .session-quiz-legend-rich,
-body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-quiz-item-title .session-quiz-legend-rich > p:first-child {
+body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-quiz-item-title .session-quiz-legend-rich>p:first-child {
   display: inline !important;
   margin: 0 !important;
   font-size: inherit !important;
@@ -748,6 +748,9 @@ body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny label.session-quiz-opti
   display: flex !important;
   align-items: center !important;
   gap: 10px !important;
+  box-sizing: border-box !important;
+  height: auto !important;
+  min-height: 0 !important;
   padding: 12px !important;
   background: #FFFFFF !important;
   border: 2px solid var(--sn-ex-border) !important;
@@ -810,32 +813,61 @@ body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-quiz-option-te
   color: var(--sn-ex-body) !important;
 }
 
-/* Dịch từ & Input câu hỏi chuẩn Figma (#935:24699) */
-body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-word-translate-item {
-  background: #FFFFFF !important;
+/* Dịch từ & Điền chỗ trống chuẩn Figma + dấu ... tự nhiên */
+body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-fill-blanks-board {
+  background: transparent !important;
   border: 0 !important;
-  border-bottom: 1px solid var(--sn-ex-well) !important;
-  border-radius: 0 !important;
-  padding: 12px 4px !important;
   box-shadow: none !important;
+  padding: 0 !important;
 }
 
-body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-word-translate-input,
-body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-fill-blank-input {
+body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-fill-blanks-input {
+  display: inline-block !important;
+  field-sizing: content;
+  height: auto !important;
+  min-height: 0 !important;
+  min-width: 76px !important;
+  width: 108px;
+  padding: 0 6px 2px !important;
+  margin: 0 3px !important;
+  border: 0 !important;
+  border-bottom: 2px dotted #94A3B8 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: var(--sn-ex-font) !important;
+  font-size: 17px !important;
+  font-weight: 600 !important;
+  line-height: 1.45 !important;
+  color: var(--sn-ex-blue) !important;
+  text-align: center !important;
+}
+
+body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-fill-blanks-input:focus {
+  border: 0 !important;
+  border-bottom: 2px solid var(--sn-ex-blue) !important;
+  border-radius: 4px 4px 0 0 !important;
+  background: rgba(13, 153, 255, 0.08) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-word-translate-input {
   background: #FFFFFF !important;
   border: 2px solid var(--sn-ex-border) !important;
   border-radius: 12px !important;
-  box-shadow: 0 2px 0 0 var(--sn-ex-border) !important;
-  padding: 10px 14px !important;
+  box-shadow: 0 4px 0 0 var(--sn-ex-border) !important;
+  padding: 0 12px !important;
+  height: 44px !important;
   font-family: var(--sn-ex-font) !important;
   font-size: 15px !important;
-  color: var(--sn-ex-title) !important;
+  color: var(--sn-ex-body) !important;
 }
 
-body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-word-translate-input:focus,
-body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-fill-blank-input:focus {
+body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-word-translate-input:focus {
   border-color: var(--sn-ex-blue) !important;
-  box-shadow: 0 2px 0 0 var(--sn-ex-blue-dark) !important;
+  background: #E9F3FF !important;
+  box-shadow: 0 4px 0 0 #BFE0FF !important;
   outline: none !important;
 }
 
@@ -851,21 +883,21 @@ body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-word-order-sen
 body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-category-sort-column {
   background: var(--sn-ex-blue-soft) !important;
   border: 0 !important;
-  border-radius: 16px !important;
+  border-radius: 12px !important;
   padding: 16px !important;
 }
 
 body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-category-sort-column-title {
   display: inline-flex !important;
   align-items: center !important;
-  padding: 6px 14px !important;
-  border-radius: 9999px !important;
+  padding: 8px 14px !important;
+  border-radius: 12px !important;
   background: #FFFFFF !important;
-  color: var(--sn-ex-title) !important;
-  box-shadow: 0 3px 0 0 var(--sn-ex-blue-dark) !important;
-  font-size: 14px !important;
+  color: var(--sn-ex-body) !important;
+  box-shadow: 0 4px 0 0 var(--sn-ex-blue-dark) !important;
+  font-size: 16px !important;
   font-weight: 700 !important;
-  margin-bottom: 12px !important;
+  margin-bottom: 0 !important;
 }
 
 body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny :is(.session-word-order-reset, .session-category-sort-reset, .session-word-link-reset, .session-memory-reset) {
@@ -980,6 +1012,19 @@ body.os-body .os-main .sn-exam-footer-actions[hidden] {
   display: none !important;
 }
 
+/* Desktop (>900px): hide mobile-only palette CTA & mobile progress mirror (beats .sn-m-btn-3d cascade) */
+@media (min-width: 901px) {
+  body.os-body .os-main .sn-exam-focus-mode button.sn-m-palette-open-btn,
+  body.os-body .os-main .sn-exam-focus-mode .sn-m-palette-open-btn,
+  body.os-body .os-main .sn-exam-focus-mode .sn-m-quiz-bar-meta,
+  body.os-body .os-main .sn-exam-focus-mode .sn-m-quiz-progress-track,
+  body.os-body .os-main .sn-exam-focus-mode .sn-m-sheet-handle,
+  body.os-body .os-main .sn-exam-focus-mode .sn-m-sheet-x,
+  body.os-body .os-main .sn-exam-focus-mode .sn-m-palette-backdrop {
+    display: none !important;
+  }
+}
+
 /* Cột phải sticky: Câu trả lời + Tiến độ + Thời gian còn lại (#708:58861) */
 body.os-body .os-main .sn-exam-take-aside {
   width: 232px;
@@ -998,6 +1043,12 @@ body.os-body .os-main .sn-exam-palette-card {
 }
 
 body.os-body .os-main .sn-exam-palette-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+body.os-body .os-main .sn-exam-palette-head > div {
   display: flex;
   flex-direction: column;
   gap: 4px;

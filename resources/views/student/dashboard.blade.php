@@ -133,5 +133,5 @@
 
 @push('scripts')
     @include('student.partials.quiz-scripts')
-    <script src="{{ asset('assets/js/student-workspace.js') }}?v=7"></script>
+    <script src="{{ asset('assets/js/student-workspace.js') }}?v={{ @filemtime(public_path('assets/js/student-workspace.js')) ?: 8 }}"></script>
 @endpush

@@ -2074,7 +2074,7 @@ public function normalizePhatAmQuestion(array $data): array
         ];
 
         $figmaCode = trim((string) ($data['figma_code'] ?? ''));
-        if (in_array($figmaCode, ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'], true)) {
+        if (in_array($figmaCode, ['01', '02', '03', '04', '05', '06', '07', '08', '09', 'ox', '10', '11'], true)) {
             $normalized['figma_code'] = $figmaCode;
         }
         if (isset($data['sub_data']) && is_array($data['sub_data'])) {

@@ -30,12 +30,20 @@ class CourseMemberController extends Controller
 
         $q = trim((string) $request->query('q', ''));
 
-        $busyIds = CourseMember::query()
+        $activeMemberships = CourseMember::query()
             ->where('status', CourseMember::STATUS_ACTIVE)
-            ->pluck('course_id', 'user_id');
+            ->get(['user_id', 'course_id']);
+
+        $activeCourseIdsByUser = [];
+        $allActiveCourseIds = [];
+        foreach ($activeMemberships as $membership) {
+            $uid = (int) $membership->user_id;
+            $cid = (int) $membership->course_id;
+            $activeCourseIdsByUser[$uid][] = $cid;
+            $allActiveCourseIds[$cid] = $cid;
+        }
 
         $usersQuery = User::query()
-            ->where('status', 'active')
             ->whereIn('role', UserRole::learnerRoles());
 
         if ($q !== '') {
@@ -50,18 +58,30 @@ class CourseMemberController extends Controller
 
         $users = $usersQuery
             ->orderBy('full_name')
-            ->limit(20)
+            ->orderBy('id')
             ->get();
 
-        $busyTitles = Course::query()
-            ->whereIn('id', $busyIds->unique()->values())
-            ->pluck('title', 'id');
+        $courseTitles = $allActiveCourseIds !== []
+            ? Course::query()
+                ->whereIn('id', array_values($allActiveCourseIds))
+                ->pluck('title', 'id')
+            : collect();
 
         return response()->json([
             'ok' => true,
-            'items' => $users->map(function (User $user) use ($busyIds, $busyTitles, $course) {
-                $busyCourseId = $busyIds[$user->id] ?? null;
-                $sameCourse = $busyCourseId && (int) $busyCourseId === (int) $course->id;
+            'items' => $users->map(function (User $user) use ($activeCourseIdsByUser, $courseTitles, $course) {
+                $userCourseIds = array_values(array_unique($activeCourseIdsByUser[(int) $user->id] ?? []));
+                $sameCourse = in_array((int) $course->id, $userCourseIds, true);
+                $otherTitles = [];
+                foreach ($userCourseIds as $cid) {
+                    if ($cid === (int) $course->id) {
+                        continue;
+                    }
+                    $title = trim((string) ($courseTitles[$cid] ?? ''));
+                    if ($title !== '') {
+                        $otherTitles[] = $title;
+                    }
+                }
 
                 return [
                     'id' => $user->id,
@@ -69,9 +89,10 @@ class CourseMemberController extends Controller
                     'username' => $user->username,
                     'student_code' => $user->student_code,
                     'phone' => $user->phone,
-                    'busy' => $busyCourseId && ! $sameCourse,
-                    'in_course' => (bool) $sameCourse,
-                    'busy_title' => $busyCourseId ? (string) ($busyTitles[$busyCourseId] ?? '') : '',
+                    'status' => (string) ($user->status ?? 'active'),
+                    'busy' => $otherTitles !== [],
+                    'in_course' => $sameCourse,
+                    'busy_title' => implode(', ', $otherTitles),
                 ];
             })->values(),
         ]);

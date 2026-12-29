@@ -25,22 +25,6 @@ class CourseMemberService
             return ['ok' => false, 'message' => 'Học viên không hợp lệ.'];
         }
 
-        $other = CourseMember::query()
-            ->where('user_id', $userId)
-            ->where('status', CourseMember::STATUS_ACTIVE)
-            ->first();
-
-        if ($other && (int) $other->course_id !== (int) $course->id) {
-            $otherTitle = trim((string) Course::query()->whereKey($other->course_id)->value('title'));
-
-            return [
-                'ok' => false,
-                'message' => $otherTitle !== ''
-                    ? 'Học viên đang học khóa "'.$otherTitle.'". Mỗi học viên chỉ được ở một lớp — gỡ khỏi khóa cũ trước.'
-                    : 'Học viên đang thuộc khóa học khác. Mỗi học viên chỉ được ở một lớp — gỡ khỏi khóa cũ trước.',
-            ];
-        }
-
         $existing = CourseMember::query()
             ->where('course_id', $course->id)
             ->where('user_id', $userId)
@@ -60,6 +44,7 @@ class CourseMemberService
             ]);
             $existing->applyActiveUserKey();
             $existing->save();
+            CourseMember::clearMemberCache();
 
             return ['ok' => true, 'member' => $existing];
         }
@@ -72,6 +57,7 @@ class CourseMemberService
         ]);
         $member->applyActiveUserKey();
         $member->save();
+        CourseMember::clearMemberCache();
 
         return ['ok' => true, 'member' => $member];
     }
@@ -135,11 +121,12 @@ class CourseMemberService
         }
 
         $active = CourseMember::query()
+            ->where('course_id', $from->id)
             ->where('user_id', $userId)
             ->where('status', CourseMember::STATUS_ACTIVE)
             ->first();
 
-        if (! $active || (int) $active->course_id !== (int) $from->id) {
+        if (! $active) {
             return ['ok' => false, 'message' => 'Học viên không đang học khóa này.'];
         }
 

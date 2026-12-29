@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="{{ asset('assets/css/session-quiz.css') }}?v=7">
-<link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=8">
+<link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=10">
 <script>
     document.body.dataset.appBase = @json(rtrim(url('/'), '/'));
     document.body.dataset.pairImageUploadUrl = @json(route('student.media.image'));
@@ -9,7 +9,7 @@
 <script src="{{ asset('assets/js/session-memory-match.js') }}?v=3"></script>
 <script src="{{ asset('assets/js/session-word-link.js') }}?v=3"></script>
 <script src="{{ asset('assets/js/session-word-order.js') }}?v=3"></script>
-<script src="{{ asset('assets/js/session-listening.js') }}?v=3"></script>
+<script src="{{ asset('assets/js/session-listening.js') }}?v=4"></script>
 <script src="{{ asset('assets/js/session-listening-true-false.js') }}?v=2"></script>
 <script src="{{ asset('assets/js/session-listening-multi-choice.js') }}?v=2"></script>
 <script src="{{ asset('assets/js/session-listening-answer.js') }}?v=4"></script>

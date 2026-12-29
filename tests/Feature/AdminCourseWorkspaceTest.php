@@ -135,6 +135,59 @@ class AdminCourseWorkspaceTest extends TestCase
         ]);
     }
 
+    public function test_member_search_lists_all_students_and_allows_adding_student_from_another_course(): void
+    {
+        [$admin, $teacher, $program, $courseA] = $this->makeCourse();
+        $courseB = Course::query()->create([
+            'title' => 'KHÓA DH-0044',
+            'teacher_id' => $teacher->id,
+            'program_id' => $program,
+            'status' => 'active',
+            'is_hidden' => false,
+        ]);
+
+        // Create 25 students (> old limit 20), including one inactive account
+        $students = [];
+        for ($i = 1; $i <= 25; $i++) {
+            $students[] = User::factory()->create([
+                'role' => 'student',
+                'full_name' => sprintf('Học sinh %02d', $i),
+                'status' => $i === 25 ? 'inactive' : 'active',
+            ]);
+        }
+
+        $this->actingAs($admin);
+
+        // Enroll student 1 in course A first
+        $this->post(route('admin.courses.members.store', $courseA->id), ['student_id' => $students[0]->id])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        // Search on course B returns ALL 25+ students (not capped at 20), and student 1 is selectable (in_course=false, busy=true)
+        $res = $this->getJson(route('admin.courses.members.search', ['id' => $courseB->id]))
+            ->assertOk();
+        $items = collect($res->json('items'));
+        $this->assertGreaterThanOrEqual(25, $items->count());
+        $s1Row = $items->firstWhere('id', $students[0]->id);
+        $this->assertNotNull($s1Row);
+        $this->assertFalse($s1Row['in_course']);
+        $this->assertTrue($s1Row['busy']);
+        $this->assertStringContainsString($courseA->title, $s1Row['busy_title']);
+        $this->assertNotNull($items->firstWhere('id', $students[24]->id));
+
+        // Add student 1 into course B while keeping their active enrollment in course A
+        $this->post(route('admin.courses.members.store', $courseB->id), ['student_id' => $students[0]->id])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('course_members', [
+            'course_id' => $courseA->id, 'user_id' => $students[0]->id, 'status' => 'active',
+        ]);
+        $this->assertDatabaseHas('course_members', [
+            'course_id' => $courseB->id, 'user_id' => $students[0]->id, 'status' => 'active',
+        ]);
+    }
+
     public function test_session_and_exam_schedule_validate_and_save(): void
     {
         [$admin, , , $course] = $this->makeCourse();

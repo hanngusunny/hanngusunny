@@ -106,6 +106,17 @@
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
 
+    const plainTextFromHtml = (val) => {
+        const raw = String(val ?? '').trim();
+        if (!raw) return '';
+        if (!/[<&]/.test(raw)) return raw.replace(/\s+/g, ' ').trim();
+        const box = document.createElement('div');
+        box.innerHTML = raw
+            .replace(/<\s*br\s*\/?\s*>/gi, ' ')
+            .replace(/<\/\s*(p|div|li|h[1-6]|tr)\s*>/gi, ' ');
+        return (box.textContent || box.innerText || '').replace(/\s+/g, ' ').trim();
+    };
+
     const normalizeSearch = (str) =>
         String(str ?? '')
             .normalize('NFD')
@@ -409,11 +420,8 @@
         };
 
         if (code === 'ox') {
-            if (!isSubQuestion && !(d.prompt || '').trim()) {
-                fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
-            }
-            if (!(d.content || '').trim()) {
-                fail('content', 'Nhập nhận định để học viên chọn O (đúng) hoặc X (sai).', 'Chưa lưu được: thiếu nội dung câu hỏi.');
+            if (!(d.prompt || '').trim() && !(d.content || '').trim()) {
+                fail('prompt', 'Nhập đề bài hoặc nội dung câu hỏi.', 'Chưa lưu được: thiếu đề bài hoặc nội dung câu hỏi.');
             }
             const idx = d.correct_index;
             if (idx !== 0 && idx !== 1 && idx !== '0' && idx !== '1') {
@@ -923,7 +931,7 @@
                         ? partQs
                             .map((q, idx) => {
                                 state.questionNumber = idx + 1;
-                                state.figmaCode = q.figma_code || '01';
+                                state.figmaCode = String(q.figma_code || '01');
                                 state.points = q.points ?? (examFlowMode ? 10 : 1);
                                 state.data = cloneObj(q.data || {});
                                 return renderStudentPreviewHtml(`exam-${sec.id}-${q.id || idx}`);
@@ -1103,7 +1111,7 @@
                 const previewItems = state.questions
                     .map((q, idx) => {
                         state.questionNumber = q.number || idx + 1;
-                        state.figmaCode = q.figma_code || '01';
+                        state.figmaCode = String(q.figma_code || '01');
                         state.points = q.points ?? (examFlowMode ? 10 : 1);
                         state.data = cloneObj(q.data || {});
                         return renderStudentPreviewHtml(`session-${q.id || idx}`);
@@ -1404,12 +1412,12 @@
 
             inner += `
                 <div class="sn-ex-field">
-                    <label class="sn-ex-label">Đề bài ${promptMark}</label>
-                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="Nhập yêu cầu cho học viên, ví dụ: Chọn O nếu nhận định đúng, X nếu nhận định sai.">${esc(d.prompt || '')}</textarea>
+                    <label class="sn-ex-label">Đề bài <span class="sn-ex-label-hint">Không bắt buộc</span></label>
+                    <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="Nhập yêu cầu hoặc nhận định cho học viên, ví dụ: Chọn O nếu nhận định đúng, X nếu nhận định sai.">${esc(d.prompt || '')}</textarea>
                     ${errHtml('prompt')}
                 </div>
                 <div class="sn-ex-field">
-                    <label class="sn-ex-label">Nội dung <span class="req">*</span></label>
+                    <label class="sn-ex-label">Nội dung <span class="sn-ex-label-hint">Không bắt buộc</span></label>
                     <textarea class="sn-ex-textarea${errCls('content')}" data-field="content" placeholder="Nhập nhận định để học viên chọn O (đúng) hoặc X (sai)">${esc(d.content || '')}</textarea>
                     ${errHtml('content')}
                 </div>
@@ -2019,15 +2027,21 @@
         const subCode = sq?.figma_code || (sq?.mode === 'fill' ? '10' : '01');
         sq.figma_code = subCode;
         if (!sq.sub_data || typeof sq.sub_data !== 'object') {
+            const cleanPrompt = plainTextFromHtml(sq.prompt || '');
             sq.sub_data = defaultDataForType(subCode);
             if (subCode === '01') {
-                sq.sub_data.content = sq.prompt || '';
+                sq.sub_data.content = cleanPrompt;
                 if (Array.isArray(sq.options) && sq.options.length) sq.sub_data.options = [...sq.options];
                 sq.sub_data.correct_index = sq.correct_index ?? null;
+            } else if (subCode === 'ox') {
+                sq.sub_data.content = cleanPrompt;
+                sq.sub_data.correct_index = sq.correct_index ?? null;
             } else if (subCode === '10') {
-                sq.sub_data.prompt = sq.prompt || '';
-                sq.sub_data.content = sq.prompt || '';
+                sq.sub_data.prompt = cleanPrompt;
+                sq.sub_data.content = cleanPrompt;
                 sq.sub_data.reference = sq.reference || '';
+            } else if ('prompt' in sq.sub_data) {
+                sq.sub_data.prompt = cleanPrompt;
             }
         }
         return sq.sub_data;
@@ -2037,8 +2051,8 @@
         if (!sq || !sq.sub_data) return;
         const code = sq.figma_code || '01';
         const d = sq.sub_data;
-        const pTxt = String(d.prompt || '').trim();
-        const cTxt = String(d.content || '').trim();
+        const pTxt = plainTextFromHtml(d.prompt || '');
+        const cTxt = plainTextFromHtml(d.content || '');
         sq.prompt = pTxt && cTxt && pTxt !== cTxt ? `${pTxt} · ${cTxt}` : (pTxt || cTxt);
         if (code === '01' || code === 'ox') {
             sq.mode = 'choice';
@@ -2107,7 +2121,12 @@
                 }
 
                 const ptsText = state.showPoints && sq.points != null && sq.points !== '' ? `<span class="sn-ex-flow-qpts">${esc(sq.points)} điểm</span>` : '';
-                const previewText = String(sq.prompt || sq.sub_data?.content || sq.sub_data?.prompt || '').trim();
+                const subPromptTxt = plainTextFromHtml(sq.sub_data?.prompt || '');
+                const subContentTxt = plainTextFromHtml(sq.sub_data?.content || '');
+                const cleanSubLabel = subPromptTxt && subContentTxt && subPromptTxt !== subContentTxt
+                    ? `${subPromptTxt} · ${subContentTxt}`
+                    : (subPromptTxt || subContentTxt);
+                const previewText = cleanSubLabel || plainTextFromHtml(sq.prompt || '');
                 const canDragSub = list.length > 1;
                 return `
                     <div class="sn-ex-subq-row" data-sub-idx="${idx}" draggable="${canDragSub ? 'true' : 'false'}">
@@ -2153,6 +2172,7 @@
     const FIGMA_AUDIO_WAVE_HEIGHTS = [
         8, 25, 42, 23, 40, 21, 38, 19, 36, 17, 34, 15, 32, 13, 30, 11,
         28, 9, 26, 43, 24, 41, 22, 39, 20, 37, 18, 35, 16, 33, 14, 31,
+        12, 27, 40, 21, 37, 19, 34, 16, 31, 14, 28, 11, 25, 36, 20, 15,
     ];
 
     const FIGMA_GRIP_SVG = `<span class="sn-ex-prev-grip" aria-hidden="true"><svg width="10" height="18" viewBox="0 0 10 18" fill="none"><circle cx="2" cy="2" r="2" fill="#B1BDCA"/><circle cx="8" cy="2" r="2" fill="#B1BDCA"/><circle cx="2" cy="9" r="2" fill="#B1BDCA"/><circle cx="8" cy="9" r="2" fill="#B1BDCA"/><circle cx="2" cy="16" r="2" fill="#B1BDCA"/><circle cx="8" cy="16" r="2" fill="#B1BDCA"/></svg></span>`;
@@ -2170,7 +2190,7 @@
 
     const renderStudentPreviewHtml = (previewKey = 'editor', options = {}) => {
         const asSub = Boolean(options && options.asSubQuestion);
-        const code = state.figmaCode;
+        const code = String(state.figmaCode || '01');
         const d = state.data || {};
         const qNo = state.questionNumber || state.questions.length + 1;
         const prevBucket = getPreviewBucket(previewKey);
@@ -2243,7 +2263,7 @@
             let blankNo = 0;
             const rendered = esc(raw).replace(/\[[^\[\]\r\n]*\]|_{3,}/g, () => {
                 blankNo += 1;
-                return `<input type="text" class="sn-ex-prev-inline-input" placeholder="(${blankNo})" aria-label="Ô trống ${blankNo}">`;
+                return `<input type="text" class="sn-ex-prev-inline-input" placeholder="..." aria-label="Ô trống ${blankNo}">`;
             });
             cardInner = `
                 ${renderHeading(pTxt, 'Điền từ hoặc tiểu từ vào chỗ trống.')}

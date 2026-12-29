@@ -569,11 +569,26 @@
             const load = async () => {
                 const r = await getJson(members.dataset.searchUrl, { q: q.value.trim() });
                 const items = r.data.items || [];
-                box.innerHTML = items.length ? items.map((it) => {
-                    const dis = it.busy || it.in_course;
-                    const sub = it.in_course ? 'Đã trong khóa' : (it.busy ? `Đang học ${esc(it.busy_title || 'khóa khác')}` : esc(it.student_code || it.phone || ''));
-                    return `<button type="button" class="ac-dd-opt" data-id="${esc(it.id)}" ${dis ? 'disabled style="opacity:.5;cursor:not-allowed"' : ''}><span>${esc(it.name)}</span><small class="ac-cell-code">${sub}</small></button>`;
-                }).join('') : '<p class="ac-course-picker-head">Không tìm thấy học viên.</p>';
+                const selId = String(idInput.value || '');
+                box.innerHTML = items.length
+                    ? `<div class="ac-course-picker-head">${items.length} học sinh</div>` + items.map((it) => {
+                        const dis = Boolean(it.in_course);
+                        const isSel = !dis && selId !== '' && String(it.id) === selId;
+                        const metaParts = [];
+                        if (it.in_course) {
+                            metaParts.push('Đã trong khóa');
+                        } else if (it.busy) {
+                            metaParts.push(`Đang học ${esc(it.busy_title || 'khóa khác')}`);
+                        } else if (it.student_code || it.phone) {
+                            metaParts.push(esc(it.student_code || it.phone));
+                        }
+                        if (it.status && it.status !== 'active') {
+                            metaParts.push('Đã khóa');
+                        }
+                        const sub = metaParts.join(' · ');
+                        return `<button type="button" class="ac-dd-opt${isSel ? ' is-selected' : ''}" data-id="${esc(it.id)}" ${dis ? 'disabled style="opacity:.5;cursor:not-allowed"' : ''}><span>${esc(it.name)}</span><small class="ac-cell-code">${sub}</small></button>`;
+                    }).join('')
+                    : '<p class="ac-course-picker-head">Không tìm thấy học viên.</p>';
             };
             q.addEventListener('input', () => { idInput.value = ''; submit.disabled = true; clearTimeout(timer); timer = setTimeout(load, 220); });
             box.addEventListener('click', (e) => {

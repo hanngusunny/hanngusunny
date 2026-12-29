@@ -1630,7 +1630,7 @@ html:not(#_) body .ac-page .ac-inline-input--datetime {
 }
 
 .ac-course-picker-results {
-    max-height: 210px;
+    max-height: 280px;
     overflow-y: auto;
     border: 1px solid var(--ac-border);
     border-radius: 14px;

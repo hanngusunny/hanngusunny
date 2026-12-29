@@ -29,7 +29,7 @@ $completeInputAttrs = (string) ($completeInputAttrs ?? '');
                 data-blank-index="<?= esc((string) ($part['index'] ?? 0)) ?>"
                 autocomplete="off"
                 spellcheck="false"
-                placeholder="(<?= esc((string) $blankNo) ?>)"
+                placeholder="..."
                 aria-label="Ô trống <?= esc((string) $blankNo) ?>"
               >
             </span>

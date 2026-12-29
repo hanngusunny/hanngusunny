@@ -11,6 +11,12 @@
     border: 0;
 }
 
+.sw-quiz-sunny *,
+.sw-quiz-sunny *::before,
+.sw-quiz-sunny *::after {
+    box-sizing: border-box;
+}
+
 .sw-main,
 .sw-main .op-panel,
 .sw-main .op-panel-body,
@@ -306,26 +312,9 @@
         padding: 14px !important;
     }
 
-    .os-main .sw-quiz-sunny .session-fill-blanks-input,
     .os-main .sw-quiz-sunny .session-word-translate-input {
         max-width: 100%;
         font-size: 16px !important;
-    }
-
-    .os-main .sw-quiz-sunny .session-word-link-columns {
-        grid-template-columns: 42% minmax(16px, 1fr) 42% !important;
-    }
-
-    .os-main .sw-quiz-sunny .session-word-link-item-body {
-        flex-direction: column;
-        min-height: 56px;
-    }
-
-    .os-main .sw-quiz-sunny .session-word-link-item-side--media,
-    .os-main .sw-quiz-sunny .session-word-link-item-side--text {
-        flex: 1 1 auto;
-        max-width: 100%;
-        min-height: 0;
     }
 
     .os-main .sw-quiz-sunny .session-category-sort-columns {
@@ -333,8 +322,8 @@
     }
 
     .os-main .sw-quiz-sunny .session-memory-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-        gap: 10px !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
     }
 }
 
@@ -527,6 +516,7 @@
 /* 01, 02 & 10 · Choice / Multi-Select / X-O Options (Figma 479:43889, 479:43912, 2808:176462) */
 .os-main .sw-quiz-sunny .session-quiz-options {
     gap: 12px !important;
+    margin-bottom: 4px !important;
 }
 
 .os-main .sw-quiz-sunny .session-quiz-option {
@@ -534,6 +524,9 @@
     display: flex !important;
     align-items: center !important;
     gap: 10px !important;
+    box-sizing: border-box !important;
+    height: auto !important;
+    min-height: 0 !important;
     padding: 12px !important;
     border-radius: 12px !important;
     border: 2px solid #E4E8ED !important;
@@ -622,7 +615,7 @@
     color: #313B47 !important;
 }
 
-/* 03 · Fill Blanks (Figma 1991:10301 — normal readable font size, tactile inputs) */
+/* 03 · Fill Blanks (Natural inline dotted line "..." per user preference) */
 .os-main .sw-quiz-sunny .session-fill-blanks-board {
     background: transparent !important;
     border: 0 !important;
@@ -642,50 +635,75 @@
     gap: 12px !important;
     font-size: 17px !important;
     font-weight: 500 !important;
-    line-height: 1.75 !important;
+    line-height: 1.9 !important;
     color: #313B47 !important;
 }
 
 .os-main .sw-quiz-sunny .session-fill-blanks-line {
     display: flex !important;
     flex-wrap: wrap !important;
-    align-items: center !important;
-    gap: 8px 6px !important;
+    align-items: baseline !important;
+    gap: 6px 4px !important;
     font-size: 17px !important;
-    line-height: 1.7 !important;
+    line-height: 1.9 !important;
 }
 
 .os-main .sw-quiz-sunny .session-fill-blanks-text {
     font-size: 17px !important;
     font-weight: 500 !important;
-    line-height: 1.6 !important;
+    line-height: 1.65 !important;
     color: #313B47 !important;
 }
 
+.os-main .sw-quiz-sunny .session-fill-blanks-slot {
+    display: inline-flex !important;
+    align-items: baseline !important;
+    vertical-align: baseline !important;
+    max-width: 100% !important;
+}
+
+body.os-body .os-main .sw-quiz-sunny .session-fill-blanks-input,
 .os-main .sw-quiz-sunny .session-fill-blanks-input {
-    height: 44px !important;
-    min-width: 96px !important;
-    padding: 0 14px !important;
-    border-radius: 12px !important;
-    border: 2px solid #E4E8ED !important;
-    background: #FFFFFF !important;
-    box-shadow: 0 4px 0 0 #E4E8ED !important;
+    display: inline-block !important;
+    field-sizing: content;
+    height: auto !important;
+    min-height: 0 !important;
+    min-width: 76px !important;
+    width: 108px;
+    max-width: 100% !important;
+    padding: 0 6px 2px !important;
+    margin: 0 3px !important;
+    border: 0 !important;
+    border-bottom: 2px dotted #94A3B8 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
     font-family: inherit !important;
-    font-size: 16px !important;
-    font-weight: 500 !important;
-    color: #313B47 !important;
+    font-size: 17px !important;
+    font-weight: 600 !important;
+    line-height: 1.45 !important;
+    color: #0D99FF !important;
     text-align: center !important;
+    transition: border-color 0.14s ease, background-color 0.14s ease !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-fill-blanks-input::placeholder,
 .os-main .sw-quiz-sunny .session-fill-blanks-input::placeholder {
     color: #8092A8 !important;
+    letter-spacing: 2px !important;
+    font-weight: 500 !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-fill-blanks-input:focus,
 .os-main .sw-quiz-sunny .session-fill-blanks-input:focus {
     outline: none !important;
-    border-color: #0D99FF !important;
-    background: #E9F3FF !important;
-    box-shadow: 0 4px 0 0 #BFE0FF !important;
+    border: 0 !important;
+    border-bottom: 2px solid #0D99FF !important;
+    border-radius: 4px 4px 0 0 !important;
+    background: rgba(13, 153, 255, 0.08) !important;
+    background-color: rgba(13, 153, 255, 0.08) !important;
+    box-shadow: none !important;
 }
 
 /* 04 · Word Translate Table (Figma 1991:10331 + 4-column mode) */
@@ -911,7 +929,8 @@
     }
 }
 
-/* 06 & 07 · Word Link / Image Link (Figma 1991:10111 & 1991:10545) */
+/* 06 & 07 · Word Link / Image Link (Figma 479:43935, 1247:3492 & Mobile 1210:12698, 1252:12668) */
+body.os-body .os-main .sw-quiz-sunny .session-word-link-board,
 .os-main .sw-quiz-sunny .session-word-link-board {
     background: transparent !important;
     border: 0 !important;
@@ -919,6 +938,7 @@
     padding: 0 !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-word-link-columns,
 .os-main .sw-quiz-sunny .session-word-link-columns {
     position: relative !important;
     display: grid !important;
@@ -928,17 +948,45 @@
     align-items: start !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-word-link-column,
 .os-main .sw-quiz-sunny .session-word-link-column {
     background: transparent !important;
     border: 0 !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
     padding: 0 !important;
+    overflow: visible !important;
+    min-width: 0 !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-word-link-column--left,
+.os-main .sw-quiz-sunny .session-word-link-column--left {
+    grid-column: 1 !important;
+}
+
+body.os-body .os-main .sw-quiz-sunny .session-word-link-column--right,
+.os-main .sw-quiz-sunny .session-word-link-column--right {
+    grid-column: 2 !important;
+}
+
+body.os-body .os-main .sw-quiz-sunny .session-word-link-svg,
+.os-main .sw-quiz-sunny .session-word-link-svg {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    grid-column: auto !important;
+    pointer-events: none !important;
+    z-index: 3 !important;
+    overflow: visible !important;
+}
+
+body.os-body .os-main .sw-quiz-sunny .session-word-link-column-title,
 .os-main .sw-quiz-sunny .session-word-link-column-title {
     display: none !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-word-link-items,
 .os-main .sw-quiz-sunny .session-word-link-items {
     display: flex !important;
     flex-direction: column !important;
@@ -948,75 +996,108 @@
     padding: 0 !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny button.session-word-link-item,
 .os-main .sw-quiz-sunny button.session-word-link-item {
+    position: relative !important;
+    z-index: 1 !important;
     display: flex !important;
+    flex-direction: row !important;
     align-items: center !important;
     justify-content: space-between !important;
     gap: 12px !important;
     width: 100% !important;
-    min-height: 62px !important;
-    padding: 12px !important;
+    min-height: 60px !important;
+    padding: 12px 14px !important;
     border-radius: 12px !important;
     border: 1.5px solid #E4E8ED !important;
     background: #FFFFFF !important;
     box-shadow: none !important;
     text-align: left !important;
     cursor: pointer !important;
+    box-sizing: border-box !important;
     transition: border-color 0.15s ease, background-color 0.15s ease !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny button.session-word-link-item[data-content-type="image"],
 .os-main .sw-quiz-sunny button.session-word-link-item[data-content-type="image"] {
+    height: 112px !important;
+    min-height: 112px !important;
+    padding: 8px 12px 8px 8px !important;
+}
+
+body.os-body .os-main .sw-quiz-sunny .session-word-link-board:has([data-content-type="image"]) button.session-word-link-item,
+.os-main .sw-quiz-sunny .session-word-link-board:has([data-content-type="image"]) button.session-word-link-item {
     height: 112px !important;
     min-height: 112px !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny button.session-word-link-item:hover,
 .os-main .sw-quiz-sunny button.session-word-link-item:hover {
     border-color: #93C5FD !important;
     background: #F8FBFF !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny button.session-word-link-item.is-selected,
 .os-main .sw-quiz-sunny button.session-word-link-item.is-selected {
     border: 2px solid #0D99FF !important;
     background: #E9F3FF !important;
+    box-shadow: none !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny button.session-word-link-item.is-linked,
 .os-main .sw-quiz-sunny button.session-word-link-item.is-linked {
     border: 1.5px solid #0D99FF !important;
     background: #F4F9FF !important;
+    box-shadow: none !important;
 }
 
-.os-main .sw-quiz-sunny .session-word-link-item-body {
+body.os-body .os-main .sw-quiz-sunny .session-word-link-item-body,
+body.os-body .os-main .sw-quiz-sunny .session-word-link-item-body--single,
+.os-main .sw-quiz-sunny .session-word-link-item-body,
+.os-main .sw-quiz-sunny .session-word-link-item-body--single {
     flex: 1 1 auto !important;
     min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
     display: flex !important;
+    flex-direction: row !important;
     align-items: center !important;
+    justify-content: flex-start !important;
     padding: 0 !important;
     background: transparent !important;
     border: 0 !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-word-link-item-body--image,
 .os-main .sw-quiz-sunny .session-word-link-item-body--image {
-    height: 88px !important;
+    height: 92px !important;
+    width: 100% !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-word-link-item-body--image img,
 .os-main .sw-quiz-sunny .session-word-link-item-body--image img {
     width: 100% !important;
-    height: 88px !important;
+    height: 92px !important;
+    max-height: 92px !important;
     object-fit: cover !important;
     border-radius: 10px !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-word-link-item-text-inner,
 .os-main .sw-quiz-sunny .session-word-link-item-text-inner {
     font-size: 16px !important;
-    font-weight: 600 !important;
+    font-weight: 700 !important;
     line-height: 24px !important;
     color: #313B47 !important;
+    word-break: break-word !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-word-link-column--right .session-word-link-item-text-inner,
 .os-main .sw-quiz-sunny .session-word-link-column--right .session-word-link-item-text-inner {
     font-weight: 500 !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-word-link-dot,
 .os-main .sw-quiz-sunny .session-word-link-dot {
     width: 12px !important;
     height: 12px !important;
@@ -1025,15 +1106,21 @@
     flex-shrink: 0 !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-word-link-connection,
 .os-main .sw-quiz-sunny .session-word-link-connection {
+    fill: none !important;
     stroke: #0D99FF !important;
     stroke-width: 2.5 !important;
+    stroke-linecap: round !important;
+    opacity: 1 !important;
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+    animation: none !important;
 }
 
+body.os-body .os-main .sw-quiz-sunny .session-word-link-status,
 .os-main .sw-quiz-sunny .session-word-link-status {
-    margin: 10px 0 0 !important;
-    font-size: 13px !important;
-    color: #63758D !important;
+    display: none !important;
 }
 
 /* 08 · Category Sort (Figma 1991:10220) */
@@ -1779,17 +1866,18 @@
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 5px !important;
+    gap: 4px !important;
     height: 46px !important;
     padding: 0 !important;
     width: 100% !important;
 }
 
 .os-main .sw-quiz-sunny .session-listening-figma-wave .session-listening-waveform-bar {
-    flex: 1 1 0 !important;
+    flex: 0 1 5px !important;
+    width: 5px !important;
     min-width: 3px !important;
-    max-width: none !important;
-    border-radius: 3px !important;
+    max-width: 5px !important;
+    border-radius: 999px !important;
     background: #B1BDCA !important;
     opacity: 1 !important;
     transform-origin: center center !important;
@@ -1959,4 +2047,294 @@
     outline: none !important;
     border-color: #0D99FF !important;
     background: #FFFFFF !important;
+}
+
+/* ==========================================================================
+   SUNNY — Mobile Responsive Sync for ALL 14 Question Types (Figma 1196:97845)
+   Specificity (0,4,1)+ cleanly supersedes legacy student-mobile-figma.css
+   ========================================================================== */
+@media (max-width: 767px) {
+    /* 01, 02 & 10 · 1-column option cards (#1210:11901, #1210:12063, #2808:177264) */
+    body.os-body .os-main .sw-quiz-sunny .session-quiz-options,
+    body.os-body.is-student-mobile .os-main .sw-quiz-sunny .session-quiz-options {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 12px !important;
+        margin-bottom: 4px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-quiz-option,
+    body.os-body.is-student-mobile .os-main .sw-quiz-sunny .session-quiz-option {
+        box-sizing: border-box !important;
+        height: auto !important;
+        min-height: 0 !important;
+        padding: 12px !important;
+        border: 2px solid #E4E8ED !important;
+        box-shadow: 0 4px 0 0 #E4E8ED !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-quiz-option:has(input:checked),
+    body.os-body.is-student-mobile .os-main .sw-quiz-sunny .session-quiz-option:has(input:checked),
+    body.os-body.is-student-mobile .os-main .sw-quiz-sunny .session-quiz-option.is-selected {
+        background: #E9F3FF !important;
+        border-color: #0D99FF !important;
+        box-shadow: 0 4px 0 0 #BFE0FF !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-quiz-option--multi .session-quiz-option-key--checkbox,
+    body.os-body.is-student-mobile .os-main .sw-quiz-sunny .session-quiz-option--multi .session-quiz-option-key--checkbox {
+        background: #F4F5F7 !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-quiz-option--multi:has(input:checked) .session-quiz-option-key--checkbox,
+    body.os-body.is-student-mobile .os-main .sw-quiz-sunny .session-quiz-option--multi:has(input:checked) .session-quiz-option-key--checkbox,
+    body.os-body.is-student-mobile .os-main .sw-quiz-sunny .session-quiz-option--multi.is-selected .session-quiz-option-key--checkbox {
+        background: #FFFFFF !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-quiz-item-title {
+        font-size: 16.5px !important;
+        line-height: 1.4 !important;
+    }
+
+    /* 03 · Dotted fill blanks wrap comfortably on 390px */
+    body.os-body .os-main .sw-quiz-sunny .session-fill-blanks-sentence,
+    body.os-body .os-main .sw-quiz-sunny .session-fill-blanks-line,
+    body.os-body .os-main .sw-quiz-sunny .session-fill-blanks-text,
+    body.os-body .os-main .sw-quiz-sunny .session-fill-blanks-input {
+        font-size: 16px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-fill-blanks-input {
+        min-width: 64px !important;
+        width: 88px;
+    }
+
+    /* 04 · Dịch từ stacked card rows (#1210:12327) */
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table-wrap {
+        overflow: hidden !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table,
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table thead,
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table tbody,
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table tr,
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table th,
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table td {
+        display: block !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table thead tr {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 6px !important;
+        padding: 12px 14px !important;
+        background: #F4F5F7 !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table thead th {
+        padding: 0 !important;
+        background: transparent !important;
+        width: 100% !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table thead th.wt-col-split,
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table thead th.wt-col-split + th {
+        display: none !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table tbody td {
+        border-top: 0 !important;
+        border-left: 0 !important;
+        padding: 0 14px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table tbody td.wt-word-cell {
+        padding-top: 14px !important;
+        padding-bottom: 8px !important;
+        border-top: 1px solid #E4E8ED !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table tbody td.wt-input-cell {
+        padding-bottom: 14px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-translate-table tbody td:empty {
+        display: none !important;
+    }
+
+    /* 05 · Sắp xếp câu 2-col 3D chips (#1210:12563) */
+    body.os-body .os-main .sw-quiz-sunny .session-word-order-sentence {
+        min-height: 92px !important;
+        padding: 12px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-order-bank {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny button.session-word-order-chip {
+        width: 100% !important;
+        padding: 11px 12px !important;
+        font-size: 15px !important;
+        justify-content: flex-start !important;
+    }
+
+    /* 06 & 07 · Nối từ–từ & Nối ảnh–từ (#1210:12698, #1252:12668) */
+    body.os-body .os-main .sw-quiz-sunny .session-word-link-columns {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+        column-gap: 24px !important;
+        row-gap: 12px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-link-items {
+        gap: 12px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny button.session-word-link-item {
+        flex-direction: row !important;
+        min-height: 54px !important;
+        padding: 10px !important;
+        gap: 8px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny button.session-word-link-item[data-content-type="image"] {
+        height: 96px !important;
+        min-height: 96px !important;
+        padding: 8px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-link-board:has([data-content-type="image"]) button.session-word-link-item {
+        height: 96px !important;
+        min-height: 96px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-link-item-body--image {
+        height: 78px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-link-item-body--image img {
+        height: 78px !important;
+        max-height: 78px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-word-link-item-text-inner {
+        font-size: 14.5px !important;
+        line-height: 20px !important;
+    }
+
+    /* 08 · Phân loại từ 2-col chips + 1-col stacked buckets (#1210:12838) */
+    body.os-body .os-main .sw-quiz-sunny .session-category-sort-bank {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny button.session-category-sort-chip {
+        width: 100% !important;
+        padding: 11px 12px !important;
+        font-size: 15px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-category-sort-columns {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        gap: 12px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-category-sort-column {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        min-height: 156px !important;
+        padding: 14px !important;
+        background: #EFF5FD !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-category-sort-column-title {
+        border-bottom: 0 !important;
+        box-shadow: 0 4px 0 0 #088AE9 !important;
+        padding: 8px 14px !important;
+        font-size: 15px !important;
+    }
+
+    /* 09 · Lật thẻ 2-col SUNNY cards (#1210:12972) */
+    body.os-body .os-main .sw-quiz-sunny .session-memory-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny button.session-memory-card {
+        height: 112px !important;
+        min-height: 112px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-memory-back-brand {
+        font-size: 20px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-memory-card-text {
+        font-size: 18px !important;
+    }
+
+    /* 13 & 14 · Đọc hiểu & Nghe trả lời mobile card parity (#1210:13488, #1210:13650) */
+    body.os-body .os-main .sw-quiz-sunny .session-phat-am-sample-box {
+        background: transparent !important;
+        border: 0 !important;
+        padding: 0 !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-phat-am-sample-text,
+    body.os-body .os-main .sw-quiz-sunny .session-phat-am-sample-text p {
+        font-size: 16.5px !important;
+        line-height: 1.55 !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-phat-am-board--figma,
+    body.os-body .os-main .sw-quiz-sunny .session-listening-player--figma {
+        background: transparent !important;
+        padding: 0 !important;
+        border: 0 !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-listening-figma-wave {
+        gap: 3px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-listening-figma-wave .session-listening-waveform-bar {
+        flex: 0 1 3.5px !important;
+        width: 3.5px !important;
+        min-width: 2px !important;
+        max-width: 4px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-phat-am-recorder-actions,
+    body.os-body .os-main .sw-quiz-sunny .session-phat-am-figma-actions,
+    body.os-body .os-main .sw-quiz-sunny .session-listening-figma-actions {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 10px !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny button.session-phat-am-figma-btn-primary,
+    body.os-body .os-main .sw-quiz-sunny button.session-phat-am-figma-btn-white,
+    body.os-body .os-main .sw-quiz-sunny button.session-listening-figma-play,
+    body.os-body .os-main .sw-quiz-sunny button.session-listening-figma-replay {
+        height: 44px !important;
+        padding: 0 18px !important;
+        font-size: 15px !important;
+        width: auto !important;
+    }
+
+    body.os-body .os-main .sw-quiz-sunny .session-phat-am-student-item,
+    body.os-body .os-main .sw-quiz-sunny .session-listening-student-item {
+        border-top: 0 !important;
+        padding-top: 0 !important;
+    }
 }
