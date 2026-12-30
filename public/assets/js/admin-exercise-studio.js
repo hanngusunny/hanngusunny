@@ -694,10 +694,6 @@
                 ? `Đã tự động lưu lúc ${state.autosaveTime}`
                 : 'Đã tự động lưu';
             if (saveBtn) saveBtn.classList.remove('is-muted');
-        } else if (state.autosaveState === 'error') {
-            statusEl.classList.add('is-error');
-            statusEl.textContent = 'Chưa tự động lưu được · bấm Lưu câu hỏi để thử lại';
-            if (saveBtn) saveBtn.classList.remove('is-muted');
         } else if (state.attemptedSubmit && !result.valid) {
             statusEl.classList.add('is-error');
             statusEl.textContent = 'Sửa lỗi được đánh dấu đỏ rồi lưu lại';
@@ -1379,11 +1375,20 @@
         return msg ? `<span class="sn-ex-err-msg" data-error-for="${esc(key)}">${esc(msg)}</span>` : '';
     };
 
-    const clearEditorFieldError = (element, key) => {
+    const clearEditorFieldError = (element, key, scope = bodyEl) => {
         if (!state.errors?.[key]) return;
         delete state.errors[key];
         element?.classList.remove('sn-ex-is-error');
-        element?.closest('.sn-ex-field')?.querySelector(`[data-error-for="${key}"]`)?.remove();
+        const root = scope || element?.closest('.sn-ex-field') || bodyEl;
+        root?.querySelectorAll(`[data-error-for="${key}"]`).forEach((node) => node.remove());
+    };
+
+    const clearEditorErrorKeys = (keys, scope = bodyEl) => {
+        (keys || []).forEach((key) => {
+            if (!state.errors?.[key]) return;
+            delete state.errors[key];
+            (scope || bodyEl)?.querySelectorAll(`[data-error-for="${key}"]`).forEach((node) => node.remove());
+        });
     };
 
     const errCls = (key) => (state.errors?.[key] ? ' sn-ex-is-error' : '');
@@ -2741,7 +2746,11 @@
             el.addEventListener('input', () => {
                 const key = el.dataset.field;
                 formData[key] = el.value;
-                clearEditorFieldError(el, key);
+                clearEditorFieldError(el, key, formRoot);
+                if (['ox', '01', '02', '10'].includes(formCode) && (key === 'prompt' || key === 'content') && String(el.value || '').trim()) {
+                    clearEditorFieldError(formRoot.querySelector('[data-field="prompt"]'), 'prompt', formRoot);
+                    clearEditorFieldError(formRoot.querySelector('[data-field="content"]'), 'content', formRoot);
+                }
 
                 if (el.hasAttribute('data-blanks-prompt')) {
                     const detected = parseBlanksFromPrompt(el.value);
@@ -2790,8 +2799,17 @@
                 formData.options[idx] = el.value;
                 const filledOptions = formData.options.filter((option) => String(option || '').trim()).length;
                 if (filledOptions >= 2) {
-                    clearEditorFieldError(el, 'options');
-                    if (!state.errors.correct) formRoot.querySelectorAll('.sn-ex-opt-row.is-error').forEach((row) => row.classList.remove('is-error'));
+                    clearEditorFieldError(el, 'options', formRoot);
+                }
+                if (String(el.value || '').trim()) {
+                    const isSelectedSingle = formCode === '01' && Number(formData.correct_index) === idx;
+                    const isSelectedMulti = formCode === '02' && Array.isArray(formData.correct_indices) && formData.correct_indices.map(Number).includes(idx);
+                    if (isSelectedSingle || isSelectedMulti) {
+                        clearEditorErrorKeys(['correct'], formRoot);
+                    }
+                }
+                if (!state.errors.options && !state.errors.correct) {
+                    formRoot.querySelectorAll('.sn-ex-opt-row.is-error').forEach((row) => row.classList.remove('is-error'));
                 }
                 onFormMutate();
             });
@@ -2921,7 +2939,12 @@
         // Dạng 04 Dịch từ
         formRoot.querySelectorAll('[data-wt-source]').forEach((el) => {
             el.addEventListener('input', () => {
-                formData.words[Number(el.dataset.wtSource)].source = el.value;
+                const idx = Number(el.dataset.wtSource);
+                formData.words[idx].source = el.value;
+                if (String(el.value || '').trim()) {
+                    clearEditorFieldError(el, `word_source_${idx}`, formRoot);
+                    clearEditorErrorKeys(['words'], formRoot);
+                }
                 onFormMutate();
             });
             el.addEventListener('paste', (e) => {
@@ -2940,7 +2963,12 @@
         });
         formRoot.querySelectorAll('[data-wt-answer]').forEach((el) => {
             el.addEventListener('input', () => {
-                formData.words[Number(el.dataset.wtAnswer)].answer = el.value;
+                const idx = Number(el.dataset.wtAnswer);
+                formData.words[idx].answer = el.value;
+                if (String(el.value || '').trim()) {
+                    clearEditorFieldError(el, `word_answer_${idx}`, formRoot);
+                    clearEditorErrorKeys(['words'], formRoot);
+                }
                 onFormMutate();
             });
             el.addEventListener('paste', (e) => {
@@ -2980,13 +3008,21 @@
             formData.tokens = tokens;
             const box = formRoot.querySelector('#snExWoTokens');
             if (box) box.innerHTML = renderWordOrderTokensHtml(tokens);
+            if (tokens.length >= 2) {
+                clearEditorFieldError(formRoot.querySelector('[data-wo-sentence]'), 'sentence', formRoot);
+            }
             onFormMutate();
         });
 
         // Dạng 06 Nối từ - từ
         formRoot.querySelectorAll('[data-wl-left]').forEach((el) => {
             el.addEventListener('input', () => {
-                formData.pairs[Number(el.dataset.wlLeft)].left = el.value;
+                const idx = Number(el.dataset.wlLeft);
+                formData.pairs[idx].left = el.value;
+                if (String(el.value || '').trim()) {
+                    clearEditorFieldError(el, `pair_left_${idx}`, formRoot);
+                    clearEditorErrorKeys(['pairs'], formRoot);
+                }
                 onFormMutate();
             });
             el.addEventListener('paste', (e) => {
@@ -3005,7 +3041,12 @@
         });
         formRoot.querySelectorAll('[data-wl-right]').forEach((el) => {
             el.addEventListener('input', () => {
-                formData.pairs[Number(el.dataset.wlRight)].right = el.value;
+                const idx = Number(el.dataset.wlRight);
+                formData.pairs[idx].right = el.value;
+                if (String(el.value || '').trim()) {
+                    clearEditorFieldError(el, `pair_right_${idx}`, formRoot);
+                    clearEditorErrorKeys(['pairs'], formRoot);
+                }
                 onFormMutate();
             });
             el.addEventListener('paste', (e) => {
@@ -3037,7 +3078,12 @@
         // Dạng 07 Nối ảnh - từ
         formRoot.querySelectorAll('[data-il-right]').forEach((el) => {
             el.addEventListener('input', () => {
-                formData.pairs[Number(el.dataset.ilRight)].right = el.value;
+                const idx = Number(el.dataset.ilRight);
+                formData.pairs[idx].right = el.value;
+                if (String(el.value || '').trim()) {
+                    clearEditorFieldError(el, `pair_right_${idx}`, formRoot);
+                    clearEditorErrorKeys(['pairs'], formRoot);
+                }
                 onFormMutate();
             });
             el.addEventListener('paste', (e) => {
@@ -3069,7 +3115,12 @@
         // Dạng 08 Phân loại từ
         formRoot.querySelectorAll('[data-cat-label]').forEach((el) => {
             el.addEventListener('input', () => {
-                formData.groups[Number(el.dataset.catLabel)].label = el.value;
+                const idx = Number(el.dataset.catLabel);
+                formData.groups[idx].label = el.value;
+                if (String(el.value || '').trim()) {
+                    clearEditorFieldError(el, `group_label_${idx}`, formRoot);
+                    clearEditorErrorKeys(['groups'], formRoot);
+                }
                 onFormMutate();
             });
             el.addEventListener('paste', (e) => {
@@ -3133,6 +3184,7 @@
             }
             formData.groups[gIdx].words.push(val);
             delete state.errors[`group_words_${gIdx}`];
+            delete state.errors.groups;
             state.catAddingGroupIdx = gIdx;
             onFormMutate(350);
             renderEditorStage();
@@ -3172,6 +3224,7 @@
                 });
                 if (added > 0) {
                     delete state.errors[`group_words_${gIdx}`];
+                    delete state.errors.groups;
                     state.catAddingGroupIdx = gIdx;
                     onFormMutate(350);
                     renderEditorStage();
@@ -3183,7 +3236,12 @@
         // Dạng 09 Lật thẻ ghép từ - ảnh
         formRoot.querySelectorAll('[data-mem-word]').forEach((el) => {
             el.addEventListener('input', () => {
-                formData.pairs[Number(el.dataset.memWord)].word = el.value;
+                const idx = Number(el.dataset.memWord);
+                formData.pairs[idx].word = el.value;
+                if (String(el.value || '').trim()) {
+                    clearEditorFieldError(el, `pair_word_${idx}`, formRoot);
+                    clearEditorErrorKeys(['pairs'], formRoot);
+                }
                 onFormMutate();
             });
             el.addEventListener('paste', (e) => {
@@ -3242,6 +3300,7 @@
                     formData.pairs[idx].image_url = json.url;
                     formData.pairs[idx].image_name = json.name;
                     delete state.errors[`pair_image_${idx}`];
+                    delete state.errors.pairs;
                     onFormMutate(350);
                     renderEditorStage();
                 } catch {
@@ -3253,7 +3312,15 @@
         // Dạng 11 Tự luận · Dịch nhiều câu
         formRoot.querySelectorAll('[data-sent-prompt]').forEach((el) => {
             el.addEventListener('input', () => {
-                formData.sentences[Number(el.dataset.sentPrompt)].prompt = el.value;
+                const idx = Number(el.dataset.sentPrompt);
+                formData.sentences[idx].prompt = el.value;
+                if (String(el.value || '').trim()) {
+                    clearEditorFieldError(el, `sentence_${idx}`, formRoot);
+                    clearEditorErrorKeys(['sentences'], formRoot);
+                    if (idx !== 0 && state.errors?.sentence_0 === 'Nhập nội dung câu cần dịch.') {
+                        clearEditorFieldError(formRoot.querySelector('[data-sent-prompt="0"]'), 'sentence_0', formRoot);
+                    }
+                }
                 onFormMutate();
             });
             el.addEventListener('paste', (e) => {
@@ -3272,7 +3339,11 @@
         });
         formRoot.querySelectorAll('[data-sent-ref]').forEach((el) => {
             el.addEventListener('input', () => {
-                formData.sentences[Number(el.dataset.sentRef)].reference = el.value;
+                const idx = Number(el.dataset.sentRef);
+                formData.sentences[idx].reference = el.value;
+                if (!String(el.value || '').trim() && !String(formData.sentences[idx].prompt || '').trim()) {
+                    clearEditorFieldError(formRoot.querySelector(`[data-sent-prompt="${idx}"]`), `sentence_${idx}`, formRoot);
+                }
                 onFormMutate();
             });
             el.addEventListener('paste', (e) => {
@@ -3621,7 +3692,12 @@
                     dataObj.blanks[slot].alternative = row.secondary;
                 }
                 const targetInput = rootEl.querySelector(`[${attr}="${slot}"]`);
-                if (targetInput) targetInput.value = dataObj.blanks[slot][field];
+                if (targetInput) {
+                    targetInput.value = dataObj.blanks[slot][field];
+                    if (field === 'answer' && String(dataObj.blanks[slot].answer || '').trim()) {
+                        clearEditorFieldError(targetInput, `blank_${slot}`, rootEl);
+                    }
+                }
                 if (field === 'answer' && row.secondary !== null && row.secondary !== '') {
                     const altInput = rootEl.querySelector(`[data-blank-alt="${slot}"]`);
                     if (altInput) altInput.value = dataObj.blanks[slot].alternative;
@@ -3637,6 +3713,9 @@
                 const idx = Number(el.dataset.blankAns);
                 if (!dataObj.blanks[idx]) dataObj.blanks[idx] = { answer: '', alternative: '' };
                 dataObj.blanks[idx].answer = el.value;
+                if (String(el.value || '').trim()) {
+                    clearEditorFieldError(el, `blank_${idx}`, rootEl);
+                }
                 onMutate();
             });
             el.addEventListener('paste', (e) => handleBlankPaste(e, Number(el.dataset.blankAns) || 0, 'answer', 'data-blank-ans'));
