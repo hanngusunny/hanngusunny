@@ -187,9 +187,19 @@
         return parts.map((s) => s.trim()).filter(Boolean);
     };
 
+    const stripLeadingItemPrefix = (line) =>
+        String(line ?? '')
+            .replace(/^\s*(?:\([A-Ha-h]\)|[A-Ha-h][.):](?=\s|[\[\(]|[^\x00-\x7F])|\(\d+\)|\d+[.):](?=\s|[\[\(]|[^\x00-\x7F])|[①-⑳]|[-–—•▪◦*]\s+)\s*/, '')
+            .trim();
+
     const parsePastedChoiceOptions = (rawText) => {
         const normalized = String(rawText ?? '').replace(/\r\n?/g, '\n').trim();
         if (!normalized) return null;
+
+        const nonEmptyLines = normalized
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean);
 
         // 1. Sequential letter-labeled options (single-line, 2x2 grid, or multi-line):
         //    e.g. "A. [o] B. [yo] C. [yó] D. [yu]", "A) một B) hai", "(A) a (B) b", "A: 1\nB: 2"
@@ -219,7 +229,7 @@
                 }
                 if (chain.length > bestChain.length) bestChain = chain;
             }
-            if (bestChain.length >= 2) {
+            if (bestChain.length >= 2 && (nonEmptyLines.length <= 1 || bestChain.length >= nonEmptyLines.length)) {
                 const extracted = bestChain
                     .map((item, idx) => {
                         const end = idx + 1 < bestChain.length ? bestChain[idx + 1].markerStart : normalized.length;
@@ -230,14 +240,10 @@
             }
         }
 
-        const stripLeadingPrefix = (line) =>
-            line.replace(/^\s*(?:\([A-Ha-h]\)|[A-Ha-h][.):]|\d+[.)]|[-•▪◦*])\s+/, '').trim();
-
-        // 2. Multi-line paste (1 option per line, with or without prefixes)
-        if (normalized.includes('\n')) {
-            const lines = normalized
-                .split('\n')
-                .map((line) => stripLeadingPrefix(line.trim()))
+        // 2. Multi-line paste (1 option per line, with or without prefixes: A., 1., (1), ①, -, •)
+        if (nonEmptyLines.length >= 2) {
+            const lines = nonEmptyLines
+                .map((line) => stripLeadingItemPrefix(line))
                 .filter(Boolean);
             if (lines.length >= 2) return lines;
         }
@@ -246,12 +252,46 @@
         if (normalized.includes('\t')) {
             const cells = normalized
                 .split('\t')
-                .map((cell) => stripLeadingPrefix(cell.trim()))
+                .map((cell) => stripLeadingItemPrefix(cell.trim()))
                 .filter(Boolean);
             if (cells.length >= 2) return cells;
         }
 
         return null;
+    };
+
+    const parsePastedMultiLineRows = (rawText, { allowPairs = false, stripPrefix = true } = {}) => {
+        const normalized = String(rawText ?? '').replace(/\r\n?/g, '\n').trim();
+        if (!normalized) return null;
+
+        const clean = (val) => {
+            const trimmed = String(val ?? '').trim();
+            return stripPrefix ? stripLeadingItemPrefix(trimmed) : trimmed;
+        };
+
+        const rawLines = normalized
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean);
+
+        const hasTabPair = allowPairs && rawLines.some((line) => line.includes('\t'));
+        if (rawLines.length < 2 && !hasTabPair) return null;
+
+        const rows = rawLines
+            .map((line) => {
+                if (allowPairs && line.includes('\t')) {
+                    const cols = line.split('\t');
+                    return {
+                        primary: clean(cols[0]),
+                        secondary: clean(cols.slice(1).join(' ')),
+                    };
+                }
+                return { primary: clean(line), secondary: null };
+            })
+            .filter((row) => row.primary !== '' || (row.secondary !== null && row.secondary !== ''));
+
+        if (rows.length < 2 && !hasTabPair) return null;
+        return rows.length ? { rows, hasSecondary: hasTabPair } : null;
     };
 
     const defaultDataForType = (code) => {
@@ -2824,6 +2864,57 @@
             }
         });
 
+        const applyMultiLineRowPaste = ({
+            event,
+            startIdx,
+            list,
+            createEmptyRow,
+            primaryField,
+            secondaryField = null,
+            focusAttr,
+            clearErrorPrefixes = [],
+            maxRows = 50,
+            stripPrefix = true,
+        }) => {
+            const raw = (event.clipboardData || window.clipboardData)?.getData('text') || '';
+            const parsed = parsePastedMultiLineRows(raw, {
+                allowPairs: Boolean(secondaryField),
+                stripPrefix,
+            });
+            if (!parsed || !parsed.rows.length) return false;
+
+            event.preventDefault();
+            const targetCount = Math.min(maxRows, Math.max(list.length, startIdx + parsed.rows.length));
+            while (list.length < targetCount) list.push(createEmptyRow());
+
+            let lastFilledIdx = startIdx;
+            parsed.rows.forEach((row, offset) => {
+                const slot = startIdx + offset;
+                if (slot >= maxRows) return;
+                if (!list[slot]) list[slot] = createEmptyRow();
+                if (row.primary !== '') {
+                    list[slot][primaryField] = row.primary;
+                }
+                if (secondaryField && row.secondary !== null && row.secondary !== '') {
+                    list[slot][secondaryField] = row.secondary;
+                }
+                clearErrorPrefixes.forEach((prefix) => {
+                    delete state.errors[`${prefix}${slot}`];
+                });
+                lastFilledIdx = slot;
+            });
+
+            clearErrorPrefixes.forEach((prefix) => {
+                if (!prefix.endsWith('_')) delete state.errors[prefix];
+            });
+
+            onFormMutate(350);
+            renderEditorStage();
+            const focusScope = activeSub ? (bodyEl.querySelector('.sn-ex-subq-editor-body') || bodyEl) : bodyEl;
+            focusScope.querySelector(`[${focusAttr}="${lastFilledIdx}"]`)?.focus();
+            return true;
+        };
+
         // Dạng 03 blanks inputs
         bindBlankRowInputs(formRoot, formData, onFormMutate);
 
@@ -2833,11 +2924,36 @@
                 formData.words[Number(el.dataset.wtSource)].source = el.value;
                 onFormMutate();
             });
+            el.addEventListener('paste', (e) => {
+                if (!Array.isArray(formData.words)) formData.words = [];
+                applyMultiLineRowPaste({
+                    event: e,
+                    startIdx: Number(el.dataset.wtSource) || 0,
+                    list: formData.words,
+                    createEmptyRow: () => ({ source: '', answer: '' }),
+                    primaryField: 'source',
+                    secondaryField: 'answer',
+                    focusAttr: 'data-wt-source',
+                    clearErrorPrefixes: ['words', 'word_source_', 'word_answer_'],
+                });
+            });
         });
         formRoot.querySelectorAll('[data-wt-answer]').forEach((el) => {
             el.addEventListener('input', () => {
                 formData.words[Number(el.dataset.wtAnswer)].answer = el.value;
                 onFormMutate();
+            });
+            el.addEventListener('paste', (e) => {
+                if (!Array.isArray(formData.words)) formData.words = [];
+                applyMultiLineRowPaste({
+                    event: e,
+                    startIdx: Number(el.dataset.wtAnswer) || 0,
+                    list: formData.words,
+                    createEmptyRow: () => ({ source: '', answer: '' }),
+                    primaryField: 'answer',
+                    focusAttr: 'data-wt-answer',
+                    clearErrorPrefixes: ['words', 'word_answer_'],
+                });
             });
         });
         formRoot.querySelectorAll('[data-wt-del]').forEach((btn) => {
@@ -2873,11 +2989,36 @@
                 formData.pairs[Number(el.dataset.wlLeft)].left = el.value;
                 onFormMutate();
             });
+            el.addEventListener('paste', (e) => {
+                if (!Array.isArray(formData.pairs)) formData.pairs = [];
+                applyMultiLineRowPaste({
+                    event: e,
+                    startIdx: Number(el.dataset.wlLeft) || 0,
+                    list: formData.pairs,
+                    createEmptyRow: () => ({ left: '', right: '' }),
+                    primaryField: 'left',
+                    secondaryField: 'right',
+                    focusAttr: 'data-wl-left',
+                    clearErrorPrefixes: ['pairs', 'pair_left_', 'pair_right_'],
+                });
+            });
         });
         formRoot.querySelectorAll('[data-wl-right]').forEach((el) => {
             el.addEventListener('input', () => {
                 formData.pairs[Number(el.dataset.wlRight)].right = el.value;
                 onFormMutate();
+            });
+            el.addEventListener('paste', (e) => {
+                if (!Array.isArray(formData.pairs)) formData.pairs = [];
+                applyMultiLineRowPaste({
+                    event: e,
+                    startIdx: Number(el.dataset.wlRight) || 0,
+                    list: formData.pairs,
+                    createEmptyRow: () => ({ left: '', right: '' }),
+                    primaryField: 'right',
+                    focusAttr: 'data-wl-right',
+                    clearErrorPrefixes: ['pairs', 'pair_right_'],
+                });
             });
         });
         formRoot.querySelectorAll('[data-wl-del]').forEach((btn) => {
@@ -2899,6 +3040,18 @@
                 formData.pairs[Number(el.dataset.ilRight)].right = el.value;
                 onFormMutate();
             });
+            el.addEventListener('paste', (e) => {
+                if (!Array.isArray(formData.pairs)) formData.pairs = [];
+                applyMultiLineRowPaste({
+                    event: e,
+                    startIdx: Number(el.dataset.ilRight) || 0,
+                    list: formData.pairs,
+                    createEmptyRow: () => ({ image: '', image_url: '', image_name: '', right: '' }),
+                    primaryField: 'right',
+                    focusAttr: 'data-il-right',
+                    clearErrorPrefixes: ['pairs', 'pair_right_'],
+                });
+            });
         });
         formRoot.querySelectorAll('[data-il-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -2918,6 +3071,18 @@
             el.addEventListener('input', () => {
                 formData.groups[Number(el.dataset.catLabel)].label = el.value;
                 onFormMutate();
+            });
+            el.addEventListener('paste', (e) => {
+                if (!Array.isArray(formData.groups)) formData.groups = [];
+                applyMultiLineRowPaste({
+                    event: e,
+                    startIdx: Number(el.dataset.catLabel) || 0,
+                    list: formData.groups,
+                    createEmptyRow: () => ({ label: '', words: [] }),
+                    primaryField: 'label',
+                    focusAttr: 'data-cat-label',
+                    clearErrorPrefixes: ['groups', 'group_label_'],
+                });
             });
         });
         formRoot.querySelectorAll('[data-cat-del]').forEach((btn) => {
@@ -2988,6 +3153,31 @@
                     renderEditorStage();
                 }
             });
+            inp.addEventListener('paste', (e) => {
+                const raw = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+                const parsed = parsePastedMultiLineRows(raw, { allowPairs: false, stripPrefix: true });
+                if (!parsed || parsed.rows.length < 2) return;
+                e.preventDefault();
+                const gIdx = Number(inp.dataset.catWordInput);
+                const existingNorms = new Set(
+                    formData.groups.flatMap((g) => (g.words || []).map((w) => String(w).trim().toLowerCase()))
+                );
+                let added = 0;
+                parsed.rows.forEach(({ primary }) => {
+                    const norm = primary.toLowerCase();
+                    if (!primary || existingNorms.has(norm)) return;
+                    formData.groups[gIdx].words.push(primary);
+                    existingNorms.add(norm);
+                    added += 1;
+                });
+                if (added > 0) {
+                    delete state.errors[`group_words_${gIdx}`];
+                    state.catAddingGroupIdx = gIdx;
+                    onFormMutate(350);
+                    renderEditorStage();
+                    bodyEl.querySelector(`[data-cat-word-input="${gIdx}"]`)?.focus();
+                }
+            });
         });
 
         // Dạng 09 Lật thẻ ghép từ - ảnh
@@ -2995,6 +3185,18 @@
             el.addEventListener('input', () => {
                 formData.pairs[Number(el.dataset.memWord)].word = el.value;
                 onFormMutate();
+            });
+            el.addEventListener('paste', (e) => {
+                if (!Array.isArray(formData.pairs)) formData.pairs = [];
+                applyMultiLineRowPaste({
+                    event: e,
+                    startIdx: Number(el.dataset.memWord) || 0,
+                    list: formData.pairs,
+                    createEmptyRow: () => ({ word: '', image: '', image_url: '', image_name: '' }),
+                    primaryField: 'word',
+                    focusAttr: 'data-mem-word',
+                    clearErrorPrefixes: ['pairs', 'pair_word_'],
+                });
             });
         });
         formRoot.querySelectorAll('[data-mem-del]').forEach((btn) => {
@@ -3054,11 +3256,36 @@
                 formData.sentences[Number(el.dataset.sentPrompt)].prompt = el.value;
                 onFormMutate();
             });
+            el.addEventListener('paste', (e) => {
+                if (!Array.isArray(formData.sentences)) formData.sentences = [];
+                applyMultiLineRowPaste({
+                    event: e,
+                    startIdx: Number(el.dataset.sentPrompt) || 0,
+                    list: formData.sentences,
+                    createEmptyRow: () => ({ prompt: '', reference: '', points: null }),
+                    primaryField: 'prompt',
+                    secondaryField: 'reference',
+                    focusAttr: 'data-sent-prompt',
+                    clearErrorPrefixes: ['sentences', 'sentence_'],
+                });
+            });
         });
         formRoot.querySelectorAll('[data-sent-ref]').forEach((el) => {
             el.addEventListener('input', () => {
                 formData.sentences[Number(el.dataset.sentRef)].reference = el.value;
                 onFormMutate();
+            });
+            el.addEventListener('paste', (e) => {
+                if (!Array.isArray(formData.sentences)) formData.sentences = [];
+                applyMultiLineRowPaste({
+                    event: e,
+                    startIdx: Number(el.dataset.sentRef) || 0,
+                    list: formData.sentences,
+                    createEmptyRow: () => ({ prompt: '', reference: '', points: null }),
+                    primaryField: 'reference',
+                    focusAttr: 'data-sent-ref',
+                    clearErrorPrefixes: ['sentences'],
+                });
             });
         });
         formRoot.querySelectorAll('[data-sent-points]').forEach((el) => {
@@ -3377,6 +3604,34 @@
     };
 
     const bindBlankRowInputs = (rootEl = bodyEl, dataObj = state.data, onMutate = updateFooterStatusOnly) => {
+        const handleBlankPaste = (e, startIdx, field, attr) => {
+            const raw = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+            const parsed = parsePastedMultiLineRows(raw, { allowPairs: field === 'answer', stripPrefix: true });
+            if (!parsed || !parsed.rows.length || !Array.isArray(dataObj.blanks) || dataObj.blanks.length < 2) return;
+            e.preventDefault();
+            let lastIdx = startIdx;
+            parsed.rows.forEach((row, offset) => {
+                const slot = startIdx + offset;
+                if (slot >= dataObj.blanks.length) return;
+                if (!dataObj.blanks[slot]) dataObj.blanks[slot] = { answer: '', alternative: '' };
+                if (row.primary !== '') {
+                    dataObj.blanks[slot][field] = row.primary;
+                }
+                if (field === 'answer' && row.secondary !== null && row.secondary !== '') {
+                    dataObj.blanks[slot].alternative = row.secondary;
+                }
+                const targetInput = rootEl.querySelector(`[${attr}="${slot}"]`);
+                if (targetInput) targetInput.value = dataObj.blanks[slot][field];
+                if (field === 'answer' && row.secondary !== null && row.secondary !== '') {
+                    const altInput = rootEl.querySelector(`[data-blank-alt="${slot}"]`);
+                    if (altInput) altInput.value = dataObj.blanks[slot].alternative;
+                }
+                lastIdx = slot;
+            });
+            onMutate(350);
+            rootEl.querySelector(`[${attr}="${lastIdx}"]`)?.focus();
+        };
+
         rootEl.querySelectorAll('[data-blank-ans]').forEach((el) => {
             el.addEventListener('input', () => {
                 const idx = Number(el.dataset.blankAns);
@@ -3384,6 +3639,7 @@
                 dataObj.blanks[idx].answer = el.value;
                 onMutate();
             });
+            el.addEventListener('paste', (e) => handleBlankPaste(e, Number(el.dataset.blankAns) || 0, 'answer', 'data-blank-ans'));
         });
         rootEl.querySelectorAll('[data-blank-alt]').forEach((el) => {
             el.addEventListener('input', () => {
@@ -3392,6 +3648,7 @@
                 dataObj.blanks[idx].alternative = el.value;
                 onMutate();
             });
+            el.addEventListener('paste', (e) => handleBlankPaste(e, Number(el.dataset.blankAlt) || 0, 'alternative', 'data-blank-alt'));
         });
     };
 

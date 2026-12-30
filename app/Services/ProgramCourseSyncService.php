@@ -303,6 +303,11 @@ class ProgramCourseSyncService
             }
 
             $sourceType = $this->syncedQuestionType($parser, $source->toArray());
+            $pointsDiffer = $this->courseSessionQuestionsHasPointsColumn()
+                && (
+                    ($source->points === null) !== ($dest->points === null)
+                    || abs((float) ($source->points ?? 0) - (float) ($dest->points ?? 0)) > 0.001
+                );
 
             if (
                 (string) $source->question_group !== (string) $dest->question_group
@@ -311,8 +316,7 @@ class ProgramCourseSyncService
                 || $sourceType !== (string) $dest->question_type
                 || (string) ($source->correct_answer ?? '') !== (string) ($dest->correct_answer ?? '')
                 || (string) ($source->answer_explanation ?? '') !== (string) ($dest->answer_explanation ?? '')
-                || ($source->points === null) !== ($dest->points === null)
-                || abs((float) ($source->points ?? 0) - (float) ($dest->points ?? 0)) > 0.001
+                || $pointsDiffer
             ) {
                 return true;
             }
@@ -502,21 +506,38 @@ class ProgramCourseSyncService
         }
     }
 
+    private ?bool $courseSessionQuestionsHasPoints = null;
+
+    private function courseSessionQuestionsHasPointsColumn(): bool
+    {
+        if ($this->courseSessionQuestionsHasPoints === null) {
+            $this->courseSessionQuestionsHasPoints = Schema::hasTable('course_session_questions')
+                && Schema::hasColumn('course_session_questions', 'points');
+        }
+
+        return $this->courseSessionQuestionsHasPoints;
+    }
+
     /**
      * @return array<string, mixed>
      */
     private function sessionQuestionPayload(StudyProgramSessionQuestion $row, QuestionParser $parser): array
     {
-        return [
+        $payload = [
             'question_group' => $row->question_group,
             'question_text' => $row->question_text,
             'question_type' => $this->syncedQuestionType($parser, $row->toArray()),
             'options_json' => $row->options_json,
             'correct_answer' => $row->correct_answer,
             'answer_explanation' => $row->answer_explanation,
-            'points' => $row->points,
             'sort_order' => $row->sort_order,
         ];
+
+        if ($this->courseSessionQuestionsHasPointsColumn()) {
+            $payload['points'] = $row->points;
+        }
+
+        return $payload;
     }
 
     /**

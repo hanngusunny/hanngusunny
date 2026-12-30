@@ -62,7 +62,7 @@
   };
 
   /* =========================================================================
-     2. Chế độ làm bài tập trung: Phân trang, Bảng Câu trả lời, Modals, Overlay
+     2. Chế độ làm bài tập trung: Bảng Câu trả lời, Modals, Overlay
      ========================================================================= */
   const initExamTake = () => {
     const focusRoot = document.querySelector(".sn-exam-focus-mode");
@@ -76,17 +76,14 @@
 
     const items = [...form.querySelectorAll(".session-quiz-item")];
     const totalQuestions = items.length;
-    const perPage = Math.max(1, parseInt(form.dataset.examPerPage || "5", 10));
-    const totalPages = Math.max(1, Math.ceil(totalQuestions / perPage));
-    let currentPage = 1;
 
     items.forEach((item, index) => {
       if (!item.dataset.questionNo) {
         item.dataset.questionNo = String(index + 1);
       }
+      item.classList.remove("sn-exam-q-hidden");
     });
 
-    const paginationEl = document.getElementById("snExamPagination");
     const footerActionsEl = document.getElementById("snExamFooterActions");
     const paletteGrid = document.getElementById("snExamPaletteGrid");
     const paletteBtns = paletteGrid
@@ -133,9 +130,6 @@
     const refreshVisibleEditors = () => {
       if (typeof tinymce !== "undefined") {
         items.forEach((item) => {
-          if (item.classList.contains("sn-exam-q-hidden")) {
-            return;
-          }
           item.querySelectorAll(".session-quiz-essay-input").forEach((textarea) => {
             const editor = textarea.id ? tinymce.get(textarea.id) : null;
             if (editor && typeof editor.execCommand === "function") {
@@ -154,116 +148,6 @@
       }, 40);
     };
 
-    const buildPageTokens = (page, total) => {
-      if (total <= 7) {
-        return Array.from({ length: total }, (_, i) => i + 1);
-      }
-
-      const tokens = [1];
-
-      if (page > 3) {
-        tokens.push("…");
-      }
-
-      const start = Math.max(2, page - 1);
-      const end = Math.min(total - 1, page + 1);
-
-      for (let p = start; p <= end; p++) {
-        tokens.push(p);
-      }
-
-      if (page < total - 2) {
-        tokens.push("…");
-      }
-
-      tokens.push(total);
-      return tokens;
-    };
-
-    const renderPagination = () => {
-      if (!paginationEl) {
-        return;
-      }
-
-      if (totalPages <= 1) {
-        paginationEl.hidden = true;
-        paginationEl.innerHTML = "";
-        return;
-      }
-
-      paginationEl.hidden = false;
-      paginationEl.innerHTML = "";
-
-      const prevBtn = document.createElement("button");
-      prevBtn.type = "button";
-      prevBtn.className = "sn-exam-page-btn";
-      prevBtn.disabled = currentPage <= 1;
-      prevBtn.setAttribute("aria-label", "Trang trước");
-      prevBtn.innerHTML =
-        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M14.5 6.5L9 12L14.5 17.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      prevBtn.addEventListener("click", () => goToPage(currentPage - 1, { scrollTop: true }));
-      paginationEl.appendChild(prevBtn);
-
-      buildPageTokens(currentPage, totalPages).forEach((token) => {
-        if (token === "…") {
-          const dots = document.createElement("span");
-          dots.className = "sn-exam-page-ellipsis";
-          dots.textContent = "…";
-          dots.setAttribute("aria-hidden", "true");
-          paginationEl.appendChild(dots);
-          return;
-        }
-
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "sn-exam-page-btn" + (token === currentPage ? " is-active" : "");
-        btn.textContent = String(token);
-        btn.setAttribute("aria-label", "Trang " + token);
-        if (token === currentPage) {
-          btn.setAttribute("aria-current", "page");
-        }
-        btn.addEventListener("click", () => goToPage(token, { scrollTop: true }));
-        paginationEl.appendChild(btn);
-      });
-
-      const nextBtn = document.createElement("button");
-      nextBtn.type = "button";
-      nextBtn.className = "sn-exam-page-btn";
-      nextBtn.disabled = currentPage >= totalPages;
-      nextBtn.setAttribute("aria-label", "Trang sau");
-      nextBtn.innerHTML =
-        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9.5 6.5L15 12L9.5 17.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      nextBtn.addEventListener("click", () => goToPage(currentPage + 1, { scrollTop: true }));
-      paginationEl.appendChild(nextBtn);
-    };
-
-    const goToPage = (page, options = {}) => {
-      const next = Math.min(totalPages, Math.max(1, page));
-      currentPage = next;
-
-      const startIdx = (currentPage - 1) * perPage;
-      const endIdx = startIdx + perPage - 1;
-
-      items.forEach((item, index) => {
-        const hidden = index < startIdx || index > endIdx;
-        item.classList.toggle("sn-exam-q-hidden", hidden);
-      });
-
-      renderPagination();
-      if (footerActionsEl) {
-        footerActionsEl.hidden = totalPages > 1 && currentPage < totalPages;
-      }
-      refreshVisibleEditors();
-
-      if (!options.keepQuestionNo) {
-        setCurrentPalette(Math.min(totalQuestions, startIdx + 1));
-      }
-
-      if (options.scrollTop) {
-        focusRoot.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    };
-
     const jumpToQuestion = (questionNo) => {
       const index = Math.min(totalQuestions - 1, Math.max(0, questionNo - 1));
       const targetItem = items[index];
@@ -272,13 +156,8 @@
         return;
       }
 
-      const targetPage = Math.floor(index / perPage) + 1;
-      goToPage(targetPage, { scrollTop: false, keepQuestionNo: true });
       setCurrentPalette(index + 1);
-
-      window.requestAnimationFrame(() => {
-        targetItem.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
+      targetItem.scrollIntoView({ behavior: "smooth", block: "start" });
     };
 
     let evaluating = false;
@@ -556,14 +435,12 @@
       HTMLFormElement.prototype.submit.call(form);
     };
 
-    const revealTargetOnCorrectPage = (targetEl, fallbackFn) => {
+    const focusIncompleteTarget = (targetEl, fallbackFn) => {
       const parentItem = targetEl?.closest?.(".session-quiz-item");
 
       if (parentItem) {
         const idx = items.indexOf(parentItem);
         if (idx >= 0) {
-          const targetPage = Math.floor(idx / perPage) + 1;
-          goToPage(targetPage, { scrollTop: false, keepQuestionNo: true });
           setCurrentPalette(idx + 1);
         }
       }
@@ -593,7 +470,7 @@
           primaryIcon: ICON_ARROW_WHITE_CIRCLE,
           secondaryLabel: "Nộp bài",
           secondaryIcon: ICON_ARROW_UP_RIGHT,
-          onPrimary: () => revealTargetOnCorrectPage(targets?.[0], onContinueIncomplete),
+          onPrimary: () => focusIncompleteTarget(targets?.[0], onContinueIncomplete),
           onSecondary: () => performFinalSubmit({ timedOut: false, onConfirmSubmit }),
         });
       } else {
@@ -806,8 +683,14 @@
       }
     };
 
-    // Khởi tạo trang 1 và đồng bộ tiến độ
-    goToPage(1, { scrollTop: false });
+    // Hiển thị toàn bộ câu hỏi liên tục (không phân trang) và đồng bộ tiến độ
+    if (footerActionsEl) {
+      footerActionsEl.hidden = false;
+    }
+    if (totalQuestions > 0) {
+      setCurrentPalette(1);
+    }
+    refreshVisibleEditors();
     refreshPalette();
     window.setTimeout(refreshPalette, 450);
     initExamFullscreenGuard();

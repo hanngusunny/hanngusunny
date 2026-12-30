@@ -250,7 +250,9 @@ class CourseAssessmentSubmission extends Model
 
             if ($incrementAttempt) {
                 $payload['submitted_at'] = $now;
-                $payload['general_comment'] = null;
+                if (self::hasGeneralCommentColumn()) {
+                    $payload['general_comment'] = null;
+                }
                 if ($hasAttemptsCol) {
                     $payload['attempts_count'] = max(1, (int) ($row->attempts_count ?? 1)) + 1;
                 }

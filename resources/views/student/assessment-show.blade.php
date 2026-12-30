@@ -253,7 +253,6 @@
                 data-recording-upload-url="{{ route('student.media.recording') }}"
                 data-sn-figma-quiz-form
                 data-exam-total="{{ $totalQuestions }}"
-                data-exam-per-page="5"
                 data-exam-fullscreen="{{ $isExamKind ? '1' : '0' }}"
                 data-exam-kind="{{ $isExamKind ? 'exam' : 'test' }}"
             >
@@ -335,7 +334,6 @@
                 </div>
 
                 <div class="sn-exam-take-footer" id="snExamTakeFooter">
-                    <nav class="sn-exam-pagination" id="snExamPagination" aria-label="Chuyển trang câu hỏi" hidden></nav>
                     <div class="sn-m-quiz-bar-meta sn-m-exam-bar-meta">
                         <span class="sn-m-quiz-progress-label">Tiến độ · <strong data-m-exam-progress-text>0/{{ $totalQuestions }}</strong> câu</span>
                         @if ($enableQuizTimer)
@@ -673,6 +671,6 @@
         <script src="{{ asset('assets/js/network-offline-banner.js') }}?v=1"></script>
     @endif
     @if ($showQuizStart || $canShowQuizForm)
-        <script src="{{ asset('assets/js/student-assessment.js') }}?v=4"></script>
+        <script src="{{ asset('assets/js/student-assessment.js') }}?v={{ @filemtime(public_path('assets/js/student-assessment.js')) ?: 5 }}"></script>
     @endif
 @endpush

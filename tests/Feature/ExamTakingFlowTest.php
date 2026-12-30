@@ -612,4 +612,40 @@ class ExamTakingFlowTest extends TestCase
             ->assertOk()
             ->assertDontSee('Làm lại (Lượt');
     }
+
+    public function test_exam_taking_screen_renders_all_questions_without_pagination(): void
+    {
+        [, $student, $course] = $this->createCourseWithStudent();
+        $exam = $this->createAssessment($course, [
+            'title' => 'Đề kiểm tra 8 câu không phân trang',
+            'assessment_kind' => StudyProgramAssessment::KIND_TEST,
+        ]);
+
+        for ($i = 1; $i <= 8; $i++) {
+            CourseAssessmentQuestion::query()->create([
+                'course_assessment_id' => $exam->id,
+                'question_text' => "Câu hỏi liên tục số {$i}",
+                'question_type' => 'choice',
+                'options_json' => json_encode(['Đáp án A', 'Đáp án B'], JSON_UNESCAPED_UNICODE),
+                'correct_answer' => 'a',
+                'points' => 2,
+                'sort_order' => $i,
+            ]);
+        }
+
+        $this->actingAs($student);
+        $this->post(route('student.assessment.start', $exam->id))->assertRedirect();
+
+        $response = $this->get(route('student.assessment.show', $exam->id))->assertOk();
+        $html = $response->getContent();
+
+        for ($i = 1; $i <= 8; $i++) {
+            $this->assertStringContainsString("Câu hỏi liên tục số {$i}", $html);
+        }
+
+        $this->assertStringNotContainsString('snExamPagination', $html);
+        $this->assertStringNotContainsString('data-exam-per-page', $html);
+        $this->assertStringNotContainsString('sn-exam-q-hidden', $html);
+        $this->assertStringContainsString('id="snExamFooterActions"', $html);
+    }
 }

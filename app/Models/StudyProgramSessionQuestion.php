@@ -5,9 +5,22 @@ namespace App\Models;
 use App\Support\Questions\QuestionParser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Schema;
 
 class StudyProgramSessionQuestion extends Model
 {
+    private static ?bool $hasPointsCol = null;
+
+    public static function hasPointsColumn(): bool
+    {
+        if (self::$hasPointsCol === null) {
+            self::$hasPointsCol = Schema::hasTable('study_program_session_questions')
+                && Schema::hasColumn('study_program_session_questions', 'points');
+        }
+
+        return self::$hasPointsCol;
+    }
+
     protected $fillable = [
         'session_id',
         'question_group',
@@ -72,14 +85,19 @@ class StudyProgramSessionQuestion extends Model
             ->where('question_group', $group)
             ->max('sort_order');
 
-        return static::query()->create([
+        $payload = [
             'session_id' => $sessionId,
             'question_group' => $group,
             'question_text' => '',
             'question_type' => $questionType,
-            'points' => $group === 'review' ? 1 : null,
             'sort_order' => $sort + 1,
-        ]);
+        ];
+
+        if (static::hasPointsColumn()) {
+            $payload['points'] = $group === 'review' ? 1 : null;
+        }
+
+        return static::query()->create($payload);
     }
 
     /**
@@ -99,7 +117,7 @@ class StudyProgramSessionQuestion extends Model
             'answer_explanation' => $parsed['answer_explanation'],
         ];
 
-        if ((string) $this->question_group === 'review') {
+        if ((string) $this->question_group === 'review' && static::hasPointsColumn()) {
             $payload['points'] = $this->pointsFromParsed($item, $parsed);
         }
 

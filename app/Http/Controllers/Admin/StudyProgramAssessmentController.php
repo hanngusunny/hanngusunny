@@ -548,10 +548,14 @@ class StudyProgramAssessmentController extends Controller
         }
 
         if (array_key_exists('program_session_id', $data)) {
-            $kind = $data['assessment_kind'] ?? null;
-            $data['program_session_id'] = ($kind === StudyProgramAssessment::KIND_EXAM || empty($data['program_session_id']))
-                ? null
-                : (int) $data['program_session_id'];
+            if (! \Illuminate\Support\Facades\Schema::hasColumn('study_program_assessments', 'program_session_id')) {
+                unset($data['program_session_id']);
+            } else {
+                $kind = $data['assessment_kind'] ?? null;
+                $data['program_session_id'] = ($kind === StudyProgramAssessment::KIND_EXAM || empty($data['program_session_id']))
+                    ? null
+                    : (int) $data['program_session_id'];
+            }
         }
 
         $description = trim((string) ($data['description'] ?? ''));
