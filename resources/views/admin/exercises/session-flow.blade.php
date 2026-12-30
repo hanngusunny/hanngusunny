@@ -16,7 +16,7 @@
 @section('title', $pageTitle)
 
 @push('styles-late')
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=17">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=19">
 @endpush
 
 @section('content')
@@ -98,5 +98,5 @@
         showPoints: @json($group === 'review'),
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=32"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=35"></script>
 @endpush

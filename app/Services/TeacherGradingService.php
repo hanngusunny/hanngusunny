@@ -2428,7 +2428,7 @@ class TeacherGradingService
                 return round($weight * ($correctCount / $itemCount), 2);
             }
 
-            return ! empty($ansRow['is_correct']) ? $weight : 0.0;
+            return (float) ($this->parser->scoreWordTranslateSubmission($qNorm, $selected, $weight)['earned'] ?? 0.0);
         }
 
         if ($type === 'fill_blanks') {

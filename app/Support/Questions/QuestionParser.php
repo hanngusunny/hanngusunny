@@ -8,12 +8,13 @@ use App\Support\MediaUrl;
 class QuestionParser
 {
     /**
-     * Canonical DB question types for Auto-Graded set (Figma 01–09).
+     * Canonical DB question types for Auto-Graded set (Figma 01–09 + OX).
      */
     public const AUTO_GRADED_TYPES = [
         'choice',
         'multi_select',
         'fill_blanks',
+        'word_translate',
         'word_order',
         'word_link',
         'category_sort',
@@ -21,10 +22,9 @@ class QuestionParser
     ];
 
     /**
-     * Canonical DB question types for Teacher-Graded set (04 Dịch từ & 10–13, 100% manual).
+     * Canonical DB question types for Teacher-Graded set (10–13, manual).
      */
     public const TEACHER_GRADED_TYPES = [
-        'word_translate',
         'fill',
         'phat_am',
         'listening',
@@ -107,7 +107,7 @@ class QuestionParser
             ['code' => '01', 'number' => '01', 'group' => 'auto', 'label' => 'Trắc nghiệm (1 đáp án)', 'short_label' => 'Một đáp án', 'desc' => 'Chọn 1 đáp án đúng', 'db_type' => 'choice'],
             ['code' => '02', 'number' => '02', 'group' => 'auto', 'label' => 'Trắc nghiệm (Nhiều đáp án)', 'short_label' => 'Nhiều đáp án', 'desc' => 'Chọn nhiều đáp án đúng', 'db_type' => 'multi_select'],
             ['code' => '03', 'number' => '03', 'group' => 'auto', 'label' => 'Điền chỗ trống', 'short_label' => 'Điền chỗ trống', 'desc' => 'Điền từ vào ô trống', 'db_type' => 'fill_blanks'],
-            ['code' => '04', 'number' => '04', 'group' => 'teacher', 'label' => 'Dịch từ', 'short_label' => 'Dịch từ', 'desc' => 'Dịch từ Việt → Hàn (giáo viên chấm từng từ)', 'db_type' => 'word_translate'],
+            ['code' => '04', 'number' => '04', 'group' => 'auto', 'label' => 'Dịch từ', 'short_label' => 'Dịch từ', 'desc' => 'Dịch từ Việt → Hàn', 'db_type' => 'word_translate'],
             ['code' => '05', 'number' => '05', 'group' => 'auto', 'label' => 'Sắp xếp câu', 'short_label' => 'Sắp xếp câu', 'desc' => 'Sắp xếp từ thành câu', 'db_type' => 'word_order'],
             ['code' => '06', 'number' => '06', 'group' => 'auto', 'label' => 'Nối từ – từ', 'short_label' => 'Nối từ – từ', 'desc' => 'Nối từ với nghĩa', 'db_type' => 'word_link'],
             ['code' => '07', 'number' => '07', 'group' => 'auto', 'label' => 'Nối ảnh – từ', 'short_label' => 'Nối ảnh – từ', 'desc' => 'Nối ảnh với từ tương ứng', 'db_type' => 'word_link'],
@@ -3674,7 +3674,7 @@ public function wordTranslateCorrectMap(array $expectedItems, array $submitted):
             $itemRow      = is_array($item) ? $item : [];
             $expected     = trim((string) ($itemRow['answer'] ?? ''));
             $alternatives = trim((string) ($itemRow['alternatives'] ?? ''));
-            $student      = trim((string) ($submitted[$index] ?? ''));
+            $student      = trim((string) ($submitted[$index] ?? ($submitted[(string) $index] ?? '')));
 
             $map[(int) $index] = $this->isWordTranslateAnswerCorrect($student, $expected, $alternatives);
         }

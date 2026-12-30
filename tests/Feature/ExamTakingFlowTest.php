@@ -648,4 +648,64 @@ class ExamTakingFlowTest extends TestCase
         $this->assertStringNotContainsString('sn-exam-q-hidden', $html);
         $this->assertStringContainsString('id="snExamFooterActions"', $html);
     }
+
+    public function test_word_translate_type_04_is_auto_graded_with_partial_credit_and_alternatives(): void
+    {
+        $this->assertTrue(QuestionParser::isAutoGradedType('word_translate'));
+        $this->assertFalse(QuestionParser::isTeacherGradedType('word_translate'));
+        $this->assertSame('auto', QuestionParser::figmaTypeMeta('04')['group'] ?? null);
+
+        [, $student, $course] = $this->createCourseWithStudent();
+        $exam = $this->createAssessment($course, [
+            'title' => 'Đề dịch từ chấm tự động',
+            'assessment_kind' => StudyProgramAssessment::KIND_TEST,
+        ]);
+
+        $q = CourseAssessmentQuestion::query()->create([
+            'course_assessment_id' => $exam->id,
+            'question_text' => 'Dịch các từ sau',
+            'question_type' => 'word_translate',
+            'points' => 6,
+            'sort_order' => 1,
+            'options_json' => json_encode([
+                'word_translate' => [
+                    'layout' => 'horizontal',
+                    'columns' => 1,
+                    'items' => [
+                        ['source_type' => 'text', 'source' => 'Hàn Quốc', 'answer' => '한국'],
+                        ['source_type' => 'text', 'source' => 'Học sinh', 'answer' => '학생 / Sinh viên'],
+                        ['source_type' => 'text', 'source' => 'Giáo viên', 'answer' => '선생님'],
+                    ],
+                ],
+            ], JSON_UNESCAPED_UNICODE),
+        ]);
+
+        $this->actingAs($student);
+        $this->post(route('student.assessment.start', $exam->id))->assertRedirect();
+
+        // Nộp đúng 2/3 từ (1 từ khớp chính xác, 1 từ khớp đáp án phụ không phân biệt hoa thường, 1 từ sai)
+        $payload = json_encode([
+            'translations' => ['한국', '  sinh viên ', 'sai'],
+        ], JSON_UNESCAPED_UNICODE);
+
+        $this->post(route('student.assessment.submit', $exam->id), [
+            'answers' => [$q->id => $payload],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $submission = CourseAssessmentSubmission::getForStudent($exam->id, $student->id);
+        $this->assertSame('graded', $submission?->status);
+
+        $answerMap = CourseAssessmentAnswer::mapForUser($exam->id, $student->id);
+        $this->assertEquals(4.0, (float) ($answerMap[$q->id]['points_earned'] ?? 0));
+        $this->assertSame(0, (int) ($answerMap[$q->id]['is_correct'] ?? 0));
+
+        // Kiểm tra khi đúng cả 3/3 từ -> 6/6 điểm & is_correct = 1
+        $fullScore = app(QuestionParser::class)->scoreWordTranslateSubmission(
+            app(QuestionParser::class)->normalizeQuestionRowForEdit($q->toArray()),
+            json_encode(['translations' => ['한국', '학생', '선생님']], JSON_UNESCAPED_UNICODE),
+            6.0
+        );
+        $this->assertTrue($fullScore['all_correct']);
+        $this->assertEquals(6.0, $fullScore['earned']);
+    }
 }

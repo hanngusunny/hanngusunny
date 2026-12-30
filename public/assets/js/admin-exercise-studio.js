@@ -315,7 +315,7 @@
                     ],
                 };
             case '05':
-                return { prompt: 'Sắp xếp thành câu hoàn chỉnh.', content: '', sentence: '', separator: 'space', tokens: [] };
+                return { prompt: '', content: '', sentence: '', separator: 'space', tokens: [] };
             case '06':
                 return {
                     prompt: '',
@@ -460,16 +460,16 @@
         };
 
         if (code === 'ox') {
-            if (!(d.prompt || '').trim() && !(d.content || '').trim()) {
-                fail('prompt', 'Nhập đề bài hoặc nội dung câu hỏi.', 'Chưa lưu được: thiếu đề bài hoặc nội dung câu hỏi.');
+            if (!(d.prompt || '').trim()) {
+                fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             }
             const idx = d.correct_index;
             if (idx !== 0 && idx !== 1 && idx !== '0' && idx !== '1') {
                 fail('correct', 'Chưa chọn O hoặc X. Bấm nút tròn bên trái lựa chọn đúng.', 'Chưa lưu được: chưa chọn O hoặc X.');
             }
         } else if (code === '01') {
-            if (!(d.prompt || '').trim() && !(d.content || '').trim()) {
-                fail('prompt', 'Nhập đề bài hoặc nội dung câu hỏi.', 'Chưa lưu được: thiếu đề bài hoặc nội dung câu hỏi.');
+            if (!(d.prompt || '').trim()) {
+                fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             }
             const opts = (d.options || []).map((v) => String(v ?? '').trim());
             if (opts.filter(Boolean).length < 2) fail('options', 'Nhập ít nhất 2 đáp án.', 'Chưa lưu được: cần ít nhất 2 đáp án.');
@@ -478,8 +478,8 @@
                 fail('correct', 'Chưa chọn đáp án đúng. Bấm nút tròn bên trái đáp án đúng.', 'Chưa lưu được: chưa chọn đáp án đúng.');
             }
         } else if (code === '02') {
-            if (!(d.prompt || '').trim() && !(d.content || '').trim()) {
-                fail('prompt', 'Nhập đề bài hoặc nội dung câu hỏi.', 'Chưa lưu được: thiếu đề bài hoặc nội dung câu hỏi.');
+            if (!(d.prompt || '').trim()) {
+                fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             }
             const opts = (d.options || []).map((v) => String(v ?? '').trim());
             if (opts.filter(Boolean).length < 2) fail('options', 'Nhập ít nhất 2 đáp án.', 'Chưa lưu được: cần ít nhất 2 đáp án.');
@@ -488,7 +488,7 @@
                 fail('correct', 'Chưa có đáp án đúng nào. Tick ít nhất 1 đáp án.', 'Chưa lưu được: chưa tick đáp án đúng.');
             }
         } else if (code === '03') {
-            if (!isSubQuestion && !(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             const content = (d.content || '').trim();
             if (!content) {
                 fail('content', 'Nhập nội dung có chứa ô trống [đáp án].', 'Chưa lưu được: thiếu nội dung câu hỏi.');
@@ -507,7 +507,7 @@
                 }
             }
         } else if (code === '04') {
-            if (!isSubQuestion && !(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             let validRows = 0;
             let missAns = 0;
             let missSrc = 0;
@@ -529,7 +529,7 @@
             else if (missSrc > 0) toast = `Chưa lưu được: ${missSrc} dòng chưa nhập từ.`;
             else if (validRows < 1) fail('words', 'Thêm ít nhất 1 cặp Từ và Nghĩa.', 'Chưa lưu được: chưa nhập từ cần dịch.');
         } else if (code === '05') {
-            if (!isSubQuestion && !(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             const s = (d.sentence || '').trim();
             const tokens = splitSentence(s, d.separator || 'space');
             if (!s) {
@@ -544,7 +544,7 @@
                 fail('sentence', sepHint, 'Chưa lưu được: câu cần tách thành ít nhất 2 mảnh.');
             }
         } else if (code === '06') {
-            if (!isSubQuestion && !(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             const seen = new Map();
             let validCount = 0;
             (d.pairs || []).forEach((p, idx) => {
@@ -571,7 +571,7 @@
                 fail('pairs', 'Nhập ít nhất 2 cặp đầy đủ.', 'Chưa lưu được: cần ít nhất 2 cặp nối từ.');
             }
         } else if (code === '07') {
-            if (!isSubQuestion && !(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             let validCount = 0;
             (d.pairs || []).forEach((p, idx) => {
                 const img = (p.image || '').trim();
@@ -589,7 +589,7 @@
                 fail('pairs', 'Thêm ít nhất 2 cặp ảnh – từ.', 'Chưa lưu được: cần ít nhất 2 cặp ảnh – từ.');
             }
         } else if (code === '08') {
-            if (!isSubQuestion && !(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             let validGroups = 0;
             const seenWords = new Set();
             (d.groups || []).forEach((g, idx) => {
@@ -612,7 +612,7 @@
                 fail('groups', 'Cần ít nhất 2 nhóm, mỗi nhóm tối thiểu 1 từ.', 'Chưa lưu được: cần ít nhất 2 nhóm phân loại.');
             }
         } else if (code === '09') {
-            if (!isSubQuestion && !(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             let validCount = 0;
             (d.pairs || []).forEach((p, idx) => {
                 const w = (p.word || '').trim();
@@ -626,11 +626,11 @@
                 fail('pairs', 'Cần ít nhất 2 cặp từ – ảnh.', 'Chưa lưu được: cần ít nhất 2 cặp từ – ảnh.');
             }
         } else if (code === '10') {
-            if (!(d.prompt || '').trim() && !(d.content || '').trim()) {
-                fail('prompt', 'Nhập đề bài hoặc nội dung câu hỏi.', 'Chưa lưu được: thiếu đề bài hoặc nội dung câu hỏi.');
+            if (!(d.prompt || '').trim()) {
+                fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             }
         } else if (code === '11') {
-            if (!isSubQuestion && !(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
+            if (!(d.prompt || '').trim()) fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             let validSent = 0;
             (d.sentences || []).forEach((s, idx) => {
                 const p = (s.prompt || '').trim();
@@ -647,10 +647,9 @@
         } else if (code === '12') {
             const hasSubQuestions = Array.isArray(d.sub_questions) && d.sub_questions.length > 0;
             const hasPrompt = Boolean((d.prompt || '').trim());
-            const hasReading = Boolean((d.reading_text || '').trim());
             const requireRecording = d.require_recording === true || d.require_recording === 1 || d.require_recording === '1';
-            if (!hasPrompt && !hasReading) {
-                fail('prompt', 'Nhập đề bài hoặc đoạn văn trước khi lưu.', 'Chưa lưu được: thiếu đề bài hoặc đoạn văn.');
+            if (!hasPrompt) {
+                fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
             }
             if (!hasSubQuestions && !requireRecording) {
                 fail('sub_questions', 'Thêm ít nhất 1 câu hỏi nhỏ hoặc bật yêu cầu ghi âm.', 'Chưa lưu được: thiếu câu hỏi nhỏ.');
@@ -685,29 +684,24 @@
         if (!statusEl) return;
 
         statusEl.classList.remove('is-ready', 'is-error');
+        if (saveBtn) saveBtn.classList.remove('is-muted');
         if (state.autosaveState === 'saving') {
             statusEl.textContent = 'Đang tự động lưu...';
-            if (saveBtn) saveBtn.classList.remove('is-muted');
         } else if (state.autosaveState === 'saved' && !state.editorDirty && result.valid) {
             statusEl.classList.add('is-ready');
             statusEl.textContent = state.autosaveTime
                 ? `Đã tự động lưu lúc ${state.autosaveTime}`
                 : 'Đã tự động lưu';
-            if (saveBtn) saveBtn.classList.remove('is-muted');
         } else if (state.attemptedSubmit && !result.valid) {
             statusEl.classList.add('is-error');
             statusEl.textContent = 'Sửa lỗi được đánh dấu đỏ rồi lưu lại';
-            if (saveBtn) saveBtn.classList.remove('is-muted');
         } else if (result.valid) {
             statusEl.classList.add('is-ready');
             statusEl.textContent = 'Đủ thông tin · tự động lưu ngay khi nhập';
-            if (saveBtn) saveBtn.classList.remove('is-muted');
         } else if (touched) {
             statusEl.textContent = 'Còn thiếu thông tin bắt buộc';
-            if (saveBtn) saveBtn.classList.add('is-muted');
         } else {
             statusEl.textContent = 'Điền các trường có dấu * · hệ thống tự động lưu';
-            if (saveBtn) saveBtn.classList.add('is-muted');
         }
     };
 
@@ -1391,6 +1385,52 @@
         });
     };
 
+    const focusFirstValidationError = (scope = bodyEl) => {
+        const root = scope || bodyEl;
+        if (!root) return;
+        window.requestAnimationFrame(() => {
+            const firstDirect = root.querySelector('.sn-ex-is-error, .sn-ex-opt-row.is-error, .sn-ex-audio-box.is-error');
+            const firstMsg = root.querySelector('[data-error-for]');
+            let target = firstDirect;
+
+            if (!target && firstMsg) {
+                const fieldWrap = firstMsg.closest('.sn-ex-field') || firstMsg.parentElement;
+                target =
+                    fieldWrap?.querySelector('input:not([type="hidden"]):not([readonly]), textarea, select, button[data-audio-trigger], button[data-sub-add], button[data-opt-select], button[data-opt-toggle]') ||
+                    firstMsg;
+            }
+
+            if (!target) return;
+
+            let focusEl = target;
+            if (target.classList.contains('sn-ex-opt-row')) {
+                const emptyInput = Array.from(root.querySelectorAll('.sn-ex-opt-row.is-error .sn-ex-opt-input:not([readonly])')).find(
+                    (inp) => !String(inp.value || '').trim()
+                );
+                focusEl = emptyInput || target.querySelector('.sn-ex-radio-btn, .sn-ex-check-btn, .sn-ex-opt-input:not([readonly])') || target;
+            } else if (target.classList.contains('sn-ex-audio-box')) {
+                focusEl = target.querySelector('[data-audio-trigger], button') || target;
+            }
+
+            const pulseEl = target.classList.contains('sn-ex-err-msg') ? (target.closest('.sn-ex-field') || target) : target;
+            pulseEl.classList.remove('sn-ex-error-pulse');
+            void pulseEl.offsetWidth;
+            pulseEl.classList.add('sn-ex-error-pulse');
+            window.setTimeout(() => pulseEl.classList.remove('sn-ex-error-pulse'), 1300);
+
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (focusEl && typeof focusEl.focus === 'function') {
+                window.setTimeout(() => {
+                    try {
+                        focusEl.focus({ preventScroll: true });
+                    } catch {
+                        focusEl.focus();
+                    }
+                }, 120);
+            }
+        });
+    };
+
     const errCls = (key) => (state.errors?.[key] ? ' sn-ex-is-error' : '');
 
     const roundPointsValue = (val) => Math.round((Number(val) || 0) * 100) / 100;
@@ -1445,9 +1485,7 @@
 
     const renderTypeFieldsHtml = (code, d, isSubQuestion = false) => {
         let inner = '';
-        const promptMark = isSubQuestion
-            ? '<span class="sn-ex-label-hint">Không bắt buộc</span>'
-            : '<span class="req">*</span>';
+        const promptMark = '<span class="req">*</span>';
 
         if (code === 'ox') {
             const oxOptions = ['O', 'X'];
@@ -1457,7 +1495,7 @@
 
             inner += `
                 <div class="sn-ex-field">
-                    <label class="sn-ex-label">Đề bài <span class="sn-ex-label-hint">Không bắt buộc</span></label>
+                    <label class="sn-ex-label">Đề bài ${promptMark}</label>
                     <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="Nhập yêu cầu hoặc nhận định cho học viên, ví dụ: Chọn O nếu nhận định đúng, X nếu nhận định sai.">${esc(d.prompt || '')}</textarea>
                     ${errHtml('prompt')}
                 </div>
@@ -1502,7 +1540,7 @@
 
             inner += `
                 <div class="sn-ex-field">
-                    <label class="sn-ex-label">Đề bài <span class="sn-ex-label-hint">Không bắt buộc</span></label>
+                    <label class="sn-ex-label">Đề bài ${promptMark}</label>
                     <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="Nhập đề bài...">${esc(d.prompt || '')}</textarea>
                     ${errHtml('prompt')}
                 </div>
@@ -1821,7 +1859,7 @@
         } else if (code === '10') {
             inner += `
                 <div class="sn-ex-field">
-                    <label class="sn-ex-label">Đề bài <span class="sn-ex-label-hint">Không bắt buộc</span></label>
+                    <label class="sn-ex-label">Đề bài ${promptMark}</label>
                     <textarea class="sn-ex-textarea${errCls('prompt')}" data-field="prompt" placeholder="VD: Trả lời bằng 3–4 câu, dùng đuôi -아/어요.">${esc(d.prompt || '')}</textarea>
                     ${errHtml('prompt')}
                 </div>
@@ -1901,7 +1939,7 @@
             inner += `
                 <div class="sn-ex-parent-card">
                     <div class="sn-ex-field">
-                        <label class="sn-ex-label">Đề bài <span class="sn-ex-label-hint">Không bắt buộc</span></label>
+                        <label class="sn-ex-label">Đề bài <span class="req">*</span></label>
                         <textarea class="sn-ex-textarea${errCls('prompt')}" data-parent-field="prompt" placeholder="VD: Đọc đoạn văn và trả lời câu hỏi.">${esc(d.prompt || '')}</textarea>
                         ${errHtml('prompt')}
                     </div>
@@ -2033,7 +2071,7 @@
 
     const renderSubQuestionPickerCardHtml = (tag, canCancel) => {
         const autoTypes = cfg.types.filter((t) => t.group === 'auto');
-        const teacherSubTypes = cfg.types.filter((t) => t.code === '04' || t.code === '10' || t.code === '11');
+        const teacherSubTypes = cfg.types.filter((t) => t.code === '10' || t.code === '11');
         const renderCards = (list) =>
             list
                 .map(
@@ -2747,10 +2785,6 @@
                 const key = el.dataset.field;
                 formData[key] = el.value;
                 clearEditorFieldError(el, key, formRoot);
-                if (['ox', '01', '02', '10'].includes(formCode) && (key === 'prompt' || key === 'content') && String(el.value || '').trim()) {
-                    clearEditorFieldError(formRoot.querySelector('[data-field="prompt"]'), 'prompt', formRoot);
-                    clearEditorFieldError(formRoot.querySelector('[data-field="content"]'), 'content', formRoot);
-                }
 
                 if (el.hasAttribute('data-blanks-prompt')) {
                     const detected = parseBlanksFromPrompt(el.value);
@@ -3509,7 +3543,10 @@
                 const subCode = sq.figma_code || (sq.mode === 'fill' ? '10' : '01');
                 const check = validateCurrent(subCode, ensureSubData(sq), true);
                 if (!check.valid) {
+                    state.errors = check.errors;
                     showToast('error', check.toast || 'Vui lòng điền đủ thông tin cho câu hỏi nhỏ.');
+                    renderEditorStage();
+                    focusFirstValidationError(bodyEl.querySelector('.sn-ex-subq-editor-body') || bodyEl);
                     return;
                 }
                 state.activeSubIdx = null;
@@ -4251,6 +4288,7 @@
         if (!check.valid) {
             showToast('error', check.toast || 'Vui lòng kiểm tra lại các trường đánh dấu đỏ.');
             renderEditorStage();
+            focusFirstValidationError(bodyEl);
             return false;
         }
 
@@ -4303,6 +4341,7 @@
                 state.errors = json.errors || {};
                 showToast('error', json.message || 'Chưa lưu được câu hỏi.');
                 renderEditorStage();
+                focusFirstValidationError(bodyEl);
                 return false;
             }
 

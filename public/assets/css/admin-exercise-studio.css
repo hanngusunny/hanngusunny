@@ -1184,19 +1184,20 @@
     color: #334155;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    justify-content: flex-start;
+    gap: 4px;
 }
 
 .sn-ex-label .req {
     color: #fa553c;
-    margin-left: 2px;
+    margin-left: 0;
 }
 
 .sn-ex-label-hint {
     font-size: 12px;
     font-weight: 400;
     color: #64748b;
+    margin-left: auto;
 }
 
 .sn-ex-textarea,
@@ -1243,6 +1244,23 @@
     color: #e01f1f;
     font-weight: 500;
     line-height: 1.35;
+}
+
+@keyframes snExErrorPulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(250, 85, 60, 0.45);
+    }
+    50% {
+        box-shadow: 0 0 0 6px rgba(250, 85, 60, 0.22);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(250, 85, 60, 0);
+    }
+}
+
+.sn-ex-error-pulse {
+    animation: snExErrorPulse 0.65s ease-out 2;
+    border-color: #fa553c !important;
 }
 
 .sn-ex-helper {

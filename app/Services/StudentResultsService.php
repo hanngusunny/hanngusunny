@@ -692,7 +692,7 @@ class StudentResultsService
             if ($wtReviews !== [] && count($wtItems) > 0) {
                 $earned = round($maxPoints * ($this->parser->countWordTranslateCorrectItems($wtReviews) / count($wtItems)), 2);
             } else {
-                $earned = $isCorrect ? $maxPoints : 0.0;
+                $earned = (float) ($this->parser->scoreWordTranslateSubmission($question, $rawSelected, $maxPoints)['earned'] ?? 0.0);
             }
         } else {
             $earned = $isCorrect ? $maxPoints : 0.0;
@@ -860,10 +860,10 @@ class StudentResultsService
                         $rowStatus = 'unanswered';
                     } elseif ($isPendingTeacherGrade) {
                         $rowStatus = 'pending';
-                    } elseif ($expAns !== '' && mb_strtolower($stuVal, 'UTF-8') === mb_strtolower($expAns, 'UTF-8')) {
+                    } elseif ($this->parser->isWordTranslateAnswerCorrect($stuVal, $expAns, (string) ($it['alternatives'] ?? ''))) {
                         $rowStatus = 'correct';
                     } else {
-                        $rowStatus = $isCorrect ? 'correct' : 'wrong';
+                        $rowStatus = 'wrong';
                     }
 
                     $answerRows[] = [

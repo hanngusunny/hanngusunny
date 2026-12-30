@@ -656,9 +656,8 @@ class AdminExerciseStudioService
         switch ($figmaCode) {
             case 'ox':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                $content = trim((string) ($data['content'] ?? ''));
-                if ($prompt === '' && $content === '') {
-                    $fail('prompt', 'Nhập đề bài hoặc nội dung câu hỏi.', 'Chưa lưu được: thiếu đề bài hoặc nội dung câu hỏi.');
+                if ($prompt === '') {
+                    $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $correctIdx = $data['correct_index'] ?? null;
                 if ($correctIdx === null || $correctIdx === '' || ! is_numeric($correctIdx) || ! in_array((int) $correctIdx, [0, 1], true)) {
@@ -668,9 +667,8 @@ class AdminExerciseStudioService
 
             case '01':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                $content = trim((string) ($data['content'] ?? ''));
-                if ($prompt === '' && $content === '') {
-                    $fail('prompt', 'Nhập đề bài hoặc nội dung câu hỏi.', 'Chưa lưu được: thiếu đề bài hoặc nội dung câu hỏi.');
+                if ($prompt === '') {
+                    $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $options = array_map(static fn ($v) => trim((string) $v), (array) ($data['options'] ?? []));
                 $nonEmpty = array_filter($options, static fn ($v) => $v !== '');
@@ -685,9 +683,8 @@ class AdminExerciseStudioService
 
             case '02':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                $content = trim((string) ($data['content'] ?? ''));
-                if ($prompt === '' && $content === '') {
-                    $fail('prompt', 'Nhập đề bài hoặc nội dung câu hỏi.', 'Chưa lưu được: thiếu đề bài hoặc nội dung câu hỏi.');
+                if ($prompt === '') {
+                    $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $options = array_map(static fn ($v) => trim((string) $v), (array) ($data['options'] ?? []));
                 $nonEmpty = array_filter($options, static fn ($v) => $v !== '');
@@ -705,7 +702,7 @@ class AdminExerciseStudioService
 
             case '03':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                if (! $isSubQuestion && $prompt === '') {
+                if ($prompt === '') {
                     $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $content = trim((string) ($data['content'] ?? ''));
@@ -731,7 +728,7 @@ class AdminExerciseStudioService
 
             case '04':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                if (! $isSubQuestion && $prompt === '') {
+                if ($prompt === '') {
                     $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $words = is_array($data['words'] ?? null) ? array_values($data['words']) : [];
@@ -765,7 +762,7 @@ class AdminExerciseStudioService
 
             case '05':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                if (! $isSubQuestion && $prompt === '') {
+                if ($prompt === '') {
                     $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $sentence = trim((string) ($data['sentence'] ?? ''));
@@ -785,7 +782,7 @@ class AdminExerciseStudioService
 
             case '06':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                if (! $isSubQuestion && $prompt === '') {
+                if ($prompt === '') {
                     $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $pairs = is_array($data['pairs'] ?? null) ? array_values($data['pairs']) : [];
@@ -821,7 +818,7 @@ class AdminExerciseStudioService
 
             case '07':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                if (! $isSubQuestion && $prompt === '') {
+                if ($prompt === '') {
                     $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $pairs = is_array($data['pairs'] ?? null) ? array_values($data['pairs']) : [];
@@ -848,7 +845,7 @@ class AdminExerciseStudioService
 
             case '08':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                if (! $isSubQuestion && $prompt === '') {
+                if ($prompt === '') {
                     $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $groups = is_array($data['groups'] ?? null) ? array_values($data['groups']) : [];
@@ -889,7 +886,7 @@ class AdminExerciseStudioService
 
             case '09':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                if (! $isSubQuestion && $prompt === '') {
+                if ($prompt === '') {
                     $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $pairs = is_array($data['pairs'] ?? null) ? array_values($data['pairs']) : [];
@@ -916,15 +913,14 @@ class AdminExerciseStudioService
 
             case '10':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                $content = trim((string) ($data['content'] ?? ''));
-                if ($prompt === '' && $content === '') {
-                    $fail('prompt', 'Nhập đề bài hoặc nội dung câu hỏi.', 'Chưa lưu được: thiếu đề bài hoặc nội dung câu hỏi.');
+                if ($prompt === '') {
+                    $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 break;
 
             case '11':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                if (! $isSubQuestion && $prompt === '') {
+                if ($prompt === '') {
                     $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 $sentences = is_array($data['sentences'] ?? null) ? array_values($data['sentences']) : [];
@@ -946,11 +942,10 @@ class AdminExerciseStudioService
 
             case '12':
                 $prompt = trim((string) ($data['prompt'] ?? ''));
-                $reading = trim((string) ($data['reading_text'] ?? ''));
                 $requireRecording = $this->parser->normalizePhatAmRequireRecording($data['require_recording'] ?? false);
                 $hasSubQuestions = count(array_filter((array) ($data['sub_questions'] ?? []), 'is_array')) > 0;
-                if ($prompt === '' && $reading === '') {
-                    $fail('prompt', 'Nhập đề bài hoặc đoạn văn trước khi lưu.', 'Chưa lưu được: thiếu đề bài hoặc đoạn văn.');
+                if ($prompt === '') {
+                    $fail('prompt', 'Nhập đề bài trước khi lưu.', 'Chưa lưu được: thiếu đề bài.');
                 }
                 if (! $hasSubQuestions && ! $requireRecording) {
                     $fail('sub_questions', 'Thêm ít nhất 1 câu hỏi nhỏ hoặc bật yêu cầu ghi âm.', 'Chưa lưu được: thiếu câu hỏi nhỏ.');
