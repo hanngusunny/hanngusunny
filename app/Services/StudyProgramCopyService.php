@@ -213,10 +213,11 @@ class StudyProgramCopyService
     private function copySessionQuestions(int $sourceId, int $copyId): void
     {
         $now = Carbon::now();
+        $hasPointsColumn = StudyProgramSessionQuestion::hasPointsColumn();
         $batch = [];
 
         foreach (StudyProgramSessionQuestion::query()->where('session_id', $sourceId)->orderBy('question_group')->orderBy('sort_order')->orderBy('id')->get() as $row) {
-            $batch[] = [
+            $item = [
                 'session_id' => $copyId,
                 'question_group' => $row->question_group,
                 'question_text' => $row->question_text,
@@ -224,11 +225,16 @@ class StudyProgramCopyService
                 'options_json' => $row->options_json,
                 'correct_answer' => $row->correct_answer,
                 'answer_explanation' => $row->answer_explanation,
-                'points' => $row->question_group === 'review' ? ($row->points ?? 1) : $row->points,
                 'sort_order' => $row->sort_order,
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
+
+            if ($hasPointsColumn) {
+                $item['points'] = $row->question_group === 'review' ? ($row->points ?? 1) : $row->points;
+            }
+
+            $batch[] = $item;
             $batch = $this->flushQuestionBatch(StudyProgramSessionQuestion::class, $batch);
         }
 

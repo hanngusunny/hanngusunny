@@ -125,5 +125,15 @@ class ExerciseStudioReorderSqlGuardTest extends TestCase
             'questionId' => $q2,
         ]);
         $this->postJson($deleteUrl)->assertOk()->assertJsonPath('ok', true);
+
+        // Copy study program with session questions
+        $copied = app(\App\Services\StudyProgramCopyService::class)->copy($program, $teacher->id);
+        $this->assertNotSame($program->id, $copied->id);
+        $copiedSessionIds = $copied->sessions()->pluck('id')->all();
+        $this->assertCount(1, $copiedSessionIds);
+        $this->assertSame(
+            2,
+            StudyProgramSessionQuestion::query()->where('session_id', $copiedSessionIds[0])->count()
+        );
     }
 }
