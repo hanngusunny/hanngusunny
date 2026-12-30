@@ -6,6 +6,7 @@ use App\Models\Course;
 use App\Models\CourseMember;
 use App\Models\CourseMonthlyEvaluation;
 use App\Models\User;
+use App\Support\AdminPermission;
 use App\Support\UserRole;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -42,15 +43,15 @@ class AdminMemberWorkspaceService
     /**
      * @return array<string, array{key: string, label: string, unit: string, roles: list<string>, default_role: string, subtitle: string, search_placeholder: string, create_title: string, empty_title: string}>
      */
-    public function tabDefinitions(): array
+    public function tabDefinitions(?User $actor = null): array
     {
         return [
             self::TAB_ADMIN => [
                 'key' => self::TAB_ADMIN,
                 'label' => 'Quản trị viên',
                 'unit' => 'quản trị viên',
-                'roles' => [UserRole::ADMIN, UserRole::ACCOUNTANT],
-                'default_role' => UserRole::ADMIN,
+                'roles' => UserRole::adminRoles(),
+                'default_role' => $actor?->isFullAdmin() ? UserRole::ADMIN : UserRole::SALE,
                 'subtitle' => 'Tạo và quản lý tài khoản quản trị viên, giáo viên, học sinh trên hệ thống.',
                 'search_placeholder' => 'Tìm tên, SĐT, email quản trị viên…',
                 'create_title' => 'Thêm quản trị viên',
@@ -95,7 +96,7 @@ class AdminMemberWorkspaceService
         if (in_array($role, [UserRole::STUDENT, UserRole::STUDY_ABROAD_STUDENT], true)) {
             return self::TAB_STUDENT;
         }
-        if (in_array($role, [UserRole::ADMIN, UserRole::ACCOUNTANT], true)) {
+        if (UserRole::isAdminRole($role)) {
             return self::TAB_ADMIN;
         }
 
@@ -118,9 +119,9 @@ class AdminMemberWorkspaceService
      * @param  array{tab?: ?string, role?: ?string, q?: ?string, status?: ?string, week?: ?string}  $params
      * @return array<string, mixed>
      */
-    public function buildIndexPayload(array $params): array
+    public function buildIndexPayload(array $params, ?User $actor = null): array
     {
-        $tabs = $this->tabDefinitions();
+        $tabs = $this->tabDefinitions($actor);
         $activeTab = $this->resolveTab($params['tab'] ?? null, $params['role'] ?? null);
         $tabMeta = $tabs[$activeTab];
 
@@ -202,19 +203,15 @@ class AdminMemberWorkspaceService
             $monthEnd = Carbon::now()->endOfMonth();
             $memberOverview = [
                 'total' => User::query()->whereIn('role', $memberRoles)->count(),
-                'admins' => User::query()->where('role', UserRole::ADMIN)->count(),
+                'admins' => User::query()->whereIn('role', UserRole::adminRoles())->count(),
                 'active' => User::query()->whereIn('role', $memberRoles)->where('status', 'active')->count(),
                 'new' => User::query()->whereIn('role', $memberRoles)->whereBetween('created_at', [$monthStart, $monthEnd])->count(),
                 'month' => $monthStart->format('m/Y'),
             ];
         }
-        $formRoles = [];
-        foreach (UserRole::labels() as $roleKey => $roleLabel) {
-            if ($roleKey === UserRole::GUEST) {
-                continue;
-            }
-            $formRoles[$roleKey] = $roleLabel;
-        }
+        $formRoles = $actor !== null
+            ? UserRole::assignableRolesFor($actor)
+            : array_filter(UserRole::labels(), static fn (string $k): bool => $k !== UserRole::GUEST, ARRAY_FILTER_USE_KEY);
 
         return [
             'tabs' => $tabs,
@@ -237,6 +234,8 @@ class AdminMemberWorkspaceService
             ],
             'roles' => $formRoles,
             'statuses' => UserRole::statuses(),
+            'canManageMembers' => $actor === null || $actor->canAdmin(AdminPermission::MEMBERS_MANAGE),
+            'isFullAdmin' => $actor === null || $actor->isFullAdmin(),
         ];
     }
 
@@ -249,7 +248,9 @@ class AdminMemberWorkspaceService
     {
         return match ($user->role) {
             UserRole::ADMIN => 'Toàn quyền',
-            UserRole::ACCOUNTANT => 'Kế toán',
+            UserRole::MANAGER_TEACHER => 'Chương trình · Khóa · TV · Phòng học',
+            UserRole::SALE => 'Khóa · TV · Voucher · Phòng học',
+            UserRole::ACCOUNTANT => 'Tra cứu TV · Điểm danh · Voucher',
             default => $user->role_label,
         };
     }
@@ -1001,6 +1002,10 @@ class AdminMemberWorkspaceService
      */
     public function toggleStatus(User $actor, User $target): array
     {
+        if (! AdminPermission::canManageAccount($actor, $target)) {
+            return ['ok' => false, 'message' => 'Chỉ Quản trị viên toàn quyền mới được khóa/mở khóa tài khoản Quản trị viên.'];
+        }
+
         if ((int) $actor->id === (int) $target->id) {
             return ['ok' => false, 'message' => 'Không thể khóa tài khoản đang đăng nhập.'];
         }
@@ -1020,6 +1025,10 @@ class AdminMemberWorkspaceService
      */
     public function deleteMember(User $actor, User $target): array
     {
+        if (! AdminPermission::canManageAccount($actor, $target)) {
+            return ['ok' => false, 'message' => 'Chỉ Quản trị viên toàn quyền mới được xóa tài khoản Quản trị viên.'];
+        }
+
         if ((int) $actor->id === (int) $target->id) {
             return ['ok' => false, 'message' => 'Không thể xóa tài khoản đang đăng nhập.'];
         }

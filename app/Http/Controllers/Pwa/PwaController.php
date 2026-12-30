@@ -86,7 +86,7 @@ class PwaController extends Controller
             return redirect()->route('teacher.course.index');
         }
 
-        if ($user->isAdmin()) {
+        if ($user->canAdmin(\App\Support\AdminPermission::COURSES_MANAGE)) {
             return redirect()->route('admin.courses.index');
         }
 
@@ -114,7 +114,7 @@ class PwaController extends Controller
             return redirect()->route('teacher.course.show', $course);
         }
 
-        if ($user->isAdmin()) {
+        if ($user->canAdmin(\App\Support\AdminPermission::COURSES_MANAGE)) {
             return redirect()->route('admin.courses.show', $course);
         }
 
@@ -177,8 +177,12 @@ class PwaController extends Controller
         PwaClient::clear($request);
         $user = $request->user();
 
-        if ($user->isAdmin()) {
+        if ($user->canAdmin(\App\Support\AdminPermission::CLASSROOMS_MANAGE)) {
             return redirect()->route('admin.classrooms.index');
+        }
+
+        if ($user->isAdmin()) {
+            return redirect()->to($user->homePath());
         }
 
         if ($user->isLearner()) {

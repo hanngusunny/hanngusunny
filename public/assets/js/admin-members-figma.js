@@ -257,7 +257,7 @@
             tdSub.textContent = `${roleLbl} · ${courseCount} khóa đang dạy${statusSuffix}`;
         }
 
-        if (tdEditBtn) tdEditBtn.hidden = false;
+        if (tdEditBtn) tdEditBtn.hidden = config.canManageMembers === false;
         if (tdLockBtn) {
             tdLockBtn.hidden = !t.can_manage;
             const isInactive = t.status === 'inactive';
@@ -659,9 +659,10 @@
         const isEdit = Boolean(state.editingUserId);
         const isAdmin = !isTeacher && !isStudent;
 
-        if (roleField) roleField.hidden = !isEdit;
+        const showRoleField = isEdit || config.activeTab === 'admin';
+        if (roleField) roleField.hidden = !showRoleField;
         if (roleStatusGrid) {
-            roleStatusGrid.classList.toggle('is-status-only', !isEdit);
+            roleStatusGrid.classList.toggle('is-status-only', !showRoleField);
             if (isEdit) {
                 passwordField?.after(roleStatusGrid);
             } else if (fullNameField) {
@@ -682,7 +683,12 @@
         }
         if (studentCourseHint) studentCourseHint.hidden = !isStudent;
         if (studentCodeField) studentCodeField.hidden = !isStudent;
-        if (adminNote) adminNote.hidden = !isAdmin;
+        if (adminNote) {
+            adminNote.hidden = !isAdmin;
+            if (isAdmin && config.adminRoleDescriptions && config.adminRoleDescriptions[role]) {
+                adminNote.textContent = config.adminRoleDescriptions[role];
+            }
+        }
     }
 
     const courseChangeModal = document.getElementById('mb-course-change-modal');

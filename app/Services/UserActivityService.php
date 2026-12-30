@@ -474,7 +474,7 @@ class UserActivityService
 
     public function canViewUser(User $viewer, User $subject): bool
     {
-        return $viewer->isAdmin();
+        return $viewer->canAdmin(\App\Support\AdminPermission::ACTIVITY_ACCESS);
     }
 
     public function ensureLoginSession(int $userId, Request $request): int

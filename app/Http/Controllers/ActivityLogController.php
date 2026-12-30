@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\AdminActivityWorkspaceService;
 use App\Services\UserActivityService;
+use App\Support\AdminPermission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,8 +23,8 @@ class ActivityLogController extends Controller
     {
         $viewer = $request->user();
 
-        if ($viewer === null || ! $viewer->isAdmin()) {
-            return redirect()->route('dashboard');
+        if ($viewer === null || ! $viewer->canAdmin(AdminPermission::ACTIVITY_ACCESS)) {
+            return redirect()->to($viewer?->homePath() ?? route('dashboard'));
         }
 
         $payload = $this->workspace->buildAccessTab([
@@ -38,7 +39,7 @@ class ActivityLogController extends Controller
     public function accessDetail(Request $request, int $sessionId): JsonResponse
     {
         $viewer = $request->user();
-        if ($viewer === null || ! $viewer->isAdmin()) {
+        if ($viewer === null || ! $viewer->canAdmin(AdminPermission::ACTIVITY_ACCESS)) {
             return response()->json(['ok' => false, 'message' => 'Không có quyền truy cập.'], 403);
         }
 

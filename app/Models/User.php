@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\AdminPermission;
 use App\Support\MediaUrl;
 use App\Support\UserRole;
 use Illuminate\Database\Eloquent\Builder;
@@ -98,9 +99,24 @@ class User extends Authenticatable
         return UserRole::statuses()[$this->status] ?? $this->status;
     }
 
-    public function isAdmin(): bool
+    public function isFullAdmin(): bool
     {
         return $this->role === UserRole::ADMIN;
+    }
+
+    public function isAdmin(): bool
+    {
+        return UserRole::isAdminRole((string) $this->role);
+    }
+
+    public function canAdmin(string $permission): bool
+    {
+        return AdminPermission::allows($this, $permission);
+    }
+
+    public function canManageAccount(self $target): bool
+    {
+        return AdminPermission::canManageAccount($this, $target);
     }
 
     public function isActive(): bool
@@ -125,7 +141,7 @@ class User extends Authenticatable
 
     public function isStaff(): bool
     {
-        return $this->isAdmin() || $this->isTeacher();
+        return $this->canAdmin(AdminPermission::CLASSROOMS_MANAGE) || $this->isTeacher();
     }
 
     public function courseMemberships()
@@ -146,8 +162,11 @@ class User extends Authenticatable
             return $roomId > 0 ? route('classroom.lobby', $roomId) : route('login');
         }
 
+        if ($this->isAdmin()) {
+            return AdminPermission::homeRouteFor($this);
+        }
+
         return match ($this->role) {
-            UserRole::ADMIN => route('admin.programs.index'),
             UserRole::STUDENT, UserRole::STUDY_ABROAD_STUDENT => route('overview'),
             default => route('dashboard'),
         };

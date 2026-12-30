@@ -12,6 +12,7 @@ use App\Models\StudyProgram;
 use App\Models\User;
 use App\Models\UserActivityLog;
 use App\Models\UserLoginSession;
+use App\Support\AdminPermission;
 use App\Support\UserRole;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -48,30 +49,44 @@ class AdminActivityWorkspaceService
     /**
      * @return array<string, array{key: string, label: string, route_name: string}>
      */
-    public function tabDefinitions(): array
+    public function tabDefinitions(?User $viewer = null): array
     {
-        return [
+        $all = [
             self::TAB_ACCESS => [
                 'key' => self::TAB_ACCESS,
                 'label' => 'Lịch sử truy cập',
                 'route_name' => 'activity-logs.index',
+                'permission' => AdminPermission::ACTIVITY_ACCESS,
             ],
             self::TAB_COMMENTS => [
                 'key' => self::TAB_COMMENTS,
                 'label' => 'Nhận xét giáo viên',
                 'route_name' => 'activity-comments.index',
+                'permission' => AdminPermission::ACTIVITY_COMMENTS,
             ],
             self::TAB_REFLECTIONS => [
                 'key' => self::TAB_REFLECTIONS,
                 'label' => 'Phản hồi học sinh',
                 'route_name' => 'activity-reflections.index',
+                'permission' => AdminPermission::ACTIVITY_REFLECTIONS,
             ],
             self::TAB_ATTENDANCE => [
                 'key' => self::TAB_ATTENDANCE,
                 'label' => 'Điểm danh',
                 'route_name' => 'activity-attendance.index',
+                'permission' => AdminPermission::ACTIVITY_ATTENDANCE_VIEW,
             ],
         ];
+
+        $viewer ??= auth()->user();
+        if (! $viewer instanceof User) {
+            return $all;
+        }
+
+        return array_filter(
+            $all,
+            static fn (array $tab): bool => $viewer->canAdmin($tab['permission'])
+        );
     }
 
     /**
@@ -255,7 +270,7 @@ class AdminActivityWorkspaceService
         $roleFilter = $this->normalizeRoleFilter($params['role'] ?? null);
 
         $roleGroupMap = [
-            'admin' => [UserRole::ADMIN, UserRole::ACCOUNTANT],
+            'admin' => UserRole::adminRoles(),
             'teacher' => [UserRole::TEACHER, UserRole::LECTURER],
             'student' => [UserRole::STUDENT, UserRole::STUDY_ABROAD_STUDENT],
         ];
@@ -1545,7 +1560,7 @@ class AdminActivityWorkspaceService
     private function normalizeRoleFilter(?string $raw): string
     {
         $val = trim((string) $raw);
-        if (in_array($val, ['admin', UserRole::ACCOUNTANT], true)) {
+        if (UserRole::isAdminRole($val)) {
             return 'admin';
         }
         if (in_array($val, ['teacher', UserRole::LECTURER], true)) {
@@ -1560,7 +1575,7 @@ class AdminActivityWorkspaceService
 
     private function roleGroupKey(string $role): string
     {
-        if (in_array($role, [UserRole::ADMIN, UserRole::ACCOUNTANT], true)) {
+        if (UserRole::isAdminRole($role)) {
             return 'admin';
         }
         if (in_array($role, [UserRole::TEACHER, UserRole::LECTURER], true)) {

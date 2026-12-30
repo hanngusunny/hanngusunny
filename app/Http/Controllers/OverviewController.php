@@ -19,7 +19,7 @@ class OverviewController extends Controller
         }
 
         if ($user?->isAdmin()) {
-            return redirect()->route('admin.programs.index');
+            return redirect()->to($user->homePath());
         }
 
         if ($user?->isLearner()) {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\AdminPermission;
 use App\Support\HtmlContent;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -9,7 +10,7 @@ class UpdateSchoolRuleRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isAdmin() === true;
+        return $this->user()?->canAdmin(AdminPermission::SCHOOL_RULES_MANAGE) === true;
     }
 
     public function rules(): array

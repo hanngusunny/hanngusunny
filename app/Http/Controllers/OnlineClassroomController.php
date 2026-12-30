@@ -41,8 +41,12 @@ class OnlineClassroomController extends Controller
             return redirect()->to($user->homePath());
         }
 
-        if ($user->isAdmin()) {
+        if ($user->canAdmin(\App\Support\AdminPermission::CLASSROOMS_MANAGE)) {
             return redirect()->route('admin.classrooms.index');
+        }
+
+        if ($user->isAdmin()) {
+            return redirect()->to($user->homePath())->with('error', 'Bạn không có quyền truy cập Phòng học online.');
         }
 
         $rooms = $this->classroom->availableForUser($user);
@@ -70,11 +74,13 @@ class OnlineClassroomController extends Controller
             return redirect()->to($user?->homePath() ?? route('login'))->with('error', 'Bạn không có quyền tạo phòng học.');
         }
 
+        $canManageClassrooms = $user->canAdmin(\App\Support\AdminPermission::CLASSROOMS_MANAGE);
+
         return view('classrooms.form', [
-            'teachers' => $user->isAdmin() ? app(AdminClassroomService::class)->hostOptions() : collect(),
+            'teachers' => $canManageClassrooms ? app(AdminClassroomService::class)->hostOptions() : collect(),
             'statuses' => OnlineRoom::statusLabels(),
             'accessTypes' => OnlineRoom::accessTypeLabels(),
-            'isAdmin' => $user->isAdmin(),
+            'isAdmin' => $canManageClassrooms,
         ]);
     }
 
@@ -128,6 +134,8 @@ class OnlineClassroomController extends Controller
             return redirect()->to(PwaClient::roomUrl($id, $user, $request));
         }
 
+        $canManageClassrooms = $user->canAdmin(\App\Support\AdminPermission::CLASSROOMS_MANAGE);
+
         return view('classrooms.lobby', [
             'room' => $room,
             'statuses' => OnlineRoom::statusLabels(),
@@ -136,16 +144,16 @@ class OnlineClassroomController extends Controller
             'needsPassword' => filled($room->room_password),
             'waitingForTeacher' => $waitingForTeacher,
             'watchSession' => $watchSession,
-            'showTeacherLobbyLinks' => $user->isTeacher() || $user->isAdmin(),
-            'jitsiMeetUrl' => $isHost || $user->isTeacher() || $user->isAdmin() ? $jitsi['jitsi_meet_url'] : null,
-            'jitsiRoomName' => $isHost || $user->isTeacher() || $user->isAdmin() ? $jitsi['jitsi_room_name'] : null,
-            'jitsiDomain' => $isHost || $user->isTeacher() || $user->isAdmin() ? $jitsi['jitsi_domain'] : null,
+            'showTeacherLobbyLinks' => $user->isTeacher() || $canManageClassrooms,
+            'jitsiMeetUrl' => $isHost || $user->isTeacher() || $canManageClassrooms ? $jitsi['jitsi_meet_url'] : null,
+            'jitsiRoomName' => $isHost || $user->isTeacher() || $canManageClassrooms ? $jitsi['jitsi_room_name'] : null,
+            'jitsiDomain' => $isHost || $user->isTeacher() || $canManageClassrooms ? $jitsi['jitsi_domain'] : null,
             'userName' => $user->name,
             'roleLabel' => $this->classroom->roleLabel($user),
             'requiresApproval' => $requiresApproval,
             'joinRequest' => $joinRequest,
             'guestJoinUrl' => $room->waiting_room ? route('classroom.guest', $id) : null,
-            'showGuestJoinLink' => ($user->isTeacher() || $user->isAdmin()) && (int) $room->host_id === (int) $user->id && $room->waiting_room,
+            'showGuestJoinLink' => ($user->isTeacher() || $canManageClassrooms) && (int) $room->host_id === (int) $user->id && $room->waiting_room,
             'joinStatusUrl' => route('classroom.join-status', $id),
         ]);
     }
@@ -913,7 +921,7 @@ class OnlineClassroomController extends Controller
         $room = $this->classroom->findRoom($id);
 
         if ($user === null || $room === null || ! $this->classroom->canAccess($room, $user)) {
-            $fallback = $user?->isAdmin()
+            $fallback = $user?->canAdmin(\App\Support\AdminPermission::CLASSROOMS_MANAGE)
                 ? route('admin.classrooms.index')
                 : ($user?->homePath() ?? route('login'));
 
@@ -989,7 +997,7 @@ class OnlineClassroomController extends Controller
             }
         }
 
-        $fallback = $user?->isAdmin()
+        $fallback = $user?->canAdmin(\App\Support\AdminPermission::CLASSROOMS_MANAGE)
             ? route('admin.classrooms.index')
             : ($user?->homePath() ?? route('login'));
 

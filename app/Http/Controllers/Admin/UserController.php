@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\User;
 use App\Services\AdminMemberWorkspaceService;
+use App\Support\AdminPermission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class UserController extends Controller
             'q' => $request->query('q'),
             'status' => $request->query('status'),
             'week' => $request->query('week'),
-        ]);
+        ], $request->user());
 
         return view('admin.users.index', $payload + [
             'memberService' => $this->members,
@@ -89,6 +90,15 @@ class UserController extends Controller
             return redirect()->route('admin.users.index')->with('error', 'Không tìm thấy người dùng.');
         }
 
+        if (! AdminPermission::canManageAccount($request->user(), $user)) {
+            $msg = 'Chỉ Quản trị viên toàn quyền mới được sửa tài khoản Quản trị viên.';
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => $msg], 403);
+            }
+
+            return redirect()->route('admin.users.index')->with('error', $msg);
+        }
+
         $result = $this->members->updateMember($user, $request->validated());
         $redirectParams = array_filter([
             'tab' => $result['tab'],
@@ -123,6 +133,15 @@ class UserController extends Controller
             return redirect()->route('admin.users.index')->with('error', 'Không tìm thấy người dùng.');
         }
 
+        if (! AdminPermission::canManageAccount($request->user(), $user)) {
+            $msg = 'Chỉ Quản trị viên toàn quyền mới được xóa tài khoản Quản trị viên.';
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => $msg], 403);
+            }
+
+            return redirect()->route('admin.users.index')->with('error', $msg);
+        }
+
         $tab = $this->members->tabForRole((string) $user->role);
         $result = $this->members->deleteMember($request->user(), $user);
 
@@ -151,6 +170,15 @@ class UserController extends Controller
             }
 
             return redirect()->route('admin.users.index')->with('error', 'Không tìm thấy người dùng.');
+        }
+
+        if (! AdminPermission::canManageAccount($request->user(), $user)) {
+            $msg = 'Chỉ Quản trị viên toàn quyền mới được khóa/mở khóa tài khoản Quản trị viên.';
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => $msg], 403);
+            }
+
+            return redirect()->route('admin.users.index')->with('error', $msg);
         }
 
         $tab = $this->members->tabForRole((string) $user->role);

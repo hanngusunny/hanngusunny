@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\User;
+use App\Support\AdminPermission;
 use App\Support\UserRole;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -10,7 +12,17 @@ class UpdateUserRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isAdmin() === true;
+        $actor = $this->user();
+        if (! $actor?->canAdmin(AdminPermission::MEMBERS_MANAGE)) {
+            return false;
+        }
+
+        $target = User::query()->find((int) $this->route('id'));
+        if ($target !== null && ! AdminPermission::canManageAccount($actor, $target)) {
+            return false;
+        }
+
+        return true;
     }
 
     protected function prepareForValidation(): void
@@ -40,6 +52,7 @@ class UpdateUserRequest extends FormRequest
     public function rules(): array
     {
         $id = (int) $this->route('id');
+        $allowedRoles = array_keys(UserRole::assignableRolesFor($this->user()));
 
         return [
             'full_name' => ['required', 'string', 'min:2', 'max:120'],
@@ -47,7 +60,7 @@ class UpdateUserRequest extends FormRequest
             'username' => ['nullable', 'string', 'min:3', 'max:50', Rule::unique('users', 'username')->ignore($id)],
             'email' => ['required', 'email', 'max:120', Rule::unique('users', 'email')->ignore($id)],
             'password' => ['nullable', 'string', 'min:6', 'max:255'],
-            'role' => ['required', Rule::in(UserRole::keys())],
+            'role' => ['required', Rule::in($allowedRoles)],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'student_code' => ['nullable', 'string', 'max:32', Rule::unique('users', 'student_code')->ignore($id)],
             'course_id' => ['nullable', 'integer', Rule::exists('courses', 'id')->where('status', 'active')->where('is_hidden', false)],
@@ -72,6 +85,7 @@ class UpdateUserRequest extends FormRequest
             'email.email' => 'Email chưa đúng định dạng',
             'email.unique' => 'Email đã được sử dụng.',
             'password.min' => 'Mật khẩu tối thiểu 6 ký tự',
+            'role.in' => 'Bạn không có quyền gán vai trò này.',
             'student_code.unique' => 'Mã học viên đã được sử dụng.',
             'course_id.exists' => 'Khóa học được chọn không còn hoạt động.',
             'course_ids.*.exists' => 'Khóa học được chọn không tồn tại.',

@@ -173,12 +173,24 @@
             ];
         }
         if ($authUser?->isAdmin()) {
-            $nav[] = ['id' => 'programs', 'href' => route('admin.programs.index'), 'icon' => 'fa-graduation-cap', 'svg' => 'programs', 'label' => 'Chương trình'];
-            $nav[] = ['id' => 'courses', 'href' => route('admin.courses.index'), 'icon' => 'fa-chalkboard', 'svg' => 'admin_courses', 'label' => 'Khóa học'];
-            $nav[] = ['id' => 'members', 'href' => route('admin.users.index'), 'icon' => 'fa-users', 'svg' => 'members', 'label' => 'Thành viên'];
-            $nav[] = ['id' => 'vouchers', 'href' => route('admin.vouchers.index'), 'icon' => 'fa-ticket', 'svg' => 'vouchers', 'label' => 'Voucher'];
-            $nav[] = ['id' => 'activity', 'href' => route('activity-logs.index'), 'icon' => 'fa-clock-rotate-left', 'svg' => 'activity', 'label' => 'Quản lý thành viên'];
-            $nav[] = ['id' => 'classroom', 'href' => route('admin.classrooms.index'), 'icon' => 'fa-video', 'svg' => 'classroom', 'label' => 'Phòng học online'];
+            if ($authUser->canAdmin(\App\Support\AdminPermission::PROGRAMS_MANAGE)) {
+                $nav[] = ['id' => 'programs', 'href' => route('admin.programs.index'), 'icon' => 'fa-graduation-cap', 'svg' => 'programs', 'label' => 'Chương trình'];
+            }
+            if ($authUser->canAdmin(\App\Support\AdminPermission::COURSES_MANAGE)) {
+                $nav[] = ['id' => 'courses', 'href' => route('admin.courses.index'), 'icon' => 'fa-chalkboard', 'svg' => 'admin_courses', 'label' => 'Khóa học'];
+            }
+            if ($authUser->canAdmin(\App\Support\AdminPermission::MEMBERS_VIEW)) {
+                $nav[] = ['id' => 'members', 'href' => route('admin.users.index'), 'icon' => 'fa-users', 'svg' => 'members', 'label' => 'Thành viên'];
+            }
+            if ($authUser->canAdmin(\App\Support\AdminPermission::VOUCHERS_MANAGE)) {
+                $nav[] = ['id' => 'vouchers', 'href' => route('admin.vouchers.index'), 'icon' => 'fa-ticket', 'svg' => 'vouchers', 'label' => 'Voucher'];
+            }
+            if ($authUser->canAdmin(\App\Support\AdminPermission::ACTIVITY_ACCESS)) {
+                $nav[] = ['id' => 'activity', 'href' => route('activity-logs.index'), 'icon' => 'fa-clock-rotate-left', 'svg' => 'activity', 'label' => 'Quản lý thành viên'];
+            }
+            if ($authUser->canAdmin(\App\Support\AdminPermission::CLASSROOMS_MANAGE)) {
+                $nav[] = ['id' => 'classroom', 'href' => route('admin.classrooms.index'), 'icon' => 'fa-video', 'svg' => 'classroom', 'label' => 'Phòng học online'];
+            }
             $nav[] = ['id' => 'rules', 'href' => route('school-rules.show'), 'icon' => 'fa-book', 'svg' => 'rules', 'label' => 'Nội quy'];
         }
     @endphp
@@ -290,8 +302,8 @@
                     <a href="{{ route('profile.show') }}" class="sn-topbar-name" title="Hồ sơ của bạn">
                         {{ $authUser?->name }}
                     </a>
-                    <span class="sn-role-badge sn-role-badge--{{ ($active ?? '') === 'courses' && $authUser?->isAdmin() ? 'course-admin' : ($authUser?->role ?? 'student') }}">
-                        {{ in_array($active ?? '', ['activity', 'classroom', 'courses'], true) && $authUser?->isAdmin() ? 'Admin' : ($authUser?->role_label ?? 'Học sinh') }}
+                    <span class="sn-role-badge sn-role-badge--{{ ($active ?? '') === 'courses' && $authUser?->isFullAdmin() ? 'course-admin' : ($authUser?->role ?? 'student') }}">
+                        {{ $authUser?->role_label ?? 'Học sinh' }}
                     </span>
                 </div>
             </div>

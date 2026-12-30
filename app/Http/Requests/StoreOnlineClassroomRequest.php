@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\OnlineRoom;
+use App\Support\AdminPermission;
 use App\Support\UserRole;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -36,12 +37,12 @@ class StoreOnlineClassroomRequest extends FormRequest
             'room_password' => ['nullable', 'string', 'max:100'],
         ];
 
-        if ($this->user()?->isAdmin()) {
+        if ($this->user()?->canAdmin(AdminPermission::CLASSROOMS_MANAGE)) {
             $rules['host_id'] = [
                 'required',
                 'integer',
                 Rule::exists('users', 'id')->where(function ($query) {
-                    $query->whereIn('role', [UserRole::ADMIN, UserRole::TEACHER]);
+                    $query->whereIn('role', [UserRole::ADMIN, UserRole::MANAGER_TEACHER, UserRole::SALE, UserRole::TEACHER, UserRole::LECTURER]);
                 }),
             ];
         }

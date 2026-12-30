@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AdminActivityWorkspaceService;
+use App\Support\AdminPermission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,8 +20,8 @@ class TeacherCommentsController extends Controller
     {
         $viewer = $request->user();
 
-        if ($viewer === null || ! $viewer->isAdmin()) {
-            return redirect()->route('dashboard');
+        if ($viewer === null || ! $viewer->canAdmin(AdminPermission::ACTIVITY_COMMENTS)) {
+            return redirect()->to($viewer?->homePath() ?? route('dashboard'));
         }
 
         $courseId = (int) ($request->query('course_id') ?: $request->query('khoa', 0));
@@ -41,7 +42,7 @@ class TeacherCommentsController extends Controller
     public function detail(Request $request): JsonResponse
     {
         $viewer = $request->user();
-        if ($viewer === null || ! $viewer->isAdmin()) {
+        if ($viewer === null || ! $viewer->canAdmin(AdminPermission::ACTIVITY_COMMENTS)) {
             return response()->json(['ok' => false, 'message' => 'Không có quyền truy cập.'], 403);
         }
 

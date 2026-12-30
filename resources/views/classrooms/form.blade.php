@@ -22,7 +22,7 @@
 @section('subnav')
     <a href="{{ route('classroom.index') }}" class="os-tab">Phòng đang mở</a>
     <a href="{{ route('classroom.create') }}" class="os-tab is-on">Tạo phòng học</a>
-    @if (auth()->user()?->isAdmin())
+    @if (auth()->user()?->canAdmin(\App\Support\AdminPermission::CLASSROOMS_MANAGE))
         <a href="{{ route('admin.classrooms.index') }}" class="os-tab">Quản lý phòng</a>
     @endif
 @endsection

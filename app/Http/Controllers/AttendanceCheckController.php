@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\AdminActivityWorkspaceService;
 use App\Services\AttendanceCheckService;
+use App\Support\AdminPermission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,8 +22,8 @@ class AttendanceCheckController extends Controller
     {
         $viewer = $request->user();
 
-        if ($viewer === null || ! $viewer->isAdmin()) {
-            return redirect()->route('dashboard');
+        if ($viewer === null || ! $viewer->canAdmin(AdminPermission::ACTIVITY_ATTENDANCE_VIEW)) {
+            return redirect()->to($viewer?->homePath() ?? route('dashboard'));
         }
 
         $courseId = (int) ($request->query('course_id') ?: $request->query('khoa', 0));
@@ -42,7 +43,7 @@ class AttendanceCheckController extends Controller
     public function sessionDetail(Request $request, int $sessionId): JsonResponse
     {
         $viewer = $request->user();
-        if ($viewer === null || ! $viewer->isAdmin()) {
+        if ($viewer === null || ! $viewer->canAdmin(AdminPermission::ACTIVITY_ATTENDANCE_VIEW)) {
             return response()->json(['ok' => false, 'message' => 'Không có quyền truy cập.'], 403);
         }
 
@@ -58,8 +59,8 @@ class AttendanceCheckController extends Controller
     {
         $viewer = $request->user();
 
-        if ($viewer === null || ! $viewer->isAdmin()) {
-            return redirect()->route('dashboard');
+        if ($viewer === null || ! $viewer->canAdmin(AdminPermission::ACTIVITY_ATTENDANCE_VIEW)) {
+            return redirect()->to($viewer?->homePath() ?? route('dashboard'));
         }
 
         $course = $this->attendance->resolveCourse($viewer, $courseId);
@@ -78,6 +79,7 @@ class AttendanceCheckController extends Controller
             'sessionRows' => $board['sessionRows'],
             'sessionCount' => $board['sessions']->count(),
             'activityTab' => 'attendance',
+            'canManageAttendance' => $viewer->canAdmin(AdminPermission::ACTIVITY_ATTENDANCE_MANAGE),
         ]);
     }
 
@@ -85,8 +87,8 @@ class AttendanceCheckController extends Controller
     {
         $viewer = $request->user();
 
-        if ($viewer === null || ! $viewer->isAdmin()) {
-            return $this->toggleResponse($request, false, 'Không có quyền.', 403);
+        if ($viewer === null || ! $viewer->canAdmin(AdminPermission::ACTIVITY_ATTENDANCE_MANAGE)) {
+            return $this->toggleResponse($request, false, 'Bạn chỉ có quyền xem điểm danh, không thể chỉnh sửa.', 403);
         }
 
         $attended = (string) $request->input('attended', '') === '1';
@@ -111,8 +113,9 @@ class AttendanceCheckController extends Controller
     {
         $viewer = $request->user();
 
-        if ($viewer === null || ! $viewer->isAdmin()) {
-            return redirect()->route('dashboard');
+        if ($viewer === null || ! $viewer->canAdmin(AdminPermission::ACTIVITY_ATTENDANCE_MANAGE)) {
+            return redirect()->to($viewer?->homePath() ?? route('dashboard'))
+                ->with('error', 'Bạn chỉ có quyền xem điểm danh, không thể chỉnh sửa.');
         }
 
         $result = $this->attendance->markAllPresent($viewer, $courseId, $userId);

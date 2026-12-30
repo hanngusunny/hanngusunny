@@ -17,12 +17,24 @@
     $firstItem = $users->firstItem() ?? 0;
     $lastItem = $users->lastItem() ?? 0;
 
+    $canManageMembers = isset($canManageMembers) ? (bool) $canManageMembers : (auth()->user()?->canAdmin(\App\Support\AdminPermission::MEMBERS_MANAGE) === true);
+    $isFullAdmin = isset($isFullAdmin) ? (bool) $isFullAdmin : (auth()->user()?->isFullAdmin() === true);
+    $adminRoleDescriptions = [
+        \App\Support\UserRole::ADMIN => \App\Support\AdminPermission::roleDescription(\App\Support\UserRole::ADMIN),
+        \App\Support\UserRole::MANAGER_TEACHER => \App\Support\AdminPermission::roleDescription(\App\Support\UserRole::MANAGER_TEACHER),
+        \App\Support\UserRole::SALE => \App\Support\AdminPermission::roleDescription(\App\Support\UserRole::SALE),
+        \App\Support\UserRole::ACCOUNTANT => \App\Support\AdminPermission::roleDescription(\App\Support\UserRole::ACCOUNTANT),
+    ];
+
     $pageConfig = [
         'activeTab' => $activeTab,
         'defaultRole' => $tabMeta['default_role'],
         'createTitle' => $tabMeta['create_title'],
         'currentWeek' => $selectedWeek['key'],
         'nextStudentCode' => $nextStudentCode,
+        'canManageMembers' => $canManageMembers,
+        'isFullAdmin' => $isFullAdmin,
+        'adminRoleDescriptions' => $adminRoleDescriptions,
         'csrf' => csrf_token(),
         'routes' => [
             'index' => route('admin.users.index'),
@@ -48,9 +60,11 @@
                 <h1 class="mb-title">Thành viên</h1>
                 <p class="mb-subtitle">{{ $tabMeta['subtitle'] }}</p>
             </div>
-            <button type="button" class="mb-btn mb-btn--primary" data-mb-open-create>
-                {{ $tabMeta['create_title'] }}
-            </button>
+            @if ($canManageMembers)
+                <button type="button" class="mb-btn mb-btn--primary" data-mb-open-create>
+                    {{ $tabMeta['create_title'] }}
+                </button>
+            @endif
         </header>
 
         {{-- 3 Role Tabs --}}
@@ -325,24 +339,26 @@
                                     </td>
                                     <td class="is-action">
                                         <div class="mb-row-actions">
-                                            <button
-                                                type="button"
-                                                class="mb-icon-btn mb-icon-btn--edit"
-                                                title="Sửa giáo viên"
-                                                aria-label="Sửa {{ $teacher->name }}"
-                                                data-mb-open-edit
-                                                data-id="{{ $teacher->id }}"
-                                                data-full-name="{{ $teacher->full_name }}"
-                                                data-username="{{ $teacher->username }}"
-                                                data-phone="{{ $teacher->phone }}"
-                                                data-email="{{ $teacher->email }}"
-                                                data-role="{{ $teacher->role }}"
-                                                data-status="{{ $teacher->status }}"
-                                                data-student-code="{{ $teacher->student_code }}"
-                                                data-course-ids="{{ implode(',', $teacherCourseIds) }}"
-                                            >
-                                                <img src="{{ asset('assets/images/admin-member-edit.svg') }}" width="18" height="18" alt="">
-                                            </button>
+                                            @if ($canManageMembers)
+                                                <button
+                                                    type="button"
+                                                    class="mb-icon-btn mb-icon-btn--edit"
+                                                    title="Sửa giáo viên"
+                                                    aria-label="Sửa {{ $teacher->name }}"
+                                                    data-mb-open-edit
+                                                    data-id="{{ $teacher->id }}"
+                                                    data-full-name="{{ $teacher->full_name }}"
+                                                    data-username="{{ $teacher->username }}"
+                                                    data-phone="{{ $teacher->phone }}"
+                                                    data-email="{{ $teacher->email }}"
+                                                    data-role="{{ $teacher->role }}"
+                                                    data-status="{{ $teacher->status }}"
+                                                    data-student-code="{{ $teacher->student_code }}"
+                                                    data-course-ids="{{ implode(',', $teacherCourseIds) }}"
+                                                >
+                                                    <img src="{{ asset('assets/images/admin-member-edit.svg') }}" width="18" height="18" alt="">
+                                                </button>
+                                            @endif
                                             <button
                                                 type="button"
                                                 class="mb-link-btn"
@@ -377,6 +393,7 @@
                                     $tone = $memberService->avatarTone((int) $user->id);
                                     $isSelf = (int) $user->id === (int) auth()->id();
                                     $isInactive = $user->status === 'inactive';
+                                    $canManageRow = $canManageMembers && (auth()->user()?->canManageAccount($user) === true);
                                 @endphp
                                 <tr class="{{ $isInactive ? 'is-muted-row' : '' }}">
                                     <td>
@@ -405,7 +422,7 @@
                                     </td>
                                     <td>
                                         <div class="mb-badges">
-                                            <span class="mb-badge {{ $user->role === \App\Support\UserRole::ADMIN ? 'mb-badge--admin' : 'mb-badge--neutral' }}">
+                                            <span class="mb-badge {{ \App\Support\UserRole::isAdminRole((string) $user->role) ? 'mb-badge--admin' : 'mb-badge--neutral' }}">
                                                 {{ $user->role_label }}
                                             </span>
                                             @if ($isInactive)
@@ -430,58 +447,64 @@
                                         @endif
                                     </td>
                                     <td class="is-action">
-                                        <div class="mb-row-actions">
-                                            <button
-                                                type="button"
-                                                class="mb-icon-btn mb-icon-btn--edit"
-                                                title="Sửa thành viên"
-                                                aria-label="Sửa {{ $user->name }}"
-                                                data-mb-open-edit
-                                                data-id="{{ $user->id }}"
-                                                data-full-name="{{ $user->full_name }}"
-                                                data-username="{{ $user->username }}"
-                                                data-phone="{{ $user->phone }}"
-                                                data-email="{{ $user->email }}"
-                                                data-role="{{ $user->role }}"
-                                                data-status="{{ $user->status }}"
-                                                data-student-code="{{ $user->student_code }}"
-                                                data-course-ids="{{ $activeTab === 'student' ? implode(',', $studentCourseIdsMap[$user->id] ?? []) : '' }}"
-                                            >
-                                                <img src="{{ asset('assets/images/admin-member-edit.svg') }}" width="18" height="18" alt="">
-                                            </button>
-
-                                            @if (! $isSelf)
+                                        @if ($canManageRow)
+                                            <div class="mb-row-actions">
                                                 <button
                                                     type="button"
-                                                    class="mb-icon-btn {{ $isInactive ? 'mb-icon-btn--unlock' : 'mb-icon-btn--lock' }}"
-                                                    title="{{ $isInactive ? 'Mở khóa tài khoản' : 'Khóa tài khoản' }}"
-                                                    aria-label="{{ $isInactive ? 'Mở khóa' : 'Khóa' }} {{ $user->name }}"
-                                                    data-mb-toggle-status="{{ $user->id }}"
-                                                    data-user-name="{{ $user->full_name ?: $user->username }}"
-                                                    data-current-status="{{ $user->status }}"
+                                                    class="mb-icon-btn mb-icon-btn--edit"
+                                                    title="Sửa thành viên"
+                                                    aria-label="Sửa {{ $user->name }}"
+                                                    data-mb-open-edit
+                                                    data-id="{{ $user->id }}"
+                                                    data-full-name="{{ $user->full_name }}"
+                                                    data-username="{{ $user->username }}"
+                                                    data-phone="{{ $user->phone }}"
+                                                    data-email="{{ $user->email }}"
+                                                    data-role="{{ $user->role }}"
+                                                    data-status="{{ $user->status }}"
+                                                    data-student-code="{{ $user->student_code }}"
+                                                    data-course-ids="{{ $activeTab === 'student' ? implode(',', $studentCourseIdsMap[$user->id] ?? []) : '' }}"
                                                 >
-                                                    @if ($isInactive)
-                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                                                            <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
-                                                        </svg>
-                                                    @else
-                                                        <img src="{{ asset('assets/images/admin-member-lock.svg') }}" width="18" height="18" alt="">
-                                                    @endif
+                                                    <img src="{{ asset('assets/images/admin-member-edit.svg') }}" width="18" height="18" alt="">
                                                 </button>
 
-                                                <button
-                                                    type="button"
-                                                    class="mb-icon-btn mb-icon-btn--delete"
-                                                    title="Xóa tài khoản"
-                                                    aria-label="Xóa {{ $user->name }}"
-                                                    data-mb-open-delete="{{ $user->id }}"
-                                                    data-user-name="{{ $user->full_name ?: $user->username }}"
-                                                >
-                                                <img src="{{ asset('assets/images/admin-member-trash.svg') }}" width="18" height="18" alt="">
-                                                </button>
-                                            @endif
-                                        </div>
+                                                @if (! $isSelf)
+                                                    <button
+                                                        type="button"
+                                                        class="mb-icon-btn {{ $isInactive ? 'mb-icon-btn--unlock' : 'mb-icon-btn--lock' }}"
+                                                        title="{{ $isInactive ? 'Mở khóa tài khoản' : 'Khóa tài khoản' }}"
+                                                        aria-label="{{ $isInactive ? 'Mở khóa' : 'Khóa' }} {{ $user->name }}"
+                                                        data-mb-toggle-status="{{ $user->id }}"
+                                                        data-user-name="{{ $user->full_name ?: $user->username }}"
+                                                        data-current-status="{{ $user->status }}"
+                                                    >
+                                                        @if ($isInactive)
+                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                                                                <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+                                                            </svg>
+                                                        @else
+                                                            <img src="{{ asset('assets/images/admin-member-lock.svg') }}" width="18" height="18" alt="">
+                                                        @endif
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        class="mb-icon-btn mb-icon-btn--delete"
+                                                        title="Xóa tài khoản"
+                                                        aria-label="Xóa {{ $user->name }}"
+                                                        data-mb-open-delete="{{ $user->id }}"
+                                                        data-user-name="{{ $user->full_name ?: $user->username }}"
+                                                    >
+                                                        <img src="{{ asset('assets/images/admin-member-trash.svg') }}" width="18" height="18" alt="">
+                                                    </button>
+                                                @endif
+                                            </div>
+                                        @elseif ($canManageMembers && $user->role === \App\Support\UserRole::ADMIN)
+                                            <span class="mb-cell-text is-muted" title="Chỉ Quản trị viên toàn quyền mới được thao tác">Chỉ QTV</span>
+                                        @else
+                                            <span class="mb-cell-text is-muted">—</span>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach

@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Support\AdminPermission;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SaveProgramAssessmentDrawerRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) $this->user()?->isAdmin();
+        return $this->user()?->canAdmin(AdminPermission::PROGRAMS_MANAGE) === true;
     }
 
     /**

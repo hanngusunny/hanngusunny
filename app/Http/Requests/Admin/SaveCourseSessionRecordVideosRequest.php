@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Support\AdminPermission;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SaveCourseSessionRecordVideosRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) $this->user()?->isAdmin();
+        return (bool) ($this->user()?->canAdmin(AdminPermission::COURSES_MANAGE) || $this->user()?->canAdmin(AdminPermission::PROGRAMS_MANAGE));
     }
 
     /**

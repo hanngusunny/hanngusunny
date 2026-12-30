@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Support\AdminPermission;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateCourseExamSelectionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isAdmin() === true;
+        return $this->user()?->canAdmin(AdminPermission::COURSES_MANAGE) === true;
     }
 
     /**

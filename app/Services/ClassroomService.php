@@ -72,7 +72,7 @@ class ClassroomService
             ->orderBy('scheduled_start')
             ->orderBy('id');
 
-        if ($user->isAdmin()) {
+        if ($user->canAdmin(\App\Support\AdminPermission::CLASSROOMS_MANAGE)) {
             return $query->get();
         }
 
@@ -123,7 +123,7 @@ class ClassroomService
      */
     public function createStandaloneRoom(User $user, array $data): OnlineRoom
     {
-        $hostId = $user->isAdmin() && ! empty($data['host_id'])
+        $hostId = $user->canAdmin(\App\Support\AdminPermission::CLASSROOMS_MANAGE) && ! empty($data['host_id'])
             ? (int) $data['host_id']
             : (int) $user->id;
 
@@ -165,7 +165,7 @@ class ClassroomService
 
     public function canAccess(OnlineRoom $room, User $user): bool
     {
-        if ($user->isAdmin()) {
+        if ($user->canAdmin(\App\Support\AdminPermission::CLASSROOMS_MANAGE)) {
             return true;
         }
 
@@ -318,7 +318,7 @@ class ClassroomService
 
     public function participantRole(OnlineRoom $room, User $user): string
     {
-        if ($user->isAdmin() || (int) $room->host_id === (int) $user->id) {
+        if ($user->canAdmin(\App\Support\AdminPermission::CLASSROOMS_MANAGE) || (int) $room->host_id === (int) $user->id) {
             return 'host';
         }
 
@@ -518,6 +518,9 @@ class ClassroomService
     {
         return match ((string) $user->role) {
             UserRole::ADMIN => 'Quản trị',
+            UserRole::MANAGER_TEACHER => 'Quản lý giáo viên',
+            UserRole::SALE => 'Sale',
+            UserRole::ACCOUNTANT => 'Kế toán',
             UserRole::TEACHER => 'Giáo viên',
             UserRole::GUEST => 'Khách',
             default => 'Học viên',

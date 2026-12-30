@@ -102,26 +102,41 @@ Route::middleware('auth')->group(function () {
     Route::post('/thong-bao/da-doc-tat-ca', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::get('/activity/pulse', ActivityPulseController::class)->name('activity.pulse');
     Route::get('/noi-quy', [SchoolRuleController::class, 'index'])->name('school-rules.show');
-    Route::middleware('admin')->group(function () {
+    Route::middleware('admin:school_rules.manage')->group(function () {
         Route::get('/noi-quy/sua', [SchoolRuleController::class, 'edit'])->name('school-rules.edit');
         Route::post('/noi-quy/luu', [SchoolRuleController::class, 'update'])->name('school-rules.update');
         Route::get('/noi-quy/xem-truoc', [SchoolRuleController::class, 'preview'])->name('school-rules.preview');
+    });
+
+    Route::middleware('admin:activity.access')->group(function () {
         Route::redirect('/lich-su-hoat-dong', '/quan-ly-thanh-vien', 301);
-        Route::redirect('/lich-su-hoat-dong/nhan-xet-giao-vien', '/quan-ly-thanh-vien/nhan-xet-giao-vien', 301);
-        Route::redirect('/lich-su-hoat-dong/nhan-xet-hoc-vien', '/quan-ly-thanh-vien/nhan-xet-hoc-vien', 301);
-        Route::redirect('/lich-su-hoat-dong/check-diem-danh', '/quan-ly-thanh-vien/check-diem-danh', 301);
         Route::get('/quan-ly-thanh-vien', [ActivityLogController::class, 'index'])->name('activity-logs.index');
         Route::get('/quan-ly-thanh-vien/truy-cap/{sessionId}/chi-tiet', [ActivityLogController::class, 'accessDetail'])->whereNumber('sessionId')->name('activity-logs.access-detail');
+        Route::get('/quan-ly-thanh-vien/{id}', [ActivityLogController::class, 'show'])->whereNumber('id')->name('activity-logs.show');
+    });
+
+    Route::middleware('admin:activity.attendance.view')->group(function () {
+        Route::redirect('/lich-su-hoat-dong/check-diem-danh', '/quan-ly-thanh-vien/check-diem-danh', 301);
         Route::get('/quan-ly-thanh-vien/check-diem-danh', [AttendanceCheckController::class, 'index'])->name('activity-attendance.index');
         Route::get('/quan-ly-thanh-vien/check-diem-danh/buoi/{sessionId}/chi-tiet', [AttendanceCheckController::class, 'sessionDetail'])->whereNumber('sessionId')->name('activity-attendance.session-detail');
         Route::get('/quan-ly-thanh-vien/check-diem-danh/{courseId}', [AttendanceCheckController::class, 'show'])->whereNumber('courseId')->name('activity-attendance.show');
+    });
+
+    Route::middleware('admin:activity.attendance.manage')->group(function () {
         Route::post('/quan-ly-thanh-vien/check-diem-danh/{courseId}/buoi/{sessionId}/hoc-vien/{userId}', [AttendanceCheckController::class, 'toggle'])->name('activity-attendance.toggle');
         Route::post('/quan-ly-thanh-vien/check-diem-danh/{courseId}/hoc-vien/{userId}/co-mat-tat-ca', [AttendanceCheckController::class, 'markAll'])->name('activity-attendance.mark-all');
+    });
+
+    Route::middleware('admin:activity.comments')->group(function () {
+        Route::redirect('/lich-su-hoat-dong/nhan-xet-giao-vien', '/quan-ly-thanh-vien/nhan-xet-giao-vien', 301);
         Route::get('/quan-ly-thanh-vien/nhan-xet-giao-vien', [TeacherCommentsController::class, 'index'])->name('activity-comments.index');
         Route::get('/quan-ly-thanh-vien/nhan-xet-giao-vien/chi-tiet', [TeacherCommentsController::class, 'detail'])->name('activity-comments.detail');
+    });
+
+    Route::middleware('admin:activity.reflections')->group(function () {
+        Route::redirect('/lich-su-hoat-dong/nhan-xet-hoc-vien', '/quan-ly-thanh-vien/nhan-xet-hoc-vien', 301);
         Route::get('/quan-ly-thanh-vien/nhan-xet-hoc-vien', [StudentReflectionsController::class, 'index'])->name('activity-reflections.index');
         Route::get('/quan-ly-thanh-vien/nhan-xet-hoc-vien/{reflectionId}/chi-tiet', [StudentReflectionsController::class, 'detail'])->whereNumber('reflectionId')->name('activity-reflections.detail');
-        Route::get('/quan-ly-thanh-vien/{id}', [ActivityLogController::class, 'show'])->whereNumber('id')->name('activity-logs.show');
     });
     Route::get('/bai-kiem-tra', AssessmentHubController::class)->name('student.assessments');
     Route::get('/bai-kiem-tra/trang-thai', [TeacherAssessmentController::class, 'live'])->middleware('teacher')->name('teacher.assessments.live');
@@ -207,7 +222,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{code}/nhan-xet', [SessionActionController::class, 'storeReview'])->name('review.store');
     });
 
-    Route::middleware('admin')->prefix('quan-ly-lop-hoc')->name('admin.classrooms.')->group(function () {
+    Route::middleware('admin:classrooms.manage')->prefix('quan-ly-lop-hoc')->name('admin.classrooms.')->group(function () {
         Route::get('/', [ClassroomController::class, 'index'])->name('index');
         Route::get('/mo-phong-nhanh', [ClassroomController::class, 'quickCreate'])->name('quick-create');
         Route::post('/mo-phong-nhanh', [ClassroomController::class, 'quickStore'])->name('quick-store');
@@ -218,7 +233,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/delete/{id}', [ClassroomController::class, 'destroy'])->name('destroy');
     });
 
-    Route::middleware('admin')->prefix('quan-ly-voucher')->name('admin.vouchers.')->group(function () {
+    Route::middleware('admin:vouchers.manage')->prefix('quan-ly-voucher')->name('admin.vouchers.')->group(function () {
         Route::get('/', [VoucherController::class, 'index'])->name('index');
         Route::get('/xuat-excel', [VoucherController::class, 'exportExcel'])->name('export');
         Route::post('/tao', [VoucherController::class, 'store'])->name('store');
@@ -229,16 +244,20 @@ Route::middleware('auth')->group(function () {
         Route::post('/{voucher}/xoa', [VoucherController::class, 'destroy'])->name('destroy');
     });
 
-    Route::middleware('admin')->prefix('nguoi-dung')->name('admin.users.')->group(function () {
-        Route::get('/', [UserController::class, 'index'])->name('index');
-        Route::get('/giao-vien/{id}/chi-tiet', [UserController::class, 'teacherDetail'])->whereNumber('id')->name('teacher-detail');
-        Route::post('/store', [UserController::class, 'store'])->name('store');
-        Route::post('/update/{id}', [UserController::class, 'update'])->name('update');
-        Route::post('/delete/{id}', [UserController::class, 'destroy'])->name('destroy');
-        Route::post('/{id}/trang-thai', [UserController::class, 'toggleStatus'])->name('toggle-status');
+    Route::prefix('nguoi-dung')->name('admin.users.')->group(function () {
+        Route::middleware('admin:members.view')->group(function () {
+            Route::get('/', [UserController::class, 'index'])->name('index');
+            Route::get('/giao-vien/{id}/chi-tiet', [UserController::class, 'teacherDetail'])->whereNumber('id')->name('teacher-detail');
+        });
+        Route::middleware('admin:members.manage')->group(function () {
+            Route::post('/store', [UserController::class, 'store'])->name('store');
+            Route::post('/update/{id}', [UserController::class, 'update'])->name('update');
+            Route::post('/delete/{id}', [UserController::class, 'destroy'])->name('destroy');
+            Route::post('/{id}/trang-thai', [UserController::class, 'toggleStatus'])->name('toggle-status');
+        });
     });
 
-    Route::middleware('admin')->prefix('khoa-hoc')->name('admin.courses.')->group(function () {
+    Route::middleware('admin:courses.manage')->prefix('khoa-hoc')->name('admin.courses.')->group(function () {
         Route::get('/', [CourseController::class, 'index'])->name('index');
         Route::get('/tao', [CourseController::class, 'create'])->name('create');
         Route::post('/store', [CourseController::class, 'store'])->name('store');
@@ -270,7 +289,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/video-record/luu', [CourseController::class, 'saveRecordVideos'])->whereNumber('id')->name('records.save');
     });
 
-    Route::middleware('admin')->prefix('chuong-trinh-hoc')->name('admin.programs.')->group(function () {
+    Route::middleware('admin:programs.manage')->prefix('chuong-trinh-hoc')->name('admin.programs.')->group(function () {
         Route::get('/', [StudyProgramController::class, 'index'])->name('index');
         Route::post('/store', [StudyProgramController::class, 'store'])->name('store');
         Route::post('/{id}/sao-chep', [StudyProgramController::class, 'copy'])->name('copy');
@@ -346,7 +365,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/on-tap-kien-thuc/{reviewId}/cau-hoi/{questionId}/xoa', [StudyProgramKnowledgeReviewController::class, 'deleteQuestion'])->name('reviews.questions.destroy');
     });
 
-    Route::middleware('admin')->prefix('nhap-bai-tap')->name('admin.exercises.')->group(function () {
+    Route::middleware('admin:programs.manage')->prefix('nhap-bai-tap')->name('admin.exercises.')->group(function () {
         Route::get('/', [ExerciseStudioController::class, 'index'])->name('index');
         Route::post('/bai-danh-gia/luu', [ExerciseStudioController::class, 'saveAssessment'])->name('assessments.save');
         Route::get('/danh-sach', [ExerciseStudioController::class, 'listQuestions'])->name('questions.list');

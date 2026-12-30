@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Support\AdminPermission;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateStudyProgramRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isAdmin() === true;
+        return $this->user()?->canAdmin(AdminPermission::PROGRAMS_MANAGE) === true;
     }
 
     public function rules(): array

@@ -7,6 +7,7 @@ use App\Models\CourseMember;
 use App\Models\CourseSession;
 use App\Models\CourseSessionAttendance;
 use App\Models\User;
+use App\Support\AdminPermission;
 use Illuminate\Support\Collection;
 
 class AttendanceCheckService
@@ -25,7 +26,7 @@ class AttendanceCheckService
             ->orderBy('title')
             ->orderBy('id');
 
-        if ($viewer->isAdmin()) {
+        if ($viewer->canAdmin(AdminPermission::ACTIVITY_ATTENDANCE_VIEW)) {
             return $query->where('status', Course::STATUS_ACTIVE)->get();
         }
 
@@ -42,7 +43,7 @@ class AttendanceCheckService
             ->with(['teacher:id,full_name,username'])
             ->whereKey($courseId);
 
-        if ($viewer->isAdmin()) {
+        if ($viewer->canAdmin(AdminPermission::ACTIVITY_ATTENDANCE_VIEW)) {
             return $query->first();
         }
 
@@ -176,6 +177,10 @@ class AttendanceCheckService
      */
     public function toggle(User $viewer, int $courseId, int $sessionId, int $userId, bool $attended, ?string $joinedAt = null): ?array
     {
+        if (! $viewer->canAdmin(AdminPermission::ACTIVITY_ATTENDANCE_MANAGE)) {
+            return null;
+        }
+
         $course = $this->resolveCourse($viewer, $courseId);
 
         if ($course === null) {
@@ -223,6 +228,10 @@ class AttendanceCheckService
      */
     public function markAllPresent(User $viewer, int $courseId, int $userId): ?array
     {
+        if (! $viewer->canAdmin(AdminPermission::ACTIVITY_ATTENDANCE_MANAGE)) {
+            return null;
+        }
+
         $course = $this->resolveCourse($viewer, $courseId);
 
         if ($course === null || ! CourseMember::isMemberOf($courseId, $userId)) {

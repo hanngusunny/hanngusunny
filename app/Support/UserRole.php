@@ -2,12 +2,16 @@
 
 namespace App\Support;
 
+use App\Models\User;
+
 class UserRole
 {
     public const ADMIN = 'admin';
+    public const MANAGER_TEACHER = 'manager_teacher';
+    public const SALE = 'sale';
+    public const ACCOUNTANT = 'accountant';
     public const TEACHER = 'teacher';
     public const STUDENT = 'student';
-    public const ACCOUNTANT = 'accountant';
     public const STUDY_ABROAD_STUDENT = 'study_abroad_student';
     public const LECTURER = 'lecturer';
     public const GUEST = 'guest';
@@ -19,13 +23,57 @@ class UserRole
     {
         return [
             self::ADMIN => 'Quản trị viên',
+            self::MANAGER_TEACHER => 'Quản lý giáo viên',
+            self::SALE => 'Sale',
+            self::ACCOUNTANT => 'Kế toán',
             self::TEACHER => 'Giáo viên',
             self::STUDENT => 'Học sinh',
-            self::ACCOUNTANT => 'Kế toán',
             self::STUDY_ABROAD_STUDENT => 'Du học sinh',
             self::LECTURER => 'Giảng viên',
             self::GUEST => 'Khách',
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function adminRoles(): array
+    {
+        return [
+            self::ADMIN,
+            self::MANAGER_TEACHER,
+            self::SALE,
+            self::ACCOUNTANT,
+        ];
+    }
+
+    public static function isAdminRole(string $role): bool
+    {
+        return in_array($role, self::adminRoles(), true);
+    }
+
+    /**
+     * Các vai trò được phép gán khi tạo / sửa tài khoản bởi $actor.
+     * Chỉ Quản trị viên toàn quyền (admin) mới được gán vai trò admin.
+     *
+     * @return array<string, string>
+     */
+    public static function assignableRolesFor(?User $actor): array
+    {
+        $roles = [];
+        $allowFullAdmin = $actor?->isFullAdmin() === true;
+
+        foreach (self::labels() as $roleKey => $roleLabel) {
+            if ($roleKey === self::GUEST) {
+                continue;
+            }
+            if ($roleKey === self::ADMIN && ! $allowFullAdmin) {
+                continue;
+            }
+            $roles[$roleKey] = $roleLabel;
+        }
+
+        return $roles;
     }
 
     /**
@@ -51,7 +99,7 @@ class UserRole
      */
     public static function teachingRoles(): array
     {
-        return [self::ADMIN, self::TEACHER, self::LECTURER];
+        return [self::ADMIN, self::MANAGER_TEACHER, self::TEACHER, self::LECTURER];
     }
 
     /**

@@ -57,7 +57,7 @@ class AdminClassroomService
     public function hostOptions(?int $currentHostId = null): Collection
     {
         return User::query()
-            ->whereIn('role', [UserRole::ADMIN, UserRole::TEACHER])
+            ->whereIn('role', [UserRole::ADMIN, UserRole::MANAGER_TEACHER, UserRole::SALE, UserRole::TEACHER, UserRole::LECTURER])
             ->where(function ($query) use ($currentHostId) {
                 $query->where('status', 'active');
 

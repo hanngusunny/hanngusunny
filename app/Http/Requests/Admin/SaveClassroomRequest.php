@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\OnlineRoom;
+use App\Support\AdminPermission;
 use App\Support\UserRole;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -11,7 +12,7 @@ class SaveClassroomRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isAdmin() === true;
+        return $this->user()?->canAdmin(AdminPermission::CLASSROOMS_MANAGE) === true;
     }
 
     protected function prepareForValidation(): void
@@ -110,7 +111,7 @@ class SaveClassroomRequest extends FormRequest
                 'required',
                 'integer',
                 Rule::exists('users', 'id')->where(function ($query) {
-                    $query->whereIn('role', [UserRole::ADMIN, UserRole::TEACHER]);
+                    $query->whereIn('role', [UserRole::ADMIN, UserRole::MANAGER_TEACHER, UserRole::SALE, UserRole::TEACHER, UserRole::LECTURER]);
                 }),
             ],
             'scheduled_start' => ['nullable', 'date'],

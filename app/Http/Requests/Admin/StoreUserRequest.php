@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Support\AdminPermission;
 use App\Support\UserRole;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -10,7 +11,7 @@ class StoreUserRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isAdmin() === true;
+        return $this->user()?->canAdmin(AdminPermission::MEMBERS_MANAGE) === true;
     }
 
     protected function prepareForValidation(): void
@@ -39,13 +40,14 @@ class StoreUserRequest extends FormRequest
 
     public function rules(): array
     {
+        $allowedRoles = array_keys(UserRole::assignableRolesFor($this->user()));
         $rules = [
             'full_name' => ['required', 'string', 'min:2', 'max:120'],
             'phone' => ['required', 'string', 'min:9', 'max:20', 'regex:/^[0-9+\-\s\.]+$/', 'unique:users,phone'],
             'username' => ['nullable', 'string', 'min:3', 'max:50', 'unique:users,username'],
             'email' => ['required', 'email', 'max:120', 'unique:users,email'],
             'password' => ['required', 'string', 'min:6', 'max:255'],
-            'role' => ['required', Rule::in(UserRole::keys())],
+            'role' => ['required', Rule::in($allowedRoles)],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'student_code' => ['nullable', 'string', 'max:32', 'unique:users,student_code'],
             'course_ids.*' => ['integer', 'exists:courses,id'],
@@ -83,6 +85,7 @@ class StoreUserRequest extends FormRequest
             'email.unique' => 'Email đã được sử dụng.',
             'password.required' => 'Mật khẩu tối thiểu 6 ký tự',
             'password.min' => 'Mật khẩu tối thiểu 6 ký tự',
+            'role.in' => 'Bạn không có quyền gán vai trò này.',
             'course_id.required' => 'Vui lòng chọn khóa học.',
             'course_id.exists' => 'Khóa học được chọn không còn hoạt động.',
             'course_ids.required' => 'Chọn ít nhất 1 khóa phụ trách',

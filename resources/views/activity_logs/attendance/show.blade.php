@@ -7,6 +7,9 @@
     $sessionRows = $sessionRows ?? [];
     $sessionCount = (int) ($sessionCount ?? 0);
     $selectedId = (int) ($selectedStudent['id'] ?? 0);
+    $canManageAttendance = isset($canManageAttendance)
+        ? (bool) $canManageAttendance
+        : (auth()->user()?->canAdmin(\App\Support\AdminPermission::ACTIVITY_ATTENDANCE_MANAGE) === true);
 
     $attendedCount = 0;
     $absentCount = 0;
@@ -109,7 +112,7 @@
                         Điểm danh theo buổi
                     @endif
                 </span>
-                @if ($selectedStudent)
+                @if ($selectedStudent && $canManageAttendance)
                     <div class="op-panel-tools">
                         <form method="post" action="{{ route('activity-attendance.mark-all', ['courseId' => $course->id, 'userId' => $selectedStudent['id']]) }}"
                               onsubmit="return confirm('Điểm danh CÓ MẶT cho tất cả buổi còn thiếu của học viên này?');">
@@ -132,7 +135,9 @@
                                     <th>Ngày</th>
                                     <th>Trạng thái</th>
                                     <th>Thời gian điểm danh</th>
-                                    <th></th>
+                                    @if ($canManageAttendance)
+                                        <th></th>
+                                    @endif
                                 </tr>
                             </thead>
                             <tbody>
@@ -160,15 +165,17 @@
                                                 —
                                             @endif
                                         </td>
-                                        <td class="text-right">
-                                            <button type="button" class="ac-toggle op-btn{{ $row['attended'] ? '' : '-ghost' }} js-ac-toggle">
-                                                @if ($row['attended'])
-                                                    <i class="fa-solid fa-user-xmark"></i> Đánh vắng
-                                                @else
-                                                    <i class="fa-solid fa-user-check"></i> Có mặt
-                                                @endif
-                                            </button>
-                                        </td>
+                                        @if ($canManageAttendance)
+                                            <td class="text-right">
+                                                <button type="button" class="ac-toggle op-btn{{ $row['attended'] ? '' : '-ghost' }} js-ac-toggle">
+                                                    @if ($row['attended'])
+                                                        <i class="fa-solid fa-user-xmark"></i> Đánh vắng
+                                                    @else
+                                                        <i class="fa-solid fa-user-check"></i> Có mặt
+                                                    @endif
+                                                </button>
+                                            </td>
+                                        @endif
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -181,6 +188,7 @@
 </div>
 @endsection
 
+@if ($canManageAttendance)
 @push('scripts')
 <script>
 (() => {
@@ -304,3 +312,4 @@
 })();
 </script>
 @endpush
+@endif

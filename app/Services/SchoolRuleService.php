@@ -47,6 +47,6 @@ class SchoolRuleService
 
     public function canEdit(?User $user): bool
     {
-        return $user?->isAdmin() === true;
+        return $user?->canAdmin(\App\Support\AdminPermission::SCHOOL_RULES_MANAGE) === true;
     }
 }
