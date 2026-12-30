@@ -978,6 +978,22 @@
     width: 168px;
 }
 
+.ac-dt24-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.os-main .ac-page .ac-dt24-group .ac-inline-input--date {
+    width: 146px;
+}
+
+.os-main .ac-page .ac-dt24-group .ac-inline-input--time {
+    width: 82px;
+    padding: 0 8px;
+    text-align: center;
+}
+
 html:not(#_) body .ac-page .ac-inline-input--datetime {
     width: 224px !important;
     min-width: 210px !important;

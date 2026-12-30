@@ -21,6 +21,10 @@
     $totalQuestionsCount = (int) ($detail['total_count'] ?? ($manualCount + $autoCount));
     $isDraft = ! empty($detail['is_draft']);
     $allowRetake = ! empty($detail['allow_retake']);
+    $defaultMode = (string) ($detail['default_mode'] ?? ($manualCount === 0 && $autoCount > 0 ? 'auto' : 'manual'));
+    if (! in_array($defaultMode, ['manual', 'auto'], true)) {
+        $defaultMode = 'manual';
+    }
 
     // Xác định câu chấm tay đang mở mặc định
     $defaultManualIdx = 0;
@@ -34,12 +38,21 @@
             break;
         }
     }
+
+    $defaultAutoIdx = 0;
+    foreach ($autoQuestions as $i => $aqItem) {
+        if ($focusQid > 0 && (int) ($aqItem['question_id'] ?? 0) === $focusQid) {
+            $defaultAutoIdx = $i;
+            $defaultMode = 'auto';
+            break;
+        }
+    }
 @endphp
 
 <div
     class="sn-tg-edit-shell"
     id="snTgGradingWorkspace"
-    data-default-mode="manual"
+    data-default-mode="{{ $defaultMode }}"
     data-source="{{ $source }}"
     data-pass-fail="{{ $isPassFailOnly ? '1' : '0' }}"
     data-view-url="{{ (string) ($detail['view_url'] ?? '') }}"
@@ -110,12 +123,12 @@
 
     <div class="sn-tg-mode-row">
         <div class="sn-tg-tabs" role="tablist" aria-label="Loại chấm điểm">
-            <button type="button" class="sn-tg-tab is-active" data-grade-tab="manual" role="tab" aria-selected="true">Chấm tay ({{ $manualCount }})</button>
-            <button type="button" class="sn-tg-tab" data-grade-tab="auto" role="tab" aria-selected="false">Tự động ({{ $autoCount }})</button>
+            <button type="button" class="sn-tg-tab{{ $defaultMode === 'manual' ? ' is-active' : '' }}" data-grade-tab="manual" role="tab" aria-selected="{{ $defaultMode === 'manual' ? 'true' : 'false' }}">Chấm tay ({{ $manualCount }})</button>
+            <button type="button" class="sn-tg-tab{{ $defaultMode === 'auto' ? ' is-active' : '' }}" data-grade-tab="auto" role="tab" aria-selected="{{ $defaultMode === 'auto' ? 'true' : 'false' }}">Tự động ({{ $autoCount }})</button>
         </div>
     </div>
 
-    <div class="sn-tg-mode-pane" data-grade-pane="auto" hidden>
+    <div class="sn-tg-mode-pane" data-grade-pane="auto" @if ($defaultMode !== 'auto') hidden @endif>
         @if ($autoCount === 0)
             <div class="sn-tg-empty">
                 <strong class="sn-tg-empty-title">Không có câu tự động chấm</strong>
@@ -125,29 +138,70 @@
                 <span class="sn-tg-qnav-label">Câu hỏi</span>
                 <div class="sn-tg-qnav-list" role="tablist">
                     @foreach ($autoQuestions as $aIdx => $aq)
-                        <button type="button" class="sn-tg-qnum{{ $aIdx === 0 ? ' is-active' : ' is-graded' }}"
-                            data-qnav-btn="auto" data-qnav-index="{{ $aIdx }}" role="tab"
-                            aria-selected="{{ $aIdx === 0 ? 'true' : 'false' }}">{{ $aq['label'] ?? $aq['index'] }}</button>
+                        <button type="button" class="sn-tg-qnum{{ $aIdx === $defaultAutoIdx ? ' is-active' : ' is-graded' }}"
+                            data-qnav-btn="auto" data-qnav-index="{{ $aIdx }}" data-qnav-qid="{{ (int) ($aq['question_id'] ?? 0) }}" role="tab"
+                            aria-selected="{{ $aIdx === $defaultAutoIdx ? 'true' : 'false' }}">{{ $aq['label'] ?? $aq['index'] }}</button>
                     @endforeach
                 </div>
             </div>
             @foreach ($autoQuestions as $aIdx => $aq)
-                <article class="sn-tg-qcard" data-qcard="auto" data-qcard-index="{{ $aIdx }}" @if ($aIdx !== 0) hidden @endif>
+                @php
+                    $aqQid = (int) ($aq['question_id'] ?? 0);
+                    $aqLabel = (string) ($aq['label'] ?? ($aq['index'] ?? ($aIdx + 1)));
+                    $aqGradeMode = (string) ($aq['grade_mode'] ?? 'points');
+                    $aqMaxPoints = (float) ($aq['max_points'] ?? 0);
+                    $aqEarned = $aq['earned_points'] ?? null;
+                    $aqScoreState = (string) ($aq['score_state'] ?? 'full');
+                    $aqCanEdit = $isAssessment || (int) ($aq['answer_id'] ?? 0) > 0;
+                    $aqIsCompositeScore = $isAssessment && ! $isPassFailOnly && $aqGradeMode === 'composite_items';
+                    $aqUseHeaderInput = ! $isPassFailOnly && ! $aqIsCompositeScore && $aqCanEdit;
+                @endphp
+                <article
+                    class="sn-tg-qcard"
+                    data-qcard="auto"
+                    data-qcard-index="{{ $aIdx }}"
+                    data-qcard-qid="{{ $aqQid }}"
+                    data-qcard-label="{{ $aqLabel }}"
+                    data-qcard-graded="1"
+                    @if ($aIdx !== $defaultAutoIdx) hidden @endif
+                >
                     <header class="sn-tg-qcard-head">
-                        <span class="sn-tg-qbadge">Câu {{ $aq['label'] ?? $aq['index'] }}</span>
+                        <span class="sn-tg-qbadge">Câu {{ $aqLabel }}</span>
                         <strong class="sn-tg-qtype">{{ $aq['question_type_label'] ?? 'Trắc nghiệm' }}</strong>
                         <span class="sn-tg-qhead-spacer"></span>
                         <div class="sn-tg-qscore-wrap">
                             @if ($isPassFailOnly)
-                                <span class="sn-tg-qscore-box is-{{ $aq['verdict_state'] ?? ($aq['score_state'] ?? 'full') }}">{{ $aq['verdict_label'] ?? (($aq['score_state'] ?? '') === 'full' ? 'Đúng' : 'Sai') }}</span>
+                                <span class="sn-tg-qscore-box is-{{ $aq['verdict_state'] ?? $aqScoreState }}" data-qscore-box="{{ $aqQid }}">{{ $aq['verdict_label'] ?? ($aqScoreState === 'full' ? 'Đúng' : 'Sai') }}</span>
+                            @elseif ($aqUseHeaderInput)
+                                <input
+                                    type="text"
+                                    class="sn-tg-qscore-input is-{{ $aqScoreState }}"
+                                    name="points_earned"
+                                    form="sn-tg-qform-{{ $aqQid }}"
+                                    value="{{ $aqEarned !== null ? $scoring->formatPoints((float) $aqEarned) : '0' }}"
+                                    max="{{ $scoring->formatPoints($aqMaxPoints) }}"
+                                    placeholder="0"
+                                    inputmode="decimal"
+                                    aria-label="Điểm câu {{ $aqLabel }}"
+                                    data-question-points-input
+                                    data-qscore-box="{{ $aqQid }}"
+                                >
+                                <span class="sn-tg-qscore-max">/ {{ $aq['max_points_display'] ?? '0' }} điểm</span>
                             @else
-                                <span class="sn-tg-qscore-box is-{{ $aq['score_state'] ?? 'full' }}">{{ $aq['earned_points_display'] ?? '0' }}</span>
+                                @if ($aqIsCompositeScore)
+                                    <span class="sn-tg-qscore-prefix">Tổng câu:</span>
+                                @endif
+                                <span class="sn-tg-qscore-box is-{{ $aqScoreState }}" data-qscore-box="{{ $aqQid }}">{{ $aq['earned_points_display'] ?? '0' }}</span>
                                 <span class="sn-tg-qscore-max">/ {{ $aq['max_points_display'] ?? '0' }} điểm</span>
                             @endif
                         </div>
                     </header>
                     @include('teacher.partials.grading-question-body', [
-                        'entry' => $aq, 'detail' => $detail, 'interactive' => false, 'activeTab' => $activeTab,
+                        'entry' => $aq,
+                        'detail' => $detail,
+                        'interactive' => $aqCanEdit,
+                        'activeTab' => $activeTab,
+                        'useHeaderScoreInput' => $aqUseHeaderInput,
                     ])
                 </article>
             @endforeach
@@ -155,7 +209,7 @@
     </div>
 
     {{-- Khối câu hỏi giáo viên chấm tay (#909:123422) --}}
-    <div class="sn-tg-mode-pane" data-grade-pane="manual">
+    <div class="sn-tg-mode-pane" data-grade-pane="manual" @if ($defaultMode !== 'manual') hidden @endif>
         @if ($manualCount === 0)
             <div class="sn-tg-empty">
                 <strong class="sn-tg-empty-title">Bài này không có câu giáo viên cần chấm</strong>

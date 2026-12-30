@@ -158,10 +158,6 @@
                         <div class="sn-exam-float-pill sn-exam-float-pill--red">Lưu ý</div>
                         @if ($importantNotesRaw !== '')
                             <p class="sn-exam-notice-text">{!! nl2br(e($importantNotesRaw)) !!}</p>
-                        @elseif ($isExamKind)
-                            <p class="sn-exam-notice-text">
-                                Bài thi chuyển sang toàn màn hình khi bắt đầu. Thoát toàn màn hình quá 10 giây hệ thống sẽ tự động nộp bài.
-                            </p>
                         @elseif ($quizHasTimeLimit)
                             <p class="sn-exam-notice-text">
                                 Đồng hồ bắt đầu đếm khi vào bài; hết {{ $quizDurationMinutes }} phút hệ thống tự động nộp bài.
@@ -253,7 +249,7 @@
                 data-recording-upload-url="{{ route('student.media.recording') }}"
                 data-sn-figma-quiz-form
                 data-exam-total="{{ $totalQuestions }}"
-                data-exam-fullscreen="{{ $isExamKind ? '1' : '0' }}"
+                data-exam-fullscreen="0"
                 data-exam-kind="{{ $isExamKind ? 'exam' : 'test' }}"
             >
                 @csrf
@@ -361,65 +357,6 @@
                 </div>
             </form>
         </div>
-
-        @if ($isExamKind)
-            {{-- Cổng kích hoạt Toàn màn hình cho Bài thi --}}
-            <div
-                class="sn-exam-modal-backdrop sn-exam-fs-backdrop"
-                id="snExamFullscreenGate"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="snExamFsGateTitle"
-                hidden
-            >
-                <div class="sn-exam-modal-dialog sn-exam-modal-dialog--start">
-                    <div class="sn-exam-modal-copy">
-                        <h2 class="sn-exam-modal-title" id="snExamFsGateTitle">Chế độ toàn màn hình</h2>
-                        <p class="sn-exam-modal-desc sn-exam-modal-desc--wide">
-                            Bài thi yêu cầu làm bài ở chế độ toàn màn hình. Nếu thoát khỏi toàn màn hình quá 10 giây, hệ thống sẽ tự động nộp bài.
-                        </p>
-                    </div>
-                    <div class="sn-exam-modal-mascot">
-                        <img src="{{ asset('assets/images/figma-mascot-fighting.png') }}" alt="Vào chế độ toàn màn hình" width="160" height="160">
-                    </div>
-                    <div class="sn-exam-modal-actions">
-                        <button type="button" class="sn-exam-btn sn-exam-btn--primary sn-exam-btn--full" id="snExamFsEnterBtn">
-                            Vào toàn màn hình &amp; làm bài
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Cảnh báo thoát toàn màn hình — đếm ngược 10 giây tự động nộp --}}
-            <div
-                class="sn-exam-modal-backdrop sn-exam-fs-warn-backdrop"
-                id="snExamFullscreenWarnModal"
-                role="alertdialog"
-                aria-modal="true"
-                aria-labelledby="snExamFsWarnTitle"
-                hidden
-            >
-                <div class="sn-exam-modal-dialog sn-exam-modal-dialog--start">
-                    <div class="sn-exam-modal-copy">
-                        <h2 class="sn-exam-modal-title is-danger" id="snExamFsWarnTitle">Bạn vừa thoát toàn màn hình!</h2>
-                        <div class="sn-exam-fs-countdown" aria-live="assertive">
-                            Tự động nộp bài sau <strong id="snExamFsCountdown">10</strong> giây
-                        </div>
-                        <p class="sn-exam-modal-desc sn-exam-modal-desc--wide">
-                            Vui lòng quay lại chế độ toàn màn hình ngay để tiếp tục làm bài thi.
-                        </p>
-                    </div>
-                    <div class="sn-exam-modal-mascot is-wide">
-                        <img src="{{ asset('assets/images/figma-mascot-timeout.png') }}" alt="Cảnh báo thoát toàn màn hình" width="240" height="160">
-                    </div>
-                    <div class="sn-exam-modal-actions">
-                        <button type="button" class="sn-exam-btn sn-exam-btn--primary sn-exam-btn--full" id="snExamFsReturnBtn">
-                            Quay lại toàn màn hình
-                        </button>
-                    </div>
-                </div>
-            </div>
-        @endif
 
         {{-- Modal Làm Bài Chuẩn Figma: Xác nhận nộp bài (#468:39488), Còn câu trống (#468:39470), Hết thời gian (#468:39427) --}}
         <div

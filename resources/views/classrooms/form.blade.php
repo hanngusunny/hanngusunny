@@ -102,14 +102,28 @@
                         <span class="op-panel-title">Lịch học &amp; bảo mật</span>
                     </div>
                     <div class="op-panel-body cr-fields">
-                        <label class="cr-field">
-                            <span>Thời gian bắt đầu</span>
-                            <input type="datetime-local" name="scheduled_start" value="{{ $dt('scheduled_start') }}">
-                        </label>
-                        <label class="cr-field">
-                            <span>Thời gian kết thúc</span>
-                            <input type="datetime-local" name="scheduled_end" value="{{ $dt('scheduled_end') }}">
-                        </label>
+                        <div class="cr-field">
+                            <span>Thời gian bắt đầu (24h)</span>
+                            @include('admin.classrooms._datetime-24h', [
+                                'name' => 'scheduled_start',
+                                'idPrefix' => 'cr-legacy-start',
+                                'value' => $dt('scheduled_start'),
+                                'dateAria' => 'Ngày bắt đầu',
+                                'timeAria' => 'Giờ bắt đầu (24h)',
+                                'timePlaceholder' => '19:30',
+                            ])
+                        </div>
+                        <div class="cr-field">
+                            <span>Thời gian kết thúc (24h)</span>
+                            @include('admin.classrooms._datetime-24h', [
+                                'name' => 'scheduled_end',
+                                'idPrefix' => 'cr-legacy-end',
+                                'value' => $dt('scheduled_end'),
+                                'dateAria' => 'Ngày kết thúc',
+                                'timeAria' => 'Giờ kết thúc (24h)',
+                                'timePlaceholder' => '21:30',
+                            ])
+                        </div>
                         <label class="cr-field">
                             <span>Mật khẩu phòng (tùy chọn)</span>
                             <input type="text" name="room_password" value="{{ old('room_password') }}" placeholder="Để trống nếu không cần">

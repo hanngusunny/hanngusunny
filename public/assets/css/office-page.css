@@ -374,16 +374,14 @@ body.os-body #drawer textarea::placeholder {
 
 body.os-body .os-main :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not(.sn-search-input-bare):hover,
 body.os-body #drawer :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not(.sn-search-input-bare):hover {
-    border-color: #e0c8b2 !important;
+    border-color: #93c5fd !important;
 }
 
 body.os-body .os-main :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not(.sn-search-input-bare):focus,
 body.os-body #drawer :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not(.sn-search-input-bare):focus {
-    border-color: #f26b21 !important;
+    border-color: #0d99ff !important;
     background-color: #fff !important;
-    box-shadow:
-        0 0 0 4px rgba(242, 107, 33, 0.12),
-        0 10px 22px -16px rgba(194, 65, 12, 0.35);
+    box-shadow: none;
 }
 
 body.os-body .os-main select:focus,

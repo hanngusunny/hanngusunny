@@ -678,21 +678,26 @@ class StudentResultsService
         $teacherGradedAt = trim((string) ($answerRow['teacher_graded_at'] ?? ''));
         $isPendingTeacherGrade = ! $useExamPoints && $hasAnswer && $isTeacherGradedType && $teacherGradedAt === '';
 
+        $rawTeacherComment = trim((string) ($answerRow['teacher_comment'] ?? ''));
+        $pointsOverride = ! $useExamPoints ? $this->parser->decodeTeacherPointsOverride($rawTeacherComment) : null;
+
         if ($useExamPoints) {
             $earned = ($answerRow !== null && isset($answerRow['points_earned']) && $answerRow['points_earned'] !== null)
                 ? (float) $answerRow['points_earned']
                 : ($isCorrect ? $maxPoints : 0.0);
+        } elseif ($pointsOverride !== null) {
+            $earned = round(min($maxPoints, max(0.0, (float) $pointsOverride['points'])), 2);
         } elseif ($isPendingTeacherGrade) {
             $earned = 0.0;
         } elseif ($hasAnswer && $qType === 'fill_blanks') {
             $earned = (float) ($this->parser->scoreFillBlanksSubmission($question, $rawSelected, $maxPoints)['earned'] ?? 0.0);
         } elseif ($hasAnswer && $qType === 'word_translate') {
-            $wtReviews = $this->parser->decodeWordTranslateItemReview((string) ($answerRow['teacher_comment'] ?? ''));
+            $wtReviews = $this->parser->decodeWordTranslateItemReview($rawTeacherComment);
             $wtItems = $this->parser->decodeWordTranslateData($question)['items'] ?? [];
             if ($wtReviews !== [] && count($wtItems) > 0) {
                 $earned = round($maxPoints * ($this->parser->countWordTranslateCorrectItems($wtReviews) / count($wtItems)), 2);
             } else {
-                $earned = (float) ($this->parser->scoreWordTranslateSubmission($question, $rawSelected, $maxPoints)['earned'] ?? 0.0);
+                $earned = 0.0;
             }
         } else {
             $earned = $isCorrect ? $maxPoints : 0.0;
@@ -715,7 +720,6 @@ class StudentResultsService
             $statusLabel = 'Sai';
         }
 
-        $rawTeacherComment = trim((string) ($answerRow['teacher_comment'] ?? ''));
         $teacherComment = '';
         $teacherAudioUrl = '';
 
@@ -800,10 +804,14 @@ class StudentResultsService
             }
             $subQuestions = $this->parser->decodePhatAmQuestions($question);
             $subAnswers = $this->parser->decodePhatAmStudentAnswersPayload($rawSelected);
+            $compGradeState = $useExamPoints && $subQuestions !== []
+                ? $this->parser->resolveCompositeItemGradeState($question, $rawSelected, $rawTeacherComment, $maxPoints)
+                : null;
+            $compFillReviews = ! $useExamPoints ? $this->parser->decodeCompositeFillItemReviews($rawTeacherComment) : [];
             if ($subQuestions !== []) {
                 foreach ($subQuestions as $subIdx => $subQ) {
                     $subAns = is_array($subAnswers[$subIdx] ?? null) ? $subAnswers[$subIdx] : [];
-                    $answerRows[] = $this->buildCompositeSubAnswerRow($number, $subIdx, $subQ, $subAns, $isPendingTeacherGrade);
+                    $answerRows[] = $this->buildCompositeSubAnswerRow($number, $subIdx, $subQ, $subAns, $isPendingTeacherGrade, $compGradeState, $compFillReviews);
                 }
             }
             $payload = $this->parser->decodePhatAmStudentPayload($rawSelected);
@@ -855,7 +863,7 @@ class StudentResultsService
                     $stuVal = trim((string) ($trans[$wIdx] ?? ($trans[(string) $wIdx] ?? '')));
 
                     if (array_key_exists($wIdx, $wtReviews)) {
-                        $rowStatus = $wtReviews[$wIdx] ? 'correct' : 'wrong';
+                        $rowStatus = ! empty($wtReviews[$wIdx]['is_correct']) ? 'correct' : 'wrong';
                     } elseif ($stuVal === '') {
                         $rowStatus = 'unanswered';
                     } elseif ($isPendingTeacherGrade) {
@@ -989,10 +997,14 @@ class StudentResultsService
         } elseif ($qType === 'listening') {
             $subQuestions = $this->parser->decodeListeningQuestions($question);
             $subAnswers = $this->parser->decodeListeningStudentAnswersPayload($rawSelected);
+            $compGradeState = $useExamPoints && $subQuestions !== []
+                ? $this->parser->resolveCompositeItemGradeState($question, $rawSelected, $rawTeacherComment, $maxPoints)
+                : null;
+            $compFillReviews = ! $useExamPoints ? $this->parser->decodeCompositeFillItemReviews($rawTeacherComment) : [];
             if ($subQuestions !== []) {
                 foreach ($subQuestions as $subIdx => $subQ) {
                     $subAns = is_array($subAnswers[$subIdx] ?? null) ? $subAnswers[$subIdx] : [];
-                    $answerRows[] = $this->buildCompositeSubAnswerRow($number, $subIdx, $subQ, $subAns, $isPendingTeacherGrade);
+                    $answerRows[] = $this->buildCompositeSubAnswerRow($number, $subIdx, $subQ, $subAns, $isPendingTeacherGrade, $compGradeState, $compFillReviews);
                 }
             } elseif ($hasAnswer) {
                 $studentText = $isCorrect ? 'Đã hoàn thành chính xác phần nghe' : 'Đã nộp phần nghe hiểu';
@@ -1122,6 +1134,8 @@ class StudentResultsService
     /**
      * @param  array<string, mixed>  $subQ
      * @param  array<string, mixed>  $subAns
+     * @param  array<string, mixed>|null  $compGradeState
+     * @param  array<int, array<string, mixed>>  $compFillReviews
      * @return array{label: string, student: string, correct: string, status: string}
      */
     private function buildCompositeSubAnswerRow(
@@ -1129,12 +1143,27 @@ class StudentResultsService
         int $subIdx,
         array $subQ,
         array $subAns,
-        bool $isPending
+        bool $isPending,
+        ?array $compGradeState = null,
+        array $compFillReviews = []
     ): array {
         $letter = chr(97 + ($subIdx % 26));
         $subPrompt = QuestionParser::plainTextFromHtml((string) ($subQ['choice_question'] ?? ($subQ['prompt'] ?? ($subQ['question'] ?? ''))));
         $label = $parentNo.$letter.'.'.($subPrompt !== '' ? ' '.$subPrompt : '');
         $mode = (string) ($subQ['answer_mode'] ?? 'choice');
+
+        $teacherSubStatus = null;
+        if (is_array($compGradeState) && ! empty($compGradeState['has_saved'])) {
+            $subEarned = $compGradeState['earned'][$subIdx] ?? null;
+            $subWeight = (float) ($compGradeState['weights'][$subIdx] ?? 0);
+            if ($subEarned !== null) {
+                $teacherSubStatus = ($subWeight > 0 && (float) $subEarned >= ($subWeight - 0.01))
+                    ? 'correct'
+                    : ((float) $subEarned > 0.001 ? 'partial' : 'wrong');
+            }
+        } elseif (isset($compFillReviews[$subIdx]) && array_key_exists('is_correct', $compFillReviews[$subIdx])) {
+            $teacherSubStatus = ! empty($compFillReviews[$subIdx]['is_correct']) ? 'correct' : 'wrong';
+        }
 
         $subOptions = [];
         $rawOpts = is_array($subQ['options'] ?? null) ? array_values($subQ['options']) : [];
@@ -1150,9 +1179,9 @@ class StudentResultsService
         if ($mode === 'fill') {
             $stuVal = QuestionParser::plainTextFromHtml((string) ($subAns['text'] ?? ($subAns['answer'] ?? '')));
             $corVal = QuestionParser::plainTextFromHtml((string) ($subQ['correct_text'] ?? ''));
-            $rowStatus = $stuVal === ''
+            $rowStatus = $teacherSubStatus ?? ($stuVal === ''
                 ? 'unanswered'
-                : ($isPending ? 'pending' : ($this->parser->gradeListeningQuestionSubmission($subQ, $subAns) ? 'correct' : 'wrong'));
+                : ($isPending ? 'pending' : ($this->parser->gradeListeningQuestionSubmission($subQ, $subAns) ? 'correct' : 'wrong')));
 
             return [
                 'label' => $label,

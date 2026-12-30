@@ -113,9 +113,31 @@
                     <option value="0" @selected($attendanceRow === null)>Vắng</option>
                 </select>
             </label>
-            <label>Thời gian
-                <input type="datetime-local" name="joined_at" value="{{ $attendanceRow?->joined_at?->format('Y-m-d\TH:i') }}">
+            <label>Thời gian (24h)
+                <input type="hidden" name="joined_at" value="{{ $attendanceRow?->joined_at?->format('Y-m-d\TH:i') }}" data-tc-joined-val>
+                <span style="display:inline-flex;gap:6px;align-items:center;">
+                    <input type="date" value="{{ $attendanceRow?->joined_at?->format('Y-m-d') }}" data-tc-joined-date aria-label="Ngày điểm danh">
+                    <input type="text" value="{{ $attendanceRow?->joined_at?->format('H:i') }}" placeholder="19:30" inputmode="numeric" maxlength="5" autocomplete="off" list="tc-time-24h-list" style="width:82px;text-align:center;" data-tc-joined-time aria-label="Giờ điểm danh (24h)">
+                </span>
             </label>
+            @once
+                <datalist id="tc-time-24h-list">
+                    @for ($h = 0; $h < 24; $h++)
+                        <option value="{{ sprintf('%02d:00', $h) }}"></option>
+                        <option value="{{ sprintf('%02d:30', $h) }}"></option>
+                    @endfor
+                </datalist>
+                <script>
+                    document.addEventListener('change', function (e) {
+                        var form = e.target.closest('.tc-attend-form');
+                        if (!form) return;
+                        var d = form.querySelector('[data-tc-joined-date]')?.value || '';
+                        var t = (form.querySelector('[data-tc-joined-time]')?.value || '').trim();
+                        var out = form.querySelector('[data-tc-joined-val]');
+                        if (out) out.value = (d && t) ? (d + 'T' + t) : '';
+                    });
+                </script>
+            @endonce
             <button type="submit" class="op-btn">Lưu điểm danh</button>
         </form>
     </div>

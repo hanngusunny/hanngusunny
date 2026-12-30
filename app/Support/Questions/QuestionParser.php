@@ -2827,16 +2827,58 @@ public function requiresTeacherGrading(array $question): bool
         $decoded = json_decode($teacherComment, true);
 
         if (is_array($decoded)) {
-            if (($decoded['type'] ?? '') === 'composite_fill_review') {
-                return trim((string) ($decoded['comment'] ?? ''));
+            $type = (string) ($decoded['type'] ?? '');
+
+            if (in_array($type, ['composite_fill_review', 'composite_item_grades', 'word_translate_items', 'teacher_points_override'], true)) {
+                return trim(html_entity_decode(strip_tags((string) ($decoded['comment'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
             }
 
-            if (($decoded['type'] ?? '') === 'phat_am_review') {
-                return trim((string) ($decoded['text'] ?? ''));
+            if ($type === 'phat_am_review' || array_key_exists('text', $decoded)) {
+                return trim(html_entity_decode(strip_tags((string) ($decoded['text'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
             }
+
+            // Không bao giờ hiển thị chuỗi JSON thô như nhận xét giáo viên.
+            return '';
         }
 
         return trim(html_entity_decode(strip_tags($teacherComment), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
+    public function encodeTeacherPointsOverride(float $points, string $comment = ''): string
+    {
+        $payload = [
+            'type' => 'teacher_points_override',
+            'points' => round(max(0, $points), 2),
+        ];
+        $cleanComment = trim(HtmlContent::plain($comment));
+        if ($cleanComment !== '') {
+            $payload['comment'] = $cleanComment;
+        }
+
+        return (string) json_encode($payload, JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * @return array{points: float, comment: string}|null
+     */
+    public function decodeTeacherPointsOverride(string $teacherComment): ?array
+    {
+        $teacherComment = trim($teacherComment);
+
+        if ($teacherComment === '' || ! str_starts_with($teacherComment, '{')) {
+            return null;
+        }
+
+        $decoded = json_decode($teacherComment, true);
+
+        if (! is_array($decoded) || ($decoded['type'] ?? '') !== 'teacher_points_override' || ! array_key_exists('points', $decoded)) {
+            return null;
+        }
+
+        return [
+            'points' => round(max(0, (float) $decoded['points']), 2),
+            'comment' => trim(html_entity_decode(strip_tags((string) ($decoded['comment'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')),
+        ];
     }
 
     /**
@@ -3122,11 +3164,16 @@ public function resolveCompositeItemGradeState(
         string $teacherComment,
         float $parentPoints
     ): array {
+        $row     = $this->normalizeQuestionRowForEdit($row);
+        $qType   = self::normalizeDbType((string) ($row['question_type'] ?? ''));
         $items   = $this->compositeItemsForRow($row);
         $weights = $this->distributeItemPoints($items, $parentPoints > 0 ? $parentPoints : 1.0);
         $saved   = $this->decodeCompositeItemPointGrades($teacherComment);
         $savedParts = $this->decodeCompositeItemPartGrades($teacherComment);
         $hasSaved = $saved !== [] || $savedParts !== [];
+        $submittedSub = $qType === 'phat_am'
+            ? $this->decodePhatAmStudentAnswersPayload($rawSelected)
+            : $this->decodeListeningStudentAnswersPayload($rawSelected);
         $earned  = [];
 
         foreach ($weights as $index => $max) {
@@ -3134,8 +3181,20 @@ public function resolveCompositeItemGradeState(
 
             if (array_key_exists($index, $saved)) {
                 $earned[$index] = round(max(0, min($max, $saved[$index])), 2);
+                continue;
+            }
+
+            $item = is_array($items[$index] ?? null) ? $items[$index] : [];
+            $subMode = (string) ($item['answer_mode'] ?? 'choice');
+
+            if ($subMode !== 'fill') {
+                // Câu con dạng trắc nghiệm / đúng-sai / điền chỗ trống / nối từ:
+                // tự động tính điểm gợi ý theo đáp án để hiển thị đúng điểm (không để trống "—") và giáo viên vẫn có thể sửa.
+                $subPayload = is_array($submittedSub[$index] ?? null) ? $submittedSub[$index] : [];
+                $isSubRight = $subPayload !== [] && $this->gradeListeningQuestionSubmission($item, $subPayload);
+                $earned[$index] = $isSubRight ? round($max, 2) : 0.0;
             } else {
-                // Nhóm 10–13 (phat_am / listening): 100% giáo viên chấm tay, không tự động cộng điểm câu con.
+                // Câu con tự luận (fill): chờ giáo viên chấm điểm.
                 $earned[$index] = null;
             }
         }
@@ -3383,11 +3442,15 @@ public function resolveCompositeItemGradeState(
         return $weights;
     }
 
-public function encodeCompositeItemPointGrades(array $earnedByIndex, array $partsByIndex = []): string
+public function encodeCompositeItemPointGrades(array $earnedByIndex, array $partsByIndex = [], string $comment = ''): string
     {
         $items = [];
 
         foreach ($earnedByIndex as $index => $points) {
+            if ($points === null || $points === '') {
+                continue;
+            }
+
             $index = (int) $index;
             $entry = [
                 'points' => round(max(0, (float) $points), 2),
@@ -3398,21 +3461,32 @@ public function encodeCompositeItemPointGrades(array $earnedByIndex, array $part
                 $parts = [];
 
                 foreach ($rawParts as $partIndex => $partPoints) {
+                    if ($partPoints === null || $partPoints === '') {
+                        continue;
+                    }
                     $parts[(int) $partIndex] = [
                         'points' => round(max(0, (float) $partPoints), 2),
                     ];
                 }
 
-                $entry['parts'] = $parts;
+                if ($parts !== []) {
+                    $entry['parts'] = $parts;
+                }
             }
 
             $items[$index] = $entry;
         }
 
-        return json_encode([
+        $payload = [
             'type'  => 'composite_item_grades',
             'items' => $items,
-        ], JSON_UNESCAPED_UNICODE);
+        ];
+        $cleanComment = trim(HtmlContent::plain($comment));
+        if ($cleanComment !== '') {
+            $payload['comment'] = $cleanComment;
+        }
+
+        return (string) json_encode($payload, JSON_UNESCAPED_UNICODE);
     }
 
 public function decodePhatAmTeacherReview(string $teacherComment): array
@@ -3425,11 +3499,22 @@ public function decodePhatAmTeacherReview(string $teacherComment): array
 
         $decoded = json_decode($teacherComment, true);
 
-        if (is_array($decoded) && (($decoded['type'] ?? '') === 'phat_am_review' || array_key_exists('recording', $decoded))) {
-            return [
-                'text'      => trim((string) ($decoded['text'] ?? '')),
-                'recording' => trim((string) ($decoded['recording'] ?? '')),
-            ];
+        if (is_array($decoded)) {
+            if (($decoded['type'] ?? '') === 'phat_am_review' || array_key_exists('recording', $decoded)) {
+                return [
+                    'text'      => trim((string) ($decoded['text'] ?? '')),
+                    'recording' => trim((string) ($decoded['recording'] ?? '')),
+                ];
+            }
+
+            if (in_array((string) ($decoded['type'] ?? ''), ['composite_item_grades', 'composite_fill_review', 'teacher_points_override', 'word_translate_items'], true)) {
+                return [
+                    'text'      => trim(html_entity_decode(strip_tags((string) ($decoded['comment'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')),
+                    'recording' => '',
+                ];
+            }
+
+            return ['text' => '', 'recording' => ''];
         }
 
         if (str_contains($teacherComment, '<')) {
@@ -3451,6 +3536,10 @@ public function encodePhatAmTeacherReview(string $text, string $recordingPath, a
         $grades        = [];
 
         foreach ($itemGrades as $index => $points) {
+            if ($points === null || $points === '') {
+                continue;
+            }
+
             $index = (int) $index;
             $entry = [
                 'points' => round(max(0, (float) $points), 2),
@@ -3461,12 +3550,17 @@ public function encodePhatAmTeacherReview(string $text, string $recordingPath, a
                 $parts = [];
 
                 foreach ($rawParts as $partIndex => $partPoints) {
+                    if ($partPoints === null || $partPoints === '') {
+                        continue;
+                    }
                     $parts[(int) $partIndex] = [
                         'points' => round(max(0, (float) $partPoints), 2),
                     ];
                 }
 
-                $entry['parts'] = $parts;
+                if ($parts !== []) {
+                    $entry['parts'] = $parts;
+                }
             }
 
             $grades[$index] = $entry;
@@ -4807,13 +4901,13 @@ public function gradePhatAmItemSubmission(array $item, array $subPayload): bool
         }
 
         if ($mode === 'multi_select') {
-            $selected = (string) ($subPayload['choice'] ?? ($subPayload['answer'] ?? ''));
+            $selected = (string) ($subPayload['choice'] ?? ($subPayload['selected'] ?? ($subPayload['answer'] ?? '')));
             $expected = (string) ($item['correct'] ?? '');
 
             return $this->gradeMultiSelectAnswer($selected, $expected);
         }
 
-        $selected = strtolower(trim((string) ($subPayload['choice'] ?? ($subPayload['answer'] ?? ''))));
+        $selected = strtolower(trim((string) ($subPayload['choice'] ?? ($subPayload['selected'] ?? ($subPayload['answer'] ?? '')))));
         $expected = strtolower(trim((string) ($item['correct'] ?? '')));
 
         return $selected !== '' && $expected !== '' && $selected === $expected;

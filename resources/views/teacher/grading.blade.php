@@ -527,8 +527,12 @@
                                 $rowScore = (string) ($row['score_display'] ?? '—');
                                 $rowUrl = (string) ($row['detail_url'] ?? '#');
                                 $isMutedScore = $rowScore === '—' || $rowScore === '';
-                                $rowActionLabel = $rowStatus === 'graded' ? 'Xem chi tiết' : 'Chấm điểm';
-                                $rowActionTone = $rowStatus === 'graded' ? 'view' : 'grade';
+                                $rowActionLabel = match ($rowStatus) {
+                                    'graded' => 'Xem chi tiết',
+                                    'draft' => 'Xem bản nháp',
+                                    default => 'Chấm điểm',
+                                };
+                                $rowActionTone = $rowStatus === 'pending' ? 'grade' : 'view';
                             @endphp
                             <a class="sn-tg-row" href="{{ $rowUrl }}" role="listitem" data-tg-open-detail>
                                 <span class="sn-tg-avatar sn-tg-avatar--{{ $rowTone }}">

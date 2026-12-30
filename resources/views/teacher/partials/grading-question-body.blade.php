@@ -45,7 +45,7 @@
     } elseif ($qType === 'phat_am') {
         $paReview = $parser->decodePhatAmTeacherReview($rawComment);
         $plainComment = \App\Support\HtmlContent::plain((string) ($paReview['text'] ?? ''));
-    } elseif ($parser->hasCompositeReviewItems($question) || $parser->hasCompositeFillItems($question)) {
+    } elseif ($rawComment !== '') {
         $plainComment = $parser->decodeCompositeFillReviewComment($rawComment);
     }
     $decodedJson = json_decode($selected, true);
@@ -191,7 +191,7 @@
                 : [])
             : [];
         $itemWeight = $wtTotal > 0 ? round($maxPoints / $wtTotal, 2) : 0.0;
-        $canGradeWt = $interactive && $wtTotal > 0 && ($isAssessment || ! empty($entry['has_answer']));
+        $canGradeWt = $interactive && $wtTotal > 0 && ($isAssessment || (int) ($entry['answer_id'] ?? 0) > 0);
     @endphp
     @if ($hasPrompt)
         <div class="sn-tg-section-label">Đề bài</div>
@@ -615,7 +615,13 @@
         $compState = $subQuestions !== []
             ? $parser->resolveCompositeItemGradeState($question, $selected, $rawComment, $maxPoints)
             : ['weights' => [], 'earned' => []];
-        $canGradeComp = $interactive && ($isAssessment || ! empty($entry['has_answer']));
+        $canGradeComp = $interactive && ($isAssessment || (int) ($entry['answer_id'] ?? 0) > 0);
+        $compFormKind = $isAssessment
+            ? ($subQuestions !== [] ? 'composite_items' : 'points')
+            : ($useHeaderScoreInput ? 'points' : ($useCompositeReview ? 'composite_fill' : ($isPhatAm ? 'phat_am' : 'essay')));
+        $compGradeModeInput = $isAssessment
+            ? ($subQuestions !== [] ? 'composite_items' : '')
+            : ($useHeaderScoreInput ? 'points' : ($useCompositeReview ? 'composite_fill' : ($isPhatAm ? 'phat_am' : 'essay')));
     @endphp
 
     @if ($hasPrompt)
@@ -635,18 +641,18 @@
             data-unified-grade-form
             data-question-id="{{ $qId }}"
             data-max-points="{{ $scoring->formatPoints($maxPoints) }}"
-            data-grade-kind="{{ $isAssessment ? ($subQuestions !== [] ? 'composite_items' : 'points') : ($useCompositeReview ? 'composite_fill' : ($isPhatAm ? 'phat_am' : 'essay')) }}"
+            data-grade-kind="{{ $compFormKind }}"
         >
             @csrf
             <input type="hidden" name="course_id" value="{{ $courseId }}">
             @if ($isAssessment)
-                <input type="hidden" name="grade_mode" value="{{ $subQuestions !== [] ? 'composite_items' : '' }}">
+                <input type="hidden" name="grade_mode" value="{{ $compGradeModeInput }}">
                 <input type="hidden" name="assessment_id" value="{{ $assessmentId }}">
                 <input type="hidden" name="user_id" value="{{ $studentId }}">
                 <input type="hidden" name="question_id" value="{{ $qId }}">
                 <input type="hidden" name="muc" value="{{ $activeTab }}">
             @else
-                <input type="hidden" name="grade_mode" value="{{ $useCompositeReview ? 'composite_fill' : ($isPhatAm ? 'phat_am' : 'essay') }}">
+                <input type="hidden" name="grade_mode" value="{{ $compGradeModeInput }}">
                 <input type="hidden" name="muc" value="{{ $activeTab }}">
                 <input type="hidden" name="submission_key" value="{{ $submissionKey }}">
                 <input type="hidden" name="answer_key" value="{{ $answerKey }}">
@@ -987,7 +993,7 @@
                     </div>
                 @endif
 
-                @if ($canGradeComp && ! $isAssessment && $useCompositeReview)
+                @if ($canGradeComp && ! $isAssessment && $useCompositeReview && ! $useHeaderScoreInput && in_array((int) $subIdx, $reviewIndexes, true))
                     <div class="sn-tg-sub-grade-row">
                         <div class="sn-tg-verdict-group" role="radiogroup">
                             <label class="sn-tg-verdict-opt is-ok">
@@ -1032,7 +1038,7 @@
             </div>
         @elseif ($isAssessment && $subQuestions !== [])
             <input type="hidden" name="points_earned" value="{{ $earnedPoints !== null ? $scoring->formatPoints((float) $earnedPoints) : '0' }}" data-question-points-input>
-        @elseif (! $isAssessment && ! $useCompositeReview)
+        @elseif (! $isAssessment && ! $useCompositeReview && ! $useHeaderScoreInput)
             <div class="sn-tg-manual-controls">
                 <span class="sn-tg-control-label">Kết quả chấm:</span>
                 <div class="sn-tg-verdict-group" role="radiogroup">
@@ -1069,7 +1075,7 @@
 
 @elseif ($qType === 'fill')
     @php
-        $canGradeFill = $interactive && ($isAssessment || ! empty($entry['has_answer']));
+        $canGradeFill = $interactive && ($isAssessment || (int) ($entry['answer_id'] ?? 0) > 0);
         $essayTranslate = $parser->decodeEssayTranslateData($question);
         $etSentences = is_array($essayTranslate['sentences'] ?? null) ? $essayTranslate['sentences'] : [];
         $etGrammarNote = trim((string) ($essayTranslate['grammar_note'] ?? ''));
@@ -1224,4 +1230,89 @@
             @endif
         </p>
     </div>
+@endif
+
+@if (! in_array($qType, ['word_translate', 'phat_am', 'listening', 'fill'], true))
+    @php
+        $canGradeAuto = $interactive && ($isAssessment || (int) ($entry['answer_id'] ?? 0) > 0);
+    @endphp
+    @if ($canGradeAuto)
+        <form
+            id="sn-tg-qform-{{ $qId }}"
+            method="post"
+            action="{{ $saveUrl }}"
+            class="sn-tg-grade-form sn-tg-grade-form--auto"
+            data-unified-grade-form
+            data-question-id="{{ $qId }}"
+            data-max-points="{{ $scoring->formatPoints($maxPoints) }}"
+            data-grade-kind="{{ $isPassFailOnly ? 'essay' : 'points' }}"
+        >
+            @csrf
+            <input type="hidden" name="course_id" value="{{ $courseId }}">
+            @if ($isAssessment)
+                <input type="hidden" name="assessment_id" value="{{ $assessmentId }}">
+                <input type="hidden" name="user_id" value="{{ $studentId }}">
+                <input type="hidden" name="question_id" value="{{ $qId }}">
+                <input type="hidden" name="muc" value="{{ $activeTab }}">
+            @else
+                <input type="hidden" name="muc" value="{{ $activeTab }}">
+                <input type="hidden" name="submission_key" value="{{ $submissionKey }}">
+                <input type="hidden" name="answer_key" value="{{ $answerKey }}">
+                <input type="hidden" name="bai" value="{{ $answerKey }}">
+                @if (! $isPassFailOnly)
+                    <input type="hidden" name="grade_mode" value="points">
+                @endif
+            @endif
+
+            @if ($isPassFailOnly)
+                <div class="sn-tg-manual-controls">
+                    <span class="sn-tg-control-label">Chỉnh kết quả:</span>
+                    <div class="sn-tg-verdict-group" role="radiogroup">
+                        <label class="sn-tg-verdict-opt is-ok">
+                            <input type="radio" name="is_correct" value="1" @checked(! empty($entry['is_correct'])) required>
+                            <span>Đúng</span>
+                        </label>
+                        <label class="sn-tg-verdict-opt is-no">
+                            <input type="radio" name="is_correct" value="0" @checked(empty($entry['is_correct'])) required>
+                            <span>Sai</span>
+                        </label>
+                    </div>
+                </div>
+            @elseif (! $useHeaderScoreInput)
+                <div class="sn-tg-manual-controls">
+                    <label class="sn-tg-pts-field">
+                        <span>Điểm câu này</span>
+                        <input
+                            type="text"
+                            class="sn-tg-score-input"
+                            name="points_earned"
+                            value="{{ $earnedPoints !== null ? $scoring->formatPoints((float) $earnedPoints) : '0' }}"
+                            max="{{ $scoring->formatPoints($maxPoints) }}"
+                            placeholder="0"
+                            inputmode="decimal"
+                            data-question-points-input
+                        >
+                        <em>/ {{ $gradingService->formatScoreVi($maxPoints) }} điểm</em>
+                    </label>
+                </div>
+            @endif
+
+            <div class="sn-tg-comment-box">
+                <textarea
+                    class="sn-tg-comment-input sn-tg-comment-input--compact"
+                    name="teacher_comment"
+                    rows="1"
+                    data-autogrow-comment
+                    placeholder="Nhận xét cho học sinh (nếu có)…"
+                >{{ $plainComment }}</textarea>
+            </div>
+
+            <div class="sn-tg-inline-form-foot">
+                <span class="sn-tg-autosave-hint" data-form-status></span>
+                <button type="submit" class="sn-tg-mini-save-btn">Lưu điểm</button>
+            </div>
+        </form>
+    @elseif ($plainComment !== '')
+        <div class="sn-tg-comment-readonly">{{ $plainComment }}</div>
+    @endif
 @endif

@@ -1324,27 +1324,25 @@
 
 #act-app[data-active-tab="attendance"] .act-table {
     table-layout: fixed;
-    width: 1032px;
-    min-width: 1032px;
+    width: 100%;
+    min-width: 860px;
 }
 #act-app[data-active-tab="attendance"] .act-table th:nth-child(1),
-#act-app[data-active-tab="attendance"] .act-table td:nth-child(1) { width: 100px; }
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(1) { width: 11%; }
 #act-app[data-active-tab="attendance"] .act-table th:nth-child(2),
-#act-app[data-active-tab="attendance"] .act-table td:nth-child(2) { width: 90px; }
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(2) { width: 9%; }
 #act-app[data-active-tab="attendance"] .act-table th:nth-child(3),
-#act-app[data-active-tab="attendance"] .act-table td:nth-child(3) { width: 150px; }
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(3) { width: 17%; }
 #act-app[data-active-tab="attendance"] .act-table th:nth-child(4),
-#act-app[data-active-tab="attendance"] .act-table td:nth-child(4),
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(4) { width: 13%; }
 #act-app[data-active-tab="attendance"] .act-table th:nth-child(5),
-#act-app[data-active-tab="attendance"] .act-table td:nth-child(5),
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(5) { width: 9%; }
 #act-app[data-active-tab="attendance"] .act-table th:nth-child(6),
-#act-app[data-active-tab="attendance"] .act-table td:nth-child(6) { width: 110px; }
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(6) { width: 10%; }
 #act-app[data-active-tab="attendance"] .act-table th:nth-child(7),
-#act-app[data-active-tab="attendance"] .act-table td:nth-child(7) { width: 170px; }
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(7) { width: 19%; }
 #act-app[data-active-tab="attendance"] .act-table th:nth-child(8),
-#act-app[data-active-tab="attendance"] .act-table td:nth-child(8) { width: 192px; }
-#act-app[data-active-tab="attendance"] .act-table th:nth-child(8) { padding-right: 96px; }
-#act-app[data-active-tab="attendance"] .act-table td:nth-child(8) { padding-right: 96px; }
+#act-app[data-active-tab="attendance"] .act-table td:nth-child(8) { width: 12%; text-align: right; }
 
 .act-pill--neutral {
     height: 24px;
@@ -1487,6 +1485,6 @@ body:has(.act-page) .sn-role-badge--admin {
 }
 
 @media (max-width: 900px) {
-    #act-app[data-active-tab="attendance"] .act-table { width: 1032px; }
+    #act-app[data-active-tab="attendance"] .act-table { min-width: 860px; }
     .act-empty-state { height: auto; min-height: 175px; }
 }

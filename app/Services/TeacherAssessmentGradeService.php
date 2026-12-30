@@ -104,6 +104,7 @@ class TeacherAssessmentGradeService
         }
 
         $user = $member->user;
+        $pendingManual = is_array($result) ? (int) ($result['pending_manual'] ?? 0) : 0;
 
         return [
             'course' => $course,
@@ -123,12 +124,12 @@ class TeacherAssessmentGradeService
             'allowRetake' => $allowRetake,
             'result' => $result,
             'submission' => $submission,
-            'isGraded' => (! empty($submission['is_graded']) || $isPureAutoGraded) && ! $allowRetake,
+            'isGraded' => (! empty($submission['is_graded']) || $isPureAutoGraded) && ! $allowRetake && $pendingManual === 0,
         ];
     }
 
     /**
-     * @return array{ok: bool, error?: string|null, message: string, question_id: int, complete: bool, question_earned: float|null, points_earned: float|null, pending_manual: int|null}
+     * @return array{ok: bool, error?: string|null, message: string, question_id: int, complete: bool, question_earned: float|null, question_earned_display?: string, score_state?: string, points_earned: float|null, points_earned_display?: string, pending_manual: int|null, pending_manual_labels?: list<string>}
      */
     public function gradePostedAnswer(
         int $courseId,
@@ -141,12 +142,6 @@ class TeacherAssessmentGradeService
         string $comment
     ): array {
         $questionId = max(0, $questionId);
-
-        if ($gradeMode === 'fill_blanks') {
-            $autoMsg = 'Câu hỏi này thuộc nhóm hệ thống tự động chấm, giáo viên không cần chấm.';
-
-            return $this->gradeOutcome(false, $autoMsg, $autoMsg, $questionId);
-        }
 
         if ($gradeMode === 'word_translate') {
             $wtRes = $this->gradeStudentWordTranslate(
@@ -165,6 +160,7 @@ class TeacherAssessmentGradeService
             $snapshot = $this->gradeSnapshot($courseId, $assessmentId, $userId, $questionId);
             if (! $wtRes['complete'] && isset($wtRes['preview_earned'])) {
                 $snapshot['question_earned'] = $wtRes['preview_earned'];
+                $snapshot['question_earned_display'] = $this->grading->formatScoreVi((float) $wtRes['preview_earned']);
                 $snapshot['complete'] = false;
             }
 
@@ -178,24 +174,36 @@ class TeacherAssessmentGradeService
         }
 
         if ($gradeMode === 'composite_items') {
-            $error = $this->gradeStudentCompositeItems(
+            $compRes = $this->gradeStudentCompositeItems(
                 $courseId,
                 $assessmentId,
                 $userId,
                 $questionId,
-                $itemGrades
+                $itemGrades,
+                $comment
             );
 
-            if ($error !== null) {
-                return $this->gradeOutcome(false, $error, $error, $questionId);
+            if (! empty($compRes['error'])) {
+                return $this->gradeOutcome(false, $compRes['error'], $compRes['error'], $questionId);
+            }
+
+            $snapshot = $this->gradeSnapshot($courseId, $assessmentId, $userId, $questionId);
+            if (! $compRes['complete']) {
+                $snapshot['complete'] = false;
+                if (array_key_exists('preview_earned', $compRes)) {
+                    $snapshot['question_earned'] = $compRes['preview_earned'];
+                    $snapshot['question_earned_display'] = $compRes['preview_earned'] !== null
+                        ? $this->grading->formatScoreVi((float) $compRes['preview_earned'])
+                        : '—';
+                }
             }
 
             return $this->gradeOutcome(
                 true,
                 null,
-                'Đã lưu chấm câu hỏi nhỏ.',
+                $compRes['message'],
                 $questionId,
-                $this->gradeSnapshot($courseId, $assessmentId, $userId, $questionId)
+                $snapshot
             );
         }
 
@@ -234,8 +242,12 @@ class TeacherAssessmentGradeService
                 'question_id' => (int) ($outcome['question_id'] ?? 0),
                 'complete' => ! empty($outcome['complete']),
                 'question_earned' => $outcome['question_earned'] ?? null,
+                'question_earned_display' => $outcome['question_earned_display'] ?? null,
+                'score_state' => $outcome['score_state'] ?? null,
                 'points_earned' => $outcome['points_earned'] ?? null,
+                'points_earned_display' => $outcome['points_earned_display'] ?? null,
                 'pending_manual' => $outcome['pending_manual'] ?? null,
+                'pending_manual_labels' => $outcome['pending_manual_labels'] ?? [],
             ], ! empty($outcome['ok']) ? 200 : 422);
         }
 
@@ -355,24 +367,30 @@ class TeacherAssessmentGradeService
         ];
     }
 
+    /**
+     * @return array{error: ?string, complete: bool, message: string, preview_earned?: float|null}
+     */
     private function gradeStudentCompositeItems(
         int $courseId,
         int $assessmentId,
         int $userId,
         int $questionId,
-        mixed $rawItemGrades
-    ): ?string {
+        mixed $rawItemGrades,
+        string $comment = ''
+    ): array {
         $gate = $this->gradeGate($courseId, $assessmentId, $userId, $questionId);
 
         if (is_string($gate)) {
-            return $gate;
+            return ['error' => $gate, 'complete' => false, 'message' => $gate];
         }
 
         [$question, $answer] = $gate;
         $questionType = (string) ($question['question_type'] ?? '');
 
         if (! in_array($questionType, ['listening', 'phat_am'], true)) {
-            return 'Câu hỏi này không phải dạng nghe đáp hoặc phát âm.';
+            $msg = 'Câu hỏi này không phải dạng nghe hiểu hoặc đọc hiểu.';
+
+            return ['error' => $msg, 'complete' => false, 'message' => $msg];
         }
 
         $maxPoints = $this->scoring->questionPoints($question);
@@ -380,14 +398,16 @@ class TeacherAssessmentGradeService
         $weights = $this->parser->distributeItemPoints($items, $maxPoints);
 
         if ($weights === []) {
-            return 'Câu hỏi chưa có câu hỏi nhỏ để chấm.';
+            $msg = 'Câu hỏi chưa có câu hỏi nhỏ để chấm.';
+
+            return ['error' => $msg, 'complete' => false, 'message' => $msg];
         }
 
-        $comment = (string) ($answer->teacher_comment ?? '');
+        $existingComment = (string) ($answer->teacher_comment ?? '');
         $state = $this->parser->resolveCompositeItemGradeState(
             $question,
             (string) ($answer->selected_answer ?? $answer->answer_text ?? ''),
-            $comment,
+            $existingComment,
             $maxPoints
         );
         $parsed = $this->grading->parseCompositeItemGradePayload(
@@ -395,14 +415,43 @@ class TeacherAssessmentGradeService
             $weights,
             $state['earned'] ?? [],
             $state['parts'] ?? [],
-            $state['part_weights'] ?? []
+            $state['part_weights'] ?? [],
+            true
         );
 
-        if (! $answer->saveTeacherCompositeItemReview($question, $parsed['earned'], $maxPoints, $parsed['parts'])) {
-            return 'Không thể lưu chấm bài. Học viên có thể chưa trả lời câu này.';
+        $gradedSubCount = 0;
+        $partialSum = 0.0;
+        foreach ($weights as $idx => $_w) {
+            if (array_key_exists($idx, $parsed['earned']) && $parsed['earned'][$idx] !== null) {
+                $gradedSubCount++;
+                $partialSum += (float) $parsed['earned'][$idx];
+            }
         }
 
-        return null;
+        if ($gradedSubCount === 0) {
+            $msg = 'Vui lòng nhập điểm cho ít nhất một câu hỏi nhỏ.';
+
+            return ['error' => $msg, 'complete' => false, 'message' => $msg];
+        }
+
+        $totalSubCount = count($weights);
+        $complete = $gradedSubCount === $totalSubCount;
+        $previewEarned = round(max(0.0, min($maxPoints, $partialSum)), 2);
+
+        if (! $answer->saveTeacherCompositeItemReview($question, $parsed['earned'], $maxPoints, $parsed['parts'], $comment, $complete)) {
+            $msg = 'Không thể lưu chấm bài. Học viên có thể chưa trả lời câu này.';
+
+            return ['error' => $msg, 'complete' => false, 'message' => $msg];
+        }
+
+        return [
+            'error' => null,
+            'complete' => $complete,
+            'preview_earned' => $previewEarned,
+            'message' => $complete
+                ? 'Đã lưu điểm câu hỏi nhỏ.'
+                : 'Đã lưu tạm ('.$gradedSubCount.'/'.$totalSubCount.' câu nhỏ).',
+        ];
     }
 
     /**
@@ -445,11 +494,6 @@ class TeacherAssessmentGradeService
             return 'Không thể lưu điểm. Học viên có thể chưa trả lời câu này.';
         }
 
-        $rawSelected = (string) ($answer->selected_answer ?? $answer->answer_text ?? '');
-        if (! $this->scoring->questionNeedsTeacherReview($question, $rawSelected)) {
-            return 'Câu hỏi này thuộc nhóm hệ thống tự động chấm, giáo viên không cần chấm.';
-        }
-
         return [$question, $answer];
     }
 
@@ -472,8 +516,8 @@ class TeacherAssessmentGradeService
     }
 
     /**
-     * @param  array{complete?: bool, question_earned?: float|null, points_earned?: float|null, pending_manual?: int|null}  $snapshot
-     * @return array{ok: bool, error?: string|null, message: string, question_id: int, complete: bool, question_earned: float|null, points_earned: float|null, pending_manual: int|null}
+     * @param  array{complete?: bool, question_earned?: float|null, question_earned_display?: string|null, score_state?: string|null, points_earned?: float|null, points_earned_display?: string|null, pending_manual?: int|null, pending_manual_labels?: list<string>}  $snapshot
+     * @return array{ok: bool, error?: string|null, message: string, question_id: int, complete: bool, question_earned: float|null, question_earned_display: string|null, score_state: string|null, points_earned: float|null, points_earned_display: string|null, pending_manual: int|null, pending_manual_labels: list<string>}
      */
     private function gradeOutcome(bool $ok, ?string $error, string $message, int $questionId, array $snapshot = []): array
     {
@@ -484,13 +528,17 @@ class TeacherAssessmentGradeService
             'question_id' => $questionId,
             'complete' => ! empty($snapshot['complete']),
             'question_earned' => $snapshot['question_earned'] ?? null,
+            'question_earned_display' => $snapshot['question_earned_display'] ?? null,
+            'score_state' => $snapshot['score_state'] ?? null,
             'points_earned' => $snapshot['points_earned'] ?? null,
+            'points_earned_display' => $snapshot['points_earned_display'] ?? null,
             'pending_manual' => $snapshot['pending_manual'] ?? null,
+            'pending_manual_labels' => is_array($snapshot['pending_manual_labels'] ?? null) ? $snapshot['pending_manual_labels'] : [],
         ];
     }
 
     /**
-     * @return array{complete: bool, question_earned: float|null, points_earned: float|null, pending_manual: int|null}
+     * @return array{complete: bool, question_earned: float|null, question_earned_display: string|null, score_state: string|null, points_earned: float|null, points_earned_display: string|null, pending_manual: int|null, pending_manual_labels: list<string>}
      */
     private function gradeSnapshot(int $courseId, int $assessmentId, int $userId, int $questionId): array
     {
@@ -500,29 +548,56 @@ class TeacherAssessmentGradeService
             return [
                 'complete' => false,
                 'question_earned' => null,
+                'question_earned_display' => null,
+                'score_state' => null,
                 'points_earned' => null,
+                'points_earned_display' => null,
                 'pending_manual' => null,
+                'pending_manual_labels' => [],
             ];
         }
 
         $question = null;
+        $pendingLabels = [];
 
-        foreach ($detail['questions'] as $row) {
-            if ((int) ($row['id'] ?? 0) === $questionId) {
+        foreach ($detail['questions'] as $idx => $row) {
+            $rowId = (int) ($row['id'] ?? 0);
+            if ($rowId === $questionId) {
                 $question = $row;
-                break;
+            }
+            $rowAns = $detail['answerMap'][$rowId] ?? [];
+            $rowRaw = (string) ($rowAns['selected_answer'] ?? $rowAns['answer_text'] ?? '');
+            if ($this->scoring->questionNeedsTeacherReview($row, $rowRaw) && $this->scoring->resolveEarnedPoints($row, $rowAns) === null) {
+                $pendingLabels[] = (string) ($idx + 1);
             }
         }
 
         $answerRow = $detail['answerMap'][$questionId] ?? [];
         $earned = $question !== null ? $this->scoring->resolveEarnedPoints($question, $answerRow) : null;
+        $maxPoints = $question !== null ? $this->scoring->questionPoints($question) : 0.0;
         $result = is_array($detail['result'] ?? null) ? $detail['result'] : [];
+        $totalEarned = isset($result['points_earned']) ? (float) $result['points_earned'] : null;
+
+        $scoreState = 'pending';
+        if ($earned !== null) {
+            if ($earned <= 0.001) {
+                $scoreState = 'zero';
+            } elseif ($maxPoints > 0 && $earned >= ($maxPoints - 0.01)) {
+                $scoreState = 'full';
+            } else {
+                $scoreState = 'partial';
+            }
+        }
 
         return [
             'complete' => trim((string) ($answerRow['teacher_graded_at'] ?? '')) !== '' || $earned !== null,
             'question_earned' => $earned,
-            'points_earned' => isset($result['points_earned']) ? (float) $result['points_earned'] : null,
+            'question_earned_display' => $earned !== null ? $this->grading->formatScoreVi($earned) : '—',
+            'score_state' => $scoreState,
+            'points_earned' => $totalEarned,
+            'points_earned_display' => $totalEarned !== null ? $this->grading->formatScoreVi($totalEarned) : null,
             'pending_manual' => isset($result['pending_manual']) ? (int) $result['pending_manual'] : null,
+            'pending_manual_labels' => $pendingLabels,
         ];
     }
 }

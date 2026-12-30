@@ -109,12 +109,6 @@
     const submittingClock = document.getElementById("snExamSubmittingClock");
     const submittingDesc = document.getElementById("snExamSubmittingDesc");
 
-    const fsGateModal = document.getElementById("snExamFullscreenGate");
-    const fsEnterBtn = document.getElementById("snExamFsEnterBtn");
-    const fsWarnModal = document.getElementById("snExamFullscreenWarnModal");
-    const fsCountdownEl = document.getElementById("snExamFsCountdown");
-    const fsReturnBtn = document.getElementById("snExamFsReturnBtn");
-
     let activePrimaryAction = null;
     let activeSecondaryAction = null;
     let modalDismissible = true;
@@ -529,161 +523,7 @@
       true
     );
 
-    // Chế độ toàn màn hình & đếm ngược 10 giây tự nộp (chỉ áp dụng cho Bài thi)
-    const initExamFullscreenGuard = () => {
-      if (form.dataset.examFullscreen !== "1") {
-        return;
-      }
-
-      const rootEl = document.documentElement;
-      const requestFs = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
-      const fsEnabled =
-        typeof document.fullscreenEnabled === "boolean"
-          ? document.fullscreenEnabled
-          : typeof document.webkitFullscreenEnabled === "boolean"
-            ? document.webkitFullscreenEnabled
-            : true;
-      if (typeof requestFs !== "function" || fsEnabled === false) {
-        return;
-      }
-
-      const isFullscreen = () =>
-        Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-
-      let fullscreenArmed = isFullscreen();
-      let fsTimerId = 0;
-      let fsSecondsLeft = 10;
-
-      const syncBodyOverflow = () => {
-        const anyOpen =
-          (fsGateModal && !fsGateModal.hidden) ||
-          (fsWarnModal && !fsWarnModal.hidden) ||
-          (actionModal && !actionModal.hidden) ||
-          (submittingOverlay && !submittingOverlay.hidden);
-        document.body.style.overflow = anyOpen ? "hidden" : "";
-      };
-
-      const stopCountdown = () => {
-        if (fsTimerId) {
-          window.clearInterval(fsTimerId);
-          fsTimerId = 0;
-        }
-        if (fsWarnModal) {
-          fsWarnModal.hidden = true;
-        }
-        syncBodyOverflow();
-      };
-
-      const triggerViolationSubmit = () => {
-        stopCountdown();
-        if (isSubmitting) {
-          return;
-        }
-
-        const violatedInput = form.querySelector(".js-fullscreen-violated, [name='fullscreen_violated']");
-        if (violatedInput) {
-          violatedInput.value = "1";
-        }
-        const timedOutInput = form.querySelector(".js-timed-out, [name='timed_out']");
-        if (timedOutInput) {
-          timedOutInput.value = "1";
-        }
-        form.dataset.snTimeoutHandled = "1";
-        closeActionModal();
-        performFinalSubmit({ timedOut: true, fullscreenViolated: true });
-      };
-
-      const startCountdown = () => {
-        if (isSubmitting || fsTimerId) {
-          return;
-        }
-
-        fsSecondsLeft = 10;
-        if (fsCountdownEl) {
-          fsCountdownEl.textContent = String(fsSecondsLeft);
-        }
-        if (fsWarnModal) {
-          fsWarnModal.hidden = false;
-        }
-        syncBodyOverflow();
-        fsReturnBtn?.focus();
-
-        fsTimerId = window.setInterval(() => {
-          if (isSubmitting || isFullscreen()) {
-            stopCountdown();
-            return;
-          }
-
-          fsSecondsLeft -= 1;
-          if (fsCountdownEl) {
-            fsCountdownEl.textContent = String(Math.max(0, fsSecondsLeft));
-          }
-
-          if (fsSecondsLeft <= 0) {
-            triggerViolationSubmit();
-          }
-        }, 1000);
-      };
-
-      const enterFullscreen = () => {
-        try {
-          const result = requestFs.call(rootEl);
-          if (result && typeof result.then === "function") {
-            return result
-              .then(() => {
-                fullscreenArmed = true;
-                if (fsGateModal) {
-                  fsGateModal.hidden = true;
-                }
-                stopCountdown();
-              })
-              .catch(() => {
-                // Giữ nguyên modal để học viên bấm lại nếu trình duyệt từ chối
-              });
-          }
-        } catch (_error) {
-          // ignore
-        }
-        return Promise.resolve();
-      };
-
-      const handleFullscreenChange = () => {
-        if (isSubmitting) {
-          return;
-        }
-
-        if (isFullscreen()) {
-          fullscreenArmed = true;
-          if (fsGateModal) {
-            fsGateModal.hidden = true;
-          }
-          stopCountdown();
-        } else if (fullscreenArmed) {
-          startCountdown();
-        }
-      };
-
-      document.addEventListener("fullscreenchange", handleFullscreenChange);
-      document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
-
-      fsEnterBtn?.addEventListener("click", () => {
-        enterFullscreen();
-      });
-
-      fsReturnBtn?.addEventListener("click", () => {
-        enterFullscreen();
-      });
-
-      window.addEventListener("pagehide", stopCountdown);
-
-      if (!fullscreenArmed && fsGateModal) {
-        fsGateModal.hidden = false;
-        syncBodyOverflow();
-        fsEnterBtn?.focus();
-      }
-    };
-
-    // Hiển thị toàn bộ câu hỏi liên tục (không phân trang) và đồng bộ tiến độ
+    // Hiển thị toàn bộ câu hỏi liên tục (không phân trang, không bắt buộc toàn màn hình) và đồng bộ tiến độ
     if (footerActionsEl) {
       footerActionsEl.hidden = false;
     }
@@ -693,7 +533,6 @@
     refreshVisibleEditors();
     refreshPalette();
     window.setTimeout(refreshPalette, 450);
-    initExamFullscreenGuard();
 
     // Widget kéo-thả/ghi âm có thể đổi đáp án mà không phát input → quét thưa 4 giây (chỉ khi tab hiển thị)
     const pollId = window.setInterval(refreshPalette, 4000);

@@ -860,9 +860,10 @@ body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-word-translate
   color: var(--sn-ex-body) !important;
 }
 
-body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-word-translate-input:focus {
+html:not(#_) body.os-body .os-main .sn-exam-focus-mode .sw-quiz-sunny .session-word-translate-input:focus {
   border-color: var(--sn-ex-blue) !important;
   background: #E9F3FF !important;
+  background-color: #E9F3FF !important;
   box-shadow: 0 4px 0 0 #BFE0FF !important;
   outline: none !important;
 }

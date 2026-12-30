@@ -791,10 +791,11 @@ body.os-body .os-main .sw-quiz-sunny .session-fill-blanks-input:focus,
     color: #8092A8 !important;
 }
 
-.os-main .sw-quiz-sunny .session-word-translate-table .session-word-translate-input:focus {
+html:not(#_) body.os-body .os-main .sw-quiz-sunny .session-word-translate-table .session-word-translate-input:focus {
     outline: none !important;
     border-color: #0D99FF !important;
     background: #E9F3FF !important;
+    background-color: #E9F3FF !important;
     box-shadow: 0 4px 0 0 #BFE0FF !important;
 }
 

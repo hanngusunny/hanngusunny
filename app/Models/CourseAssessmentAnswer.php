@@ -164,29 +164,50 @@ class CourseAssessmentAnswer extends Model
     }
 
     /**
-     * @param  array<int, float>  $earnedByIndex
-     * @param  array<string, mixed>  $question
-     */
-    /**
-     * @param  array<int, float>  $earnedByIndex
+     * @param  array<int, float|null>  $earnedByIndex
      * @param  array<int, array<int, float>>  $partsByIndex
      * @param  array<string, mixed>  $question
      */
-    public function saveTeacherCompositeItemReview(array $question, array $earnedByIndex, float $maxPoints, array $partsByIndex = []): bool
-    {
+    public function saveTeacherCompositeItemReview(
+        array $question,
+        array $earnedByIndex,
+        float $maxPoints,
+        array $partsByIndex = [],
+        ?string $comment = null,
+        bool $complete = true
+    ): bool {
         $parser = app(\App\Support\Questions\QuestionParser::class);
-        $pointsEarned = round(max(0, min($maxPoints, array_sum($earnedByIndex))), 2);
-        $comment = $parser->encodeCompositeItemPointGrades($earnedByIndex, $partsByIndex);
+        $nonNullEarned = [];
 
-        if ((string) ($question['question_type'] ?? '') === 'phat_am') {
-            $review = $parser->decodePhatAmTeacherReview((string) ($this->teacher_comment ?? ''));
-            $comment = $parser->encodePhatAmTeacherReview($review['text'], $review['recording'], $earnedByIndex, $partsByIndex);
+        foreach ($earnedByIndex as $idx => $pts) {
+            if ($pts !== null && $pts !== '') {
+                $nonNullEarned[(int) $idx] = round(max(0, (float) $pts), 2);
+            }
         }
 
-        $this->teacher_comment = $comment !== '' ? $comment : $parser->encodeCompositeItemPointGrades($earnedByIndex, $partsByIndex);
-        $this->points_earned = $pointsEarned;
-        $this->is_correct = $maxPoints > 0 && $pointsEarned >= $maxPoints ? 1 : 0;
-        $this->teacher_graded_at = now();
+        $pointsEarned = round(max(0, min($maxPoints, array_sum($nonNullEarned))), 2);
+        $existingRaw = (string) ($this->teacher_comment ?? '');
+        $nextText = $comment !== null
+            ? trim($comment)
+            : $parser->decodeCompositeFillReviewComment($existingRaw);
+
+        if ((string) ($question['question_type'] ?? '') === 'phat_am') {
+            $review = $parser->decodePhatAmTeacherReview($existingRaw);
+            $encoded = $parser->encodePhatAmTeacherReview($nextText, $review['recording'], $nonNullEarned, $partsByIndex);
+            $this->teacher_comment = $encoded !== '' ? $encoded : $parser->encodeCompositeItemPointGrades($nonNullEarned, $partsByIndex, $nextText);
+        } else {
+            $this->teacher_comment = $parser->encodeCompositeItemPointGrades($nonNullEarned, $partsByIndex, $nextText);
+        }
+
+        if ($complete) {
+            $this->points_earned = $pointsEarned;
+            $this->is_correct = $maxPoints > 0 && $pointsEarned >= $maxPoints ? 1 : 0;
+            $this->teacher_graded_at = now();
+        } else {
+            $this->points_earned = null;
+            $this->is_correct = 0;
+            $this->teacher_graded_at = null;
+        }
 
         return $this->save();
     }

@@ -638,20 +638,37 @@
     return true;
   };
 
-  const syncCompositeTotal = (form) => {
+  const syncCompositeTotal = (form, options = {}) => {
+    const { clamp = false } = options;
     const subInputs = Array.from(form.querySelectorAll("[data-sub-points]"));
     if (subInputs.length === 0) return;
     let sum = 0;
+    let filledCount = 0;
     subInputs.forEach((inp) => {
-      const v = clampPointsInput(inp);
+      const v = clamp ? clampPointsInput(inp) : parseDecimal(inp.value);
       syncInputColorState(inp);
       if (Number.isFinite(v)) {
-        sum += v;
+        const maxAttr = parseDecimal(inp.getAttribute("max"));
+        const bounded = Number.isFinite(maxAttr) && maxAttr >= 0 ? Math.min(maxAttr, Math.max(0, v)) : Math.max(0, v);
+        sum += bounded;
+        filledCount += 1;
       }
     });
+    const roundedSum = Math.round(sum * 100) / 100;
     const hiddenTotal = getFormPointsInput(form);
     if (hiddenTotal) {
-      hiddenTotal.value = String(Math.round(sum * 100) / 100);
+      hiddenTotal.value = String(roundedSum);
+    }
+    const qId = form.dataset.questionId || "";
+    const maxPts = parseDecimal(form.dataset.maxPoints);
+    if (qId) {
+      if (filledCount === 0) {
+        updateScoreBadge(qId, "—", "pending");
+      } else if (filledCount < subInputs.length) {
+        updateScoreBadge(qId, formatScoreVi(roundedSum), roundedSum > 0.001 ? "partial" : "pending");
+      } else {
+        updateScoreBadge(qId, formatScoreVi(roundedSum), computeScoreState(roundedSum, maxPts));
+      }
     }
   };
 
@@ -803,7 +820,7 @@
     const requestRevision = form.dataset.gradeRevision || "0";
 
     if (form.dataset.gradeKind === "composite_items") {
-      syncCompositeTotal(form);
+      syncCompositeTotal(form, { clamp: true });
     }
 
     const singlePtsInput = getFormPointsInput(form);
@@ -879,7 +896,11 @@
             : (data.complete === false ? "Chờ chấm" : (scoreState === "full" ? "Đúng" : scoreState === "pending" ? "Chờ chấm" : "Sai")))
         : earnedDisplay;
 
-      updateScoreBadge(qId, badgeLabel, data.complete === false && form.dataset.gradeKind === "word_translate" && data.question_earned > 0.001 ? "partial" : scoreState);
+      const isPartialKind = form.dataset.gradeKind === "word_translate" || form.dataset.gradeKind === "composite_items";
+      const resolvedState = data.complete === false && isPartialKind
+        ? (Number(data.question_earned) > 0.001 ? "partial" : "pending")
+        : scoreState;
+      updateScoreBadge(qId, badgeLabel, resolvedState);
 
       if (qId) {
         const navPill = workspace.querySelector(`[data-qnav-btn="manual"][data-qnav-qid="${qId}"]`);
@@ -1017,7 +1038,7 @@
       }
 
       if (target instanceof HTMLInputElement && target.hasAttribute("data-sub-points")) {
-        syncCompositeTotal(form);
+        syncCompositeTotal(form, { clamp: true });
         scheduleAutoSave(400);
         return;
       }
@@ -1036,7 +1057,7 @@
 
       if (target instanceof HTMLInputElement && target.hasAttribute("data-sub-points")) {
         syncInputColorState(target);
-        syncCompositeTotal(form);
+        syncCompositeTotal(form, { clamp: false });
         scheduleAutoSave(750);
       } else if (target instanceof HTMLInputElement && target.hasAttribute("data-question-points-input")) {
         syncInputColorState(target, parseDecimal(form.dataset.maxPoints));

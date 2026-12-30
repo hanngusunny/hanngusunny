@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="{{ asset('assets/css/session-quiz.css') }}?v=7">
-<link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v=10">
+<link rel="stylesheet" href="{{ asset('assets/css/student-quiz-office.css') }}?v={{ @filemtime(public_path('assets/css/student-quiz-office.css')) ?: 11 }}">
 <script>
     document.body.dataset.appBase = @json(rtrim(url('/'), '/'));
     document.body.dataset.pairImageUploadUrl = @json(route('student.media.image'));

@@ -161,8 +161,16 @@
     <p class="mt-0.5 text-xs text-slate-500">Dùng để xếp ngày cho các buổi sau khi gắn chương trình. Có thể chỉnh từng buổi ở tab Thời gian học.</p>
     <div class="mt-3 grid gap-4 sm:grid-cols-3">
         <x-sunny.input type="date" name="schedule_start_date" label="Ngày bắt đầu" :value="$startDate" :disabled="$disabled" />
-        <x-sunny.input type="time" name="default_start_time" label="Giờ bắt đầu" :value="$startTime" :disabled="$disabled" />
-        <x-sunny.input type="time" name="default_end_time" label="Giờ kết thúc" :value="$endTime" :disabled="$disabled" />
+        <x-sunny.input type="text" name="default_start_time" label="Giờ bắt đầu (24h)" :value="$startTime" placeholder="19:30" inputmode="numeric" maxlength="5" list="ac-course-time-24h-list" :disabled="$disabled" />
+        <x-sunny.input type="text" name="default_end_time" label="Giờ kết thúc (24h)" :value="$endTime" placeholder="21:30" inputmode="numeric" maxlength="5" list="ac-course-time-24h-list" :disabled="$disabled" />
+        @once
+            <datalist id="ac-course-time-24h-list">
+                @for ($h = 0; $h < 24; $h++)
+                    <option value="{{ sprintf('%02d:00', $h) }}"></option>
+                    <option value="{{ sprintf('%02d:30', $h) }}"></option>
+                @endfor
+            </datalist>
+        @endonce
     </div>
     <div class="mt-3">
         <label class="sn-label">Ngày học trong tuần</label>

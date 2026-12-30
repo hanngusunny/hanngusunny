@@ -461,30 +461,29 @@
         });
         const syncExamDatetimeFields = (form) => {
             if (!form) return;
-            const openDt = $('[data-ac-exam-dt="open"]', form);
-            const closeDt = $('[data-ac-exam-dt="close"]', form);
-            if (openDt) {
-                const raw = String(openDt.value || '').trim();
-                const [d, t] = raw.includes('T') ? raw.split('T') : ['', ''];
-                if (form.open_date) form.open_date.value = d || '';
-                if (form.open_time) form.open_time.value = (t || '').slice(0, 5);
+            if (form.open_time) {
+                const nOpen = normTime(form.open_time.value);
+                if (nOpen) form.open_time.value = nOpen;
             }
-            if (closeDt) {
-                const raw = String(closeDt.value || '').trim();
-                const [d, t] = raw.includes('T') ? raw.split('T') : ['', ''];
-                if (form.close_date) form.close_date.value = d || '';
-                if (form.close_time) form.close_time.value = (t || '').slice(0, 5);
+            if (form.close_time) {
+                const nClose = normTime(form.close_time.value);
+                if (nClose) form.close_time.value = nClose;
             }
         };
 
         exams.addEventListener('input', (e) => {
             const f = e.target.closest('[data-ac-exam-form]');
-            if (f && e.target.matches('[data-ac-exam-dt]')) {
+            if (f && e.target.matches('input[name="open_date"], input[name="open_time"], input[name="close_date"], input[name="close_time"]')) {
+                conflictWarn(f);
+            }
+        });
+        exams.addEventListener('change', (e) => {
+            const f = e.target.closest('[data-ac-exam-form]');
+            if (f) {
                 syncExamDatetimeFields(f);
                 conflictWarn(f);
             }
         });
-        exams.addEventListener('change', (e) => { const f = e.target.closest('[data-ac-exam-form]'); if (f) { syncExamDatetimeFields(f); conflictWarn(f); } });
         exams.addEventListener('submit', async (e) => {
             const form = e.target.closest('[data-ac-exam-form]');
             if (!form) return;

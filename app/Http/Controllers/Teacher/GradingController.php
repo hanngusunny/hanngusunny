@@ -100,27 +100,13 @@ class GradingController extends Controller
 
         $wasGraded = trim((string) (($item['answer_row']['teacher_graded_at'] ?? '') ?: '')) !== '';
         $question = $grading->questionFromGradingItem($item);
-        $selectedAnswer = (string) ($item['selected_answer'] ?? '');
         $itemType = strtolower(trim((string) ($item['question_type'] ?? '')));
 
-        // Nhóm tự động (trắc nghiệm, điền chỗ trống, nối từ...) do hệ thống tự động chấm;
-        // giáo viên chấm tay Dịch từ (04) và nhóm 10–13.
-        if (
-            $gradeMode === 'fill_blanks'
-            || $itemType === 'fill_blanks'
-            || ! $grading->isManualQuestionRow($question, $selectedAnswer)
-        ) {
-            $autoError = 'Câu hỏi này thuộc nhóm hệ thống tự động chấm, giáo viên không cần chấm.';
-
-            return $wantsJson
-                ? response()->json(['ok' => false, 'error' => $autoError], 422)
-                : redirect()->to($redirectUrl)->with('error', $autoError);
-        }
-
-        $isWordTranslate = $itemType === 'word_translate' || $gradeMode === 'word_translate';
-        $reviewIndexes = $isWordTranslate ? [] : $parser->compositeReviewItemIndexes($question);
-        $isCompositeFill = ! $isWordTranslate && ($reviewIndexes !== [] || ($gradeMode === 'composite_fill' && $parser->hasCompositeFillItems($question)));
-        $isPhatAm = ! $isWordTranslate && ! $isCompositeFill && $itemType === 'phat_am';
+        $isPointsOverride = $gradeMode === 'points' && ($item['source'] ?? '') === 'knowledge';
+        $isWordTranslate = ! $isPointsOverride && ($itemType === 'word_translate' || $gradeMode === 'word_translate');
+        $reviewIndexes = ($isPointsOverride || $isWordTranslate) ? [] : $parser->compositeReviewItemIndexes($question);
+        $isCompositeFill = ! $isPointsOverride && ! $isWordTranslate && ($reviewIndexes !== [] || ($gradeMode === 'composite_fill' && $parser->hasCompositeFillItems($question)));
+        $isPhatAm = ! $isPointsOverride && ! $isWordTranslate && ! $isCompositeFill && $itemType === 'phat_am';
         $recordingPath = trim((string) $request->input('teacher_recording', ''));
 
         $errorMessage = null;
@@ -130,7 +116,14 @@ class GradingController extends Controller
         $wtTotalCount = 0;
         $wtPreviewEarned = null;
 
-        if ($isWordTranslate) {
+        if ($isPointsOverride) {
+            $pointsRaw = str_replace(',', '.', trim((string) $request->input('points_earned', '')));
+            if ($pointsRaw === '' || ! is_numeric($pointsRaw)) {
+                $errorMessage = 'Vui lòng nhập điểm hợp lệ trước khi lưu.';
+            } else {
+                $saved = $grading->savePointsOverrideGrade($item, max(0.0, (float) $pointsRaw), $comment);
+            }
+        } elseif ($isWordTranslate) {
             $wtTotalCount = $grading->wordTranslateItemCount($item);
             $itemGrades = $grading->parseWordTranslateItemGrades($request->input('item_grades'), $wtTotalCount, $wantsJson);
 
@@ -176,13 +169,15 @@ class GradingController extends Controller
                 : redirect()->to($redirectUrl)->with('error', 'Không thể lưu chấm bài.');
         }
 
-        $message = $isWordTranslate
-            ? ($isComplete
-                ? ($wasGraded ? 'Đã cập nhật chấm bài dịch từ.' : 'Đã lưu chấm bài dịch từ.')
-                : "Đã lưu tạm ({$wtGradedCount}/{$wtTotalCount} từ).")
-            : ($wasGraded
-                ? ($isCompositeFill ? 'Đã cập nhật chấm từng câu hỏi nhỏ.' : ($isPhatAm ? 'Đã cập nhật chấm bài phát âm.' : ($itemType === 'listening' ? 'Đã cập nhật chấm bài nghe hiểu.' : 'Đã cập nhật chấm bài tự luận.')))
-                : ($isCompositeFill ? 'Đã lưu chấm từng câu hỏi nhỏ.' : ($isPhatAm ? 'Đã lưu chấm bài phát âm.' : ($itemType === 'listening' ? 'Đã lưu chấm bài nghe hiểu.' : 'Đã lưu chấm bài tự luận.'))));
+        $message = $isPointsOverride
+            ? 'Đã lưu điểm câu hỏi.'
+            : ($isWordTranslate
+                ? ($isComplete
+                    ? ($wasGraded ? 'Đã cập nhật chấm bài dịch từ.' : 'Đã lưu chấm bài dịch từ.')
+                    : "Đã lưu tạm ({$wtGradedCount}/{$wtTotalCount} từ).")
+                : ($wasGraded
+                    ? ($isCompositeFill ? 'Đã cập nhật chấm từng câu hỏi nhỏ.' : ($isPhatAm ? 'Đã cập nhật chấm bài phát âm.' : ($itemType === 'listening' ? 'Đã cập nhật chấm bài nghe hiểu.' : 'Đã cập nhật chấm bài tự luận.')))
+                    : ($isCompositeFill ? 'Đã lưu chấm từng câu hỏi nhỏ.' : ($isPhatAm ? 'Đã lưu chấm bài phát âm.' : ($itemType === 'listening' ? 'Đã lưu chấm bài nghe hiểu.' : 'Đã lưu chấm bài tự luận.')))));
 
         if ($wantsJson) {
             $detail = $grading->buildSubmissionDetail(

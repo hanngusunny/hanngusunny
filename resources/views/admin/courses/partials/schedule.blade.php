@@ -155,27 +155,37 @@
                                     </div>
                                 </div>
                                 @php
-                                    $openAtVal = ($openDate !== '' && $openTime !== '') ? $openDate.'T'.substr($openTime, 0, 5) : '';
-                                    $closeAtVal = ($closeDate !== '' && $closeTime !== '') ? $closeDate.'T'.substr($closeTime, 0, 5) : '';
+                                    $openTime24 = $openTime !== '' ? substr($openTime, 0, 5) : '';
+                                    $closeTime24 = $closeTime !== '' ? substr($closeTime, 0, 5) : '';
                                 @endphp
                                 <div class="ac-exam-edit-fields">
-                                    <input type="hidden" name="open_date" value="{{ $openDate }}">
-                                    <input type="hidden" name="open_time" value="{{ $openTime }}">
-                                    <input type="hidden" name="close_date" value="{{ $closeDate }}">
-                                    <input type="hidden" name="close_time" value="{{ $closeTime }}">
-                                    <label class="ac-inline-field">
+                                    <div class="ac-inline-field">
                                         <small>Mở bài</small>
-                                        <input type="datetime-local" class="ac-inline-input ac-inline-input--datetime" data-ac-exam-dt="open" value="{{ $openAtVal }}">
-                                    </label>
-                                    <label class="ac-inline-field">
+                                        <div class="ac-dt24-group">
+                                            <input type="date" name="open_date" class="ac-inline-input ac-inline-input--date" value="{{ $openDate }}" aria-label="Ngày mở bài">
+                                            <input type="text" name="open_time" class="ac-inline-input ac-inline-input--time" value="{{ $openTime24 }}" placeholder="08:00" inputmode="numeric" maxlength="5" autocomplete="off" list="ac-time-24h-list" data-ac-time aria-label="Giờ mở bài (24h)">
+                                        </div>
+                                    </div>
+                                    <div class="ac-inline-field">
                                         <small>Đóng bài</small>
-                                        <input type="datetime-local" class="ac-inline-input ac-inline-input--datetime" data-ac-exam-dt="close" value="{{ $closeAtVal }}">
-                                    </label>
+                                        <div class="ac-dt24-group">
+                                            <input type="date" name="close_date" class="ac-inline-input ac-inline-input--date" value="{{ $closeDate }}" aria-label="Ngày đóng bài">
+                                            <input type="text" name="close_time" class="ac-inline-input ac-inline-input--time" value="{{ $closeTime24 }}" placeholder="23:59" inputmode="numeric" maxlength="5" autocomplete="off" list="ac-time-24h-list" data-ac-time aria-label="Giờ đóng bài (24h)">
+                                        </div>
+                                    </div>
                                     <div class="ac-inline-actions">
                                         <button type="button" class="ac-btn ac-btn-outline ac-btn-outline--blue ac-btn--lg" data-ac-exam-cancel>Hủy</button>
                                         <button type="submit" class="ac-btn ac-btn-primary ac-btn--lg">Lưu lịch</button>
                                     </div>
                                 </div>
+                                @once
+                                    <datalist id="ac-time-24h-list">
+                                        @for ($h = 0; $h < 24; $h++)
+                                            <option value="{{ sprintf('%02d:00', $h) }}"></option>
+                                            <option value="{{ sprintf('%02d:30', $h) }}"></option>
+                                        @endfor
+                                    </datalist>
+                                @endonce
                                 <div class="ac-exam-edit-feedback">
                                     <p class="ac-mini-cal-warn" data-ac-exam-warn hidden></p>
                                     <p class="ac-inline-note is-error" data-ac-exam-error hidden></p>

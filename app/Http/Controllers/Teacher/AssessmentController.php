@@ -172,8 +172,12 @@ class AssessmentController extends Controller
             return response()->json(['ok' => false, 'message' => 'Không tìm thấy bài nộp để lưu nhận xét.'], 422);
         }
         $submission = CourseAssessmentSubmission::getForStudent($assessmentId, $userId);
-        if (! $submission || $submission->status === 'graded') {
-            return response()->json(['ok' => false, 'message' => 'Không thể sửa nhận xét của bài đã gửi kết quả.'], 422);
+        if (! $submission) {
+            CourseAssessmentSubmission::markSubmitted($assessmentId, $userId);
+            $submission = CourseAssessmentSubmission::getForStudent($assessmentId, $userId);
+        }
+        if (! $submission) {
+            return response()->json(['ok' => false, 'message' => 'Không tìm thấy bài nộp để lưu nhận xét.'], 422);
         }
         if (! CourseAssessmentSubmission::hasGeneralCommentColumn()) {
             return response()->json(['ok' => true, 'message' => 'Đã ghi nhận nhận xét.']);

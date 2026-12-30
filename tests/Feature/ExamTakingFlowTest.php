@@ -617,8 +617,8 @@ class ExamTakingFlowTest extends TestCase
     {
         [, $student, $course] = $this->createCourseWithStudent();
         $exam = $this->createAssessment($course, [
-            'title' => 'Đề kiểm tra 8 câu không phân trang',
-            'assessment_kind' => StudyProgramAssessment::KIND_TEST,
+            'title' => 'Đề thi 8 câu không phân trang và không ép toàn màn hình',
+            'assessment_kind' => StudyProgramAssessment::KIND_EXAM,
         ]);
 
         for ($i = 1; $i <= 8; $i++) {
@@ -646,6 +646,9 @@ class ExamTakingFlowTest extends TestCase
         $this->assertStringNotContainsString('snExamPagination', $html);
         $this->assertStringNotContainsString('data-exam-per-page', $html);
         $this->assertStringNotContainsString('sn-exam-q-hidden', $html);
+        $this->assertStringNotContainsString('snExamFullscreenGate', $html);
+        $this->assertStringNotContainsString('snExamFullscreenWarnModal', $html);
+        $this->assertStringContainsString('data-exam-fullscreen="0"', $html);
         $this->assertStringContainsString('id="snExamFooterActions"', $html);
     }
 

@@ -67,7 +67,7 @@
         </div>
 
         <div class="sn-tg-view-top-right">
-            @if (! $isDraft && $manualCount > 0 && ! empty($detail['edit_url']))
+            @if (! $isDraft && $totalCount > 0 && ! empty($detail['edit_url']))
                 <a class="sn-tg-edit-link" href="{{ $detail['edit_url'] }}">{{ $isPassFailOnly ? 'Chỉnh sửa kết quả' : 'Chỉnh sửa điểm' }}</a>
             @endif
             @if ($isAssessment && ! $isDraft)
@@ -125,11 +125,11 @@
 
             <div class="sn-tg-view-summary-foot">
                 @if ($isDraft)
-                    <span class="sn-tg-status-pill sn-tg-status-pill--draft">Bản nháp · Học sinh chưa nộp bài</span>
+                    <span class="sn-tg-status-pill sn-tg-status-pill--draft">Bản nháp · Học sinh chưa bấm Nộp bài nên chưa thể chấm điểm</span>
                 @elseif ($manualCount === 0 && $autoCount > 0)
-                    <span class="sn-tg-status-pill sn-tg-status-pill--graded">Hệ thống đã tự động chấm · Chỉ xem</span>
+                    <span class="sn-tg-status-pill sn-tg-status-pill--graded">Hệ thống đã tự động chấm · Bấm Chỉnh sửa điểm nếu cần điều chỉnh</span>
                 @else
-                    <span class="sn-tg-status-pill sn-tg-status-pill--graded">Đã gửi kết quả · Chỉ xem, không thể chỉnh sửa</span>
+                    <span class="sn-tg-status-pill sn-tg-status-pill--graded">Đã gửi kết quả</span>
                 @endif
                 @if ($submittedLabel !== '')
                     <span class="sn-tg-view-time">Nộp: {{ $submittedLabel }}</span>
