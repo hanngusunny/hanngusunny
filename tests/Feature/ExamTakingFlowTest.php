@@ -649,15 +649,23 @@ class ExamTakingFlowTest extends TestCase
         $this->assertStringContainsString('id="snExamFooterActions"', $html);
     }
 
-    public function test_word_translate_type_04_is_auto_graded_with_partial_credit_and_alternatives(): void
+    public function test_word_translate_is_teacher_graded_and_question_types_are_numbered_sequentially(): void
     {
-        $this->assertTrue(QuestionParser::isAutoGradedType('word_translate'));
-        $this->assertFalse(QuestionParser::isTeacherGradedType('word_translate'));
-        $this->assertSame('auto', QuestionParser::figmaTypeMeta('04')['group'] ?? null);
+        $this->assertTrue(QuestionParser::isTeacherGradedType('word_translate'));
+        $this->assertFalse(QuestionParser::isAutoGradedType('word_translate'));
 
-        [, $student, $course] = $this->createCourseWithStudent();
+        $types = QuestionParser::figmaQuestionTypes();
+        $this->assertSame(
+            ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14'],
+            array_column($types, 'number')
+        );
+        $wtMeta = QuestionParser::figmaTypeMeta('04');
+        $this->assertSame('teacher', $wtMeta['group'] ?? null);
+        $this->assertSame('10', $wtMeta['number'] ?? null);
+
+        [$teacher, $student, $course] = $this->createCourseWithStudent();
         $exam = $this->createAssessment($course, [
-            'title' => 'Đề dịch từ chấm tự động',
+            'title' => 'Đề dịch từ chấm tay từng từ',
             'assessment_kind' => StudyProgramAssessment::KIND_TEST,
         ]);
 
@@ -673,7 +681,7 @@ class ExamTakingFlowTest extends TestCase
                     'columns' => 1,
                     'items' => [
                         ['source_type' => 'text', 'source' => 'Hàn Quốc', 'answer' => '한국'],
-                        ['source_type' => 'text', 'source' => 'Học sinh', 'answer' => '학생 / Sinh viên'],
+                        ['source_type' => 'text', 'source' => 'Học sinh', 'answer' => '학생'],
                         ['source_type' => 'text', 'source' => 'Giáo viên', 'answer' => '선생님'],
                     ],
                 ],
@@ -683,29 +691,36 @@ class ExamTakingFlowTest extends TestCase
         $this->actingAs($student);
         $this->post(route('student.assessment.start', $exam->id))->assertRedirect();
 
-        // Nộp đúng 2/3 từ (1 từ khớp chính xác, 1 từ khớp đáp án phụ không phân biệt hoa thường, 1 từ sai)
         $payload = json_encode([
-            'translations' => ['한국', '  sinh viên ', 'sai'],
+            'translations' => ['한국', '학생', 'sai'],
         ], JSON_UNESCAPED_UNICODE);
 
         $this->post(route('student.assessment.submit', $exam->id), [
             'answers' => [$q->id => $payload],
         ])->assertRedirect()->assertSessionHas('success');
 
+        // Chờ giáo viên chấm tay từng từ
         $submission = CourseAssessmentSubmission::getForStudent($exam->id, $student->id);
-        $this->assertSame('graded', $submission?->status);
+        $this->assertSame('submitted', $submission?->status);
 
-        $answerMap = CourseAssessmentAnswer::mapForUser($exam->id, $student->id);
-        $this->assertEquals(4.0, (float) ($answerMap[$q->id]['points_earned'] ?? 0));
-        $this->assertSame(0, (int) ($answerMap[$q->id]['is_correct'] ?? 0));
+        // Giáo viên tích 2/3 từ Đúng -> điểm tự nhảy 4/6 điểm
+        $this->actingAs($teacher);
+        $this->postJson(route('teacher.assessments.grade'), [
+            'course_id' => $course->id,
+            'assessment_id' => $exam->id,
+            'user_id' => $student->id,
+            'question_id' => $q->id,
+            'grade_mode' => 'word_translate',
+            'item_grades' => [
+                0 => ['is_correct' => '1'],
+                1 => ['is_correct' => '1'],
+                2 => ['is_correct' => '0'],
+            ],
+        ])->assertOk()->assertJsonPath('ok', true)->assertJsonPath('question_earned', 4);
 
-        // Kiểm tra khi đúng cả 3/3 từ -> 6/6 điểm & is_correct = 1
-        $fullScore = app(QuestionParser::class)->scoreWordTranslateSubmission(
-            app(QuestionParser::class)->normalizeQuestionRowForEdit($q->toArray()),
-            json_encode(['translations' => ['한국', '학생', '선생님']], JSON_UNESCAPED_UNICODE),
-            6.0
+        $this->assertEquals(
+            4.0,
+            (float) (CourseAssessmentAnswer::mapForUser($exam->id, $student->id)[$q->id]['points_earned'] ?? 0)
         );
-        $this->assertTrue($fullScore['all_correct']);
-        $this->assertEquals(6.0, $fullScore['earned']);
     }
 }

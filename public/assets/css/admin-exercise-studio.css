@@ -1258,6 +1258,31 @@
     }
 }
 
+.sn-ex-prev-cat-chip[draggable="true"] {
+    cursor: grab;
+    user-select: none;
+}
+
+.sn-ex-prev-cat-chip[draggable="true"]:active {
+    cursor: grabbing;
+}
+
+.sn-ex-prev-cat-chip.is-dragging {
+    opacity: 0.45;
+}
+
+.sn-ex-prev-cat-bucket.is-drag-over {
+    outline: 2px dashed #0d99ff;
+    outline-offset: -2px;
+    background: #e6f4ff !important;
+}
+
+.sn-ex-prev-cat-bank.is-drag-over {
+    outline: 2px dashed #0d99ff;
+    border-radius: 12px;
+    background: #f0f8ff;
+}
+
 .sn-ex-error-pulse {
     animation: snExErrorPulse 0.65s ease-out 2;
     border-color: #fa553c !important;

@@ -26,7 +26,7 @@
 
 @push('styles-late')
     <link rel="stylesheet" href="{{ asset('assets/css/admin-programs-figma.css') }}?v=17">
-    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=19">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-exercise-studio.css') }}?v=20">
     <style>
         .sn-edit-picker-wrap{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 10px 0 14px;border:2px solid #E4E8ED;border-radius:12px;background:#FAFAFA;transition:border-color .15s ease,background-color .15s ease,box-shadow .15s ease}
         .sn-edit-picker-wrap:focus-within,.sn-edit-picker-wrap.is-open{border-color:#0D99FF;background:#fff;box-shadow:0 0 0 3px rgba(13,153,255,.12)}
@@ -227,7 +227,7 @@
         showPoints: true,
     };
 </script>
-<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=35"></script>
+<script src="{{ asset('assets/js/admin-exercise-studio.js') }}?v=38"></script>
 <script>
 (function () {
     const infoDrawer = document.getElementById('snExamInfoDrawer');

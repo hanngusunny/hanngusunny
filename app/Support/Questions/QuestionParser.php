@@ -8,13 +8,12 @@ use App\Support\MediaUrl;
 class QuestionParser
 {
     /**
-     * Canonical DB question types for Auto-Graded set (Figma 01–09 + OX).
+     * Canonical DB question types for Auto-Graded set (01–09).
      */
     public const AUTO_GRADED_TYPES = [
         'choice',
         'multi_select',
         'fill_blanks',
-        'word_translate',
         'word_order',
         'word_link',
         'category_sort',
@@ -22,9 +21,10 @@ class QuestionParser
     ];
 
     /**
-     * Canonical DB question types for Teacher-Graded set (10–13, manual).
+     * Canonical DB question types for Teacher-Graded set (10 Dịch từ & 11–14, manual).
      */
     public const TEACHER_GRADED_TYPES = [
+        'word_translate',
         'fill',
         'phat_am',
         'listening',
@@ -107,13 +107,13 @@ class QuestionParser
             ['code' => '01', 'number' => '01', 'group' => 'auto', 'label' => 'Trắc nghiệm (1 đáp án)', 'short_label' => 'Một đáp án', 'desc' => 'Chọn 1 đáp án đúng', 'db_type' => 'choice'],
             ['code' => '02', 'number' => '02', 'group' => 'auto', 'label' => 'Trắc nghiệm (Nhiều đáp án)', 'short_label' => 'Nhiều đáp án', 'desc' => 'Chọn nhiều đáp án đúng', 'db_type' => 'multi_select'],
             ['code' => '03', 'number' => '03', 'group' => 'auto', 'label' => 'Điền chỗ trống', 'short_label' => 'Điền chỗ trống', 'desc' => 'Điền từ vào ô trống', 'db_type' => 'fill_blanks'],
-            ['code' => '04', 'number' => '04', 'group' => 'auto', 'label' => 'Dịch từ', 'short_label' => 'Dịch từ', 'desc' => 'Dịch từ Việt → Hàn', 'db_type' => 'word_translate'],
-            ['code' => '05', 'number' => '05', 'group' => 'auto', 'label' => 'Sắp xếp câu', 'short_label' => 'Sắp xếp câu', 'desc' => 'Sắp xếp từ thành câu', 'db_type' => 'word_order'],
-            ['code' => '06', 'number' => '06', 'group' => 'auto', 'label' => 'Nối từ – từ', 'short_label' => 'Nối từ – từ', 'desc' => 'Nối từ với nghĩa', 'db_type' => 'word_link'],
-            ['code' => '07', 'number' => '07', 'group' => 'auto', 'label' => 'Nối ảnh – từ', 'short_label' => 'Nối ảnh – từ', 'desc' => 'Nối ảnh với từ tương ứng', 'db_type' => 'word_link'],
-            ['code' => '08', 'number' => '08', 'group' => 'auto', 'label' => 'Phân loại từ', 'short_label' => 'Phân loại từ', 'desc' => 'Kéo từ vào đúng nhóm', 'db_type' => 'category_sort'],
-            ['code' => '09', 'number' => '09', 'group' => 'auto', 'label' => 'Lật thẻ ghép từ – ảnh', 'short_label' => 'Lật thẻ ghép từ – ảnh', 'desc' => 'Lật thẻ tìm cặp từ – ảnh', 'db_type' => 'memory_match'],
-            ['code' => 'ox', 'number' => '10', 'group' => 'auto', 'label' => 'X – O', 'short_label' => 'X – O', 'desc' => 'Chọn O (đúng) hoặc X (sai)', 'db_type' => 'choice'],
+            ['code' => '05', 'number' => '04', 'group' => 'auto', 'label' => 'Sắp xếp câu', 'short_label' => 'Sắp xếp câu', 'desc' => 'Sắp xếp từ thành câu', 'db_type' => 'word_order'],
+            ['code' => '06', 'number' => '05', 'group' => 'auto', 'label' => 'Nối từ – từ', 'short_label' => 'Nối từ – từ', 'desc' => 'Nối từ với nghĩa', 'db_type' => 'word_link'],
+            ['code' => '07', 'number' => '06', 'group' => 'auto', 'label' => 'Nối ảnh – từ', 'short_label' => 'Nối ảnh – từ', 'desc' => 'Nối ảnh với từ tương ứng', 'db_type' => 'word_link'],
+            ['code' => '08', 'number' => '07', 'group' => 'auto', 'label' => 'Phân loại từ', 'short_label' => 'Phân loại từ', 'desc' => 'Kéo từ vào đúng nhóm', 'db_type' => 'category_sort'],
+            ['code' => '09', 'number' => '08', 'group' => 'auto', 'label' => 'Lật thẻ ghép từ – ảnh', 'short_label' => 'Lật thẻ ghép từ – ảnh', 'desc' => 'Lật thẻ tìm cặp từ – ảnh', 'db_type' => 'memory_match'],
+            ['code' => 'ox', 'number' => '09', 'group' => 'auto', 'label' => 'X – O', 'short_label' => 'X – O', 'desc' => 'Chọn O (đúng) hoặc X (sai)', 'db_type' => 'choice'],
+            ['code' => '04', 'number' => '10', 'group' => 'teacher', 'label' => 'Dịch từ', 'short_label' => 'Dịch từ', 'desc' => 'Dịch từ Việt → Hàn (giáo viên chấm từng từ)', 'db_type' => 'word_translate'],
             ['code' => '10', 'number' => '11', 'group' => 'teacher', 'label' => 'Tự luận', 'short_label' => 'Tự luận', 'desc' => 'Viết câu trả lời ngắn / đoạn văn', 'db_type' => 'fill'],
             ['code' => '11', 'number' => '12', 'group' => 'teacher', 'label' => 'Tự luận · Dịch nhiều câu', 'short_label' => 'Tự luận · Dịch nhiều câu', 'desc' => 'Dịch từng câu Việt → Hàn', 'db_type' => 'fill'],
             ['code' => '12', 'number' => '13', 'group' => 'teacher', 'label' => 'Đọc hiểu', 'short_label' => 'Đọc hiểu', 'desc' => 'Đọc đoạn văn, trả lời câu hỏi', 'db_type' => 'phat_am'],

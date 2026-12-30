@@ -685,23 +685,16 @@
 
         statusEl.classList.remove('is-ready', 'is-error');
         if (saveBtn) saveBtn.classList.remove('is-muted');
-        if (state.autosaveState === 'saving') {
-            statusEl.textContent = 'Đang tự động lưu...';
-        } else if (state.autosaveState === 'saved' && !state.editorDirty && result.valid) {
-            statusEl.classList.add('is-ready');
-            statusEl.textContent = state.autosaveTime
-                ? `Đã tự động lưu lúc ${state.autosaveTime}`
-                : 'Đã tự động lưu';
-        } else if (state.attemptedSubmit && !result.valid) {
+        if (state.attemptedSubmit && !result.valid) {
             statusEl.classList.add('is-error');
             statusEl.textContent = 'Sửa lỗi được đánh dấu đỏ rồi lưu lại';
         } else if (result.valid) {
             statusEl.classList.add('is-ready');
-            statusEl.textContent = 'Đủ thông tin · tự động lưu ngay khi nhập';
+            statusEl.textContent = 'Đủ thông tin · bấm Lưu câu hỏi để lưu';
         } else if (touched) {
             statusEl.textContent = 'Còn thiếu thông tin bắt buộc';
         } else {
-            statusEl.textContent = 'Điền các trường có dấu * · hệ thống tự động lưu';
+            statusEl.textContent = 'Điền các trường có dấu * rồi bấm Lưu câu hỏi';
         }
     };
 
@@ -1646,12 +1639,6 @@
                     ${errHtml('words')}
                     <button type="button" class="sn-ex-add-link" data-wt-add><i class="fa-solid fa-plus"></i> Thêm từ</button>
                 </div>
-                <div class="sn-ex-field">
-                    <label class="sn-ex-wt-cols-toggle">
-                        <input type="checkbox" data-wt-four-cols${Number(d.columns) === 2 ? ' checked' : ''}>
-                        <span>Chia bảng thành 4 cột (hiển thị 2 cặp từ mỗi hàng cho học sinh dễ nhìn)</span>
-                    </label>
-                </div>
             `;
         } else if (code === '05') {
             const sep = d.separator || 'space';
@@ -2071,7 +2058,7 @@
 
     const renderSubQuestionPickerCardHtml = (tag, canCancel) => {
         const autoTypes = cfg.types.filter((t) => t.group === 'auto');
-        const teacherSubTypes = cfg.types.filter((t) => t.code === '10' || t.code === '11');
+        const teacherSubTypes = cfg.types.filter((t) => t.code === '04' || t.code === '10' || t.code === '11');
         const renderCards = (list) =>
             list
                 .map(
@@ -2482,11 +2469,11 @@
                 .filter(({ idx }) => placedMap[idx] === undefined);
             cardInner = `
                 ${renderHeading((d.prompt || '').trim(), 'Phân loại từ vào nhóm phù hợp.')}
-                <div class="sn-ex-prev-cat-bank">
+                <div class="sn-ex-prev-cat-bank" data-prev-cat-bank${keyAttr}>
                     ${bankWords
                         .map(
                             ({ w, idx }) =>
-                                `<button type="button" class="sn-ex-prev-cat-chip${selectedWordIdx === idx ? ' is-selected' : ''}" data-prev-cat-word="${idx}"${keyAttr}>${FIGMA_GRIP_SVG}<span>${esc(w)}</span></button>`
+                                `<button type="button" class="sn-ex-prev-cat-chip${selectedWordIdx === idx ? ' is-selected' : ''}" draggable="true" data-prev-cat-word="${idx}"${keyAttr}>${FIGMA_GRIP_SVG}<span>${esc(w)}</span></button>`
                         )
                         .join('') || (allWords.length === 0 ? '<span class="sn-ex-helper">Chưa có từ nào.</span>' : '')}
                 </div>
@@ -2505,7 +2492,7 @@
                                                 ${itemsInGroup
                                                     .map(
                                                         ({ w, idx }) =>
-                                                            `<button type="button" class="sn-ex-prev-cat-chip" data-prev-cat-return="${idx}"${keyAttr}>${FIGMA_GRIP_SVG}<span>${esc(w)}</span></button>`
+                                                            `<button type="button" class="sn-ex-prev-cat-chip" draggable="true" data-prev-cat-return="${idx}"${keyAttr}>${FIGMA_GRIP_SVG}<span>${esc(w)}</span></button>`
                                                     )
                                                     .join('')}
                                                </div>`
@@ -3029,10 +3016,6 @@
             formData.words.push({ source: '', answer: '' });
             if (activeSub) syncSubFromSubData(activeSub);
             renderEditorStage();
-        });
-        formRoot.querySelector('[data-wt-four-cols]')?.addEventListener('change', (e) => {
-            formData.columns = e.target.checked ? 2 : 1;
-            onFormMutate();
         });
 
         // Dạng 05 Word Order separator
@@ -3913,10 +3896,55 @@
             });
         });
 
-        // Interactive 08 Category Sort preview
+        // Interactive 08 Category Sort preview (supports both Drag-and-Drop and Click)
+        let catDragState = null;
+
+        const clearCatDragHighlights = () => {
+            bodyEl.querySelectorAll('.sn-ex-prev-cat-bucket.is-drag-over, .sn-ex-prev-cat-bank.is-drag-over').forEach((el) => {
+                el.classList.remove('is-drag-over');
+            });
+            bodyEl.querySelectorAll('.sn-ex-prev-cat-chip.is-dragging').forEach((el) => {
+                el.classList.remove('is-dragging');
+            });
+        };
+
+        const bindCatDraggableChip = (btn, wordIdx) => {
+            btn.addEventListener('dragstart', (e) => {
+                const key = btn.dataset.prevKey || 'editor';
+                catDragState = { key, wordIdx };
+                btn.classList.add('is-dragging');
+                if (e.dataTransfer) {
+                    e.dataTransfer.effectAllowed = 'move';
+                    try {
+                        e.dataTransfer.setData('text/plain', JSON.stringify(catDragState));
+                    } catch {
+                        // ignore
+                    }
+                }
+            });
+            btn.addEventListener('dragend', () => {
+                catDragState = null;
+                clearCatDragHighlights();
+            });
+        };
+
+        const resolveCatDragPayload = (e) => {
+            if (catDragState) return catDragState;
+            try {
+                const raw = e.dataTransfer?.getData('text/plain');
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (parsed && Number.isInteger(parsed.wordIdx)) return parsed;
+            } catch {
+                // ignore
+            }
+            return null;
+        };
+
         bodyEl.querySelectorAll('[data-prev-cat-word]').forEach((btn) => {
+            const idx = Number(btn.dataset.prevCatWord);
+            bindCatDraggableChip(btn, idx);
             btn.addEventListener('click', () => {
-                const idx = Number(btn.dataset.prevCatWord);
                 const bucket = getPreviewBucket(btn.dataset.prevKey || 'editor');
                 bucket.catSelectedWord = bucket.catSelectedWord === idx ? -1 : idx;
                 rerenderPreview();
@@ -3924,10 +3952,39 @@
         });
 
         bodyEl.querySelectorAll('[data-prev-cat-bucket]').forEach((bucketEl) => {
+            const gIdx = Number(bucketEl.dataset.prevCatBucket);
+            const targetKey = bucketEl.dataset.prevKey || 'editor';
+
+            bucketEl.addEventListener('dragover', (e) => {
+                const payload = resolveCatDragPayload(e);
+                if (!payload || payload.key !== targetKey) return;
+                e.preventDefault();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                bucketEl.classList.add('is-drag-over');
+            });
+
+            bucketEl.addEventListener('dragleave', (e) => {
+                if (!bucketEl.contains(e.relatedTarget)) {
+                    bucketEl.classList.remove('is-drag-over');
+                }
+            });
+
+            bucketEl.addEventListener('drop', (e) => {
+                const payload = resolveCatDragPayload(e);
+                clearCatDragHighlights();
+                catDragState = null;
+                if (!payload || payload.key !== targetKey) return;
+                e.preventDefault();
+                const bucket = getPreviewBucket(targetKey);
+                if (!bucket.catPlaced || typeof bucket.catPlaced !== 'object') bucket.catPlaced = {};
+                bucket.catPlaced[payload.wordIdx] = gIdx;
+                bucket.catSelectedWord = -1;
+                rerenderPreview();
+            });
+
             bucketEl.addEventListener('click', (e) => {
                 if (e.target.closest('[data-prev-cat-return]')) return;
-                const gIdx = Number(bucketEl.dataset.prevCatBucket);
-                const bucket = getPreviewBucket(bucketEl.dataset.prevKey || 'editor');
+                const bucket = getPreviewBucket(targetKey);
                 if (!Number.isInteger(bucket.catSelectedWord) || bucket.catSelectedWord < 0) return;
                 if (!bucket.catPlaced || typeof bucket.catPlaced !== 'object') bucket.catPlaced = {};
                 bucket.catPlaced[bucket.catSelectedWord] = gIdx;
@@ -3936,10 +3993,43 @@
             });
         });
 
+        bodyEl.querySelectorAll('[data-prev-cat-bank]').forEach((bankEl) => {
+            const targetKey = bankEl.dataset.prevKey || 'editor';
+
+            bankEl.addEventListener('dragover', (e) => {
+                const payload = resolveCatDragPayload(e);
+                if (!payload || payload.key !== targetKey) return;
+                e.preventDefault();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                bankEl.classList.add('is-drag-over');
+            });
+
+            bankEl.addEventListener('dragleave', (e) => {
+                if (!bankEl.contains(e.relatedTarget)) {
+                    bankEl.classList.remove('is-drag-over');
+                }
+            });
+
+            bankEl.addEventListener('drop', (e) => {
+                const payload = resolveCatDragPayload(e);
+                clearCatDragHighlights();
+                catDragState = null;
+                if (!payload || payload.key !== targetKey) return;
+                e.preventDefault();
+                const bucket = getPreviewBucket(targetKey);
+                if (bucket.catPlaced && typeof bucket.catPlaced === 'object') {
+                    delete bucket.catPlaced[payload.wordIdx];
+                }
+                bucket.catSelectedWord = -1;
+                rerenderPreview();
+            });
+        });
+
         bodyEl.querySelectorAll('[data-prev-cat-return]').forEach((btn) => {
+            const idx = Number(btn.dataset.prevCatReturn);
+            bindCatDraggableChip(btn, idx);
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                const idx = Number(btn.dataset.prevCatReturn);
                 const bucket = getPreviewBucket(btn.dataset.prevKey || 'editor');
                 if (bucket.catPlaced && typeof bucket.catPlaced === 'object') {
                     delete bucket.catPlaced[idx];
@@ -4173,52 +4263,17 @@
         return run;
     };
 
-    const scheduleAutosave = (delayMs = 700) => {
+    const scheduleAutosave = () => {
         if (state.archived || state.stage !== 'editor') return;
         state.editorDirty = true;
-        if (state.autosaveState === 'saved' || state.autosaveState === 'error') {
-            state.autosaveState = 'idle';
-        }
+        state.autosaveState = 'idle';
         updateFooterStatusOnly();
-
-        if (state.autosaveTimer) {
-            window.clearTimeout(state.autosaveTimer);
-            state.autosaveTimer = null;
-        }
-        const check = validateCurrent();
-        if (!check.valid) return;
-
-        if (state.autosaveInFlight) {
-            state.autosaveQueued = true;
-            return;
-        }
-        state.autosaveTimer = window.setTimeout(() => {
-            state.autosaveTimer = null;
-            performAutosave();
-        }, delayMs);
     };
 
     const flushAutosave = async () => {
         if (state.autosaveTimer) {
             window.clearTimeout(state.autosaveTimer);
             state.autosaveTimer = null;
-        }
-        if (state.autosaveInFlight) {
-            try {
-                await state.autosaveInFlight;
-            } catch {
-                // handled inside performAutosave
-            }
-        }
-        if (state.autosaveTimer) {
-            window.clearTimeout(state.autosaveTimer);
-            state.autosaveTimer = null;
-        }
-        if (!state.archived && state.stage === 'editor' && !state.saving && state.editorDirty) {
-            const check = validateCurrent();
-            if (check.valid) {
-                return await performAutosave();
-            }
         }
         return true;
     };
