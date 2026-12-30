@@ -54,7 +54,7 @@ class AdminMemberWorkspaceService
                 'default_role' => $actor?->isFullAdmin() ? UserRole::ADMIN : UserRole::SALE,
                 'subtitle' => 'Tạo và quản lý tài khoản quản trị viên, giáo viên, học sinh trên hệ thống.',
                 'search_placeholder' => 'Tìm tên, SĐT, email quản trị viên…',
-                'create_title' => 'Thêm quản trị viên',
+                'create_title' => 'Thêm thành viên',
                 'empty_title' => 'Không tìm thấy quản trị viên',
             ],
             self::TAB_TEACHER => [
